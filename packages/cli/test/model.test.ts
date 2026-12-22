@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ModelCall } from "@daedalyze/adapter-kit";
 import { fakeDriver, type ModelFn } from "@daedalyze/runner";
@@ -106,7 +106,9 @@ describe("daedalyze dataset generate", () => {
     expect(made.stdout).toContain("6 proposals from 3 components; cost $0.06");
     const file = /written to (\S+)/.exec(made.stdout)?.[1];
     expect(file).toBeDefined();
-    const path = join(process.cwd(), file as string);
+    // resolve, not join: on Windows the CLI prints an absolute path when the temp directory is
+    // on another drive than the working directory.
+    const path = resolve(process.cwd(), file as string);
     const text = readFileSync(path, "utf8");
     expect(text).toMatch(/^# Scenario proposals from daedalyze dataset generate\./);
     expect(text).toContain("name: security-checklist-pos");

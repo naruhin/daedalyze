@@ -265,6 +265,19 @@ const root = fileURLToPath(new URL("../../..", import.meta.url));
 const shell = join(root, "shells", "vscode");
 const repo = join(root, "fixtures", "basic", "repo");
 const tmp = mkdtempSync(join(tmpdir(), "dz-vscode-ext-"));
+// The extension root of the test: a stand-in for the UI bundle, so the test does not need
+// `pnpm build` (media/ui is a build output, absent from a clean checkout).
+const extension = join(tmp, "extension");
+mkdirSync(join(extension, "media", "ui"), { recursive: true });
+writeFileSync(
+  join(extension, "media", "ui", "index.html"),
+  `<!doctype html>
+<html lang="en">
+  <head><script type="module" crossorigin src="./assets/index.js"></script></head>
+  <body><div id="root"></div></body>
+</html>
+`,
+);
 const saved = { ...process.env };
 
 const until = async (check: () => boolean, ms = 30_000) => {
@@ -278,7 +291,7 @@ const until = async (check: () => boolean, ms = 30_000) => {
 function context() {
   return {
     subscriptions: [] as { dispose(): unknown }[],
-    extensionUri: fake.Uri.file(shell),
+    extensionUri: fake.Uri.file(extension),
     // The server from the sources instead of the bundle: node runs it with --import tsx.
     asAbsolutePath: (path: string) =>
       path === "dist/daedalyze.mjs" ? join(root, "packages/cli/src/bin.ts") : join(shell, path),
