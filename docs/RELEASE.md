@@ -6,15 +6,17 @@ manual, because a trusted publisher can only be set on a package that already ex
 
 ## Once
 
-| What                | Where                                                                                                                                                                       | State                         |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| npm organisation    | `daedalyze` on npmjs.com, 2FA on the account                                                                                                                                | Done                          |
-| GitHub              | Public repository `naruhin/daedalyze`; `repository`, `homepage` and `bugs` in every published manifest                                                                      | Done                          |
-| npm trusted publish | After the first release, on each of the ten packages: Settings → Trusted Publisher → GitHub Actions, repository `naruhin/daedalyze`, workflow `release.yml`, no environment | After 0.1.0                   |
-| VS Code Marketplace | A publisher in Azure DevOps; its id into `publisher` of `shells/vscode/package.json` (now the placeholder `daedalyze`); a PAT as the repository secret `VSCE_PAT`           | Open; the PAT expires (≤ 1 y) |
-| Open VSX            | An account on open-vsx.org, the Publisher Agreement, a namespace equal to the publisher; a token as the repository secret `OVSX_PAT`                                        | Open                          |
+| What                | Where                                                                                                                                                                                                                                                                                                                                                                                  | State             |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| npm organisation    | `daedalyze` on npmjs.com, 2FA on the account                                                                                                                                                                                                                                                                                                                                           | Done              |
+| GitHub              | Public repository `naruhin/daedalyze`; `repository`, `homepage` and `bugs` in every published manifest                                                                                                                                                                                                                                                                                 | Done              |
+| npm trusted publish | After the first release, on each of the ten packages: Settings → Trusted Publisher → GitHub Actions, repository `naruhin/daedalyze`, workflow `release.yml`, no environment                                                                                                                                                                                                            | Done (0.1.1-rc.0) |
+| VS Code Marketplace | A publisher on marketplace.visualstudio.com/manage (Microsoft account); its id into `publisher` of `shells/vscode/package.json` (now the placeholder `daedalyze`); on the publisher, Trusted Publishing → a policy for `naruhin` / `daedalyze` / `release.yml`, no environment; the repository variable `VSCE_PUBLISH` = `true`. No PAT: global Azure DevOps PATs retire on 2027-01-27 | Open              |
+| Open VSX            | An eclipse.org account with the same GitHub user, open-vsx.org signed in with GitHub and linked to it, the Publisher Agreement, an access token as the repository secret `OVSX_PAT`, then `npx ovsx create-namespace <publisher> -p <token>`                                                                                                                                           | Open              |
 
-Without `VSCE_PAT` and `OVSX_PAT` the release workflow skips the extension.
+Without `VSCE_PUBLISH` and `OVSX_PAT` the release workflow skips the extension. It skips it for a
+version with a suffix too: the marketplaces take only `major.minor.patch` (a pre-release of the
+extension would use `vsce publish --pre-release` with its own version, not handled yet).
 
 ## Every release
 

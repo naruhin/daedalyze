@@ -1,7 +1,8 @@
 # Runs on a version tag: `pnpm release:version X.Y.Z`, commit, `git tag vX.Y.Z`, push the tag.
 # npm: trusted publishing (OIDC), no token. Each package needs a trusted publisher on npmjs.com
 # (repository naruhin/daedalyze, workflow release.yml); see docs/RELEASE.md.
-# Extension: published only when the VSCE_PAT and OVSX_PAT secrets exist.
+# Extension, only for versions without a suffix: VS Code Marketplace by trusted publishing when
+# the repository variable VSCE_PUBLISH is "true"; Open VSX when the OVSX_PAT secret exists.
 name: Release
 
 on:
@@ -10,7 +11,7 @@ on:
 
 permissions:
   contents: write # the GitHub release and the major tag of the action
-  id-token: write # npm trusted publishing and provenance
+  id-token: write # trusted publishing to npm and the Marketplace, provenance
 
 concurrency:
   group: release
@@ -19,7 +20,6 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VSCE_PAT: ${{ secrets.VSCE_PAT }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
       - uses: actions/checkout@v7
@@ -49,14 +49,17 @@ jobs:
       - name: npm
         run: pnpm release:publish
 
+      # The marketplaces take only major.minor.patch: a version with a suffix skips the extension.
+      # Marketplace: trusted publishing (OIDC), no token; on once the policy exists on the
+      # publisher and the repository variable VSCE_PUBLISH is "true".
       - name: VS Code Marketplace
-        if: env.VSCE_PAT != ''
+        if: vars.VSCE_PUBLISH == 'true' && !contains(github.ref_name, '-')
         working-directory: shells/vscode
         run: |
           pnpm package
-          pnpm exec vsce publish --packagePath "daedalyze-vscode-$VERSION.vsix" --pat "$VSCE_PAT"
+          pnpm exec vsce publish --oidc --packagePath "daedalyze-vscode-$VERSION.vsix"
       - name: Open VSX
-        if: env.OVSX_PAT != ''
+        if: env.OVSX_PAT != '' && !contains(github.ref_name, '-')
         working-directory: shells/vscode
         run: |
           [ -f "daedalyze-vscode-$VERSION.vsix" ] || pnpm package
