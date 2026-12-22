@@ -1,8 +1,15 @@
 {
   "name": "@daedalyze/adapter-custom",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Daedalyze adapter for a vendor-neutral layout described in .daedalyze/config.yaml",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/naruhin/daedalyze.git",
+    "directory": "packages/adapter-custom"
+  },
+  "homepage": "https://github.com/naruhin/daedalyze#readme",
+  "bugs": "https://github.com/naruhin/daedalyze/issues",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

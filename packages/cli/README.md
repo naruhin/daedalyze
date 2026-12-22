@@ -28,4 +28,6 @@ Anthropic count-tokens endpoint.
 Apart from `dz run`, Daedalyze only reads files: it never runs the hooks or MCP servers of the
 repository it analyses. Imported sessions and run results stay in your user cache directory.
 
+Source, issues and documentation: <https://github.com/naruhin/daedalyze>.
+
 License: Apache-2.0.

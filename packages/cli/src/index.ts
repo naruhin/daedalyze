@@ -48,7 +48,7 @@ import { registerTraceCommands } from "./trace.ts";
 export { loadHarness, UsageError } from "./harness.ts";
 export { REPORT_MARKER } from "./report.ts";
 
-export const VERSION = "0.0.0";
+export const VERSION = "0.1.0";
 export { EXIT, FORMAT_VERSION, type IO } from "./common.ts";
 
 function counterFor(options: { tokens: string; model?: string; cache: boolean }): TokenCounter {

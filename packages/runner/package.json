@@ -1,8 +1,15 @@
 {
   "name": "@daedalyze/runner",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Daedalyze scenarios, datasets and graders for testing an agentic harness",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/naruhin/daedalyze.git",
+    "directory": "packages/runner"
+  },
+  "homepage": "https://github.com/naruhin/daedalyze#readme",
+  "bugs": "https://github.com/naruhin/daedalyze/issues",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

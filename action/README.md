@@ -25,7 +25,7 @@ jobs:
       security-events: write # code scanning
     steps:
       - uses: actions/checkout@v4
-      - uses: <owner>/daedalyze/action@v1
+      - uses: naruhin/daedalyze/action@v0
 ```
 
 A shallow checkout is enough: the action fetches the base commit of the pull request itself.

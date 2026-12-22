@@ -1,0 +1,80 @@
+# Runs on a version tag: `pnpm release:version X.Y.Z`, commit, `git tag vX.Y.Z`, push the tag.
+# npm: trusted publishing (OIDC), no token. Each package needs a trusted publisher on npmjs.com
+# (repository naruhin/daedalyze, workflow release.yml); see docs/RELEASE.md.
+# Extension: published only when the VSCE_PAT and OVSX_PAT secrets exist.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write # the GitHub release and the major tag of the action
+  id-token: write # npm trusted publishing and provenance
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - name: npm with trusted publishing (11.5.1 or later)
+        run: npm install -g npm@latest
+      - run: pnpm install --frozen-lockfile
+
+      - name: The tag matches the version
+        run: |
+          version="$(node -p "require('./packages/cli/package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME, packages $version"; exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - run: pnpm check
+      - run: pnpm build && pnpm build:packages
+      - name: The committed action bundle matches the sources
+        run: git diff --exit-code --stat -- action/dist || (echo "::error::action/dist is stale; run pnpm build and commit it" && exit 1)
+
+      - name: npm
+        run: pnpm release:publish
+
+      - name: VS Code Marketplace
+        if: env.VSCE_PAT != ''
+        working-directory: shells/vscode
+        run: |
+          pnpm package
+          pnpm exec vsce publish --packagePath "daedalyze-vscode-$VERSION.vsix" --pat "$VSCE_PAT"
+      - name: Open VSX
+        if: env.OVSX_PAT != ''
+        working-directory: shells/vscode
+        run: |
+          [ -f "daedalyze-vscode-$VERSION.vsix" ] || pnpm package
+          npx --yes ovsx publish "daedalyze-vscode-$VERSION.vsix" --pat "$OVSX_PAT"
+
+      - name: Major tag of the action
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: |
+          major="v${VERSION%%.*}"
+          git tag -f "$major"
+          git push -f origin "refs/tags/$major"
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags="--generate-notes --verify-tag"
+          case "$GITHUB_REF_NAME" in *-*) flags="$flags --prerelease";; esac
+          vsix="shells/vscode/daedalyze-vscode-$VERSION.vsix"
+          [ -f "$vsix" ] || vsix=""
+          gh release create "$GITHUB_REF_NAME" $flags $vsix

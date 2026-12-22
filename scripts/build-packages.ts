@@ -5,31 +5,21 @@
  *
  *   pnpm build:packages      (after `pnpm build`, which builds the UI)
  *
+ * It also copies the root LICENSE into every published package: npm takes
+ * LICENSE only from the package directory.
+ *
  * In the repository the packages export their TypeScript sources; on publish,
  * `publishConfig` of each package.json points the exports at `dist/`.
  * One compilation of all packages keeps the cross-package types consistent.
  */
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PUBLISHED } from "./published.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const staging = join(root, ".build");
-
-/** Published packages; `ui` is bundled into the CLI instead. */
-export const PUBLISHED = [
-  "ir",
-  "adapter-kit",
-  "adapter-claude-code",
-  "adapter-codex",
-  "adapter-custom",
-  "engine",
-  "store",
-  "runner",
-  "server",
-  "cli",
-] as const;
 
 rmSync(staging, { recursive: true, force: true });
 execFileSync(
@@ -44,6 +34,7 @@ for (const name of PUBLISHED) {
   if (!existsSync(from)) throw new Error(`nothing was emitted for ${name}`);
   rmSync(to, { recursive: true, force: true });
   cpSync(from, to, { recursive: true });
+  copyFileSync(join(root, "LICENSE"), join(root, "packages", name, "LICENSE"));
 }
 
 const ui = join(root, "packages", "ui", "dist");

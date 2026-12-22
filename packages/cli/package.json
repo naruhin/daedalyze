@@ -1,8 +1,26 @@
 {
   "name": "@daedalyze/cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Daedalyze command line: daedalyze, alias dz",
+  "keywords": [
+    "claude-code",
+    "codex",
+    "agents",
+    "harness",
+    "context",
+    "tokens",
+    "lint",
+    "mcp",
+    "skills"
+  ],
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/naruhin/daedalyze.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/naruhin/daedalyze#readme",
+  "bugs": "https://github.com/naruhin/daedalyze/issues",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

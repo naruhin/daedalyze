@@ -20,71 +20,76 @@ It answers three questions about a harness:
 - **Does it behave as intended?** Scenarios with deterministic graders run the real vendor CLI on
   a copy of the repository in a Docker sandbox, or grade a past session without running anything.
 
-## Status
+## Install
 
-| Phase                    | State                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------ |
-| 0. Foundation            | Done except publishing: IR, adapter contract, Claude Code and Codex adapters, `scan`, `lint`, `budget` |
-| 1. Observability         | Done except publishing: trace import, store, coverage, drift, server, web UI, VS Code, CI              |
-| 2. Testing               | All steps built; real runs on Claude Code; Codex runs and the repeat-run criterion pending             |
-| 3. Editing and library   | Not started                                                                                            |
-| 4. Builder and JetBrains | Not started                                                                                            |
-
-Nothing is published to npm or to the extension marketplaces yet; run everything from the
-sources. Progress, open checks and decisions are logged in [`docs/PROGRESS.md`](docs/PROGRESS.md);
-the specification is [`docs/SPEC.md`](docs/SPEC.md) (in Russian).
-
-## Quick start
-
-Requires Node 22.13 or later and pnpm 10 or later. Docker is needed only for `daedalyze run`.
+Requires Node 22.13 or later. Docker is needed only for `daedalyze run`.
 
 ```sh
-pnpm install
-pnpm check                      # typecheck + lint + tests
-pnpm dz scan  path/to/repo      # what the harness of a repository contains
-pnpm build && pnpm dz ui path/to/repo   # the web UI in your browser, on 127.0.0.1
+npm install -g @daedalyze/cli   # commands: daedalyze, or dz for short
+dz scan                         # what the harness of the current repository contains
+dz ui                           # the web UI in your browser, on 127.0.0.1
 ```
 
-`pnpm dz <command>` runs the CLI from the TypeScript sources.
+Or without installing: `npx @daedalyze/cli scan`. The GitHub Action that reports lint findings
+and the budget change of a pull request is described in [`action/README.md`](action/README.md).
+The VS Code extension lives in `shells/vscode` and is not on the marketplaces yet.
+
+## Status
+
+0.1.0 is the first public preview. The CLI output with `--format json` is versioned by
+`formatVersion`; the library APIs of `@daedalyze/*` may change between minor versions before
+1.0. Changes are listed in [`CHANGELOG.md`](CHANGELOG.md).
+
+| Phase                    | State                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------- |
+| 0. Foundation            | Done: IR, adapter contract, Claude Code and Codex adapters, `scan`, `lint`, `budget`        |
+| 1. Observability         | Done: trace import, store, coverage, drift, server, web UI, GitHub Action; VS Code unlisted |
+| 2. Testing               | All steps built; real runs on Claude Code; Codex runs pending                               |
+| 3. Editing and library   | Not started                                                                                 |
+| 4. Builder and JetBrains | Not started                                                                                 |
+
+Progress, open checks and decisions are logged in [`docs/PROGRESS.md`](docs/PROGRESS.md); the
+specification is [`docs/SPEC.md`](docs/SPEC.md) (both in Russian). To build from the sources or
+contribute, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Commands
 
 ```sh
 # See and measure
-pnpm dz scan   [path]             # inventory by vendor, kind and load mode, with token estimates
-pnpm dz lint   [path]             # static findings; --format text|json|sarif, --fail-on error|warn|info|never
-pnpm dz budget [path]             # context at session start for the main agent and every agent
-pnpm dz budget [path] --base main # change against a git ref, per vendor, agent and component
-pnpm dz drift  [path]             # components that differ between the vendors; --all, --fail-on
-pnpm dz graph  [path]             # --format json|dot|mermaid, --rules to include rule nodes
+dz scan   [path]             # inventory by vendor, kind and load mode, with token estimates
+dz lint   [path]             # static findings; --format text|json|sarif, --fail-on error|warn|info|never
+dz budget [path]             # context at session start for the main agent and every agent
+dz budget [path] --base main # change against a git ref, per vendor, agent and component
+dz drift  [path]             # components that differ between the vendors; --all, --fail-on
+dz graph  [path]             # --format json|dot|mermaid, --rules to include rule nodes
 
 # Past sessions
-pnpm dz trace import [path]       # import Claude Code and Codex session logs of the repository
-pnpm dz trace list [path]         # imported sessions, newest first
-pnpm dz trace show <id> [path]    # timeline of one session
-pnpm dz coverage [path]           # which components the sessions used; unknown components
+dz trace import [path]       # import Claude Code and Codex session logs of the repository
+dz trace list [path]         # imported sessions, newest first
+dz trace show <id> [path]    # timeline of one session
+dz coverage [path]           # which components the sessions used; unknown components
 
 # Test
-pnpm dz dataset validate [path]           # check scenario files against the format and the harness
-pnpm dz dataset grade <scenario> --session <id> [--turn N]   # grade a past session, no agent run
-pnpm dz dataset import <file.jsonl|csv>   # add scenarios from a file
-pnpm dz dataset mine [path]               # propose scenarios from prompts of past sessions
-pnpm dz dataset generate [path]           # a model writes positive and negative cases per component
-pnpm dz dataset accept <proposals.yaml>   # move accepted proposals into the dataset
-pnpm dz rules [path]                      # status of each rule over stored runs
-pnpm dz rules suggest [path]              # a model proposes a check per rule without one
-pnpm dz rules accept <proposals.yaml>     # move accepted checks into .daedalyze/rules
-pnpm dz run [path] --dry-run              # plan, cost estimate and sandbox check; runs nothing
-pnpm dz run [path] --runs 1 --max-cost 1  # run scenarios in Docker and grade them
-pnpm dz run [path] --ablate <component>   # also run them without a skill, rule, agent, hook...
-pnpm dz coverage [path] --source runs     # scenario × component over stored runs; vendor scores
-pnpm dz runs [path]                       # stored batches of runs
-pnpm dz runs compare [path]               # did a repeat run give the same scores? --tolerance 0.25
+dz dataset validate [path]           # check scenario files against the format and the harness
+dz dataset grade <scenario> --session <id> [--turn N]   # grade a past session, no agent run
+dz dataset import <file.jsonl|csv>   # add scenarios from a file
+dz dataset mine [path]               # propose scenarios from prompts of past sessions
+dz dataset generate [path]           # a model writes positive and negative cases per component
+dz dataset accept <proposals.yaml>   # move accepted proposals into the dataset
+dz rules [path]                      # status of each rule over stored runs
+dz rules suggest [path]              # a model proposes a check per rule without one
+dz rules accept <proposals.yaml>     # move accepted checks into .daedalyze/rules
+dz run [path] --dry-run              # plan, cost estimate and sandbox check; runs nothing
+dz run [path] --runs 1 --max-cost 1  # run scenarios in Docker and grade them
+dz run [path] --ablate <component>   # also run them without a skill, rule, agent, hook...
+dz coverage [path] --source runs     # scenario × component over stored runs; vendor scores
+dz runs [path]                       # stored batches of runs
+dz runs compare [path]               # did a repeat run give the same scores? --tolerance 0.25
 
 # Serve and report
-pnpm dz serve [path]              # local server: HTTP and WebSocket on 127.0.0.1, or --stdio
-pnpm dz ui [path]                 # the same server, opens the web UI (after pnpm build)
-pnpm dz report [path] --base main # lint, budget change and drift for a pull request; markdown|json, --sarif
+dz serve [path]              # local server: HTTP and WebSocket on 127.0.0.1, or --stdio
+dz ui [path]                 # the same server, opens the web UI
+dz report [path] --base main # lint, budget change and drift for a pull request; markdown|json, --sarif
 ```
 
 Common options: `--launch <dir>` (the directory the vendor CLI starts in), `--user` with
@@ -195,9 +200,12 @@ shows that before it starts, and writes proposals for `dataset accept`.
 - The local server listens on loopback only and requires a one-time session token.
 
 Token counts are local by default (`o200k_base`, an approximation that runs low for Claude).
-Caches and stores live in the user cache directory (`$XDG_CACHE_HOME`, `%LOCALAPPDATA%` or
-`~/.cache`, then `daedalyze/`): `tokens.json`, `store.sqlite` (imported sessions, can be deleted)
-and `runs.sqlite` (run results). `--store` and `--run-store` override the files.
+Caches live in the user cache directory (`$XDG_CACHE_HOME`, `%LOCALAPPDATA%` or `~/.cache`, then
+`daedalyze/`): `tokens.json` and `store.sqlite` (imported sessions, can be deleted). Run results
+cost money and cannot be rebuilt, so `runs.sqlite` lives in the user data directory
+(`$XDG_DATA_HOME`, `%APPDATA%`, `~/Library/Application Support` or `~/.local/share`, then
+`daedalyze/`); an older one in the cache directory moves there on first use. `--store` and
+`--run-store` override the files.
 
 ## Packages
 
@@ -237,7 +245,7 @@ Fixtures, each with `repo/` and golden output in `expected/`:
 | Commands     | `.claude/commands/**/*.md`                                                      | not read                                               |
 | Hooks        | `.claude/settings.json`, `.claude/settings.local.json` of the launch directory  | `.codex/hooks.json`, `[hooks]` in `.codex/config.toml` |
 | MCP servers  | `.mcp.json` of the launch directory; with `--user`, `~/.claude.json` (redacted) | `[mcp_servers]` in `.codex/config.toml`                |
-| Plugins      | listed from `enabledPlugins`, contents not read                                 | not read                                               |
+| Plugins      | `enabledPlugins`; with `--user`, contents of enabled installed plugins          | not read                                               |
 | User layer   | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings               | not read                                               |
 | Session logs | `~/.claude/projects/<repo>/`, with subagent logs                                | `~/.codex/sessions/`, matched by working directory     |
 
@@ -246,7 +254,11 @@ the launch directory and its ancestors at start, and `CLAUDE.md`, rules and skil
 subdirectories once a file there is touched (`load: "conditional"`). Codex loads nothing below the
 launch directory.
 
-Known gaps: the Claude Code managed layer, plugin contents and `CLAUDE_CONFIG_DIR`; the Codex user
+With `--user`, an enabled plugin is opened from its installed copy under `~/.claude/plugins/`:
+skills, agents, commands, hooks and MCP servers, named `<plugin>:<name>` (MCP servers
+`plugin_<plugin>_<server>`, as in session logs), in the `plugin` layer.
+
+Known gaps: the Claude Code managed layer and `CLAUDE_CONFIG_DIR`; the Codex user
 layer, admin skills, plugins and `.codex/` of intermediate directories. Nodes defined in TOML
 point at the whole file (`ext.rangePrecision: "file"`).
 
@@ -274,7 +286,11 @@ Dependency rules:
 
 ## Development
 
+From the sources, with pnpm 10 or later:
+
 ```sh
+pnpm install
+pnpm dz <command>   # the CLI from the TypeScript sources, e.g. pnpm dz scan path/to/repo
 pnpm check          # typecheck + lint + tests; run before every change is finished
 pnpm test           # tests only
 pnpm test:update    # rewrite golden output after an intended change, then review the diff
@@ -282,11 +298,13 @@ pnpm schema         # regenerate packages/ir/schema/*.json after an IR change
 pnpm format         # Biome formatting and safe fixes
 pnpm build          # web UI, VS Code extension, GitHub Action bundle
 pnpm build:packages # compile the published packages into dist/ (after pnpm build)
+pnpm release:version X.Y.Z   # one version in every package, the extension and the action
 pnpm tsx scripts/scan.ts <repo> [--launch <dir>] [--user]   # debug dump of the merged IR
 pnpm tsx scripts/log-shape.ts <session id | file.jsonl>     # structure of a session log, no content
 ```
 
-Agent instructions for this repository are in [`AGENTS.md`](AGENTS.md). Releasing is described
+How to contribute: [`CONTRIBUTING.md`](CONTRIBUTING.md). Agent instructions for this
+repository are in [`AGENTS.md`](AGENTS.md). Releasing is described
 in [`docs/RELEASE.md`](docs/RELEASE.md); the GitHub Action in [`action/`](action/README.md).
 
 ## License

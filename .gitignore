@@ -14,5 +14,7 @@ shots/
 .release/
 # The web UI copied into the CLI package by `pnpm build:packages`.
 packages/cli/ui/
+# The root LICENSE copied into every published package by `pnpm build:packages`.
+packages/*/LICENSE
 shells/vscode/media/ui/
 *.vsix
