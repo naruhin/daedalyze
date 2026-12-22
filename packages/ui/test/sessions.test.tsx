@@ -12,6 +12,7 @@ import {
   badgesOf,
   filterSessions,
   formatDuration,
+  listPage,
   outcomeOf,
   sortSessions,
 } from "../src/screens/sessions/list.ts";
@@ -35,13 +36,9 @@ const S1 = { vendor: "claude-code", sessionId: "S1" };
 
 const listed = () => recorded<SessionsResult>("sessions/list").sessions;
 
-/** `sessions/list` as the server answers it: filtered by vendor, then paged. */
-function serverList(params: unknown): SessionsResult {
-  const p = (params ?? {}) as SessionsParams;
-  const all = listed().filter((s) => !p.vendor || s.vendor === p.vendor);
-  const offset = p.offset ?? 0;
-  return { total: all.length, sessions: all.slice(offset, offset + (p.limit ?? 50)) };
-}
+/** `sessions/list` as the server answers it: filtered, sorted, then paged. */
+const serverList = (params: unknown): SessionsResult =>
+  listPage(listed(), params as SessionsParams | undefined);
 
 /** Many copies of the first recorded session, for paging and keys. */
 function manySessions(total: number) {
@@ -160,11 +157,19 @@ describe("sessions history", () => {
   });
 
   it("filters by outcome and sorts by the biggest context", async () => {
-    renderWith(<SessionsScreen />, fakeTransport({ "sessions/list": serverList }));
+    const transport = fakeTransport({ "sessions/list": serverList });
+    renderWith(<SessionsScreen />, transport);
     await screen.findByText(/3 sessions imported/);
     fireEvent.click(screen.getByRole("radio", { name: "With issues" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: /claude-sonnet/ })).toBeNull());
-    expect(screen.getByText("2 shown")).toBeTruthy();
+    expect(await screen.findByText("2 match")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /claude-sonnet/ })).toBeNull();
+    expect(screen.getByText(/2 sessions with issues/)).toBeTruthy();
+    expect(
+      transport.requests.some(
+        (r) => r.method === "sessions/list" && (r.params as SessionsParams).outcome === "issues",
+      ),
+    ).toBe(true);
 
     fireEvent.click(screen.getByRole("radio", { name: "Any outcome" }));
     fireEvent.click(screen.getByRole("radio", { name: "Biggest context" }));
@@ -178,7 +183,8 @@ describe("sessions history", () => {
   });
 
   it("says when no session matches an outcome", async () => {
-    const clean = () => ({ total: 1, sessions: listed().slice(2) });
+    const clean = (params: unknown) =>
+      listPage(listed().slice(2), params as SessionsParams | undefined);
     renderWith(<SessionsScreen />, fakeTransport({ "sessions/list": clean }));
     await screen.findByText(/1 session imported/);
     fireEvent.click(screen.getByRole("radio", { name: "Compacted" }));

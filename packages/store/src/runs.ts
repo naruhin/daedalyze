@@ -51,20 +51,23 @@ export interface RunInput {
   results: unknown[];
   /** Rules of the vendor in the run: loaded or not, verdicts of their checks. */
   rules?: unknown[];
+  /** Network targets the sandbox refused (host and port only). */
+  blocked?: string[];
   events: TraceEvent[];
 }
 
 export type BatchSummary = BatchInput & { runs: number };
 export type RunSummary = Omit<RunInput, "events">;
 
-/** 2: `judge_cost_usd` and `rules` columns. 3: `ablated`. */
-const RUNS_VERSION = 3;
+/** 2: `judge_cost_usd` and `rules` columns. 3: `ablated`. 4: `blocked`. */
+const RUNS_VERSION = 4;
 
 /** Columns added after version 1, with their types; added in place to an older database. */
 const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["runs", "judge_cost_usd", "REAL"],
   ["runs", "rules", "TEXT"],
   ["runs", "ablated", "TEXT"],
+  ["runs", "blocked", "TEXT"],
 ];
 
 const SCHEMA = `
@@ -169,8 +172,8 @@ export class RunStore {
         `INSERT OR REPLACE INTO runs
          (run_id, batch_id, scenario, dataset, file, vendor, idx, status, error, started_at,
           duration_ms, cost_usd, score, passed, failed, unknown, results, judge_cost_usd, rules,
-          ablated)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ablated, blocked)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       const event = this.db.prepare(
         "INSERT OR REPLACE INTO run_events (run_id, seq, data) VALUES (?, ?, ?)",
@@ -197,6 +200,7 @@ export class RunStore {
           r.judgeCostUsd ?? null,
           r.rules ? JSON.stringify(r.rules) : null,
           r.ablated ?? null,
+          r.blocked && r.blocked.length > 0 ? JSON.stringify(r.blocked) : null,
         );
         r.events.forEach((e, seq) => {
           event.run(r.runId, seq, JSON.stringify(e));
@@ -258,6 +262,7 @@ export class RunStore {
         ? { judgeCostUsd: Number(row.judge_cost_usd) }
         : {}),
       ...(typeof row.rules === "string" ? { rules: JSON.parse(row.rules) as unknown[] } : {}),
+      ...(typeof row.blocked === "string" ? { blocked: JSON.parse(row.blocked) as string[] } : {}),
     }));
   }
 

@@ -253,6 +253,16 @@ function resultText(
     }
   }
   out.push(...armText(compareArms(all), labels));
+  const blocked = new Map<string, number>();
+  for (const r of batch.records)
+    for (const target of r.blocked ?? []) blocked.set(target, (blocked.get(target) ?? 0) + 1);
+  if (blocked.size > 0) {
+    out.push(
+      "",
+      "the sandbox blocked network access (only the vendor's API is open; a tool that needs more fails in runs):",
+      ...[...blocked].map(([t, n]) => `  ${t}  in ${n} run${n === 1 ? "" : "s"}`),
+    );
+  }
   const failing = summaries.filter((s) => s.passed === false).length;
   out.push(
     "",
@@ -350,7 +360,10 @@ export function registerRunCommand(
     .option("--dry-run", "show the plan and the cost estimate, run nothing")
     .option("--yes", "start without asking for confirmation")
     .addOption(
-      new Option("--run-store <file>", "run results database (default: in the user cache)"),
+      new Option(
+        "--run-store <file>",
+        "run results database (default: in the user data directory)",
+      ),
     )
     .action(
       async (
@@ -577,8 +590,9 @@ export function registerRunCommand(
                 const why =
                   r.status === "completed" ? "" : ` ${r.status}${r.error ? `: ${r.error}` : ""}`;
                 const arm = r.ablated ? ` without ${labels.get(r.ablated) ?? r.ablated}` : "";
+                const blocked = r.blocked ? `; sandbox blocked ${r.blocked.join(", ")}` : "";
                 io.stderr(
-                  `[${done}/${total}] ${r.dataset}/${r.scenario} ${r.vendor}${arm} #${r.index} score ${score}${cost}${why}\n`,
+                  `[${done}/${total}] ${r.dataset}/${r.scenario} ${r.vendor}${arm} #${r.index} score ${score}${cost}${why}${blocked}\n`,
                 );
               },
             });

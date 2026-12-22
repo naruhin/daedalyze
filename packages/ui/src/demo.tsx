@@ -14,6 +14,7 @@
  * SAMPLE with dead weight, a crossed budget and findings with impact
  * (demoData.ts), to check the hatching, the limit ticks and the Tokens order.
  */
+import type { SessionsParams, SessionsResult } from "@daedalyze/server/protocol";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -22,6 +23,7 @@ import { App } from "./App.tsx";
 import { createQueryClient, TransportContext } from "./api.ts";
 import { type DemoMode, demoAnswer, type Lookup } from "./demoData.ts";
 import { parsePlace } from "./location.ts";
+import { listPage } from "./screens/sessions/list.ts";
 import { useQueueState } from "./shell/queueState.ts";
 import { useUi } from "./store.ts";
 import { initialTheme, storedTheme } from "./theme.ts";
@@ -81,6 +83,12 @@ const transport: Transport = {
   host: "test",
   async request(method, params) {
     if (method === "sessions/events") return events(params as EventPage) as never;
+    if (method === "sessions/list") {
+      // The recorded history, filtered, sorted and paged like the server does.
+      const all = lookup(method, undefined) as SessionsResult | undefined;
+      const page = listPage(all?.sessions ?? [], params as SessionsParams | undefined);
+      return demoAnswer(mode, method, params, page, lookup) as never;
+    }
     const answer = lookup(method, params);
     if (answer === undefined) throw new RpcError(-32002, `demo has no answer for ${method}`);
     return demoAnswer(mode, method, params, answer, lookup) as never;

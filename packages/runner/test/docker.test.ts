@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { HeadlessCli, HeadlessExit, RunRequest } from "@daedalyze/adapter-kit";
 import { afterAll, describe, expect, it } from "vitest";
 import {
+  blockedTargets,
   type DockerExec,
   dockerDriver,
   type ExecOptions,
@@ -61,7 +62,10 @@ interface Call {
   options: ExecOptions | undefined;
 }
 
-function fakeDocker(onRun?: (call: Call) => Promise<{ code: number; stdout?: string }>): {
+function fakeDocker(
+  onRun?: (call: Call) => Promise<{ code: number; stdout?: string }>,
+  proxyLog = "",
+): {
   exec: DockerExec;
   calls: Call[];
 } {
@@ -73,6 +77,7 @@ function fakeDocker(onRun?: (call: Call) => Promise<{ code: number; stdout?: str
       const r = await onRun(call);
       return { code: r.code, stdout: r.stdout ?? "", stderr: "" };
     }
+    if (args[0] === "logs") return { code: 0, stdout: "", stderr: proxyLog };
     return { code: 0, stdout: "", stderr: "" };
   };
   return { exec, calls };
@@ -136,7 +141,10 @@ describe("credentials", () => {
 describe("docker driver", () => {
   it("runs on an internal network behind the egress proxy, secrets by name only", async () => {
     const seen: { exit?: HeadlessExit; homeText?: string | null } = {};
-    const { exec, calls } = fakeDocker(async () => ({ code: 0, stdout: "out" }));
+    const { exec, calls } = fakeDocker(
+      async () => ({ code: 0, stdout: "out" }),
+      "blocked registry.npmjs.org:443\nblocked registry.npmjs.org:443\nblocked http://example.org\n",
+    );
     const base = dir();
     const driver = dockerDriver(stubCli(seen), {
       image: "img:1",
@@ -147,6 +155,8 @@ describe("docker driver", () => {
     });
     const outcome = await driver(request());
     expect(outcome).toMatchObject({ status: "completed", costUsd: 0.01, workdir: "/work" });
+    // What the proxy refused, read from its log before it is removed.
+    expect(outcome.blocked).toEqual(["registry.npmjs.org:443", "http://example.org"]);
 
     const verbs = calls.map((c) => c.args.slice(0, 2).join(" "));
     expect(verbs).toEqual([
@@ -154,6 +164,7 @@ describe("docker driver", () => {
       "run -d",
       "network connect",
       "run --rm",
+      "logs dz-proxy-1234abcd00004000",
       "rm -f",
       "network rm",
     ]);
@@ -330,8 +341,12 @@ describe("egress proxy", () => {
       socket.on("error", () => resolve(out));
     });
 
-  it("refuses hosts off the list, other ports and plain HTTP", async () => {
+  it("refuses hosts off the list, other ports and plain HTTP, and logs each refusal", async () => {
     const port = await startProxy(["api.example.com"]);
+    let log = "";
+    child?.stderr?.on("data", (d: Buffer) => {
+      log += d.toString();
+    });
     expect(await ask(port, "CONNECT evil.example.net:443 HTTP/1.1\r\nHost: x\r\n\r\n")).toMatch(
       /^HTTP\/1\.1 403/,
     );
@@ -344,5 +359,11 @@ describe("egress proxy", () => {
         "GET http://api.example.com/ HTTP/1.1\r\nHost: api.example.com\r\nConnection: close\r\n\r\n",
       ),
     ).toMatch(/^HTTP\/1\.1 403/);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(blockedTargets(log)).toEqual([
+      "evil.example.net:443",
+      "api.example.com:80",
+      "http://api.example.com",
+    ]);
   });
 });

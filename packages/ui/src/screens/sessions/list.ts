@@ -3,7 +3,12 @@
  * filters and sort. Everything comes from `sessions/list` (`SessionStats`);
  * the store keeps no prompt text, so nothing here names what a session was about.
  */
-import type { SessionListItem, SessionStats } from "@daedalyze/server/protocol";
+import type {
+  SessionListItem,
+  SessionStats,
+  SessionsParams,
+  SessionsResult,
+} from "@daedalyze/server/protocol";
 import { plural } from "../../format.ts";
 
 /** How a session went, by its counts (logs). */
@@ -89,6 +94,21 @@ export function filterSessions(
   }
   if (filter === "compacted") return sessions.filter((s) => (s.summary?.compactions ?? 0) > 0);
   return [...sessions];
+}
+
+/**
+ * A `sessions/list` answer over rows already in memory, filtered, sorted and
+ * paged as the server does it: for the demo and the tests.
+ */
+export function listPage(
+  rows: readonly SessionListItem[],
+  params: SessionsParams | undefined,
+): SessionsResult {
+  const p = params ?? {};
+  const byVendor = rows.filter((s) => !p.vendor || s.vendor === p.vendor);
+  const all = sortSessions(filterSessions(byVendor, p.outcome ?? "all"), p.sort ?? "newest");
+  const offset = p.offset ?? 0;
+  return { total: all.length, sessions: all.slice(offset, offset + (p.limit ?? 50)) };
 }
 
 /** Newest first (the server's order), or the biggest main-agent context first. */

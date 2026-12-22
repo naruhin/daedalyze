@@ -324,7 +324,10 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
     )
     .option("--batches <n>", "with --source runs: runs of the last n batches", "20")
     .addOption(
-      new Option("--run-store <file>", "run results database (default: in the user cache)"),
+      new Option(
+        "--run-store <file>",
+        "run results database (default: in the user data directory)",
+      ),
     )
     .action(
       async (

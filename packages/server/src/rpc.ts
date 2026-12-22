@@ -13,6 +13,10 @@ const none = z.object({}).strict().optional();
 const vendor = z.string().min(1).max(100);
 const sessionRef = { vendor, sessionId: z.string().min(1).max(500) };
 const count = (max: number) => z.number().int().nonnegative().max(max);
+const time = z
+  .string()
+  .max(40)
+  .refine((t) => !Number.isNaN(Date.parse(t)), "not an ISO 8601 time");
 const EVENT_TYPES = [
   "session.start",
   "session.end",
@@ -50,6 +54,10 @@ const PARAMS: Record<Method, z.ZodType> = {
   "sessions/list": z
     .object({
       vendor: vendor.optional(),
+      outcome: z.enum(["all", "issues", "compacted"]).optional(),
+      sort: z.enum(["newest", "peak"]).optional(),
+      from: time.optional(),
+      to: time.optional(),
       limit: count(Number.MAX_SAFE_INTEGER).optional(),
       offset: count(Number.MAX_SAFE_INTEGER).optional(),
     })

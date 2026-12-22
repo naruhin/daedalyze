@@ -5,6 +5,101 @@
   ],
   "nodes": [
     {
+      "id": "claude-code:agent:plugin:formatter:style-reviewer",
+      "kind": "agent",
+      "name": "formatter:style-reviewer",
+      "vendor": "claude-code",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.claude/plugins/cache/acme-tools/formatter/1.4.0/agents/style-reviewer.md",
+        "range": [
+          1,
+          7
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "style-reviewer",
+        "description": "Reviews a diff for style.",
+        "tools": "Read, Grep"
+      },
+      "description": "Reviews a diff for style.",
+      "tools": [
+        "Read",
+        "Grep"
+      ]
+    },
+    {
+      "id": "claude-code:command:plugin:formatter:format",
+      "kind": "command",
+      "name": "formatter:format",
+      "vendor": "claude-code",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.claude/plugins/cache/acme-tools/formatter/1.4.0/commands/format.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "description": "Format the working tree"
+      },
+      "description": "Format the working tree"
+    },
+    {
+      "id": "claude-code:hook:plugin:formatter:PostToolUse:Write|Edit:0.0",
+      "kind": "hook",
+      "name": "formatter:PostToolUse:Write|Edit:0.0",
+      "vendor": "claude-code",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.claude/plugins/cache/acme-tools/formatter/1.4.0/hooks/hooks.json",
+        "range": [
+          7,
+          10
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "command": "${CLAUDE_PLUGIN_ROOT}/scripts/format.sh"
+      },
+      "event": "post-tool-use",
+      "rawEvent": "PostToolUse",
+      "matcher": "Write|Edit",
+      "handler": {
+        "type": "command",
+        "command": "${CLAUDE_PLUGIN_ROOT}/scripts/format.sh"
+      }
+    },
+    {
+      "id": "claude-code:hook:plugin:formatter:SessionStart:*:0.0",
+      "kind": "hook",
+      "name": "formatter:SessionStart:*:0.0",
+      "vendor": "claude-code",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.claude/plugins/cache/acme-tools/formatter/1.4.0/config/session-hooks.json",
+        "range": [
+          6,
+          9
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "command": "${CLAUDE_PLUGIN_ROOT}/scripts/check.sh"
+      },
+      "event": "session-start",
+      "rawEvent": "SessionStart",
+      "handler": {
+        "type": "command",
+        "command": "${CLAUDE_PLUGIN_ROOT}/scripts/check.sh"
+      }
+    },
+    {
       "id": "claude-code:hook:user:Stop:*:0.0",
       "kind": "hook",
       "name": "Stop:*:0.0",
@@ -152,6 +247,54 @@
       }
     },
     {
+      "id": "claude-code:mcpServer:plugin:plugin_formatter_prettier",
+      "kind": "mcpServer",
+      "name": "plugin_formatter_prettier",
+      "vendor": "claude-code",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.claude/plugins/cache/acme-tools/formatter/1.4.0/.mcp.json",
+        "range": [
+          3,
+          9
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "prettier-mcp"
+        ]
+      },
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "prettier-mcp"
+      ]
+    },
+    {
+      "id": "claude-code:mcpServer:plugin:plugin_formatter_style-db",
+      "kind": "mcpServer",
+      "name": "plugin_formatter_style-db",
+      "vendor": "claude-code",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.claude/plugins/cache/acme-tools/formatter/1.4.0/.claude-plugin/plugin.json",
+        "range": [
+          11,
+          13
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "${CLAUDE_PLUGIN_ROOT}/bin/style-db"
+      },
+      "transport": "stdio",
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/style-db"
+    },
+    {
       "id": "claude-code:plugin:user:formatter@acme-tools",
       "kind": "plugin",
       "name": "formatter@acme-tools",
@@ -188,7 +331,8 @@
       "raw": false,
       "ext": {
         "enabled": false
-      }
+      },
+      "version": "0.9.0"
     },
     {
       "id": "claude-code:rule:project:CLAUDE.md#5f4e8a19fc87",
@@ -317,6 +461,46 @@
       "text": "Prefer type aliases over interfaces."
     },
     {
+      "id": "claude-code:skill:plugin:formatter:format-code",
+      "kind": "skill",
+      "name": "formatter:format-code",
+      "vendor": "claude-code",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.claude/plugins/cache/acme-tools/formatter/1.4.0/skills/format-code/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "format-code",
+        "description": "Format changed files with the project's formatter."
+      },
+      "description": "Format changed files with the project's formatter."
+    },
+    {
+      "id": "claude-code:skill:plugin:formatter:style-guide",
+      "kind": "skill",
+      "name": "formatter:style-guide",
+      "vendor": "claude-code",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.claude/plugins/cache/acme-tools/formatter/1.4.0/extra-skills/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "style-guide",
+        "description": "The team's style guide."
+      },
+      "description": "The team's style guide."
+    },
+    {
       "id": "claude-code:skill:project:shop-api:deploy-api",
       "kind": "skill",
       "name": "shop-api:deploy-api",
@@ -412,6 +596,46 @@
       "type": "contains",
       "from": "claude-code:instruction:user:~/.claude/rules/typescript.md",
       "to": "claude-code:rule:user:~/.claude/rules/typescript.md#413b94b3af95"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:plugin:user:formatter@acme-tools",
+      "to": "claude-code:agent:plugin:formatter:style-reviewer"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:plugin:user:formatter@acme-tools",
+      "to": "claude-code:command:plugin:formatter:format"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:plugin:user:formatter@acme-tools",
+      "to": "claude-code:hook:plugin:formatter:PostToolUse:Write|Edit:0.0"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:plugin:user:formatter@acme-tools",
+      "to": "claude-code:hook:plugin:formatter:SessionStart:*:0.0"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:plugin:user:formatter@acme-tools",
+      "to": "claude-code:mcpServer:plugin:plugin_formatter_prettier"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:plugin:user:formatter@acme-tools",
+      "to": "claude-code:mcpServer:plugin:plugin_formatter_style-db"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:plugin:user:formatter@acme-tools",
+      "to": "claude-code:skill:plugin:formatter:format-code"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:plugin:user:formatter@acme-tools",
+      "to": "claude-code:skill:plugin:formatter:style-guide"
     }
   ]
 }

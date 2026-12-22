@@ -85,6 +85,17 @@ export const dockerExec: DockerExec = (args, options = {}) =>
     });
   });
 
+/** Targets in the proxy's log, unique, in order of first refusal; at most 20. */
+export function blockedTargets(log: string): string[] {
+  const out = new Set<string>();
+  for (const line of log.split("\n")) {
+    const m = /^blocked (\S+)\s*$/.exec(line.trim());
+    if (m?.[1] && m[1] !== "http://") out.add(m[1].slice(0, 200));
+    if (out.size >= 20) break;
+  }
+  return [...out];
+}
+
 // ---------- image ----------
 
 /**
@@ -96,6 +107,7 @@ export const PROXY_SCRIPT = `import http from "node:http";
 import net from "node:net";
 const allow = new Set(process.argv.slice(2).map((h) => h.toLowerCase()));
 const server = http.createServer((req, res) => {
+  process.stderr.write("blocked http://" + (req.headers.host ?? "") + "\\n");
   res.writeHead(403).end("daedalyze sandbox: only HTTPS to allowed hosts\\n");
 });
 server.on("connect", (req, socket, head) => {
@@ -378,7 +390,10 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
         sandboxHome: SANDBOX_HOME,
         sandboxWorkdir: SANDBOX_WORKDIR,
       };
-      const outcome = await cli.collect(exit, request);
+      const collected = await cli.collect(exit, request);
+      const logs = await exec(["logs", proxy]).catch(() => undefined);
+      const blocked = logs ? blockedTargets(`${logs.stdout}\n${logs.stderr}`) : [];
+      const outcome = blocked.length > 0 ? { ...collected, blocked } : collected;
       if (request.signal?.aborted && !timedOut)
         return { ...outcome, status: "error", error: "stopped" };
       return outcome;

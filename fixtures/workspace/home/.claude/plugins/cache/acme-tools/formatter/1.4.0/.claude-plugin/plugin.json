@@ -1,0 +1,15 @@
+{
+  "name": "formatter",
+  "version": "1.4.0",
+  "description": "Formats code after edits",
+  "skills": [
+    "./extra-skills",
+    "./../../../../../skills"
+  ],
+  "hooks": "./config/session-hooks.json",
+  "mcpServers": {
+    "style-db": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/style-db"
+    }
+  }
+}

@@ -256,8 +256,21 @@ export interface DriftPair {
 
 // ---------- sessions ----------
 
+/** `issues`: errors, failed or denied tool calls; `compacted`: at least one compaction. */
+export type SessionOutcomeFilter = "all" | "issues" | "compacted";
+/** `newest` first, or the largest main-agent context (`peakContext`) first. */
+export type SessionOrder = "newest" | "peak";
+
 export interface SessionsParams {
   vendor?: string;
+  /** Default `all`. */
+  outcome?: SessionOutcomeFilter;
+  /** Default `newest`. */
+  sort?: SessionOrder;
+  /** Sessions started at or after this time (ISO 8601); sessions without a start are left out. */
+  from?: string;
+  /** Sessions started before this time (ISO 8601). */
+  to?: string;
   /** Default 50, at most 500. */
   limit?: number;
   offset?: number;

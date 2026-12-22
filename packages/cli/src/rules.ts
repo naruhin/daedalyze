@@ -110,7 +110,10 @@ export function registerRulesCommands(
     .option("--batches <n>", "use runs of the last n batches", "20")
     .option("--threshold <share>", "a rule holds when its checks pass in this share of cases", "1")
     .addOption(
-      new Option("--run-store <file>", "run results database (default: in the user cache)"),
+      new Option(
+        "--run-store <file>",
+        "run results database (default: in the user data directory)",
+      ),
     )
     .action(
       async (

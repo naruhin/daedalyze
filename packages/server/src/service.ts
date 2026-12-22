@@ -603,17 +603,37 @@ export class HarnessService {
   async sessionList(params: SessionsParams = {}): Promise<SessionsResult> {
     const harness = await this.load();
     const store = await this.openStore();
+    const from = params.from === undefined ? undefined : Date.parse(params.from);
+    const to = params.to === undefined ? undefined : Date.parse(params.to);
+    const started = (s: SessionSummary) => (s.startedAt ? Date.parse(s.startedAt) : Number.NaN);
     const all = store
       .sessions({ under: harness.repo.root })
-      .filter((s) => !params.vendor || s.vendor === params.vendor);
+      .filter((s) => !params.vendor || s.vendor === params.vendor)
+      .filter((s) => from === undefined || started(s) >= from)
+      .filter((s) => to === undefined || started(s) < to);
     const offset = params.offset ?? 0;
     const limit = Math.min(params.limit ?? 50, MAX_SESSIONS);
-    return {
-      total: all.length,
-      sessions: all
-        .slice(offset, offset + limit)
-        .map((s) => ({ ...s, summary: this.sessionStats(store, s) })),
-    };
+    const outcome = params.outcome ?? "all";
+    if (outcome === "all" && (params.sort ?? "newest") === "newest") {
+      return {
+        total: all.length,
+        sessions: all
+          .slice(offset, offset + limit)
+          .map((s) => ({ ...s, summary: this.sessionStats(store, s) })),
+      };
+    }
+    // Filters and orders by totals need the totals of every session (cached per import).
+    let rows = all.map((s) => ({ ...s, summary: this.sessionStats(store, s) }));
+    if (outcome === "issues") {
+      rows = rows.filter(({ summary: t }) => t.errors > 0 || t.toolFailures > 0 || t.denied > 0);
+    } else if (outcome === "compacted") {
+      rows = rows.filter(({ summary: t }) => t.compactions > 0);
+    }
+    if (params.sort === "peak") {
+      // Stable: sessions of the same peak stay newest first.
+      rows.sort((a, b) => (b.summary.peakContext ?? -1) - (a.summary.peakContext ?? -1));
+    }
+    return { total: rows.length, sessions: rows.slice(offset, offset + limit) };
   }
 
   /** Totals of one session, read once per import of it. */

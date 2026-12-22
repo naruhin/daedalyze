@@ -214,7 +214,13 @@ describe("run store", () => {
           { ...run("r2", "a"), batchId: "b1" },
         ]);
         store.putBatch(batch("b2", "2026-01-02T00:00:00Z"), [
-          { ...run("r3", "a"), batchId: "b2", rules: [], ablated: "cc:skill:deploy" },
+          {
+            ...run("r3", "a"),
+            batchId: "b2",
+            rules: [],
+            ablated: "cc:skill:deploy",
+            blocked: ["registry.npmjs.org:443"],
+          },
         ]);
         expect(store.runs("b1")[0]).toMatchObject({ judgeCostUsd: 0.004, rules });
         expect(store.runs("b1")[1]).not.toHaveProperty("rules");
@@ -223,8 +229,12 @@ describe("run store", () => {
           "cc:skill:deploy",
           undefined,
         ]);
-        expect(store.runs("b2")[0]).toMatchObject({ ablated: "cc:skill:deploy" });
+        expect(store.runs("b2")[0]).toMatchObject({
+          ablated: "cc:skill:deploy",
+          blocked: ["registry.npmjs.org:443"],
+        });
         expect(store.runs("b1")[0]).not.toHaveProperty("ablated");
+        expect(store.runs("b1")[0]).not.toHaveProperty("blocked");
         expect(store.ruleRuns("/w/repo", 1).map((r) => r.rules)).toEqual([[]]);
       } finally {
         store.close();

@@ -142,6 +142,34 @@ describe("sessions", () => {
     expect(s1?.summary?.durationMs).toBeGreaterThan(0);
   });
 
+  it("filters by outcome and start time and sorts by peak context on the server", async () => {
+    const all = (await svc.sessionList({ limit: 500 })).sessions;
+    const issues = await svc.sessionList({ outcome: "issues" });
+    const expected = all.filter(
+      ({ summary: t }) => t && (t.errors > 0 || t.toolFailures > 0 || t.denied > 0),
+    );
+    expect(issues.total).toBe(expected.length);
+    expect(issues.sessions.map((s) => s.sessionId)).toEqual(expected.map((s) => s.sessionId));
+    const compacted = await svc.sessionList({ outcome: "compacted" });
+    expect(compacted.sessions.every((s) => (s.summary?.compactions ?? 0) > 0)).toBe(true);
+
+    const peak = await svc.sessionList({ sort: "peak", limit: 2 });
+    expect(peak.total).toBe(all.length);
+    const top = Math.max(...all.map((s) => s.summary?.peakContext ?? -1));
+    expect(peak.sessions[0]?.summary?.peakContext ?? -1).toBe(top);
+    const peaks = (await svc.sessionList({ sort: "peak", limit: 500 })).sessions.map(
+      (s) => s.summary?.peakContext ?? -1,
+    );
+    expect(peaks).toEqual([...peaks].sort((a, b) => b - a));
+
+    const starts = all.map((s) => s.startedAt).filter((t): t is string => t !== null);
+    const middle = [...starts].sort()[Math.floor(starts.length / 2)] ?? "";
+    const later = await svc.sessionList({ from: middle });
+    const earlier = await svc.sessionList({ to: middle });
+    expect(later.total + earlier.total).toBe(starts.length);
+    expect(later.sessions.every((s) => (s.startedAt ?? "") >= middle)).toBe(true);
+  });
+
   it("reads the events of a session once per import", async () => {
     const spy = vi.spyOn(TraceStore.prototype, "events");
     await svc.sessionList({});

@@ -94,6 +94,41 @@ describe("claude-code on a workspace of several projects", () => {
     expect(user.every((n) => n.source.file.startsWith("~/.claude/"))).toBe(true);
   });
 
+  it("opens enabled plugins from their installed copy", async () => {
+    const ir = await adapter.parse(repoAt(), [...layers]);
+    const inPlugin = ir.nodes.filter((n) => n.layer === "plugin");
+    expect(inPlugin.map((n) => n.id).sort()).toEqual([
+      "claude-code:agent:plugin:formatter:style-reviewer",
+      "claude-code:command:plugin:formatter:format",
+      "claude-code:hook:plugin:formatter:PostToolUse:Write|Edit:0.0",
+      "claude-code:hook:plugin:formatter:SessionStart:*:0.0",
+      "claude-code:mcpServer:plugin:plugin_formatter_prettier",
+      "claude-code:mcpServer:plugin:plugin_formatter_style-db",
+      "claude-code:skill:plugin:formatter:format-code",
+      "claude-code:skill:plugin:formatter:style-guide",
+    ]);
+    const root = "~/.claude/plugins/cache/acme-tools/formatter/1.4.0";
+    expect(inPlugin.every((n) => n.source.file.startsWith(`${root}/`))).toBe(true);
+    const contained = ir.edges
+      .filter(
+        (e) => e.type === "contains" && e.from === "claude-code:plugin:user:formatter@acme-tools",
+      )
+      .map((e) => e.to);
+    expect(contained.sort()).toEqual(inPlugin.map((n) => n.id).sort());
+    // The disabled plugin is installed too, but not read.
+    expect(JSON.stringify(ir)).not.toContain("old-lint");
+    // A manifest path that leaves the plugin directory is ignored.
+    expect(find(ir, "claude-code:skill:plugin:formatter:personal-notes")).toBeUndefined();
+    // Skills of a plugin are listed at session start like any other skill.
+    const start = adapter.resolveContext(ir, { phase: "session-start" }).map((i) => i.nodeId);
+    expect(start).toContain("claude-code:skill:plugin:formatter:format-code");
+  });
+
+  it("does not open plugins without the user layer", async () => {
+    const ir = await adapter.parse(repoAt(), ["project", "local"]);
+    expect(ir.nodes.some((n) => n.layer === "plugin")).toBe(false);
+  });
+
   it("skips the user layer unless asked", async () => {
     const ir = await adapter.parse(repoAt());
     expect(ir.nodes.some((n) => n.layer === "user")).toBe(false);

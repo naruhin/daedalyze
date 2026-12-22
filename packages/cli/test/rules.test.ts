@@ -51,6 +51,7 @@ describe("proposalsRepo", () => {
 });
 
 describe("daedalyze rules", () => {
+  // Many CLI invocations: slow when the whole suite runs in parallel.
   it("grades rule checks in every run and reports each rule's status", async () => {
     const dir = mkdtempSync(join(tmp, "repo-"));
     cpSync(join(fixtures, "basic/repo"), dir, { recursive: true });
@@ -136,7 +137,7 @@ describe("daedalyze rules", () => {
     });
     expect(one.code).toBe(EXIT.config);
     expect(one.stderr).toContain("no batch zzzz");
-  });
+  }, 20_000);
 
   it("ablates a rule and a skill: plan, arms, comparison, redundant status", async () => {
     const dir = mkdtempSync(join(tmp, "repo-"));

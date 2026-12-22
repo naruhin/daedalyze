@@ -31,18 +31,23 @@ export const useSessionsList = create<SessionsListState>((set) => ({
 /** Sessions per `sessions/list` request. */
 export const LIST_PAGE = 100;
 
+/** The list's filters as `sessions/list` takes them. */
+export type ListFilter = Pick<SessionsListState, "vendor" | "outcome" | "sort">;
+
 /**
- * `sessions/list` page by page, newest first, filtered by vendor on the server.
- * The session page shares it for Prev/Next.
+ * `sessions/list` page by page; the server filters by vendor and outcome and
+ * sorts. The session page shares it for Prev/Next.
  */
-export function useSessionPages(vendor: string | undefined) {
+export function useSessionPages({ vendor, outcome, sort }: ListFilter) {
   const transport = useTransport();
   return useInfiniteQuery({
-    queryKey: [...keyOf("sessions/list", { vendor, limit: LIST_PAGE }), "pages"],
+    queryKey: [...keyOf("sessions/list", { vendor, outcome, sort, limit: LIST_PAGE }), "pages"],
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
       const params: SessionsParams = { limit: LIST_PAGE, offset: pageParam };
       if (vendor) params.vendor = vendor;
+      if (outcome !== "all") params.outcome = outcome;
+      if (sort !== "newest") params.sort = sort;
       const page = await transport.request("sessions/list", params, signal);
       // The server filters by vendor; keep the rows honest if an answer does not.
       const sessions = vendor ? page.sessions.filter((s) => s.vendor === vendor) : page.sessions;

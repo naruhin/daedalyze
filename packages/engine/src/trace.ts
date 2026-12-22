@@ -245,6 +245,8 @@ export interface CoverageOptions extends BindOptions {
   budgets?: BudgetConfig;
   /** Sessions needed before "never used" is reported. Default 5. */
   minSessions?: number;
+  /** Whether the user layer (and with it, plugins) was read: changes the advice for unknown components. */
+  userLayer?: boolean;
 }
 
 export interface CoverageReport {
@@ -443,9 +445,10 @@ export function coverage(
     findings.push({
       code: "trace/unknown-component",
       level: "warn",
-      message: `${entry.kind} ${entry.name} was used in ${entry.sessions} session(s) but is not in the config`,
-      recommendation:
-        "It was removed or renamed after those sessions, or it comes from a layer that was not read (try --user).",
+      message: `${entry.kind} ${entry.name} was used in ${entry.sessions} session${entry.sessions === 1 ? "" : "s"} but is not in the config`,
+      recommendation: options.userLayer
+        ? "It was removed or renamed after those sessions, or it comes from a plugin that is no longer installed or enabled."
+        : "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
       sessions: [...entry.ids].slice(0, EXAMPLES),
     });
   }

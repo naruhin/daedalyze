@@ -29,7 +29,6 @@ import { ContextSpark } from "./ContextSpark.tsx";
 import {
   badgesOf,
   durationOf,
-  filterSessions,
   formatDuration,
   modelsText,
   OUTCOME_HINT,
@@ -38,13 +37,10 @@ import {
   outcomeOf,
   rangeText,
   type SessionSort,
-  sortSessions,
 } from "./list.ts";
 import { sessionKey, useSessionPages, useSessionsList } from "./state.ts";
 import "./sessions.css";
 
-/** Pages read at most to filter or sort the whole history on the client. */
-const MAX_SORTED = 2000;
 const ROW_HEIGHT = 74;
 
 const day = (iso: string) => shortDateTime(iso).replace(/,.*$/, "");
@@ -222,7 +218,7 @@ function ImportAction() {
 
 export function SessionsScreen() {
   const { vendor, outcome, sort, set } = useSessionsList();
-  const pages = useSessionPages(vendor);
+  const pages = useSessionPages({ vendor, outcome, sort });
   const loaded = useMemo(() => pages.data?.pages.flatMap((p) => p.sessions) ?? [], [pages.data]);
   const total = pages.data?.pages[0]?.total ?? 0;
   const vendors = useVendors(loaded, vendor);
@@ -241,11 +237,9 @@ export function SessionsScreen() {
       ),
     [loaded],
   );
-  const shown = useMemo(
-    () => sortSessions(filterSessions(loaded, outcome), sort),
-    [loaded, outcome, sort],
-  );
-  const clientSide = outcome !== "all" || sort !== "newest";
+  // The server filters and sorts; the rows are shown as they come.
+  const shown = loaded;
+  const filtered = outcome !== "all";
   const partial = loaded.length < total;
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -270,18 +264,8 @@ export function SessionsScreen() {
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
   useEffect(() => {
     if (!hasNextPage || isFetchingNextPage) return;
-    // Filters and sort work on the loaded rows: read the history (up to a limit) first.
-    const wanted = clientSide ? loaded.length < MAX_SORTED : lastIndex >= shown.length - 10;
-    if (wanted) void fetchNextPage();
-  }, [
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-    lastIndex,
-    shown.length,
-    clientSide,
-    loaded.length,
-  ]);
+    if (lastIndex >= shown.length - 10) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, lastIndex, shown.length]);
 
   // A row to focus once rendered: after a scroll the virtualizer renders it a frame later.
   const pendingFocus = useRef<number | undefined>(undefined);
@@ -331,19 +315,41 @@ export function SessionsScreen() {
   };
 
   const range = rangeText(loaded, day);
+  const chart =
+    "The line is the main agent's context per model call, on one log scale for every row; a red dash marks a compaction. Open a row to see what the session did.";
+  const loadedNote = partial ? ` (${formatNumber(loaded.length)} loaded)` : "";
   const meta = pages.data
-    ? total === 0
-      ? vendor
-        ? `No ${vendorLabel(vendor)} sessions imported.`
-        : "No sessions imported yet."
-      : `${plural(total, "session")} imported${range ? `, ${range}` : ""}${partial ? ` (${formatNumber(loaded.length)} loaded)` : ""}. The line is the main agent's context per model call, on one log scale for every row; a red dash marks a compaction. Open a row to see what the session did.`
+    ? filtered
+      ? `${plural(total, "session")} ${outcome === "issues" ? "with issues" : "compacted"}${loadedNote}. ${chart}`
+      : total === 0
+        ? vendor
+          ? `No ${vendorLabel(vendor)} sessions imported.`
+          : "No sessions imported yet."
+        : `${plural(total, "session")} imported${range ? `, ${range}` : ""}${loadedNote}. ${chart}`
     : "Imported session logs, newest first.";
 
   let body: ReactNode;
   if (pages.isPending) body = <Loading what="sessions" />;
   else if (pages.isError)
     body = <ErrorView error={pages.error} retry={() => void pages.refetch()} />;
-  else if (total === 0 && vendor) {
+  else if (total === 0 && filtered) {
+    body = (
+      <EmptyState
+        icon="search"
+        title="No session matches"
+        hint={
+          outcome === "issues"
+            ? "No imported session has errors, failed or denied tool calls."
+            : "No imported session was compacted."
+        }
+        actions={
+          <Button kind="secondary" onClick={() => set({ outcome: "all", scrollTop: 0 })}>
+            Show any outcome
+          </Button>
+        }
+      />
+    );
+  } else if (total === 0 && vendor) {
     body = (
       <EmptyState
         icon="session"
@@ -369,23 +375,6 @@ export function SessionsScreen() {
               First run guide
             </Button>
           </>
-        }
-      />
-    );
-  } else if (shown.length === 0) {
-    body = (
-      <EmptyState
-        icon="search"
-        title="No session matches"
-        hint={
-          outcome === "issues"
-            ? "None of the loaded sessions has errors, failed or denied tool calls."
-            : "None of the loaded sessions was compacted."
-        }
-        actions={
-          <Button kind="secondary" onClick={() => set({ outcome: "all" })}>
-            Show any outcome
-          </Button>
         }
       />
     );
@@ -484,8 +473,7 @@ export function SessionsScreen() {
           />
           {pages.data && total > 0 && (
             <span className="sx-count" aria-live="polite">
-              {formatNumber(shown.length)} shown
-              {clientSide && partial ? ` of the first ${formatNumber(loaded.length)}` : ""}
+              {filtered ? `${formatNumber(total)} match` : `${formatNumber(total)} in total`}
             </span>
           )}
           <span className="sx-hint">↑ ↓ move · Enter opens</span>

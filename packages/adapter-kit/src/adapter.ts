@@ -256,6 +256,8 @@ export interface RunOutcome {
   error?: string;
   /** The working directory as the run saw it, when it differs from the request (a container). */
   workdir?: string;
+  /** Network targets the sandbox refused (`host:port`, `http://host`); set by the sandbox driver. */
+  blocked?: string[];
 }
 
 /** How to start the vendor CLI for one headless run inside a sandbox. */

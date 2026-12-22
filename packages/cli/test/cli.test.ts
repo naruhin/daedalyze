@@ -12,7 +12,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fakeDriver } from "@daedalyze/runner";
+import { type Driver, fakeDriver } from "@daedalyze/runner";
 import { RunStore } from "@daedalyze/store";
 import { afterAll, describe, expect, it } from "vitest";
 import { EXIT, FORMAT_VERSION, program, run } from "../src/index.ts";
@@ -579,15 +579,22 @@ describe("daedalyze run", () => {
   async function withDrivers(argv: string[]) {
     let stdout = "";
     let stderr = "";
-    const drivers = {
-      "claude-code": fakeDriver("claude-code", (_request, call) => ({
-        costUsd: 0.04,
-        actions: [
-          { skill: "security-checklist" },
-          ...(call === 1 ? [{ agent: "code-reviewer", actions: [{ tool: "Grep" }] }] : []),
-          { reply: "Safe to merge." },
-        ],
-      })),
+    const inner = fakeDriver("claude-code", (_request, call) => ({
+      costUsd: 0.04,
+      actions: [
+        { skill: "security-checklist" },
+        ...(call === 1 ? [{ agent: "code-reviewer", actions: [{ tool: "Grep" }] }] : []),
+        { reply: "Safe to merge." },
+      ],
+    }));
+    let calls = 0;
+    const drivers: Record<string, Driver> = {
+      // The second run tried the network, as a sandbox driver reports it.
+      "claude-code": async (request) => {
+        const outcome = await inner(request);
+        calls += 1;
+        return calls === 2 ? { ...outcome, blocked: ["registry.npmjs.org:443"] } : outcome;
+      },
     };
     const code = await run(
       argv,
@@ -620,7 +627,12 @@ describe("daedalyze run", () => {
     const ran = await withDrivers(["run", dir, "--yes", "--run-store", store]);
     expect(ran.code).toBe(EXIT.findings);
     expect(ran.stderr).toContain("[1/2] default/review claude-code #1 score 1.00 $0.04");
-    expect(ran.stderr).toContain("[2/2] default/review claude-code #2 score 0.67 $0.04");
+    expect(ran.stderr).toContain(
+      "[2/2] default/review claude-code #2 score 0.67 $0.04; sandbox blocked registry.npmjs.org:443",
+    );
+    expect(ran.stdout).toContain(
+      "the sandbox blocked network access (only the vendor's API is open; a tool that needs more fails in runs):\n  registry.npmjs.org:443  in 1 run",
+    );
     expect(ran.stdout).toMatch(/FAIL\s+review\s+claude-code\s+0\.83 {2}2\/2 runs {2}\$0\.08/);
     expect(ran.stdout).toContain("agent_spawned code-reviewer: 1/2 passed");
     expect(ran.stdout).toContain("0 of 1 scenarios at or above 1; cost $0.08");

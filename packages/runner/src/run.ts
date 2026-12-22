@@ -148,6 +148,8 @@ export interface RunRecord {
   results: GraderResult[];
   /** Every rule of the vendor in this run: loaded or not, and its checks. Needs the IR. */
   rules?: RuleRunResult[];
+  /** Network targets the sandbox refused during the run. */
+  blocked?: string[];
   events: TraceEvent[];
 }
 
@@ -389,6 +391,7 @@ async function executeOne(
       ...(judgeCostUsd !== undefined ? { judgeCostUsd } : {}),
       ...score,
       ...(rules ? { rules } : {}),
+      ...(outcome.blocked && outcome.blocked.length > 0 ? { blocked: outcome.blocked } : {}),
       events,
     };
   } finally {

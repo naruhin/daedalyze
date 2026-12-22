@@ -2,7 +2,18 @@
   "version": 2,
   "plugins": {
     "formatter@acme-tools": [
-      { "scope": "user", "installPath": "/fake/cache/acme-tools/formatter/1.4.0", "version": "1.4.0" }
+      {
+        "scope": "user",
+        "installPath": "/fake/cache/acme-tools/formatter/1.4.0",
+        "version": "1.4.0"
+      }
+    ],
+    "legacy-lint@acme-tools": [
+      {
+        "scope": "user",
+        "installPath": "/fake/cache/acme-tools/legacy-lint/0.9.0",
+        "version": "0.9.0"
+      }
     ]
   }
 }

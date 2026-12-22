@@ -48,7 +48,7 @@ function pick(batches: BatchSummary[], id: string): BatchSummary {
 export function registerRunsCommands(root: Command, io: IO, onExit: (code: number) => void): void {
   const runs = root.command("runs").description("stored batches of scenario runs");
   const store = () =>
-    new Option("--run-store <file>", "run results database (default: in the user cache)");
+    new Option("--run-store <file>", "run results database (default: in the user data directory)");
 
   withCommon(
     runs

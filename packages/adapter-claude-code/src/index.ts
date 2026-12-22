@@ -42,6 +42,7 @@ import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser
 import { resolveContext } from "./context.ts";
 import { headless } from "./headless.ts";
 import { model } from "./model.ts";
+import { addPluginContents } from "./plugins.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
 import { write } from "./write.ts";
 
@@ -75,13 +76,15 @@ const DEFAULT_LAYERS: LayerSet = ["project", "local"];
  * - `settings.json`, `settings.local.json` and `.mcp.json` are read from the
  *   launch directory only.
  * - The user layer is `~/.claude`: CLAUDE.md, rules, skills, agents, commands,
- *   hooks of settings.json; plugins are listed, not opened.
- *
+ *   hooks of settings.json, enabled plugins of every settings layer.
  * - With the user layer, `~/.claude.json` is read only for MCP servers of the
  *   user and local scopes and for `disabledMcpjsonServers` of the launch
  *   directory; server entries are redacted (see `redactServer`).
+ * - With the user layer, enabled plugins are opened from their installed copy
+ *   under `~/.claude/plugins/` (see `plugins.ts`): skills, agents, commands,
+ *   hooks and MCP servers, in the `plugin` layer.
  *
- * Not read yet: managed settings, plugin contents, `CLAUDE_CONFIG_DIR`.
+ * Not read yet: managed settings, `CLAUDE_CONFIG_DIR`.
  */
 export const adapter: HarnessAdapter = {
   id: VENDOR,
@@ -340,6 +343,14 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
   if (wants("user")) {
     await parseUserLayer(repo, launch, sink);
     sink.nodes.push(...(await claudeJsonServers(repo, launch, sink)));
+    // Enabled plugins of every settings layer; their files are in the home directory.
+    await addPluginContents(repo, sink.nodes, sink.edges, {
+      addSkill: (source, owner, dirName) => addSkill(sink, source, owner, dirName, undefined),
+      addAgent: (source, owner) => addAgent(sink, source, owner),
+      addCommand: (source, name) => addCommand(sink, source, name),
+      // Plugin files may be edited locally; server entries are redacted like `~/.claude.json`.
+      mcpNode: (name, raw, source) => mcpNode(name, redactServer(raw), "plugin", source),
+    });
   }
   // A turned-off project server never starts, so its tools are never in context.
   for (const node of sink.nodes) {

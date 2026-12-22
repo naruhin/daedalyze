@@ -80,7 +80,9 @@ const MOMENT_GLYPH: Record<Moment["kind"], string> = {
 /** Newer and older sessions of the history (with its vendor filter), for Prev/Next. */
 function useNeighbours(session: SessionRef) {
   const vendor = useSessionsList((s) => s.vendor);
-  const pages = useSessionPages(vendor);
+  const outcome = useSessionsList((s) => s.outcome);
+  const sort = useSessionsList((s) => s.sort);
+  const pages = useSessionPages({ vendor, outcome, sort });
   const list = useMemo(() => pages.data?.pages.flatMap((p) => p.sessions) ?? [], [pages.data]);
   const at = list.findIndex((s) => sessionKey(s) === sessionKey(session));
   return {

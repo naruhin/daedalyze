@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "prettier": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "prettier-mcp"
+      ]
+    }
+  }
+}

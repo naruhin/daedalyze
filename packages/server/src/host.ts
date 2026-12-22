@@ -240,6 +240,7 @@ export function coverageReport(
     gaps: gapsByVendor(),
     budgets: budgetConfig(harness.config),
     minSessions: options.minSessions ?? 5,
+    userLayer: harness.layers.includes("user"),
   });
 }
 
