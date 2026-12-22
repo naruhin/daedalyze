@@ -264,12 +264,21 @@ describe("rules, judges and scores", () => {
   it("grades a rule with its bound check, or leaves it unknown", () => {
     const events = session();
     const ruleCheck = (rule: string) =>
-      rule === "tests-first" ? g({ tool_order: { before: "Read", after: "Edit" } }) : undefined;
+      rule === "tests-first"
+        ? { check: g({ tool_order: { before: "Read", after: "Edit" } }) }
+        : rule === "commit-tests"
+          ? { applies: g({ tool_used: "Bash(git commit *)" }), check: g({ tool_used: "Bash" }) }
+          : undefined;
     expect(grade(g({ rule: "tests-first" }), { events, ruleCheck })).toMatchObject({
       verdict: "pass",
       detail: "tool_order Read before Edit: call 1 precedes call 5",
     });
     expect(verdict({ rule: "other" }, { events, ruleCheck })).toBe("unknown");
+    // A check that does not apply in the run decides nothing.
+    expect(grade(g({ rule: "commit-tests" }), { events, ruleCheck })).toMatchObject({
+      verdict: "unknown",
+      detail: expect.stringMatching(/^does not apply \(tool_used Bash\(git commit \*\): /),
+    });
     expect(verdict({ judge: "PASS if good" }, { events })).toBe("unknown");
   });
 

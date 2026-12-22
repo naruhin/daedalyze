@@ -6,6 +6,15 @@ import picomatch from "picomatch";
 import { LineCounter, type Node, parseDocument } from "yaml";
 import { badPatterns, MOCK_NAME, MOCKS_DIR, MockServer, normalizeMock } from "./mocks.ts";
 import {
+  bindRuleChecks,
+  normalizeRuleCheck,
+  RULE_CHECK_NAME,
+  RULES_DIR,
+  type RuleCheck,
+  RuleCheckFile,
+  ruleNodes,
+} from "./rules.ts";
+import {
   GRADER_TYPES,
   type Grader,
   normalizeScenario,
@@ -48,6 +57,8 @@ export interface Dataset {
   mocks: Map<string, MockServer>;
   /** Repo-relative file of each mock. */
   mockFiles: Map<string, string>;
+  /** Rule checks of the repository (`.daedalyze/rules/`) by name. */
+  rules: Map<string, LoadedRuleCheck>;
   /** Files that did not parse, and every other problem found while loading. */
   diagnostics: Diagnostic[];
 }
@@ -239,7 +250,91 @@ export async function loadDataset(root: string): Promise<Dataset> {
   }
   const mocks = await loadMocks(root);
   diagnostics.push(...mocks.diagnostics);
-  return { scenarios, diagnostics, mocks: mocks.mocks, mockFiles: mocks.files };
+  const rules = await loadRuleChecks(root);
+  diagnostics.push(...rules.diagnostics);
+  return {
+    scenarios,
+    diagnostics,
+    mocks: mocks.mocks,
+    mockFiles: mocks.files,
+    rules: rules.checks,
+  };
+}
+
+/** A rule check as loaded, with what later checks need to point at its lines. */
+export interface LoadedRuleCheck extends RuleCheck {
+  raw: Record<string, unknown>;
+  /** 1-based line of a field path as written in the file. */
+  lineAt(path: readonly (string | number)[]): number | undefined;
+}
+
+/** Reads the rule checks under `.daedalyze/rules/`: one file per check, named after it. */
+export async function loadRuleChecks(root: string): Promise<{
+  checks: Map<string, LoadedRuleCheck>;
+  diagnostics: Diagnostic[];
+}> {
+  const checks = new Map<string, LoadedRuleCheck>();
+  const diagnostics: Diagnostic[] = [];
+  for (const file of await walk(root, RULES_DIR, (_path, name) => isScenarioFile(name))) {
+    const name = posix.basename(file).replace(/\.ya?ml$/i, "");
+    const error = (message: string, extra: { line?: number; path?: string } = {}) =>
+      diagnostics.push({ level: "error", file, ...extra, message });
+    if (posix.dirname(file) !== RULES_DIR) {
+      error("rule checks belong directly in .daedalyze/rules/");
+      continue;
+    }
+    if (!RULE_CHECK_NAME.test(name)) {
+      error(`${name} is not a usable check name: letters, digits, '.', '_' and '-'`);
+      continue;
+    }
+    if (checks.has(name)) {
+      error(`the check ${name} is already defined in ${checks.get(name)?.file}`);
+      continue;
+    }
+    const text = await readText(root, file);
+    if (text === null) continue;
+    const counter = new LineCounter();
+    const doc = parseDocument(text, { lineCounter: counter, prettyErrors: false });
+    if (doc.errors.length > 0) {
+      for (const e of doc.errors)
+        error(`invalid YAML: ${e.message.split("\n")[0]}`, {
+          line: counter.linePos(e.pos[0]).line,
+        });
+      continue;
+    }
+    const lineAt = lineFinder(doc, counter);
+    const data = doc.toJS() ?? {};
+    const raw = (data && typeof data === "object" && !Array.isArray(data) ? data : {}) as Record<
+      string,
+      unknown
+    >;
+    const normalized = normalizeRuleCheck(data);
+    const result = RuleCheckFile.safeParse(normalized);
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        const path = sourcePath(data, issue.path);
+        const line = lineAt(path);
+        error(issueMessage(issue, normalized), {
+          ...(line !== undefined ? { line } : {}),
+          ...(path.length > 0 ? { path: path.join(".") } : {}),
+        });
+      }
+      continue;
+    }
+    const c = result.data;
+    checks.set(name, {
+      name,
+      file,
+      rule: c.rule,
+      check: c.check,
+      ...(c.description !== undefined ? { description: c.description } : {}),
+      ...(c.vendors ? { vendors: c.vendors } : {}),
+      ...(c.applies ? { applies: c.applies } : {}),
+      raw,
+      lineAt,
+    });
+  }
+  return { checks, diagnostics };
 }
 
 const isMockFile = (name: string) => /\.(ya?ml|json)$/i.test(name);
@@ -337,6 +432,8 @@ export interface CheckContext {
   root: string;
   /** The harness of the repository; without it, names are not checked. */
   ir?: HarnessIR;
+  /** Rule checks of the repository, for the `rule` grader. */
+  ruleChecks?: ReadonlyMap<string, RuleCheck>;
 }
 
 function compiles(pattern: string, flags = ""): string | null {
@@ -535,12 +632,28 @@ export async function checkScenario(
         break;
       }
       case "rule": {
-        const message = missing(
-          "rule",
-          g.rule,
-          (n) => n.kind === "rule" && (n.id === g.rule || n.name === g.rule),
-        );
-        if (message) out.push(at("warn", [...path, "rule"], message));
+        if (context.ruleChecks?.has(g.rule)) break;
+        const node = ir?.nodes.find((n) => n.kind === "rule" && n.id === g.rule);
+        if (ir && !node) {
+          out.push(
+            at(
+              "warn",
+              [...path, "rule"],
+              `no rule check ${g.rule} in ${RULES_DIR}/ and no rule with this id`,
+            ),
+          );
+        } else if (ir && context.ruleChecks) {
+          const bound = bindRuleChecks(ir, context.ruleChecks).get(g.rule);
+          if (!bound) {
+            out.push(
+              at(
+                "warn",
+                [...path, "rule"],
+                `rule ${g.rule} has no check in ${RULES_DIR}/, so this stays unknown`,
+              ),
+            );
+          }
+        }
         break;
       }
       case "budget":
@@ -568,11 +681,65 @@ export async function checkScenario(
   return out;
 }
 
+/**
+ * The grader checks of `checkScenario` for a rule check: its `check` and
+ * `applies` go through them as a scenario's graders, and the diagnostics
+ * are pointed back at the rule file. Also warns when a check binds no rule.
+ */
+export async function checkRuleCheck(
+  c: LoadedRuleCheck,
+  context: CheckContext,
+): Promise<Diagnostic[]> {
+  const raw = { expect: [c.raw.check, ...(c.applies ? [c.raw.applies] : [])] };
+  const field = (p: (string | number)[]): (string | number)[] =>
+    p[0] === "expect" ? [p[1] === 0 ? "check" : "applies", ...p.slice(2)] : p;
+  const scenario = Scenario.parse({
+    name: c.name,
+    prompt: "rule check",
+    max_turns: 200,
+    ...(c.vendors ? { vendors: c.vendors } : {}),
+    graders: [c.check, ...(c.applies ? [c.applies] : [])],
+  });
+  const pseudo: LoadedScenario = {
+    file: c.file,
+    dataset: "",
+    scenario,
+    raw,
+    lineOf: (path) => c.lineAt(field(sourcePath(raw, path))),
+  };
+  const out = (await checkScenario(pseudo, context)).map((d) => ({
+    ...d,
+    ...(d.path
+      ? { path: d.path.replace(/^expect\.0/, "check").replace(/^expect\.1/, "applies") }
+      : {}),
+  }));
+  const ir = context.ir;
+  if (ir) {
+    const rules = ruleNodes(ir).filter((n) => !c.vendors || c.vendors.includes(n.vendor));
+    const bound = [...bindRuleChecks(ir, new Map([[c.name, c]])).keys()];
+    const line = c.lineAt(["rule"]);
+    if (bound.length === 0) {
+      out.push({
+        level: "warn",
+        file: c.file,
+        ...(line !== undefined ? { line } : {}),
+        path: "rule",
+        message: `matches none of the ${rules.length} rules of the harness${c.vendors ? ` of ${c.vendors.join(", ")}` : ""}`,
+      });
+    }
+  }
+  return out;
+}
+
 /** Loads the dataset of a repository and runs every check on it. */
 export async function validateDataset(context: CheckContext): Promise<Dataset> {
   const dataset = await loadDataset(context.root);
+  const withRules = { ...context, ruleChecks: context.ruleChecks ?? dataset.rules };
   for (const loaded of dataset.scenarios) {
-    dataset.diagnostics.push(...(await checkScenario(loaded, context)));
+    dataset.diagnostics.push(...(await checkScenario(loaded, withRules)));
+  }
+  for (const check of dataset.rules.values()) {
+    dataset.diagnostics.push(...(await checkRuleCheck(check, withRules)));
   }
   const ir = context.ir;
   if (ir) {

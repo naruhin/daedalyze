@@ -45,17 +45,23 @@ export interface RunEvidence {
   readFile?: (path: string) => string | null;
   /** Cost of the run in USD, when the driver reports it. */
   costUsd?: number;
-  /** The check bound to a rule, from `.daedalyze/rules/`. */
-  ruleCheck?: (rule: string) => Grader | undefined;
+  /** The check bound to a rule, from `.daedalyze/rules/`; by check name or rule id. */
+  ruleCheck?: (rule: string) => BoundCheck | undefined;
   /** Verdicts of the judge on `llm` graders, by `judgeKey`; see `judgeRun`. */
   judgements?: ReadonlyMap<string, GraderOutcome>;
+}
+
+/** A rule check: `check` counts only in runs where `applies` (if given) passes. */
+export interface BoundCheck {
+  check: Grader;
+  applies?: Grader;
 }
 
 // ---------- tools ----------
 
 /**
  * A tool reference: a name, a name with an argument pattern (`Bash(npm test *)`,
- * `*` is any text), or `{ tool, input_match }`. An argument pattern is matched
+ * `*` is any text; a trailing ` *` also takes the bare command), or `{ tool, input_match }`. An argument pattern is matched
  * against the `command` field of the input, or the whole JSON input.
  */
 interface ToolMatcher {
@@ -76,7 +82,10 @@ export function toolMatcher(ref: ToolRef): ToolMatcher {
   if (!m) return { tool: ref, input: null };
   const [, tool, pattern] = m as unknown as [string, string, string];
   if (pattern === "*" || pattern === "") return { tool, input: null };
-  const re = new RegExp(`^${pattern.split("*").map(escapeRegex).join(".*")}$`, "s");
+  // A trailing ` *` also matches the bare command: `npm test *` takes `npm test`.
+  const bare = pattern.endsWith(" *") ? pattern.slice(0, -2) : undefined;
+  const body = (bare ?? pattern).split("*").map(escapeRegex).join(".*");
+  const re = new RegExp(`^${body}${bare !== undefined ? "(?: .*)?" : ""}$`, "s");
   return {
     tool,
     input: (input) => {
@@ -345,6 +354,49 @@ function instructionLoaded(
   return { verdict: "fail", detail: "not loaded" };
 }
 
+/**
+ * Whether one instruction, rule or document node was in the context of a
+ * run: logged as loaded, read by a tool, or by the vendor's load rules
+ * (`always`; `conditional` once a file in its scope was touched). The last
+ * two are computed, not observed.
+ */
+export function nodeLoaded(
+  n: IRNode,
+  ev: RunEvidence,
+): { loaded: boolean; detail: string; computed?: boolean } {
+  const file = n.source.file;
+  const logged = ev.events.some(
+    (e) =>
+      e.type === "instruction.loaded" &&
+      (e.refs.includes(n.id) || (e.file !== undefined && repoRelative(e.file, ev.root) === file)),
+  );
+  if (logged) return { loaded: true, detail: "loaded, as logged" };
+  const read = ev.events.find(
+    (e) =>
+      e.type === "tool.call" &&
+      (e.refs.includes(n.id) || (e.paths ?? []).some((p) => repoRelative(p, ev.root) === file)),
+  );
+  if (read?.type === "tool.call") return { loaded: true, detail: `read with ${read.tool}` };
+  if (!ev.events.some((e) => e.vendor === n.vendor)) {
+    return { loaded: false, detail: `not a ${n.vendor} run` };
+  }
+  if (n.load === "always") {
+    return { loaded: true, detail: "loaded at session start", computed: true };
+  }
+  if (n.load === "conditional" && n.scope) {
+    const touched = ev.events.flatMap((e) =>
+      e.type === "tool.call" ? (e.paths ?? []).map((p) => repoRelative(p, ev.root)) : [],
+    );
+    const hit = n.scope.paths.find((glob) => {
+      const inScope = picomatch(glob, { dot: true });
+      return touched.some((p) => inScope(p));
+    });
+    if (hit) return { loaded: true, detail: `a file in ${hit} was touched`, computed: true };
+    return { loaded: false, detail: `no file in ${n.scope.paths.join(", ")} was touched` };
+  }
+  return { loaded: false, detail: "not loaded" };
+}
+
 function budget(g: Extract<Grader, { type: "budget" }>, ev: RunEvidence): Outcome {
   const main = ev.events.filter((e) => e.type === "model.call" && e.agentPath.length <= 1);
   const checks: { name: string; value: number | undefined; max: number | undefined }[] = [
@@ -405,10 +457,19 @@ function outcome(g: Grader, ev: RunEvidence, depth: number): Outcome {
       return { ...inner, verdict };
     }
     case "rule": {
-      const check = depth < 4 ? ev.ruleCheck?.(g.rule) : undefined;
-      if (!check) return { verdict: "unknown", detail: `no check for rule ${g.rule}` };
-      const inner = outcome(check, ev, depth + 1);
-      return { ...inner, detail: `${graderLabel(check)}: ${inner.detail}` };
+      const bound = depth < 4 ? ev.ruleCheck?.(g.rule) : undefined;
+      if (!bound) return { verdict: "unknown", detail: `no check for rule ${g.rule}` };
+      if (bound.applies) {
+        const applies = outcome(bound.applies, ev, depth + 1);
+        if (applies.verdict !== "pass") {
+          return {
+            verdict: "unknown",
+            detail: `does not apply (${graderLabel(bound.applies)}: ${applies.detail})`,
+          };
+        }
+      }
+      const inner = outcome(bound.check, ev, depth + 1);
+      return { ...inner, detail: `${graderLabel(bound.check)}: ${inner.detail}` };
     }
     case "llm": {
       const judged = ev.judgements?.get(judgeKey(g));

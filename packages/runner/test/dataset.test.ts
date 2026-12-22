@@ -230,6 +230,7 @@ describe("datasets", () => {
       diagnostics: [],
       mocks: new Map(),
       mockFiles: new Map(),
+      rules: new Map(),
     });
   });
 });
@@ -238,6 +239,8 @@ describe("checks against the harness", () => {
   it("accepts the example of the spec against a harness that has its components", async () => {
     const root = repo({
       ".daedalyze/scenarios/review-pr.yaml": SPEC_EXAMPLE,
+      ".daedalyze/rules/no-direct-db-access.yaml":
+        'rule: never query the db directly\ncheck: { not: { tool_used: "Bash(psql *)" } }\n',
       "fixtures/billing-change/src/billing.ts": "export {};\n",
     });
     const { diagnostics } = await validateDataset({ root, ir: IR });
@@ -276,7 +279,7 @@ expect:
       "warn expect.1.agent_spawned no agent Explore in the harness of claude-code, codex (fine for a built-in agent)",
       "warn expect.2.hook_fired no hook PostToolUse in the harness of claude-code, codex",
       "warn expect.4.instruction_loaded no instruction file docs/**/*.md in the harness of claude-code, codex",
-      "warn expect.6.rule no rule no-such-rule in the harness of claude-code, codex",
+      "warn expect.6.rule no rule check no-such-rule in .daedalyze/rules/ and no rule with this id",
       expect.stringMatching(/^error expect\.7\.regex invalid regex/),
       expect.stringMatching(/^error expect\.8\.tool_used\.input_match invalid regex/),
       "error expect.8.tool_used.max max 1 is below min 3",

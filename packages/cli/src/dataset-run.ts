@@ -3,6 +3,7 @@ import type { HeadlessCli } from "@daedalyze/adapter-kit";
 import { bindEvents } from "@daedalyze/engine";
 import {
   type BatchResult,
+  bindRuleChecks,
   type DockerExec,
   type Driver,
   dockerDriver,
@@ -22,6 +23,8 @@ import {
   missingCredentials,
   type Plan,
   planRuns,
+  type RuleCheck,
+  ruleNodes,
   type ScenarioSummary,
   summarize,
   validateDataset,
@@ -214,6 +217,34 @@ function judgeSummary(plan: Plan): { graders: number; runs: number } {
   return { graders: [...perScenario.values()].reduce((a, b) => a + b, 0), runs };
 }
 
+/** Rule checks graded in the plan's runs: bound to rules of the planned vendors. */
+function ruleSummary(
+  plan: Plan,
+  ir: Parameters<typeof bindRuleChecks>[0],
+  checks: ReadonlyMap<string, RuleCheck>,
+): { rules: number; checks: number; judged: number } {
+  const vendors = new Set(plan.runs.map((r) => r.vendor));
+  const bound = bindRuleChecks(ir, checks);
+  const nodes = ruleNodes(ir).filter((n) => vendors.has(n.vendor));
+  const used = new Map<string, RuleCheck>();
+  for (const n of nodes) for (const c of bound.get(n.id) ?? []) used.set(c.name, c);
+  return {
+    rules: nodes.length,
+    checks: used.size,
+    judged: [...used.values()].filter((c) => llmGraders([c.check]).length > 0).length,
+  };
+}
+
+function ruleText(summary: { rules: number; checks: number; judged: number }): string {
+  if (summary.rules === 0) return "";
+  const judged =
+    summary.judged > 0
+      ? `; ${summary.judged} of them judged by the model in runs where their rule was loaded and applies`
+      : "";
+  const checks = `${summary.checks} check${summary.checks === 1 ? "" : "s"}`;
+  return `rules: ${summary.rules} of the planned vendors, ${checks} from .daedalyze/rules/ graded in every run${judged}\n`;
+}
+
 function judgeText(
   summary: { graders: number; runs: number },
   judge: ResolvedModel | undefined,
@@ -326,8 +357,9 @@ export function registerRunCommand(
           ...(runs !== undefined ? { runs } : {}),
         });
         const judged = judgeSummary(plan);
+        const judgedRules = ruleSummary(plan, harness.ir, dataset.rules).judged;
         const judge =
-          options.judge && judged.graders > 0
+          options.judge && judged.graders + judgedRules > 0
             ? resolveModel(options.judgeVia, options.judgeModel, modelCall)
             : undefined;
         const sandbox = drivers ? null : await prepareSandbox(plan, sandboxHooks);
@@ -344,6 +376,7 @@ export function registerRunCommand(
             io.stderr(planText(plan, estimate, maxCost !== undefined ? { maxCost } : {}));
             io.stderr(mcpText(mcp));
             io.stderr(judgeText(judged, judge));
+            io.stderr(ruleText(ruleSummary(plan, harness.ir, dataset.rules)));
             if (sandbox) io.stderr(sandboxText(sandbox));
           }
           if (options.dryRun) {
@@ -428,6 +461,7 @@ export function registerRunCommand(
               drivers: available,
               ir: harness.ir,
               mocks: dataset.mocks,
+              rules: dataset.rules,
               ...(judge ? { judge: judge.pinned } : {}),
               bind: (events, workdir) =>
                 bindEvents(harness.ir, events, { root: workdir, builtins }).events,

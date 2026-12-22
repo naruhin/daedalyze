@@ -39,19 +39,30 @@ export interface RunInput {
   startedAt: string;
   durationMs: number;
   costUsd?: number;
+  /** What the judge's votes cost. */
+  judgeCostUsd?: number;
   score: number | null;
   passed: number;
   failed: number;
   unknown: number;
   /** Grader results: label, type, weight, verdict, detail. */
   results: unknown[];
+  /** Rules of the vendor in the run: loaded or not, verdicts of their checks. */
+  rules?: unknown[];
   events: TraceEvent[];
 }
 
 export type BatchSummary = BatchInput & { runs: number };
 export type RunSummary = Omit<RunInput, "events">;
 
-const RUNS_VERSION = 1;
+/** 2: `judge_cost_usd` and `rules` columns. */
+const RUNS_VERSION = 2;
+
+/** Columns added after version 1, with their types; added in place to an older database. */
+const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
+  ["runs", "judge_cost_usd", "REAL"],
+  ["runs", "rules", "TEXT"],
+];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS batches (
@@ -116,6 +127,12 @@ export class RunStore {
     }
     db.exec("PRAGMA journal_mode = WAL");
     db.exec(SCHEMA);
+    for (const [table, column, type] of ADDED_COLUMNS) {
+      const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+      if (!columns.some((c) => c.name === column)) {
+        db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      }
+    }
     if (version < RUNS_VERSION) db.exec(`PRAGMA user_version = ${RUNS_VERSION}`);
     return new RunStore(db);
   }
@@ -148,8 +165,8 @@ export class RunStore {
       const run = this.db.prepare(
         `INSERT OR REPLACE INTO runs
          (run_id, batch_id, scenario, dataset, file, vendor, idx, status, error, started_at,
-          duration_ms, cost_usd, score, passed, failed, unknown, results)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          duration_ms, cost_usd, score, passed, failed, unknown, results, judge_cost_usd, rules)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       const event = this.db.prepare(
         "INSERT OR REPLACE INTO run_events (run_id, seq, data) VALUES (?, ?, ?)",
@@ -173,6 +190,8 @@ export class RunStore {
           r.failed,
           r.unknown,
           JSON.stringify(r.results),
+          r.judgeCostUsd ?? null,
+          r.rules ? JSON.stringify(r.rules) : null,
         );
         r.events.forEach((e, seq) => {
           event.run(r.runId, seq, JSON.stringify(e));
@@ -229,6 +248,30 @@ export class RunStore {
       failed: Number(row.failed),
       unknown: Number(row.unknown),
       results: JSON.parse(String(row.results)) as unknown[],
+      ...(row.judge_cost_usd !== null && row.judge_cost_usd !== undefined
+        ? { judgeCostUsd: Number(row.judge_cost_usd) }
+        : {}),
+      ...(typeof row.rules === "string" ? { rules: JSON.parse(row.rules) as unknown[] } : {}),
+    }));
+  }
+
+  /**
+   * Rule results of the runs of a repository's last `batches` batches, newest
+   * first; runs without them (skipped, failed early, older versions) left out.
+   */
+  ruleRuns(root: string, batches = 20): { vendor: string; startedAt: string; rules: unknown[] }[] {
+    const rows = this.db
+      .prepare(
+        `SELECT r.vendor, r.started_at, r.rules FROM runs r JOIN batches b USING (batch_id)
+         WHERE r.rules IS NOT NULL AND r.batch_id IN (
+           SELECT batch_id FROM batches WHERE root = ? ORDER BY started_at DESC LIMIT ?)
+         ORDER BY b.started_at DESC, r.started_at DESC`,
+      )
+      .all(rootKey(root), Math.trunc(batches)) as Record<string, unknown>[];
+    return rows.map((row) => ({
+      vendor: String(row.vendor),
+      startedAt: String(row.started_at),
+      rules: JSON.parse(String(row.rules)) as unknown[],
     }));
   }
 

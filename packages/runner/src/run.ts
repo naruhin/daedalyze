@@ -3,9 +3,16 @@ import type { RunOutcome, RunRequest } from "@daedalyze/adapter-kit";
 import type { HarnessIR, TraceEvent } from "@daedalyze/ir";
 import { type LoadedScenario, mcpServersOf } from "./dataset.ts";
 import { type GraderResult, gradeRun, type RunEvidence, type Verdict } from "./grade.ts";
-import { type Judge, judgeRun } from "./judge.ts";
+import { type Judge, judgeRun, llmGraders } from "./judge.ts";
 import type { MockServer, MockSet } from "./mocks.ts";
-import type { Grader, Scenario } from "./scenario.ts";
+import {
+  checksToJudge,
+  evaluateRules,
+  type RuleCheck,
+  type RuleRunResult,
+  ruleCheckLookup,
+} from "./rules.ts";
+import { type Grader, judgeKey, type Scenario } from "./scenario.ts";
 import { prepareWorkspace } from "./workspace.ts";
 
 /**
@@ -125,6 +132,8 @@ export interface RunRecord {
   failed: number;
   unknown: number;
   results: GraderResult[];
+  /** Every rule of the vendor in this run: loaded or not, and its checks. Needs the IR. */
+  rules?: RuleRunResult[];
   events: TraceEvent[];
 }
 
@@ -134,7 +143,8 @@ export interface ExecuteOptions {
   ir?: HarnessIR;
   /** Binds events to the IR (fills `refs`); the engine's `bindEvents` in the CLI. */
   bind?: (events: TraceEvent[], workdir: string) => TraceEvent[];
-  ruleCheck?: RunEvidence["ruleCheck"];
+  /** Rule checks of the repository (`.daedalyze/rules/`), graded in every run. */
+  rules?: ReadonlyMap<string, RuleCheck>;
   /** Stops starting runs once the batch has cost this much. */
   maxCostUsd?: number;
   /** Runs at once; default 1. */
@@ -272,7 +282,7 @@ async function executeOne(
       ...(outcome.lastMessage !== undefined ? { lastMessage: outcome.lastMessage } : {}),
       ...(outcome.transcript !== undefined ? { transcript: outcome.transcript } : {}),
       ...(outcome.costUsd !== undefined ? { costUsd: outcome.costUsd } : {}),
-      ...(options.ruleCheck ? { ruleCheck: options.ruleCheck } : {}),
+      ...(options.rules ? { ruleCheck: ruleCheckLookup(options.ir, options.rules) } : {}),
     };
     // A run that ended on an error scores 0 whatever the judge says: no votes for it.
     let judgeCostUsd: number | undefined;
@@ -280,6 +290,24 @@ async function executeOne(
       const judged = await judgeRun(scenario.graders, evidence, options.judge, options.signal);
       evidence.judgements = judged.judgements;
       if (judged.calls > 0) judgeCostUsd = judged.costUsd;
+    }
+    let rules: RuleRunResult[] | undefined;
+    if (options.ir && outcome.events.length > 0) {
+      const checks = options.rules ?? new Map<string, RuleCheck>();
+      if (options.judge && outcome.status !== "error") {
+        const known = evidence.judgements ?? new Map();
+        // Criteria the scenario's graders already had judged are not asked again.
+        const pending = llmGraders(checksToJudge(options.ir, checks, run.vendor, evidence)).filter(
+          (g) => !known.has(judgeKey(g)),
+        );
+        const judged = await judgeRun(pending, evidence, options.judge, options.signal);
+        const merged = new Map(known);
+        for (const [key, verdict] of judged.judgements)
+          if (!merged.has(key)) merged.set(key, verdict);
+        evidence.judgements = merged;
+        if (judged.calls > 0) judgeCostUsd = (judgeCostUsd ?? 0) + judged.costUsd;
+      }
+      rules = evaluateRules(options.ir, checks, run.vendor, evidence);
     }
     // A run that ends on an error scores 0, like the native evals; the verdicts it
     // got that far are kept for the report.
@@ -302,6 +330,7 @@ async function executeOne(
       ...(outcome.costUsd !== undefined ? { costUsd: outcome.costUsd } : {}),
       ...(judgeCostUsd !== undefined ? { judgeCostUsd } : {}),
       ...score,
+      ...(rules ? { rules } : {}),
       events,
     };
   } finally {

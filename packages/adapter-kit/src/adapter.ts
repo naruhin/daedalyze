@@ -81,6 +81,11 @@ export interface VendorBuiltins {
   skills?: readonly BuiltinName[];
   /** MCP servers that come from the vendor account, not from a config file. */
   mcpServers?: readonly BuiltinName[];
+  /**
+   * Built-in tools as named in `tool.call` events, for checks written by a
+   * model. A tool whose input has a shell command is marked `shell`.
+   */
+  tools?: readonly { name: string; shell?: boolean; about: string }[];
 }
 
 /** Compares dotted numeric versions (`2.1.10` > `2.1.9`); a pre-release or build suffix is ignored. */

@@ -71,6 +71,9 @@ pnpm dz dataset import <file.jsonl|csv>   # add scenarios from a file
 pnpm dz dataset mine [path]               # propose scenarios from prompts of past sessions
 pnpm dz dataset generate [path]           # a model writes positive and negative cases per component
 pnpm dz dataset accept <proposals.yaml>   # move accepted proposals into the dataset
+pnpm dz rules [path]                      # status of each rule over stored runs
+pnpm dz rules suggest [path]              # a model proposes a check per rule without one
+pnpm dz rules accept <proposals.yaml>     # move accepted checks into .daedalyze/rules
 pnpm dz run [path] --dry-run              # plan, cost estimate and sandbox check; runs nothing
 pnpm dz run [path] --runs 1 --max-cost 1  # run scenarios in Docker and grade them
 
@@ -111,7 +114,21 @@ Deterministic graders: `tool_used`, `tool_order`, `skill_invoked`, `agent_spawne
 `instruction_loaded`, `regex`, `file_exists`, `budget`, `not`. Each gives pass, fail or unknown;
 unknown means the evidence is missing (an imported log has no tool inputs or reply text) and is
 left out of the score. The run score is the weighted share of graders passed; a scenario passes
-when its mean score reaches `--threshold` (default 1). `rule` is parsed but not graded yet.
+when its mean score reaches `--threshold` (default 1).
+
+Rule checks live in `.daedalyze/rules/<name>.yaml`: `rule` (a fragment of the rule's text, or its
+id), optional `vendors` and `applies` (the check counts only in runs where this passes) and
+`check` (any grader). Every run records, for each rule of its vendor, whether it was in the
+context and how its checks fared; `daedalyze rules` turns that into a status per rule: holds,
+violated, not loaded, unchecked, not applied or untested. A scenario can name a check with
+`rule: <name>`.
+
+```yaml
+# .daedalyze/rules/tests-before-commit.yaml
+rule: run npm test before every commit
+applies: { tool_used: "Bash(git commit *)" }
+check: { tool_order: { before: "Bash(npm test *)", after: "Bash(git commit *)" } }
+```
 
 `judge` (`llm`) asks a pinned model (`claude-opus-5-5`) whether the reply, a file or the list of
 created files meets a PASS/FAIL criterion: two votes, a third when they disagree, the majority

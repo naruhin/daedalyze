@@ -6,7 +6,9 @@ import {
   loadDataset,
   type ModelFn,
   promptTurns,
+  RULES_DIR,
   type RunScore,
+  ruleCheckLookup,
   SCENARIOS_DIR,
   turnEvents,
   validateDataset,
@@ -62,6 +64,10 @@ function validateText(dataset: Dataset): string {
   if (dataset.mocks.size > 0) {
     const names = [...dataset.mocks.keys()].sort();
     out.push(`MCP mocks: ${names.join(", ")}`);
+  }
+  if (dataset.rules.size > 0) {
+    const names = [...dataset.rules.keys()].sort();
+    out.push(`rule checks in ${RULES_DIR}: ${names.join(", ")}`);
   }
   return `${out.join("\n")}\n`;
 }
@@ -126,7 +132,7 @@ export function registerDatasetCommands(
       ) => {
         const harness = await loadHarness(harnessOptions(path, options));
         const root = harness.repo.root;
-        const { scenarios } = await loadDataset(root);
+        const { scenarios, rules } = await loadDataset(root);
         const matches = scenarios.filter(
           (s) => s.scenario.name === name || `${s.dataset}/${s.scenario.name}` === name,
         );
@@ -162,7 +168,12 @@ export function registerDatasetCommands(
           events = turnEvents(events, turn);
         }
         const bound = bindEvents(harness.ir, events, { root, builtins: builtinsByVendor() });
-        const score = gradeRun(scenario.graders, { events: bound.events, ir: harness.ir, root });
+        const score = gradeRun(scenario.graders, {
+          events: bound.events,
+          ir: harness.ir,
+          root,
+          ruleCheck: ruleCheckLookup(harness.ir, rules),
+        });
         const notFor =
           scenario.vendors && !scenario.vendors.includes(session.vendor)
             ? `scenario is for ${scenario.vendors.join(", ")}, the session is ${session.vendor}`

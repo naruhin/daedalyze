@@ -88,6 +88,16 @@ export const adapter: HarnessAdapter = {
   importTrace,
   minePrompts,
   headless,
+  // As named in tool.call events of Codex 0.166-0.175; older sessions also have shell and local_shell.
+  builtins: {
+    tools: [
+      { name: "exec_command", shell: true, about: "runs a shell command" },
+      { name: "apply_patch", about: "edits, adds or deletes files" },
+      { name: "update_plan", about: "updates the task plan" },
+      { name: "view_image", about: "looks at an image" },
+      { name: "web_search", about: "searches the web" },
+    ],
+  },
   // Bump when a fix changes the events of unchanged logs.
   traceVersion: 2,
 };

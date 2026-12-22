@@ -182,4 +182,49 @@ describe("run store", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("adds the version 2 columns to an older database and keeps rule results", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "dz-runs-"));
+    try {
+      const file = join(dir, "runs.sqlite");
+      // A version 1 database: runs without judge_cost_usd and rules.
+      const { DatabaseSync } = await import("node:sqlite");
+      const old = new DatabaseSync(file);
+      old.exec(`CREATE TABLE runs (run_id TEXT PRIMARY KEY, batch_id TEXT NOT NULL,
+        scenario TEXT NOT NULL, dataset TEXT NOT NULL, file TEXT NOT NULL, vendor TEXT NOT NULL,
+        idx INTEGER NOT NULL, status TEXT NOT NULL, error TEXT, started_at TEXT NOT NULL,
+        duration_ms INTEGER NOT NULL, cost_usd REAL, score REAL, passed REAL NOT NULL,
+        failed REAL NOT NULL, unknown REAL NOT NULL, results TEXT NOT NULL);
+        PRAGMA user_version = 1;`);
+      old.close();
+      const store = await RunStore.open(file);
+      const batch = (batchId: string, startedAt: string) => ({
+        batchId,
+        root: "/w/repo",
+        startedAt,
+        endedAt: startedAt,
+        status: "completed" as const,
+        costUsd: 0,
+        options: {},
+      });
+      const rules = [{ rule: "r1", loaded: true, how: "x", checks: [] }];
+      try {
+        store.putBatch(batch("b1", "2026-01-01T00:00:00Z"), [
+          { ...run("r1", "a"), judgeCostUsd: 0.004, rules },
+          { ...run("r2", "a"), batchId: "b1" },
+        ]);
+        store.putBatch(batch("b2", "2026-01-02T00:00:00Z"), [
+          { ...run("r3", "a"), batchId: "b2", rules: [] },
+        ]);
+        expect(store.runs("b1")[0]).toMatchObject({ judgeCostUsd: 0.004, rules });
+        expect(store.runs("b1")[1]).not.toHaveProperty("rules");
+        expect(store.ruleRuns("/w/repo").map((r) => r.rules)).toEqual([[], rules]);
+        expect(store.ruleRuns("/w/repo", 1).map((r) => r.rules)).toEqual([[]]);
+      } finally {
+        store.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

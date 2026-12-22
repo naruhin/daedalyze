@@ -63,7 +63,9 @@ describe("llm graders", () => {
       { type: "rule", weight: 1, rule: "r1" },
       { type: "tool_used", weight: 1, tool: "Bash", min: 1 },
     ];
-    const found = llmGraders(graders, (rule) => (rule === "r1" ? llm("is polite") : undefined));
+    const found = llmGraders(graders, (rule) =>
+      rule === "r1" ? { check: llm("is polite") } : undefined,
+    );
     expect(found.map((g) => g.criteria)).toEqual(["names the risk", "is polite"]);
   });
 });

@@ -101,6 +101,18 @@ export const adapter: HarnessAdapter = {
   // name, `until` the first sample without it again. A name gated by a flag or a plan counts
   // as built in. Sessions without a version match every entry.
   builtins: {
+    tools: [
+      { name: "Bash", shell: true, about: "runs a shell command" },
+      { name: "Read", about: "reads a file" },
+      { name: "Edit", about: "edits a file" },
+      { name: "Write", about: "writes a file" },
+      { name: "Grep", about: "searches file contents" },
+      { name: "Glob", about: "finds files by pattern" },
+      { name: "Agent", about: "starts a subagent" },
+      { name: "Skill", about: "invokes a skill" },
+      { name: "WebFetch", about: "fetches a URL" },
+      { name: "WebSearch", about: "searches the web" },
+    ],
     agents: [
       { name: "Bash", since: "2.0.40", until: "2.1.100" },
       { name: "claude", since: "2.1.100" },

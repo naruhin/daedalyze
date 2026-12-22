@@ -34,9 +34,10 @@ export function llmGraders(
       for (const inner of llmGraders([g.grader], ruleCheck, depth + 1))
         out.set(judgeKey(inner), inner);
     } else if (g.type === "rule" && depth < 4) {
-      const check = ruleCheck?.(g.rule);
-      if (check) {
-        for (const inner of llmGraders([check], ruleCheck, depth + 1))
+      const bound = ruleCheck?.(g.rule);
+      if (bound) {
+        const graders = bound.applies ? [bound.applies, bound.check] : [bound.check];
+        for (const inner of llmGraders(graders, ruleCheck, depth + 1))
           out.set(judgeKey(inner), inner);
       }
     }

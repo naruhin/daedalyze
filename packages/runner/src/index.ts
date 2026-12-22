@@ -9,6 +9,8 @@ export * from "./judge.ts";
 export * from "./mine.ts";
 export * from "./mocks.ts";
 export * from "./model.ts";
+export * from "./rules.ts";
 export * from "./run.ts";
 export * from "./scenario.ts";
+export * from "./suggest.ts";
 export * from "./workspace.ts";
