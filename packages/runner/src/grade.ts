@@ -41,6 +41,8 @@ export interface RunEvidence {
   transcript?: string;
   /** Repo-relative paths of files created during the run. */
   createdFiles?: readonly string[];
+  /** Files created or changed during the run, with their text after it; for `changed_files`. */
+  changedFiles?: readonly { path: string; text: string }[];
   /** Contents of a repo-relative file in the workspace after the run, or null. */
   readFile?: (path: string) => string | null;
   /** Cost of the run in USD, when the driver reports it. */
@@ -122,7 +124,8 @@ function timeline(events: readonly TraceEvent[]): TraceEvent[] {
     .map(({ event }) => event);
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n: number, word: string) =>
+  `${n} ${word}${n === 1 ? "" : /(s|x|ch|sh)$/.test(word) ? "es" : "s"}`;
 
 // ---------- components ----------
 
@@ -218,6 +221,12 @@ export function textOf(target: Target, ev: RunEvidence): { text?: string; missin
   if (target === "trace") return { text: ev.transcript, missing: "no transcript" };
   if (target === "files") {
     return { text: ev.createdFiles?.join("\n"), missing: "no list of created files" };
+  }
+  if (target === "changed_files") {
+    return {
+      text: ev.changedFiles?.map((f) => `=== ${f.path} ===\n${f.text}`).join("\n"),
+      missing: "no workspace of the run",
+    };
   }
   if (!ev.readFile) return { missing: "no workspace" };
   return { text: ev.readFile(target.path) ?? undefined, missing: `${target.path} does not exist` };

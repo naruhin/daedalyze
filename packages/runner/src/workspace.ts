@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, posix, relative, resolve, sep } from "node:path";
 
@@ -48,6 +48,8 @@ export interface Workspace {
   before: ReadonlySet<string>;
   /** Files created during the run, repo-relative, sorted. */
   createdFiles(): Promise<string[]>;
+  /** Files created or changed during the run (size or modification time), repo-relative, sorted. */
+  changedFiles(): Promise<string[]>;
   /** Contents of a repo-relative file after the run, or null. */
   readFile(path: string): Promise<string | null>;
   /** Removes the copy. */
@@ -74,6 +76,12 @@ export async function prepareWorkspace(
     await cp(join(root, options.fixture), dir, { recursive: true, force: true });
   }
   const before = new Set(await listFiles(dir));
+  const fingerprint = async (path: string) => {
+    const s = await stat(join(dir, path)).catch(() => null);
+    return s ? `${s.size}:${s.mtimeMs}` : null;
+  };
+  const fingerprints = new Map<string, string | null>();
+  for (const path of before) fingerprints.set(path, await fingerprint(path));
   const inside = (path: string) => {
     const full = resolve(dir, path);
     return full === dir || full.startsWith(`${dir}${sep}`) ? full : null;
@@ -82,6 +90,13 @@ export async function prepareWorkspace(
     dir,
     before,
     createdFiles: async () => (await listFiles(dir)).filter((f) => !before.has(f)),
+    changedFiles: async () => {
+      const out: string[] = [];
+      for (const f of await listFiles(dir)) {
+        if (!before.has(f) || (await fingerprint(f)) !== fingerprints.get(f)) out.push(f);
+      }
+      return out;
+    },
     readFile: async (path) => {
       const full = inside(path);
       if (!full) return null;

@@ -41,6 +41,7 @@ import { baseTree } from "./git.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
 import { registerReportCommand } from "./report.ts";
 import { registerRulesCommands } from "./rules.ts";
+import { registerRunsCommands } from "./runs.ts";
 import { registerServeCommand, type ServeHooks } from "./serve.ts";
 import { registerTraceCommands } from "./trace.ts";
 
@@ -353,6 +354,7 @@ export function program(
   registerDatasetCommands(root, io, onExit, hooks.model);
   registerRunCommand(root, io, onExit, hooks.drivers, hooks.sandbox, hooks.model);
   registerRulesCommands(root, io, onExit, hooks.model);
+  registerRunsCommands(root, io, onExit);
   registerReportCommand(
     root,
     io,

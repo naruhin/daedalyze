@@ -14,7 +14,7 @@ import {
   ruleCheckLookup,
 } from "./rules.ts";
 import { type Grader, judgeKey, type Scenario } from "./scenario.ts";
-import { prepareWorkspace } from "./workspace.ts";
+import { prepareWorkspace, type Workspace } from "./workspace.ts";
 
 /**
  * The runner core: plan, estimate, execute, aggregate. Vendor CLIs are
@@ -244,6 +244,31 @@ function skippedRecord(run: PlannedRun, reason: string): RunRecord {
   };
 }
 
+/** Text of one changed file and of all of them, as `changed_files` sees it; in memory only. */
+const CHANGED_FILE_MAX = 100_000;
+const CHANGED_TOTAL_MAX = 1_000_000;
+
+async function changedText(ws: Workspace): Promise<{ path: string; text: string }[]> {
+  const out: { path: string; text: string }[] = [];
+  let total = 0;
+  for (const path of await ws.changedFiles()) {
+    const text = await ws.readFile(path);
+    if (text === null) continue;
+    const body = text.includes("\0")
+      ? "(binary)"
+      : text.length > CHANGED_FILE_MAX
+        ? `${text.slice(0, CHANGED_FILE_MAX)}\n… (cut at ${CHANGED_FILE_MAX} characters)`
+        : text;
+    if (total + body.length > CHANGED_TOTAL_MAX) {
+      out.push({ path, text: "(left out: the changed files exceed the size limit)" });
+      continue;
+    }
+    total += body.length;
+    out.push({ path, text: body });
+  }
+  return out;
+}
+
 async function executeOne(
   run: PlannedRun,
   options: ExecuteOptions,
@@ -299,6 +324,7 @@ async function executeOne(
       ...(options.ir ? { ir: options.ir } : {}),
       root: outcome.workdir ?? ws.dir,
       createdFiles: await ws.createdFiles(),
+      changedFiles: await changedText(ws),
       readFile: (path) => files.get(path) ?? null,
       ...(outcome.toolInputs ? { toolInputs: outcome.toolInputs } : {}),
       ...(outcome.lastMessage !== undefined ? { lastMessage: outcome.lastMessage } : {}),
@@ -307,15 +333,18 @@ async function executeOne(
       ...(options.rules ? { ruleCheck: ruleCheckLookup(options.ir, options.rules) } : {}),
       ...(ablation ? { removed: ablation.removed } : {}),
     };
+    // A run cut off at its cost limit says nothing about the harness: it gets no
+    // score, no votes and no rule results.
+    const cut = outcome.status === "budget";
     // A run that ended on an error scores 0 whatever the judge says: no votes for it.
     let judgeCostUsd: number | undefined;
-    if (options.judge && outcome.events.length > 0 && outcome.status !== "error") {
+    if (options.judge && outcome.events.length > 0 && outcome.status !== "error" && !cut) {
       const judged = await judgeRun(scenario.graders, evidence, options.judge, options.signal);
       evidence.judgements = judged.judgements;
       if (judged.calls > 0) judgeCostUsd = judged.costUsd;
     }
     let rules: RuleRunResult[] | undefined;
-    if (options.ir && outcome.events.length > 0) {
+    if (options.ir && outcome.events.length > 0 && !cut) {
       const checks = options.rules ?? new Map<string, RuleCheck>();
       if (options.judge && outcome.status !== "error") {
         const known = evidence.judgements ?? new Map();
@@ -338,7 +367,12 @@ async function executeOne(
       outcome.events.length === 0
         ? { score: 0, passed: 0, failed: 0, unknown: 0, results: [] }
         : gradeRun(scenario.graders, evidence);
-    const score = outcome.status === "error" ? { ...graded, score: 0 } : graded;
+    const score =
+      outcome.status === "error"
+        ? { ...graded, score: 0 }
+        : cut
+          ? { ...graded, score: null }
+          : graded;
     return {
       runId,
       scenario: scenario.name,
@@ -401,7 +435,14 @@ export async function executePlan(plan: Plan, options: ExecuteOptions): Promise<
           options.maxCostUsd !== undefined ? options.maxCostUsd - spent : undefined,
           cap !== undefined ? cap - (perScenario.get(key) ?? 0) : undefined,
         ].filter((n): n is number => n !== undefined);
-        record = await executeOne(run, options, left.length > 0 ? Math.min(...left) : undefined);
+        const limit = left.length > 0 ? Math.min(...left) : undefined;
+        record = await executeOne(run, options, limit);
+        if (record.status === "budget") {
+          stopped ??=
+            options.maxCostUsd !== undefined && limit === options.maxCostUsd - spent
+              ? `the batch reached --max-cost $${options.maxCostUsd}`
+              : `scenario ${run.scenario.scenario.name} reached max_cost_usd $${cap}`;
+        }
         const cost = (record.costUsd ?? 0) + (record.judgeCostUsd ?? 0);
         spent += cost;
         perScenario.set(key, (perScenario.get(key) ?? 0) + cost);

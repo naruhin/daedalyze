@@ -78,6 +78,8 @@ pnpm dz run [path] --dry-run              # plan, cost estimate and sandbox chec
 pnpm dz run [path] --runs 1 --max-cost 1  # run scenarios in Docker and grade them
 pnpm dz run [path] --ablate <component>   # also run them without a skill, rule, agent, hook...
 pnpm dz coverage [path] --source runs     # scenario × component over stored runs; vendor scores
+pnpm dz runs [path]                       # stored batches of runs
+pnpm dz runs compare [path]               # did a repeat run give the same scores? --tolerance 0.25
 
 # Serve and report
 pnpm dz serve [path]              # local server: HTTP and WebSocket on 127.0.0.1, or --stdio
@@ -116,7 +118,10 @@ Deterministic graders: `tool_used`, `tool_order`, `skill_invoked`, `agent_spawne
 `instruction_loaded`, `regex`, `file_exists`, `budget`, `not`. Each gives pass, fail or unknown;
 unknown means the evidence is missing (an imported log has no tool inputs or reply text) and is
 left out of the score. The run score is the weighted share of graders passed; a scenario passes
-when its mean score reaches `--threshold` (default 1).
+when its mean score reaches `--threshold` (default 1). `regex` and `judge` look at a `target`:
+`last_message` (default), `trace`, `files` (paths of created files, no contents), a file
+(`{ source: file, path }`) or `changed_files` (the contents of every file the run created or
+changed). A run the vendor CLI stopped at its cost limit gets no score and marks the batch partial.
 
 Rule checks live in `.daedalyze/rules/<name>.yaml`: `rule` (a fragment of the rule's text, or its
 id), optional `vendors` and `applies` (the check counts only in runs where this passes) and

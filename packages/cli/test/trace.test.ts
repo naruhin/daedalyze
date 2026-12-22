@@ -251,7 +251,8 @@ describe("daedalyze dataset mine and accept", () => {
     const none = await daedalyze("dataset", "accept", file, repo);
     expect(none.stdout).toContain("no proposal has accept: true (or pass --all)");
 
-    const accepted = await daedalyze("dataset", "accept", file, repo, "--all");
+    // No path: the repository is the one the proposals file lies in.
+    const accepted = await daedalyze("dataset", "accept", file, "--all");
     expect(accepted.code).toBe(EXIT.ok);
     expect(accepted.stdout).toContain(
       ".daedalyze/scenarios/mined/review-src-api-users-ts-for.yaml",

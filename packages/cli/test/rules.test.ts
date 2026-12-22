@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import type { ModelCall } from "@daedalyze/adapter-kit";
 import { fakeDriver, type ModelFn } from "@daedalyze/runner";
 import { afterAll, describe, expect, it } from "vitest";
+import { proposalsRepo } from "../src/dataset-files.ts";
 import { EXIT, run } from "../src/index.ts";
 
 const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
@@ -39,6 +40,15 @@ async function daedalyze(argv: string[], commit: { tests: boolean }) {
   );
   return { code, stdout, stderr };
 }
+
+describe("proposalsRepo", () => {
+  it("is the repository holding .daedalyze/proposals, else the current directory", () => {
+    const repo = join(tmp, "some-repo");
+    expect(proposalsRepo(join(repo, ".daedalyze/proposals/rules-1.yaml"))).toBe(repo);
+    expect(proposalsRepo(join(repo, "proposals/rules-1.yaml"))).toBe(".");
+    expect(proposalsRepo("rules-1.yaml")).toBe(".");
+  });
+});
 
 describe("daedalyze rules", () => {
   it("grades rule checks in every run and reports each rule's status", async () => {
@@ -102,6 +112,30 @@ describe("daedalyze rules", () => {
         checks: ["tests-before-commit"],
       }),
     ]);
+
+    const list = await daedalyze(["runs", dir, "--run-store", store], { tests: true });
+    expect(list.code).toBe(EXIT.ok);
+    expect(list.stdout.trim().split("\n")).toHaveLength(2);
+    expect(list.stdout).toMatch(/completed\s+1 runs\s+\$0\.01/);
+    const compare = await daedalyze(["runs", "compare", dir, "--run-store", store], {
+      tests: true,
+    });
+    expect(compare.code).toBe(EXIT.findings);
+    expect(compare.stdout).toMatch(
+      /default\/fix\s+claude-code\s+1\.00 ×1\s+0\.00 ×1\s+-1\.00\s+OUTSIDE/,
+    );
+    expect(compare.stdout).toContain("0 of 1 within ±0.25");
+    const loose = await daedalyze(
+      ["runs", "compare", dir, "--run-store", store, "--tolerance", "1", "--format", "json"],
+      { tests: true },
+    );
+    expect(loose.code).toBe(EXIT.ok);
+    expect(JSON.parse(loose.stdout)).toMatchObject({ compared: 1, outside: 0, tolerance: 1 });
+    const one = await daedalyze(["runs", "compare", dir, "--run-store", store, "--b", "zzzz"], {
+      tests: true,
+    });
+    expect(one.code).toBe(EXIT.config);
+    expect(one.stderr).toContain("no batch zzzz");
   });
 
   it("ablates a rule and a skill: plan, arms, comparison, redundant status", async () => {

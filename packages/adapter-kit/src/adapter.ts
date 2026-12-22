@@ -242,7 +242,8 @@ export interface SandboxInfo {
  * the store keeps events, verdicts and cost, never the reply or tool inputs.
  */
 export interface RunOutcome {
-  status: "completed" | "max-turns" | "timeout" | "error";
+  /** `budget`: the vendor CLI stopped the run at the cost limit it was given (`maxCostUsd`). */
+  status: "completed" | "max-turns" | "timeout" | "budget" | "error";
   events: TraceEvent[];
   /** Final reply of the main agent. */
   lastMessage?: string;

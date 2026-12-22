@@ -201,6 +201,30 @@ describe("Claude Code headless run", () => {
     );
     expect(failed).toMatchObject({ status: "error", error: "API Error: 401" });
     expect(failed.lastMessage).toBeUndefined();
+    const budget = await headless.collect(
+      exit(home, result({ subtype: "error_max_budget_usd", is_error: true, total_cost_usd: 0.02 })),
+      request(),
+    );
+    expect(budget).toMatchObject({ status: "budget", costUsd: 0.02 });
+    expect(budget.error).toBeUndefined();
+    // An error result without text: its errors, not the last (unrelated) line of stderr.
+    const during = await headless.collect(
+      exit(
+        home,
+        result({ subtype: "error_during_execution", is_error: true, errors: ["Overloaded"] }),
+        { exitCode: 1, stderr: "Ignoring 1 permissions.allow entry\n" },
+      ),
+      request(),
+    );
+    expect(during).toMatchObject({ status: "error", error: "Overloaded" });
+    const bare = await headless.collect(
+      exit(home, result({ subtype: "error_during_execution", is_error: true }), {
+        exitCode: 1,
+        stderr: "warning\n",
+      }),
+      request(),
+    );
+    expect(bare.error).toBe("error_during_execution");
     const crashed = await headless.collect(
       exit(home, "", { exitCode: 127, stderr: "claude: not found\n" }),
       request(),

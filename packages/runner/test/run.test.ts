@@ -93,6 +93,7 @@ describe("workspace", () => {
     writeFileSync(join(ws.dir, "new.txt"), "n");
     writeFileSync(join(ws.dir, "src/a.ts"), "edited");
     expect(await ws.createdFiles()).toEqual(["new.txt"]);
+    expect(await ws.changedFiles()).toEqual(["new.txt", "src/a.ts"]);
     expect(await ws.readFile("new.txt")).toBe("n");
     expect(await ws.readFile("../outside")).toBeNull();
     await ws.dispose();
@@ -297,6 +298,62 @@ describe("execution", () => {
     const [run] = batch.records;
     expect(run).toMatchObject({ status: "error", score: 0, error: "Quota exceeded" });
     expect(run?.results.map((r) => r.verdict)).toEqual(["pass", "fail"]);
+  });
+
+  it("leaves a run cut off at its cost limit unscored and marks the batch partial", async () => {
+    const root = repo({
+      ".daedalyze/scenarios/s.yaml": "prompt: p\nruns: 2\nexpect: [{ skill_invoked: x }]\n",
+    });
+    const inner = fakeDriver("a", () => ({ costUsd: 0.02, actions: [{ skill: "x" }] }));
+    let calls = 0;
+    const capped: Driver = async (request) => {
+      const outcome = await inner(request);
+      calls += 1;
+      return calls === 2 ? { ...outcome, status: "budget" } : outcome;
+    };
+    const batch = await executePlan(planRuns(await scenarios(root), { vendors: ["a"] }), {
+      root,
+      drivers: { a: capped },
+      workBase: tmp("dz-work-"),
+      maxCostUsd: 1,
+    });
+    expect(batch.records.map((r) => [r.status, r.score])).toEqual([
+      ["completed", 1],
+      ["budget", null],
+    ]);
+    expect(batch).toMatchObject({ status: "partial", stopped: "the batch reached --max-cost $1" });
+    expect(summarize(batch.records)[0]).toMatchObject({ runs: 2, ran: 2, score: 1 });
+  });
+
+  it("grades changed_files over the files a run created or edited", async () => {
+    const root = repo({
+      "src/api/users.ts": "export const users = [];\n",
+      ".daedalyze/scenarios/s.yaml": [
+        "prompt: p",
+        "runs: 1",
+        "expect:",
+        "  - regex: { pattern: problem\\+json, target: changed_files }",
+        "  - regex: { pattern: problem\\+json, target: files, match: not_contains }",
+        "",
+      ].join("\n"),
+    });
+    const driver = fakeDriver("a", () => ({
+      actions: [
+        {
+          write: "src/api/users.ts",
+          text: 'headers: { "content-type": "application/problem+json" }',
+        },
+      ],
+    }));
+    const batch = await executePlan(planRuns(await scenarios(root), { vendors: ["a"] }), {
+      root,
+      drivers: { a: driver },
+      workBase: tmp("dz-work-"),
+    });
+    expect(batch.records[0]?.results.map((r) => [r.verdict, r.detail])).toEqual([
+      ["pass", "1 match"],
+      ["pass", "0 matches"],
+    ]);
   });
 
   it("stops on abort: the run in flight is cut off, the rest never start", async () => {

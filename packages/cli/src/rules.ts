@@ -30,7 +30,7 @@ import {
   pad,
   withCommon,
 } from "./common.ts";
-import { PROPOSALS_DIR } from "./dataset-files.ts";
+import { PROPOSALS_DIR, proposalsRepo } from "./dataset-files.ts";
 import { loadHarness, UsageError } from "./harness.ts";
 import { confirm, resolveModel, usd } from "./model.ts";
 
@@ -338,54 +338,60 @@ export function registerRulesCommands(
     .command("accept")
     .description(`move accepted check proposals into ${RULES_DIR}`)
     .argument("<file>", "proposals file written by rules suggest")
-    .argument("[path]", "repository", ".")
+    .argument("[path]", "repository (default: the one the proposals file lies in, else .)")
     .option("--all", "accept every proposal in the file")
     .addOption(
       new Option("--format <format>", "output format").choices(["text", "json"]).default("text"),
     )
-    .action(async (file: string, path: string, options: { all?: boolean; format: string }) => {
-      const harness = await loadHarness({ path });
-      const root = harness.repo.root;
-      const source = resolve(file);
-      let text: string;
-      try {
-        text = await readFile(source, "utf8");
-      } catch (error) {
-        throw new UsageError(`cannot read ${file}: ${(error as Error).message}`);
-      }
-      let parsed: ReturnType<typeof acceptRuleProposals>;
-      try {
-        parsed = acceptRuleProposals(text, options.all === true);
-      } catch (error) {
-        throw new UsageError(`${file}: ${(error as Error).message}`);
-      }
-      const written: string[] = [];
-      const errors = [...parsed.errors];
-      const rest = { ...parsed.rest, proposals: [...parsed.rest.proposals] };
-      for (const a of parsed.accepted) {
-        const rel = `${RULES_DIR}/${a.name}.yaml`;
-        if ((await writeNew(root, rel, ruleCheckYaml(a.data, a.comment))) === "exists") {
-          errors.push({ name: a.name, message: `${rel} already exists; rename the proposal` });
-          rest.proposals.push(a.proposal);
-          continue;
+    .action(
+      async (
+        file: string,
+        path: string | undefined,
+        options: { all?: boolean; format: string },
+      ) => {
+        const harness = await loadHarness({ path: path ?? proposalsRepo(file) });
+        const root = harness.repo.root;
+        const source = resolve(file);
+        let text: string;
+        try {
+          text = await readFile(source, "utf8");
+        } catch (error) {
+          throw new UsageError(`cannot read ${file}: ${(error as Error).message}`);
         }
-        written.push(rel);
-      }
-      if (rest.proposals.length === 0) await rm(source);
-      else await writeFile(source, ruleProposalsYaml(rest));
-      if (options.format === "json") {
-        io.stdout(json({ written, errors, remaining: rest.proposals.length }));
-      } else {
-        const out = written.map((w) => `  ${w}`);
-        for (const e of errors) out.push(`error ${e.name}: ${e.message}`);
-        out.push(
-          `accepted ${plural(written.length, "check")}; ${plural(rest.proposals.length, "proposal")} left${rest.proposals.length === 0 ? ", file removed" : ` in ${file}`}`,
-        );
-        if (written.length === 0 && errors.length === 0) {
-          out.push("no proposal has accept: true (or pass --all)");
+        let parsed: ReturnType<typeof acceptRuleProposals>;
+        try {
+          parsed = acceptRuleProposals(text, options.all === true);
+        } catch (error) {
+          throw new UsageError(`${file}: ${(error as Error).message}`);
         }
-        io.stdout(`${out.join("\n")}\n`);
-      }
-      onExit(errors.length > 0 ? EXIT.findings : EXIT.ok);
-    });
+        const written: string[] = [];
+        const errors = [...parsed.errors];
+        const rest = { ...parsed.rest, proposals: [...parsed.rest.proposals] };
+        for (const a of parsed.accepted) {
+          const rel = `${RULES_DIR}/${a.name}.yaml`;
+          if ((await writeNew(root, rel, ruleCheckYaml(a.data, a.comment))) === "exists") {
+            errors.push({ name: a.name, message: `${rel} already exists; rename the proposal` });
+            rest.proposals.push(a.proposal);
+            continue;
+          }
+          written.push(rel);
+        }
+        if (rest.proposals.length === 0) await rm(source);
+        else await writeFile(source, ruleProposalsYaml(rest));
+        if (options.format === "json") {
+          io.stdout(json({ written, errors, remaining: rest.proposals.length }));
+        } else {
+          const out = written.map((w) => `  ${w}`);
+          for (const e of errors) out.push(`error ${e.name}: ${e.message}`);
+          out.push(
+            `accepted ${plural(written.length, "check")}; ${plural(rest.proposals.length, "proposal")} left${rest.proposals.length === 0 ? ", file removed" : ` in ${file}`}`,
+          );
+          if (written.length === 0 && errors.length === 0) {
+            out.push("no proposal has accept: true (or pass --all)");
+          }
+          io.stdout(`${out.join("\n")}\n`);
+        }
+        onExit(errors.length > 0 ? EXIT.findings : EXIT.ok);
+      },
+    );
 }

@@ -68,6 +68,8 @@ interface ResultLine {
   subtype?: string;
   is_error?: boolean;
   result?: string;
+  /** Messages of an error result (`error_during_execution` has no `result`). */
+  errors?: unknown[];
   total_cost_usd?: number;
 }
 
@@ -102,13 +104,22 @@ async function collect(exit: HeadlessExit, request: RunRequest): Promise<RunOutc
     ? "timeout"
     : result?.subtype === "error_max_turns"
       ? "max-turns"
-      : result && !result.is_error && result.subtype === "success"
-        ? "completed"
-        : "error";
+      : result?.subtype?.includes("budget")
+        ? "budget"
+        : result && !result.is_error && result.subtype === "success"
+          ? "completed"
+          : "error";
+  // An error result says what went wrong; stderr only when there is none (its
+  // last line is often an unrelated warning).
+  const errors = (result?.errors ?? []).filter((e): e is string => typeof e === "string");
   const error =
-    status === "error"
-      ? (result?.result ?? (exit.stderr.trim().split("\n").at(-1) || `exit code ${exit.exitCode}`))
-      : undefined;
+    status !== "error"
+      ? undefined
+      : result
+        ? (result.result ??
+          (errors.length > 0 ? errors.join("; ") : result.subtype) ??
+          "error result")
+        : exit.stderr.trim().split("\n").at(-1) || `exit code ${exit.exitCode}`;
   const lastMessage = result?.result ?? details?.lastMessage;
   return {
     status,

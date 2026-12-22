@@ -56,7 +56,7 @@ const CATALOGUE = `Graders (YAML short forms, written as JSON):
 - {"tool_used": {"tool": "<Tool>", "input_match": "<regex over the JSON input>", "min": 1, "max": 3}}
 - {"tool_order": {"before": "<tool ref>", "after": "<tool ref>"}}: the first call of before comes before the first call of after.
 - {"file_exists": "<glob>"}: a file matching the glob was created in the run.
-- {"regex": {"pattern": "<regex>", "target": "last_message" | "files" | {"source": "file", "path": "<path>"}, "match": "contains" | "not_contains"}}
+- {"regex": {"pattern": "<regex>", "target": <target>, "match": "contains" | "not_contains"}}. Targets: "last_message" (the final reply), "changed_files" (the contents of every file the agent created or changed; use it to look at code the agent wrote), "files" (only the paths of the files the agent created, one per line, no contents), {"source": "file", "path": "<path>"} (the contents of one file after the run).
 - {"skill_invoked": "<skill>"}, {"agent_spawned": "<agent>"}, {"hook_fired": "<Event>[:<matcher>]"}
 - {"not": <grader>}: the grader does not pass.
 - {"judge": "<PASS/FAIL criterion over the agent's final reply>"} (check only, never in applies)`;

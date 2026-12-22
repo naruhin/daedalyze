@@ -9,9 +9,13 @@ import { MOCK_NAME, MockServer, normalizeMock } from "./mocks.ts";
  * (`skill_invoked: security-checklist`), normalised by `normalizeScenario`.
  */
 
-/** What a `regex` or `llm` grader looks at; the values of the native evals. */
+/**
+ * What a `regex` or `llm` grader looks at: the values of the native evals
+ * (`files` is the list of paths of created files), and `changed_files`, the
+ * contents of the files the run created or changed.
+ */
 export const Target = z.union([
-  z.enum(["last_message", "trace", "files"]),
+  z.enum(["last_message", "trace", "files", "changed_files"]),
   z.strictObject({ source: z.literal("file"), path: z.string().min(1) }),
 ]);
 export type Target = z.infer<typeof Target>;

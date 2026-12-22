@@ -1,6 +1,6 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { toPosix } from "@daedalyze/adapter-kit";
 import { bindEvents } from "@daedalyze/engine";
 import {
@@ -25,6 +25,16 @@ import { loadHarness, UsageError } from "./harness.ts";
 
 /** Directory of proposal files, relative to the repository. */
 export const PROPOSALS_DIR = ".daedalyze/proposals";
+
+/**
+ * The repository a proposals file belongs to: the directory that holds its
+ * `.daedalyze/proposals/`; the current directory for a file elsewhere.
+ */
+export function proposalsRepo(file: string): string {
+  const dir = dirname(resolve(file));
+  const parent = dirname(dir);
+  return basename(dir) === "proposals" && basename(parent) === ".daedalyze" ? dirname(parent) : ".";
+}
 
 const diagnosticLine = (d: Diagnostic) =>
   `${d.level.padEnd(5)} ${d.file}${d.line !== undefined ? `:${d.line}` : ""}  ${d.path ? `${d.path}: ` : ""}${d.message}`;
@@ -265,61 +275,67 @@ export function registerDatasetFileCommands(
     .command("accept")
     .description("move accepted proposals into the dataset as scenario files")
     .argument("<file>", "proposals file written by dataset mine or dataset generate")
-    .argument("[path]", "repository", ".")
+    .argument("[path]", "repository (default: the one the proposals file lies in, else .)")
     .option("--all", "accept every proposal in the file")
     .addOption(
       new Option("--format <format>", "output format").choices(["text", "json"]).default("text"),
     )
-    .action(async (file: string, path: string, options: { all?: boolean; format: string }) => {
-      const harness = await loadHarness({ path });
-      const root = harness.repo.root;
-      const source = resolve(file);
-      let text: string;
-      try {
-        text = await readFile(source, "utf8");
-      } catch (error) {
-        throw new UsageError(`cannot read ${file}: ${(error as Error).message}`);
-      }
-      let parsed: ReturnType<typeof acceptProposals>;
-      try {
-        parsed = acceptProposals(text, options.all === true);
-      } catch (error) {
-        throw new UsageError(`${file}: ${(error as Error).message}`);
-      }
-      const name = checkDataset(parsed.dataset);
-      const { taken } = await datasetState(root, name);
-      const written: string[] = [];
-      const errors = [...parsed.errors];
-      // Proposals that did not become files stay in the file, accept flag and all.
-      const rest = { ...parsed.rest, proposals: [...parsed.rest.proposals] };
-      for (const scenario of parsed.accepted) {
-        const rel = scenarioPath(name, scenario.name);
-        const text = scenarioYaml(scenario.data, scenario.comment);
-        if (taken.has(scenario.name) || (await writeNew(root, rel, text)) === "exists") {
-          errors.push({
-            name: scenario.name,
-            message: `${rel} already exists; rename the proposal`,
-          });
-          rest.proposals.push(scenario.proposal);
-          continue;
+    .action(
+      async (
+        file: string,
+        path: string | undefined,
+        options: { all?: boolean; format: string },
+      ) => {
+        const harness = await loadHarness({ path: path ?? proposalsRepo(file) });
+        const root = harness.repo.root;
+        const source = resolve(file);
+        let text: string;
+        try {
+          text = await readFile(source, "utf8");
+        } catch (error) {
+          throw new UsageError(`cannot read ${file}: ${(error as Error).message}`);
         }
-        written.push(rel);
-      }
-      if (rest.proposals.length === 0) await rm(source);
-      else await writeFile(source, proposalsYaml(rest));
-      if (options.format === "json") {
-        io.stdout(json({ dataset: name, written, errors, remaining: rest.proposals.length }));
-      } else {
-        const out = written.map((w) => `  ${w}`);
-        for (const e of errors) out.push(`error ${e.name}: ${e.message}`);
-        out.push(
-          `accepted ${written.length} into dataset ${name}; ${rest.proposals.length} proposals left${rest.proposals.length === 0 ? ", file removed" : ` in ${file}`}`,
-        );
-        if (written.length === 0 && errors.length === 0) {
-          out.push("no proposal has accept: true (or pass --all)");
+        let parsed: ReturnType<typeof acceptProposals>;
+        try {
+          parsed = acceptProposals(text, options.all === true);
+        } catch (error) {
+          throw new UsageError(`${file}: ${(error as Error).message}`);
         }
-        io.stdout(`${out.join("\n")}\n`);
-      }
-      onExit(errors.length > 0 ? EXIT.findings : EXIT.ok);
-    });
+        const name = checkDataset(parsed.dataset);
+        const { taken } = await datasetState(root, name);
+        const written: string[] = [];
+        const errors = [...parsed.errors];
+        // Proposals that did not become files stay in the file, accept flag and all.
+        const rest = { ...parsed.rest, proposals: [...parsed.rest.proposals] };
+        for (const scenario of parsed.accepted) {
+          const rel = scenarioPath(name, scenario.name);
+          const text = scenarioYaml(scenario.data, scenario.comment);
+          if (taken.has(scenario.name) || (await writeNew(root, rel, text)) === "exists") {
+            errors.push({
+              name: scenario.name,
+              message: `${rel} already exists; rename the proposal`,
+            });
+            rest.proposals.push(scenario.proposal);
+            continue;
+          }
+          written.push(rel);
+        }
+        if (rest.proposals.length === 0) await rm(source);
+        else await writeFile(source, proposalsYaml(rest));
+        if (options.format === "json") {
+          io.stdout(json({ dataset: name, written, errors, remaining: rest.proposals.length }));
+        } else {
+          const out = written.map((w) => `  ${w}`);
+          for (const e of errors) out.push(`error ${e.name}: ${e.message}`);
+          out.push(
+            `accepted ${written.length} into dataset ${name}; ${rest.proposals.length} proposals left${rest.proposals.length === 0 ? ", file removed" : ` in ${file}`}`,
+          );
+          if (written.length === 0 && errors.length === 0) {
+            out.push("no proposal has accept: true (or pass --all)");
+          }
+          io.stdout(`${out.join("\n")}\n`);
+        }
+        onExit(errors.length > 0 ? EXIT.findings : EXIT.ok);
+      },
+    );
 }
