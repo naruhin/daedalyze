@@ -3,6 +3,11 @@
 One version covers the npm packages `@daedalyze/*`, the VS Code extension and the GitHub Action.
 The extension keeps its own notes in [`shells/vscode/CHANGELOG.md`](shells/vscode/CHANGELOG.md).
 
+## 0.1.1-rc.0 (2026-12-22)
+
+A pre-release that checks publishing from GitHub Actions (npm trusted publishing and
+provenance). The packages are the same as 0.1.0. On npm under the tag `next`.
+
 ## 0.1.0 (2026-12-22)
 
 First public preview.

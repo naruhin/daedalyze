@@ -1,6 +1,6 @@
 {
   "name": "@daedalyze/ui",
-  "version": "0.1.0",
+  "version": "0.1.1-rc.0",
   "description": "Daedalyze web UI: one React bundle for the VS Code webview, JCEF and the browser",
   "license": "Apache-2.0",
   "private": true,
