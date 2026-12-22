@@ -1,0 +1,7 @@
+packages:
+  - "packages/*"
+  - "shells/*"
+  - "action"
+
+allowBuilds:
+  esbuild: false

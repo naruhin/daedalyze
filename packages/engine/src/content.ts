@@ -1,0 +1,87 @@
+import {
+  HOME_PREFIX,
+  type LoadedItem,
+  parseFrontmatter,
+  type RepoRef,
+  readHomeText,
+  readText,
+} from "@daedalyze/adapter-kit";
+import type { IRNode } from "@daedalyze/ir";
+
+/** Reads files of nodes once per instance: repo-relative or `~/`-prefixed. */
+export class SourceReader {
+  private readonly cache = new Map<string, Promise<string | null>>();
+
+  constructor(private readonly repo: RepoRef) {}
+
+  read(file: string): Promise<string | null> {
+    let text = this.cache.get(file);
+    if (!text) {
+      text = file.startsWith(HOME_PREFIX)
+        ? readHomeText(this.repo, file.slice(HOME_PREFIX.length))
+        : readText(this.repo.root, file);
+      this.cache.set(file, text);
+    }
+    return text;
+  }
+}
+
+/** Kinds whose name and description are listed for selection. */
+const LISTED = new Set<IRNode["kind"]>(["skill", "agent", "command"]);
+
+/**
+ * The text a node puts into the model context, or `null` when it is not known
+ * statically or is not context at all.
+ *
+ * - `name`: the name and the file path.
+ * - `metadata` of skills, agents and commands: `name: description`.
+ * - `full` of Markdown nodes: the body without frontmatter (frontmatter is
+ *   configuration, not prompt), cut to the node's line range when the node
+ *   covers only part of its file.
+ * - MCP servers: `null`; tool schemas are only known from `tools/list`.
+ * - Hooks, permissions, plugins, tools: `null`; never context by themselves.
+ */
+export async function nodeText(
+  node: IRNode,
+  part: LoadedItem["part"],
+  reader: SourceReader,
+): Promise<string | null> {
+  // Deferred MCP tools: their names come from `tools/list`, unknown statically.
+  if (part === "name")
+    return node.kind === "mcpServer" ? null : `${node.name} (${node.source.file})`;
+  if (part === "metadata" && LISTED.has(node.kind)) {
+    const description = "description" in node ? (node.description ?? "") : "";
+    return description === "" ? node.name : `${node.name}: ${description}`;
+  }
+  switch (node.kind) {
+    case "hook":
+    case "permission":
+    case "plugin":
+    case "tool":
+    case "mcpServer":
+      return null;
+    default:
+      break;
+  }
+  const text = await reader.read(node.source.file);
+  if (text === null) return null;
+  const lines = text.split("\n");
+  const [start, end] = node.source.range;
+  const whole = start <= 1 && end >= lines.length - (text.endsWith("\n") ? 1 : 0);
+  const slice = whole ? text : lines.slice(start - 1, end).join("\n");
+  if (node.kind === "rule" || !node.source.file.endsWith(".md")) return slice;
+  return whole ? parseFrontmatter(slice).body : slice;
+}
+
+/** Applies a vendor limit from `LoadedItem.truncate` to a text. */
+export function truncateText(text: string, limit: LoadedItem["truncate"]): string {
+  if (!limit) return text;
+  if (limit.unit === "chars") return text.length <= limit.max ? text : text.slice(0, limit.max);
+  const bytes = Buffer.from(text, "utf8");
+  if (bytes.length <= limit.max) return text;
+  // Cut on a byte boundary, dropping a split multi-byte character.
+  return bytes
+    .subarray(0, limit.max)
+    .toString("utf8")
+    .replace(/\uFFFD$/, "");
+}

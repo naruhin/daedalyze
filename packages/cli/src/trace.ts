@@ -1,0 +1,334 @@
+import { basename, resolve } from "node:path";
+import { bindEvents, type CoverageReport, relativeToRepo } from "@daedalyze/engine";
+import type { IRNode, TraceEvent } from "@daedalyze/ir";
+import {
+  builtinsByVendor,
+  coverageReport,
+  findSessions,
+  type ImportResult,
+  importTraces,
+  repositorySessions,
+} from "@daedalyze/server";
+import { defaultStoreFile, type SessionSummary, TraceStore } from "@daedalyze/store";
+import { type Command, Option } from "commander";
+import {
+  type CommonOptions,
+  EXIT,
+  harnessOptions,
+  hookLabel,
+  type IO,
+  json,
+  pad,
+  padStart,
+  withCommon,
+} from "./common.ts";
+import { loadHarness, UsageError } from "./harness.ts";
+
+interface StoreOptions {
+  store?: string;
+}
+
+const storeOption = () =>
+  new Option("--store <file>", "trace store database (default: in the user cache)");
+const openStore = (options: StoreOptions) => TraceStore.open(options.store ?? defaultStoreFile());
+
+const shortId = (id: string) => (id.length > 12 ? id.slice(0, 8) : id);
+const day = (ts: string | null | undefined) => (ts ? ts.replace("T", " ").slice(0, 16) : "-");
+
+function describeEvent(event: TraceEvent, root: string): string {
+  const rel = (p: string) => relativeToRepo(p, { root });
+  switch (event.type) {
+    case "session.start":
+      return `${event.model ?? "?"} ${event.vendorVersion ? `v${event.vendorVersion}` : ""}`.trim();
+    case "prompt.submitted":
+      return `${event.bytes ?? "?"} bytes`;
+    case "model.call":
+      return `${event.model} in ${event.inputTokens} + cache ${event.cachedTokens ?? 0}/${event.cacheWriteTokens ?? 0}, out ${event.outputTokens}`;
+    case "tool.call":
+      return `${event.tool}${event.paths ? ` ${event.paths.map(rel).join(", ")}` : ""}`;
+    case "tool.result":
+      return `${event.tool} ${event.status}${event.resultBytes !== undefined ? `, ${event.resultBytes} bytes` : ""}`;
+    case "skill.invoked":
+      return `${event.skill}${event.by ? ` by ${event.by}` : ""}`;
+    case "agent.spawned":
+      return event.agent;
+    case "agent.returned":
+      return `${event.agent}${event.returnedTokens !== undefined ? `, ${event.returnedTokens} tokens back` : ""}`;
+    case "hook.fired":
+      return `${event.hookName ?? event.rawEvent} ${event.decision}`;
+    case "mcp.call":
+      return `${event.server}.${event.tool}`;
+    case "instruction.loaded":
+      return `${event.file ? rel(event.file) : "?"} (${event.reason})`;
+    case "context.compacted":
+      return `${event.tokensBefore} -> ${event.tokensAfter ?? "?"} tokens${event.trigger ? `, ${event.trigger}` : ""}`;
+    case "permission.requested":
+      return `${event.tool} ${event.decision}`;
+    case "error":
+      return `${event.errorType}: ${event.message}`;
+    default:
+      return "";
+  }
+}
+
+/** Widest component name in the coverage table. */
+const MAX_NAME = 80;
+
+interface CoverageTextOptions {
+  nodes: ReadonlyMap<string, IRNode>;
+  /** Whether the user layer (`~/.claude`, `~/.codex`) was part of the config. */
+  userLayer: boolean;
+}
+
+function coverageText(report: CoverageReport, options: CoverageTextOptions): string {
+  const out: string[] = [];
+  out.push(
+    `${report.sessions} sessions${report.from ? `, ${day(report.from)} .. ${day(report.to)}` : ""}`,
+  );
+  if (report.sessions === 0) {
+    out.push("no imported sessions for this repository: run daedalyze trace import");
+    return `${out.join("\n")}\n`;
+  }
+  // The same name can come from several layers (a project and a user Stop hook).
+  const names = report.rows.map((row) => {
+    const layer = row.layer === "project" ? "" : ` (${row.layer})`;
+    const label =
+      row.kind === "hook" ? hookLabel(options.nodes.get(row.nodeId), row.name) : row.name;
+    const full = `${row.vendor} ${row.kind} ${label}`;
+    const room = MAX_NAME - layer.length;
+    return (full.length > room ? `${full.slice(0, room - 1)}…` : full) + layer;
+  });
+  const width = Math.max("component".length, ...names.map((n) => n.length));
+  out.push(
+    "",
+    `${pad("component", width)} ${padStart("sessions", 8)} ${padStart("uses", 6)}  last used`,
+  );
+  report.rows.forEach((row, i) => {
+    const atLeast = row.partial ? "≥" : "";
+    const sessions = row.observable || row.uses > 0 ? `${atLeast}${row.sessions}` : "n/a";
+    out.push(
+      `${pad(names[i] ?? "", width)} ${padStart(sessions, 8)} ${padStart(`${atLeast}${row.uses}`, 6)}  ${day(row.lastUsed)}`,
+    );
+  });
+  if (report.unbound.length > 0) {
+    out.push("", "used but not in the config:");
+    for (const u of report.unbound) {
+      const where = u.example.file
+        ? `${basename(u.example.file)}:${u.example.line}`
+        : u.example.sessionId;
+      out.push(
+        `  ${u.vendor} ${u.kind} ${u.name}: ${u.sessions} sessions, ${u.uses} uses (e.g. ${where})`,
+      );
+    }
+  }
+  if (report.unbound.length > 0 && !options.userLayer) {
+    out.push(
+      "  (user-level skills, agents and MCP servers are not in the config: add --user to include them)",
+    );
+  }
+  if (report.findings.length > 0) {
+    out.push("");
+    for (const f of report.findings) {
+      const at = f.source ? `${f.source.file}:${f.source.range[0]}  ` : "";
+      out.push(`${pad(f.level, 5)} ${at}${f.message}  [${f.code}]`);
+    }
+  }
+  if (report.rows.length === 0) out.push("(no components of these vendors in the config)");
+  if (report.vendorsWithoutComponents.length > 0) {
+    out.push(
+      "",
+      `sessions of ${report.vendorsWithoutComponents.join(", ")}, but the config has no components of it`,
+    );
+  }
+  if (report.vendorsWithoutSessions.length > 0) {
+    out.push(
+      "",
+      `no sessions of ${report.vendorsWithoutSessions.join(", ")}: their components are not listed`,
+    );
+  }
+  out.push(
+    "",
+    "n/a: the vendor does not log this (always-loaded and path-triggered instructions, some hook events)",
+  );
+  if (report.rows.some((r) => r.partial)) {
+    out.push(
+      "≥: some sessions ran a vendor version that logs only part of these hook runs (e.g. not the ones that printed nothing)",
+    );
+  }
+  return `${out.join("\n")}\n`;
+}
+
+export function registerTraceCommands(root: Command, io: IO, onExit: (code: number) => void): void {
+  const trace = root
+    .command("trace")
+    .description("import and inspect past sessions of the vendor CLIs");
+
+  trace
+    .command("import")
+    .description(
+      "import session logs of the repository into the local store (sizes and digests only)",
+    )
+    .argument("[path]", "repository", ".")
+    .option(
+      "--from <path>",
+      "a session log file or directory to import instead of the vendor's default location",
+    )
+    .option("--home <dir>", "home directory with the vendor logs (default: your home)")
+    .option("--vendor <id>", "only this vendor")
+    .addOption(storeOption())
+    .addOption(
+      new Option("--format <format>", "output format").choices(["text", "json"]).default("text"),
+    )
+    .action(
+      async (
+        path: string,
+        options: StoreOptions & { from?: string; home?: string; vendor?: string; format: string },
+      ) => {
+        const store = await openStore(options);
+        let result: ImportResult;
+        try {
+          result = await importTraces(resolve(path), store, {
+            ...(options.from ? { from: options.from } : {}),
+            ...(options.home ? { home: options.home } : {}),
+            ...(options.vendor ? { vendor: options.vendor } : {}),
+          });
+        } finally {
+          store.close();
+        }
+        if (options.format === "json") io.stdout(json(result));
+        else {
+          io.stdout(
+            `imported ${result.imported} sessions, ${result.unchanged} unchanged, ${result.failed.length} failed\n`,
+          );
+          for (const f of result.failed) io.stderr(`daedalyze: ${f.session}: ${f.error}\n`);
+        }
+        onExit(result.failed.length > 0 ? EXIT.partial : EXIT.ok);
+      },
+    );
+
+  trace
+    .command("list")
+    .description("imported sessions of the repository, newest first")
+    .argument("[path]", "repository", ".")
+    .option("--limit <n>", "show at most n sessions", "20")
+    .addOption(storeOption())
+    .addOption(
+      new Option("--format <format>", "output format").choices(["text", "json"]).default("text"),
+    )
+    .action(async (path: string, options: StoreOptions & { limit: string; format: string }) => {
+      const repoRoot = resolve(path);
+      const store = await openStore(options);
+      const sessions = store.sessions({ under: repoRoot, limit: Number(options.limit) || 20 });
+      store.close();
+      if (options.format === "json") io.stdout(json({ sessions }));
+      else if (sessions.length === 0)
+        io.stdout("no imported sessions for this repository: run daedalyze trace import\n");
+      else {
+        for (const s of sessions) {
+          const where = s.cwd ? relativeToRepo(s.cwd, { root: repoRoot }) : "";
+          io.stdout(
+            `${day(s.startedAt)}  ${pad(s.vendor, 12)} ${pad(shortId(s.sessionId), 10)} ${pad(s.model ?? "?", 20)} ${padStart(s.events, 6)} events  ${where === s.cwd ? "" : where || "."}\n`,
+          );
+        }
+      }
+      onExit(EXIT.ok);
+    });
+
+  trace
+    .command("show")
+    .description("timeline of one session: agents, tools, skills, hooks, context")
+    .argument("<session>", "session id or its prefix")
+    .argument("[path]", "repository", ".")
+    .addOption(storeOption())
+    .addOption(
+      new Option("--format <format>", "output format").choices(["text", "json"]).default("text"),
+    )
+    .action(async (id: string, path: string, options: StoreOptions & { format: string }) => {
+      const harness = await loadHarness({ path });
+      const store = await openStore(options);
+      let session: SessionSummary | undefined;
+      let events: TraceEvent[] = [];
+      try {
+        session = findSessions(store, harness.repo.root, id)[0];
+        if (session) events = store.events(session.vendor, session.sessionId);
+      } finally {
+        store.close();
+      }
+      if (!session) throw new UsageError(`no session ${id}`);
+      const bound = bindEvents(harness.ir, events, {
+        root: harness.repo.root,
+        builtins: builtinsByVendor(),
+      });
+      if (options.format === "json") {
+        io.stdout(
+          json({
+            session,
+            events: bound.events,
+            unbound: bound.unbound.map(({ kind, name }) => ({ kind, name })),
+          }),
+        );
+        onExit(EXIT.ok);
+        return;
+      }
+      const t0 = Date.parse(events[0]?.ts ?? "");
+      const out = [
+        `${session.vendor} session ${session.sessionId}, ${day(session.startedAt)}, ${session.events} events`,
+      ];
+      const agents = [...new Set(events.map((e) => e.agentPath.join(" > ")))];
+      out.push(`agents: ${agents.join("; ")}`, "");
+      // Subagent logs are read after the main log; show everything in time order.
+      const timeline = bound.events
+        .map((event, i) => ({ event, i }))
+        .sort((a, b) => a.event.ts.localeCompare(b.event.ts) || a.i - b.i)
+        .map(({ event }) => event);
+      for (const event of timeline) {
+        const offset = Number.isFinite(t0)
+          ? `+${Math.round((Date.parse(event.ts) - t0) / 1000)}s`
+          : "";
+        const indent = "  ".repeat(event.agentPath.length - 1);
+        const mark = event.refs.length > 0 ? " *" : "";
+        out.push(
+          `${padStart(offset, 7)} ${padStart(event.turn ?? "", 3)}  ${indent}${pad(event.type, 20)} ${describeEvent(event, harness.repo.root)}${mark}`,
+        );
+      }
+      out.push("", "* bound to a component of the current config");
+      io.stdout(`${out.join("\n")}\n`);
+      onExit(EXIT.ok);
+    });
+
+  withCommon(
+    root
+      .command("coverage")
+      .description("which components past sessions used, from the imported logs"),
+    ["text", "json"],
+  )
+    .addOption(storeOption())
+    .option(
+      "--min-sessions <n>",
+      "sessions needed before a component is reported as never used",
+      "5",
+    )
+    .action(
+      async (path: string, options: CommonOptions & StoreOptions & { minSessions: string }) => {
+        const harness = await loadHarness(harnessOptions(path, options));
+        const store = await openStore(options);
+        let report: CoverageReport;
+        try {
+          report = coverageReport(harness, repositorySessions(store, harness.repo.root), {
+            minSessions: Number(options.minSessions) || 5,
+          });
+        } finally {
+          store.close();
+        }
+        io.stdout(
+          options.format === "json"
+            ? json(report)
+            : coverageText(report, {
+                nodes: new Map(harness.ir.nodes.map((n) => [n.id, n])),
+                userLayer: harness.layers.includes("user"),
+              }),
+        );
+        onExit(report.findings.some((f) => f.level === "error") ? EXIT.findings : EXIT.ok);
+      },
+    );
+}

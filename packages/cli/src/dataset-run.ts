@@ -1,0 +1,416 @@
+import { randomUUID } from "node:crypto";
+import { createInterface } from "node:readline/promises";
+import type { HeadlessCli } from "@daedalyze/adapter-kit";
+import { bindEvents } from "@daedalyze/engine";
+import {
+  type BatchResult,
+  type DockerExec,
+  type Driver,
+  dockerDriver,
+  dockerExec,
+  dockerVersion,
+  type Estimate,
+  ensureImage,
+  estimateCost,
+  executePlan,
+  type ImageSpec,
+  imageExists,
+  imageSpec,
+  missingCredentials,
+  type Plan,
+  planRuns,
+  type ScenarioSummary,
+  summarize,
+  validateDataset,
+} from "@daedalyze/runner";
+import { ADAPTERS, builtinsByVendor } from "@daedalyze/server";
+import { defaultRunStoreFile, RunStore } from "@daedalyze/store";
+import { type Command, Option } from "commander";
+import {
+  type CommonOptions,
+  EXIT,
+  harnessOptions,
+  type IO,
+  json,
+  pad,
+  withCommon,
+} from "./common.ts";
+import { loadHarness, UsageError } from "./harness.ts";
+
+const usd = (n: number) => `$${n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2)}`;
+
+/** Where `run` starts the vendor CLIs; replaceable in tests. */
+export interface SandboxHooks {
+  exec?: DockerExec;
+  hostEnv?: NodeJS.ProcessEnv;
+}
+
+/** The Docker side of a plan: what must exist before the runs can start. */
+interface Sandbox {
+  docker: string | null;
+  image: ImageSpec;
+  imageReady: boolean;
+  /** Vendor → host variables of which none is set. */
+  missingCredentials: Record<string, readonly string[]>;
+  warnings: string[];
+  drivers: Record<string, Driver>;
+}
+
+/**
+ * Drivers for the planned vendors: an adapter's own `run`, else its headless
+ * CLI in Docker. Checks Docker, the image and the credentials without
+ * starting anything.
+ */
+async function prepareSandbox(plan: Plan, hooks: SandboxHooks): Promise<Sandbox | null> {
+  const exec = hooks.exec ?? dockerExec;
+  const hostEnv = hooks.hostEnv ?? process.env;
+  const drivers: Record<string, Driver> = {};
+  const clis = new Map<string, HeadlessCli>();
+  for (const vendor of new Set(plan.runs.map((r) => r.vendor))) {
+    const adapter = ADAPTERS.find((a) => a.id === vendor);
+    if (adapter?.run) drivers[vendor] = adapter.run.bind(adapter);
+    else if (adapter?.headless) clis.set(vendor, adapter.headless);
+  }
+  if (clis.size === 0) return null;
+  const image = imageSpec([...clis.values()]);
+  const docker = await dockerVersion(exec);
+  const imageReady = docker !== null && (await imageExists(image.tag, exec));
+  const missing: Record<string, readonly string[]> = {};
+  const warnings: string[] = [];
+  for (const [vendor, cli] of clis) {
+    const absent = missingCredentials(cli, hostEnv);
+    if (absent) missing[vendor] = absent;
+    drivers[vendor] = dockerDriver(cli, { image: image.tag, exec, hostEnv });
+    const runs = plan.runs.filter((r) => r.vendor === vendor);
+    const toolScoped = new Set(
+      runs
+        .filter(
+          (r) =>
+            r.scenario.scenario.allowed_tools.length > 0 ||
+            r.scenario.scenario.disallowed_tools.length > 0,
+        )
+        .map((r) => r.scenario.scenario.name),
+    );
+    if (!cli.supports.toolLists && toolScoped.size > 0)
+      warnings.push(
+        `${vendor} cannot restrict tools: allowed_tools and disallowed_tools of ${toolScoped.size} scenarios are ignored`,
+      );
+    if (!cli.supports.maxTurns)
+      warnings.push(`${vendor} has no turn limit: max_turns is not enforced, timeout_seconds is`);
+    if (!cli.supports.reportsCost)
+      warnings.push(
+        `${vendor} does not report cost: its runs do not count toward --max-cost or max_cost_usd`,
+      );
+  }
+  return { docker, image, imageReady, missingCredentials: missing, warnings, drivers };
+}
+
+function sandboxText(sandbox: Sandbox): string {
+  const out: string[] = [];
+  out.push(
+    sandbox.docker === null
+      ? "sandbox: Docker is not running or not installed"
+      : `sandbox: Docker ${sandbox.docker}, image ${sandbox.image.tag}${
+          sandbox.imageReady
+            ? ""
+            : ` (built before the first run: node:22-bookworm-slim, ${sandbox.image.packages.join(", ")})`
+        }`,
+  );
+  for (const [vendor, names] of Object.entries(sandbox.missingCredentials))
+    out.push(`  no credentials for ${vendor}: set ${names.join(" or ")}`);
+  for (const warning of sandbox.warnings) out.push(`  note: ${warning}`);
+  return `${out.join("\n")}\n`;
+}
+
+function planText(plan: Plan, estimate: Estimate, options: { maxCost?: number }): string {
+  const scenarios = new Set(
+    plan.runs.map((r) => `${r.scenario.dataset}/${r.scenario.scenario.name}`),
+  );
+  const vendors = [...new Set(plan.runs.map((r) => r.vendor))];
+  const out = [
+    `${plan.runs.length} runs: ${scenarios.size} scenarios on ${vendors.join(", ") || "no vendor"}`,
+  ];
+  for (const s of plan.skipped) out.push(`  skipped ${s.scenario} on ${s.vendor}: ${s.reason}`);
+  const expected =
+    estimate.expected === null
+      ? `unknown for ${estimate.unknown} runs without history`
+      : `${usd(estimate.expected)}${estimate.fromVendorAverage ? ` (${estimate.fromVendorAverage} runs from the vendor's average)` : ""}`;
+  out.push(`expected cost: ${expected}`);
+  if (estimate.ceiling !== null) out.push(`ceiling from max_cost_usd: ${usd(estimate.ceiling)}`);
+  if (options.maxCost !== undefined) out.push(`batch limit (--max-cost): ${usd(options.maxCost)}`);
+  return `${out.join("\n")}\n`;
+}
+
+function resultText(batch: BatchResult, summaries: ScenarioSummary[], threshold: number): string {
+  const out: string[] = [""];
+  const width = Math.min(40, Math.max(8, ...summaries.map((s) => s.scenario.length)));
+  for (const s of summaries) {
+    const verdict = s.passed === null ? "unknown" : s.passed ? "pass" : "FAIL";
+    const score = s.score === null ? "  -  " : s.score.toFixed(2);
+    out.push(
+      `${pad(verdict, 8)} ${pad(s.scenario, width)} ${pad(s.vendor, 12)} ${score}  ${s.ran}/${s.runs} runs  ${usd(s.costUsd)}`,
+    );
+    for (const g of s.graders) {
+      if (g.fail === 0 && g.unknown === 0) continue;
+      const parts = [`${g.pass}/${g.pass + g.fail} passed`];
+      if (g.unknown > 0) parts.push(`${g.unknown} unknown`);
+      out.push(`           ${g.label}: ${parts.join(", ")}`);
+    }
+  }
+  const failing = summaries.filter((s) => s.passed === false).length;
+  out.push(
+    "",
+    `${summaries.length - failing} of ${summaries.length} scenarios at or above ${threshold}; cost ${usd(batch.costUsd)}`,
+  );
+  if (batch.stopped) out.push(`partial: ${batch.stopped}`);
+  return `${out.join("\n")}\n`;
+}
+
+async function confirm(question: string): Promise<boolean> {
+  if (!process.stdin.isTTY) return false;
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    return /^y(es)?$/i.test((await rl.question(question)).trim());
+  } finally {
+    rl.close();
+  }
+}
+
+export function registerRunCommand(
+  root: Command,
+  io: IO,
+  onExit: (code: number) => void,
+  drivers: Readonly<Record<string, Driver>> | undefined,
+  sandboxHooks: SandboxHooks = {},
+): void {
+  withCommon(
+    root
+      .command("run")
+      .description(
+        "run scenarios with the real vendor harness in a copy of the repository, and grade them",
+      ),
+    ["text", "json"],
+  )
+    .option("--scenario <names...>", "only these scenarios (name or dataset/name)")
+    .option("--dataset <name>", "only this dataset")
+    .option("--vendor <id>", "only this vendor")
+    .option("--runs <n>", "runs per scenario and vendor, instead of each scenario's runs")
+    .option("--max-cost <usd>", "stop starting runs once the batch has cost this much")
+    .option("--parallel <n>", "runs at once", "1")
+    .option("--threshold <score>", "a scenario passes when its mean score is at least this", "1")
+    .option("--dry-run", "show the plan and the cost estimate, run nothing")
+    .option("--yes", "start without asking for confirmation")
+    .addOption(
+      new Option("--run-store <file>", "run results database (default: in the user cache)"),
+    )
+    .action(
+      async (
+        path: string,
+        options: CommonOptions & {
+          scenario?: string[];
+          dataset?: string;
+          vendor?: string;
+          runs?: string;
+          maxCost?: string;
+          parallel: string;
+          threshold: string;
+          dryRun?: boolean;
+          yes?: boolean;
+          runStore?: string;
+        },
+      ) => {
+        const number = (value: string | undefined, name: string, min: number, max = Infinity) => {
+          if (value === undefined) return undefined;
+          const n = Number(value);
+          if (!Number.isFinite(n) || n < min || n > max) {
+            throw new UsageError(
+              `--${name} must be a number from ${min}${max < Infinity ? ` to ${max}` : ""}`,
+            );
+          }
+          return n;
+        };
+        const runs = number(options.runs, "runs", 1, 50);
+        const maxCost = number(options.maxCost, "max-cost", 0);
+        const parallel = number(options.parallel, "parallel", 1, 16) ?? 1;
+        const threshold = number(options.threshold, "threshold", 0, 1) ?? 1;
+
+        const harness = await loadHarness(harnessOptions(path, options));
+        const root = harness.repo.root;
+        const dataset = await validateDataset({ root, ir: harness.ir });
+        const errors = dataset.diagnostics.filter((d) => d.level === "error");
+        if (errors.length > 0) {
+          throw new UsageError(
+            `${errors.length} errors in the scenarios; see daedalyze dataset validate`,
+          );
+        }
+        let scenarios = dataset.scenarios;
+        if (options.dataset) scenarios = scenarios.filter((s) => s.dataset === options.dataset);
+        if (options.scenario) {
+          const wanted = options.scenario;
+          const unknown = wanted.filter(
+            (w) =>
+              !scenarios.some(
+                (s) => s.scenario.name === w || `${s.dataset}/${s.scenario.name}` === w,
+              ),
+          );
+          if (unknown.length > 0) throw new UsageError(`no scenario ${unknown.join(", ")}`);
+          scenarios = scenarios.filter((s) =>
+            wanted.some((w) => s.scenario.name === w || `${s.dataset}/${s.scenario.name}` === w),
+          );
+        }
+        if (scenarios.length === 0) throw new UsageError("no scenarios to run");
+
+        const vendors = harness.parts.map((p) => p.adapter.id).filter((id) => id !== "custom");
+        const plan = planRuns(scenarios, {
+          vendors,
+          ...(options.vendor ? { only: [options.vendor] } : {}),
+          ...(runs !== undefined ? { runs } : {}),
+        });
+        const sandbox = drivers ? null : await prepareSandbox(plan, sandboxHooks);
+        const available = drivers ?? sandbox?.drivers ?? {};
+        const store = await RunStore.open(options.runStore ?? defaultRunStoreFile());
+        try {
+          const estimate = estimateCost(plan, {
+            average: (vendor, scenario) => store.averageCost(vendor, scenario),
+            vendorAverage: (vendor) => store.averageCost(vendor),
+          });
+          const missing = [...new Set(plan.runs.map((r) => r.vendor))].filter((v) => !available[v]);
+          if (options.dryRun || options.format === "text") {
+            io.stderr(planText(plan, estimate, maxCost !== undefined ? { maxCost } : {}));
+            if (sandbox) io.stderr(sandboxText(sandbox));
+          }
+          if (options.dryRun) {
+            if (options.format === "json") {
+              io.stdout(
+                json({
+                  plan: plan.runs.map((r) => ({
+                    scenario: r.scenario.scenario.name,
+                    dataset: r.scenario.dataset,
+                    vendor: r.vendor,
+                    index: r.index,
+                  })),
+                  skipped: plan.skipped,
+                  estimate,
+                  missingDrivers: missing,
+                  ...(sandbox
+                    ? {
+                        sandbox: {
+                          docker: sandbox.docker,
+                          image: sandbox.image.tag,
+                          imageReady: sandbox.imageReady,
+                          packages: sandbox.image.packages,
+                          missingCredentials: sandbox.missingCredentials,
+                          warnings: sandbox.warnings,
+                        },
+                      }
+                    : {}),
+                }),
+              );
+            }
+            if (missing.length > 0) {
+              io.stderr(`no headless driver yet for ${missing.join(", ")}\n`);
+            }
+            onExit(EXIT.ok);
+            return;
+          }
+          if (plan.runs.length === 0) throw new UsageError("the plan has no runs");
+          if (missing.length > 0) {
+            throw new UsageError(
+              `no headless driver yet for ${missing.join(", ")}; use --vendor, or --dry-run for the plan`,
+            );
+          }
+          if (sandbox) {
+            if (sandbox.docker === null)
+              throw new UsageError("the runs need Docker; start Docker and try again");
+            const absent = Object.entries(sandbox.missingCredentials);
+            if (absent.length > 0) {
+              throw new UsageError(
+                `no credentials for ${absent
+                  .map(([vendor, names]) => `${vendor} (set ${names.join(" or ")})`)
+                  .join(", ")}`,
+              );
+            }
+          }
+          if (!options.yes && !(await confirm("start these runs? [y/N] "))) {
+            throw new UsageError("not started: confirm with --yes, or answer y");
+          }
+          if (sandbox && !sandbox.imageReady) {
+            io.stderr(`building ${sandbox.image.tag}; the first build takes a few minutes\n`);
+            await ensureImage(sandbox.image, { exec: sandboxHooks.exec ?? dockerExec });
+          }
+
+          const controller = new AbortController();
+          const stop = () => controller.abort();
+          process.once("SIGINT", stop);
+          const startedAt = new Date().toISOString();
+          const builtins = builtinsByVendor();
+          let batch: BatchResult;
+          try {
+            batch = await executePlan(plan, {
+              root,
+              drivers: available,
+              ir: harness.ir,
+              bind: (events, workdir) =>
+                bindEvents(harness.ir, events, { root: workdir, builtins }).events,
+              ...(maxCost !== undefined ? { maxCostUsd: maxCost } : {}),
+              parallel,
+              signal: controller.signal,
+              onRun: (r, done, total) => {
+                const score = r.score === null ? "-" : r.score.toFixed(2);
+                const cost = r.costUsd !== undefined ? ` ${usd(r.costUsd)}` : "";
+                const why =
+                  r.status === "completed" ? "" : ` ${r.status}${r.error ? `: ${r.error}` : ""}`;
+                io.stderr(
+                  `[${done}/${total}] ${r.dataset}/${r.scenario} ${r.vendor} #${r.index} score ${score}${cost}${why}\n`,
+                );
+              },
+            });
+          } finally {
+            process.removeListener("SIGINT", stop);
+          }
+          const batchId = randomUUID();
+          store.putBatch(
+            {
+              batchId,
+              root,
+              startedAt,
+              endedAt: new Date().toISOString(),
+              status: batch.status,
+              ...(batch.stopped ? { stopped: batch.stopped } : {}),
+              costUsd: batch.costUsd,
+              options: {
+                threshold,
+                parallel,
+                ...(maxCost !== undefined ? { maxCost } : {}),
+                ...(runs !== undefined ? { runs } : {}),
+                ...(options.vendor ? { vendor: options.vendor } : {}),
+                ...(options.dataset ? { dataset: options.dataset } : {}),
+                ...(options.scenario ? { scenario: options.scenario } : {}),
+              },
+            },
+            batch.records.map((r) => ({ ...r, batchId })),
+          );
+          const summaries = summarize(batch.records, threshold);
+          if (options.format === "json") {
+            io.stdout(
+              json({
+                batchId,
+                status: batch.status,
+                ...(batch.stopped ? { stopped: batch.stopped } : {}),
+                costUsd: batch.costUsd,
+                threshold,
+                scenarios: summaries,
+                runs: batch.records.map(({ events, ...r }) => ({ ...r, events: events.length })),
+              }),
+            );
+          } else {
+            io.stdout(resultText(batch, summaries, threshold));
+          }
+          const failing = summaries.some((s) => s.passed === false);
+          onExit(failing ? EXIT.findings : batch.status === "partial" ? EXIT.partial : EXIT.ok);
+        } finally {
+          store.close();
+        }
+      },
+    );
+}

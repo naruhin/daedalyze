@@ -1,0 +1,345 @@
+/*
+ * Usage map (the Loadout prototype, "wiring"): three columns of
+ * node buttons over an SVG of wires; a lit node traces its wires in red and
+ * dims the rest. Colours only from the --dz-* tokens.
+ */
+.dz-mfilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+}
+.dz-mkinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.dz-mcount {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.dz-mnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--dz-fg-2);
+}
+
+.dz-wires {
+  overflow-x: auto;
+  padding: 0 20px;
+  border: 1px solid var(--dz-border);
+  background: color-mix(in srgb, var(--dz-bg) 60%, transparent);
+  scrollbar-width: thin;
+}
+:root[data-theme="redline"] .dz-wires {
+  background: rgb(8 8 10 / 0.6);
+}
+.dz-wires-in {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dz-wsvg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.dz-wire {
+  fill: none;
+  stroke-opacity: 0.55;
+  transition: opacity 0.15s;
+}
+/* Carried wires (width = tokens) glow brighter where that agent used the item. */
+.dz-wire[data-carry] {
+  stroke-opacity: 0.42;
+}
+.dz-wire[data-carry][data-used] {
+  stroke-opacity: 0.78;
+}
+.dz-wire[data-dead] {
+  stroke-opacity: 0.85;
+}
+.dz-wsvg .dz-wire[data-on] {
+  stroke-opacity: 1;
+}
+:root[data-theme="redline"] .dz-wire[data-on] {
+  filter: drop-shadow(0 0 3px rgb(255 31 61 / 0.8));
+}
+[data-hot] .dz-wire:not([data-on]) {
+  opacity: 0.07;
+}
+.dz-wlab {
+  font-size: 11px;
+  fill: var(--dz-fg-2);
+  font-variant-numeric: tabular-nums;
+}
+.dz-wlab[data-on] {
+  fill: var(--dz-accent-text);
+  font-weight: 700;
+}
+[data-hot] .dz-wlab:not([data-on]) {
+  opacity: 0.15;
+}
+
+.dz-whead {
+  position: absolute;
+  top: 14px;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--dz-accent-text);
+  white-space: nowrap;
+}
+:root:not([data-theme="redline"]) .dz-whead {
+  color: var(--dz-muted);
+}
+
+/* Nodes */
+.dz-wn {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--dz-border-strong);
+  background: var(--dz-panel);
+  color: var(--dz-fg);
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.dz-wn::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  bottom: -1px;
+  width: 3px;
+  background: var(--k, var(--dz-accent));
+}
+.dz-wn:hover {
+  background: var(--dz-raised);
+}
+.dz-wn:focus-visible,
+.dz-wn[data-lit] {
+  border-color: var(--dz-accent);
+}
+.dz-wn:focus-visible {
+  outline: none;
+  box-shadow: var(--dz-glow-edge);
+}
+:where(:root:not([data-theme="redline"])) .dz-wn:focus-visible {
+  outline: 2px solid var(--dz-focus-ring);
+  outline-offset: 1px;
+}
+[data-hot] .dz-wn:not([data-lit]) {
+  opacity: 0.35;
+}
+.dz-wn b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  font-size: 12.5px;
+}
+
+.dz-wn-agent {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  padding-left: 14px;
+  border-color: color-mix(in srgb, var(--k) 70%, var(--dz-border));
+  background: var(--dz-input);
+}
+.dz-wn-agent::before {
+  width: 4px;
+  background: var(--dz-accent);
+}
+.dz-wn-agent b {
+  max-width: 100%;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.15;
+}
+.dz-wn-agent span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--dz-muted);
+}
+
+.dz-wn-item b {
+  flex: 1;
+}
+.dz-wn-item b[data-dead] {
+  color: var(--dz-fg);
+}
+.dz-wn-item:has(b[data-dead]) {
+  border-color: var(--dz-dead);
+  background: var(--dz-dead-fill);
+}
+.dz-wn-body {
+  flex: none;
+  font-size: 11px;
+  color: var(--dz-muted);
+  white-space: nowrap;
+}
+.dz-wn-tag {
+  flex: none;
+  min-width: 34px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dz-fg-2);
+  font-variant-numeric: tabular-nums;
+}
+.dz-wn-tag[data-status="dead"],
+.dz-wn-tag[data-status="never"] {
+  color: var(--dz-accent-text);
+}
+.dz-wn-tag[data-status="hidden"],
+.dz-wn-tag[data-status="nosessions"],
+.dz-wn-tag[data-status="unknown"] {
+  color: var(--dz-muted);
+  font-weight: 400;
+}
+
+.dz-wn-session {
+  justify-content: space-between;
+  padding: 0 12px 0 10px;
+}
+.dz-wn-session::before {
+  left: auto;
+  right: -1px;
+  background: var(--dz-control-border);
+}
+.dz-wn-session span {
+  flex: none;
+  font-size: 11px;
+  color: var(--dz-muted);
+}
+
+/* Legend */
+.dz-mlegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--dz-fg-2);
+}
+.dz-mlegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Table */
+.dz-wtable-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--dz-border);
+}
+.dz-wtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.dz-wtable th,
+.dz-wtable td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--dz-border);
+  text-align: left;
+  vertical-align: top;
+}
+.dz-wtable thead th {
+  font-weight: 600;
+  font-size: 11.5px;
+  color: var(--dz-muted);
+  white-space: nowrap;
+}
+.dz-wtable tbody th {
+  font-weight: 400;
+}
+.dz-wtable-st[data-status="dead"],
+.dz-wtable-st[data-status="never"] {
+  color: var(--dz-accent-text);
+}
+.dz-wtable-st[data-status="hidden"],
+.dz-wtable-st[data-status="nosessions"] {
+  color: var(--dz-muted);
+}
+
+/* An agent that ran in the logs but that no config defines. */
+.dz-wn-agent[data-ghost] {
+  border-style: dashed;
+  border-color: var(--dz-control-border);
+  background: transparent;
+}
+.dz-wn-agent[data-ghost]::before {
+  background: var(--dz-control-border);
+}
+.dz-wn-ghost {
+  font-family: var(--dz-font);
+  font-style: normal;
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--dz-muted);
+}
+
+/* The Wires / Table switch keeps its own width when the header stacks. */
+.dz-mview {
+  justify-self: end;
+}
+@media (max-width: 900px) {
+  .dz-mview {
+    justify-self: start;
+  }
+}
+
+/*
+ * Redline skin: the condensed upper-case display type of this screen
+ * (the calm base above sets it in the UI font, sentence case).
+ */
+:root[data-theme="redline"] .dz-whead {
+  font-family: var(--dz-font-display);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+:root[data-theme="redline"] .dz-wn-agent b {
+  font-family: var(--dz-font-display);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.15;
+}
+:root[data-theme="redline"] .dz-wn-tag[data-status="dead"],
+:root[data-theme="redline"] .dz-wn-tag[data-status="never"] {
+  letter-spacing: 0.04em;
+}
+:root[data-theme="redline"] .dz-wtable thead th {
+  font-family: var(--dz-font-display);
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}

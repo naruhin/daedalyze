@@ -1,0 +1,120 @@
+/**
+ * Demo entry: the real bundle on responses recorded from the server on
+ * fixtures/basic (test/data/basic.json). For screenshots and UI work without a
+ * server. The address opens a place (location.ts):
+ *   ?route=context&vendor=codex&agent=reviewer   ?route=item&node=<id>
+ *   ?route=sessions   ?route=session&vendor=codex&session=<id>&event=3
+ *   ?route=vendors   ?route=map   ?route=firstrun   ?route=notfound&missing=x
+ * (old `?tab=…` links still open). `?theme=ide|light|dark|redline` picks the theme, else
+ * the one saved by the switch. `?palette=<text>` opens the command palette
+ * with that text (`?palette=1`: empty); `?queue=open` opens the fix queue
+ * drawer; `?rail=open` the agent rail drawer (narrow windows);
+ * `?empty=sessions` answers as if no session was imported (First run, and
+ * every screen without logs); `?sample=dead` bends the recording into a
+ * SAMPLE with dead weight, a crossed budget and findings with impact
+ * (demoData.ts), to check the hatching, the limit ticks and the Tokens order.
+ */
+import { QueryClientProvider } from "@tanstack/react-query";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import data from "../test/data/basic.json" with { type: "json" };
+import { App } from "./App.tsx";
+import { createQueryClient, TransportContext } from "./api.ts";
+import { type DemoMode, demoAnswer, type Lookup } from "./demoData.ts";
+import { parsePlace } from "./location.ts";
+import { useQueueState } from "./shell/queueState.ts";
+import { useUi } from "./store.ts";
+import { initialTheme, storedTheme } from "./theme.ts";
+import { RpcError, type Transport } from "./transport.ts";
+import "./theme.css";
+
+interface Recorded {
+  method: string;
+  params?: unknown;
+  result: unknown;
+}
+const calls = (data as { calls: Recorded[] }).calls;
+
+interface EventPage {
+  vendor: string;
+  sessionId: string;
+  offset?: number;
+  limit?: number;
+  agentPath?: string[];
+  types?: string[];
+}
+
+/** sessions/events like the server: the recorded session, filtered and paged. */
+function events(params: EventPage) {
+  const hit = calls.find(
+    (c) =>
+      c.method === "sessions/events" &&
+      (c.params as EventPage).vendor === params.vendor &&
+      (c.params as EventPage).sessionId === params.sessionId,
+  );
+  if (!hit) throw new RpcError(-32002, `demo has no session ${params.sessionId}`);
+  const all = (hit.result as { events: { type: string; agentPath: string[] }[] }).events.filter(
+    (e) =>
+      (!params.agentPath || e.agentPath.join("/") === params.agentPath.join("/")) &&
+      (!params.types || params.types.includes(e.type)),
+  );
+  const offset = params.offset ?? 0;
+  return structuredClone({
+    total: all.length,
+    events: all.slice(offset, offset + (params.limit ?? 1000)),
+  });
+}
+
+const query = new URLSearchParams(window.location.search);
+const mode: DemoMode | undefined =
+  query.get("empty") === "sessions" ? "empty" : query.get("sample") === "dead" ? "dead" : undefined;
+
+/** A fresh copy of the recorded answer: same method and params, else the first of the method. */
+const lookup: Lookup = (method, params) => {
+  const same = (c: Recorded) =>
+    c.method === method && JSON.stringify(c.params ?? null) === JSON.stringify(params ?? null);
+  const hit = calls.find(same) ?? calls.find((c) => c.method === method);
+  return hit ? structuredClone(hit.result) : undefined;
+};
+
+const transport: Transport = {
+  host: "test",
+  async request(method, params) {
+    if (method === "sessions/events") return events(params as EventPage) as never;
+    const answer = lookup(method, params);
+    if (answer === undefined) throw new RpcError(-32002, `demo has no answer for ${method}`);
+    return demoAnswer(mode, method, params, answer, lookup) as never;
+  },
+  onNotification: () => () => {},
+  open: (location) => console.log("open", location),
+};
+
+useUi.getState().setTheme(
+  initialTheme({
+    host: transport.host,
+    query: query.get("theme"),
+    attribute: document.documentElement.dataset.theme,
+    stored: storedTheme(),
+  }),
+);
+const place = parsePlace(window.location.search);
+if (place) useUi.getState().restore(place);
+// Screenshots start from the same queue every time.
+useQueueState.getState().setPersist(false);
+const palette = query.get("palette");
+if (palette !== null) useUi.getState().openPalette(palette === "1" ? "" : palette);
+if (query.get("queue") === "open") useUi.getState().setQueueOpen(true);
+if (query.get("rail") === "open") useUi.getState().setRailOpen(true);
+
+const root = document.getElementById("root");
+if (root) {
+  createRoot(root).render(
+    <StrictMode>
+      <TransportContext.Provider value={transport}>
+        <QueryClientProvider client={createQueryClient()}>
+          <App />
+        </QueryClientProvider>
+      </TransportContext.Provider>
+    </StrictMode>,
+  );
+}

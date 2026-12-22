@@ -1,0 +1,405 @@
+import { join } from "node:path";
+import Anthropic from "@anthropic-ai/sdk";
+import { ConfigError } from "@daedalyze/adapter-kit";
+import {
+  anthropicCounter,
+  type BudgetReport,
+  CachedCounter,
+  graphView,
+  type LintFinding,
+  lint,
+  lintConfig,
+  localCounter,
+  type TokenCounter,
+  toDot,
+  toMermaid,
+  toSarif,
+  withTokens,
+} from "@daedalyze/engine";
+import type { HarnessIR } from "@daedalyze/ir";
+import type { Driver } from "@daedalyze/runner";
+import { budgetReports } from "@daedalyze/server";
+import { cacheDir } from "@daedalyze/store";
+import { Command, CommanderError, Option } from "commander";
+import {
+  type CommonOptions,
+  EXIT,
+  harnessOptions,
+  type IO,
+  json,
+  LEVELS,
+  pad,
+  padStart,
+  processIO,
+  withCommon,
+} from "./common.ts";
+import { registerDatasetCommands } from "./dataset.ts";
+import { registerRunCommand, type SandboxHooks } from "./dataset-run.ts";
+import { type BudgetDelta, budgetDelta } from "./delta.ts";
+import { registerDriftCommand } from "./drift.ts";
+import { baseTree } from "./git.ts";
+import { type Harness, loadHarness, UsageError } from "./harness.ts";
+import { registerReportCommand } from "./report.ts";
+import { registerServeCommand, type ServeHooks } from "./serve.ts";
+import { registerTraceCommands } from "./trace.ts";
+
+export { loadHarness, UsageError } from "./harness.ts";
+export { REPORT_MARKER } from "./report.ts";
+
+export const VERSION = "0.0.0";
+export { EXIT, FORMAT_VERSION, type IO } from "./common.ts";
+
+function counterFor(options: { tokens: string; model?: string; cache: boolean }): TokenCounter {
+  const inner =
+    options.tokens === "api"
+      ? anthropicCounter(options.model ? { model: options.model } : {})
+      : localCounter();
+  return options.cache ? new CachedCounter(inner, join(cacheDir(), "tokens.json")) : inner;
+}
+
+async function saveCounter(counter: TokenCounter): Promise<void> {
+  if (counter instanceof CachedCounter) await counter.save();
+}
+
+// ---------- scan ----------
+
+function scanText(harness: Harness, ir: HarnessIR): string {
+  const out: string[] = [];
+  const counted = ir.nodes.some((node) => node.tokens);
+  out.push(`repository: ${harness.repo.root}`);
+  out.push(
+    `launch directory: ${harness.repo.launchDir ?? "."}   layers: ${harness.layers.join(", ")}`,
+  );
+  out.push(`harness roots: ${harness.roots.join(", ") || "none"}`);
+  if (harness.parts.length === 0) {
+    out.push("", "no harness found");
+    return `${out.join("\n")}\n`;
+  }
+  for (const part of harness.parts) {
+    const nodes = ir.nodes.filter((node) => part.ir.vendors.includes(node.vendor));
+    out.push("", `${part.adapter.id} [${part.ir.vendors.join(", ")}]: ${nodes.length} nodes`);
+    const groups = new Map<string, { count: number; tokens: number }>();
+    for (const node of nodes) {
+      const key = `${node.kind} (${node.load})`;
+      const group = groups.get(key) ?? { count: 0, tokens: 0 };
+      group.count += 1;
+      group.tokens += node.tokens?.count ?? 0;
+      groups.set(key, group);
+    }
+    for (const [key, group] of [...groups].sort()) {
+      const tokens = counted ? `   ${padStart(group.tokens, 6)} tokens` : "";
+      out.push(`  ${pad(key, 28)} ${padStart(group.count, 4)}${tokens}`);
+    }
+  }
+  const edges = new Map<string, number>();
+  for (const edge of ir.edges) edges.set(edge.type, (edges.get(edge.type) ?? 0) + 1);
+  out.push(
+    "",
+    `edges: ${
+      [...edges]
+        .sort()
+        .map(([t, n]) => `${t} ${n}`)
+        .join(", ") || "none"
+    }`,
+  );
+  const unresolved = ir.nodes.filter((node) => node.ext && "unresolved" in node.ext).length;
+  if (unresolved > 0) out.push(`nodes with unresolved links: ${unresolved} (see daedalyze lint)`);
+  const method = ir.nodes.find((node) => node.tokens)?.tokens?.method;
+  if (method === "local") out.push("token counts are a local estimate (approximate)");
+  return `${out.join("\n")}\n`;
+}
+
+// ---------- lint ----------
+
+function lintText(findings: LintFinding[]): string {
+  const out = findings.map(
+    (f) =>
+      `${pad(f.level, 5)} ${f.source.file}:${f.source.range[0]}  ${f.message}  [${f.code}]\n      ${f.recommendation}`,
+  );
+  const count = (level: string) => findings.filter((f) => f.level === level).length;
+  out.push(
+    `${findings.length === 0 ? "no findings" : `${findings.length} findings`}: ${count("error")} errors, ${count("warn")} warnings, ${count("info")} info`,
+  );
+  return `${out.join("\n")}\n`;
+}
+
+// ---------- budget ----------
+
+function budgetText(reports: { vendor: string; report: BudgetReport }[]): string {
+  const out: string[] = [];
+  for (const { vendor, report } of reports) {
+    const who =
+      report.at.phase === "session-start" && report.at.agent
+        ? `agent ${report.at.agent}`
+        : "main agent";
+    out.push(`${vendor}, ${who}, session start: ${report.total} tokens`);
+    for (const line of report.lines) {
+      const tokens = line.tokens === null ? "?" : String(line.tokens);
+      const flags = `${line.part}${line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}`;
+      out.push(`  ${padStart(tokens, 6)}  ${pad(line.kind, 11)} ${pad(line.name, 40)} ${flags}`);
+    }
+    const kinds = Object.entries(report.byKind)
+      .map(([kind, n]) => `${kind} ${n}`)
+      .join(", ");
+    out.push(`  by kind: ${kinds || "none"}`);
+    if (report.unknown.length > 0) {
+      out.push(`  unknown size: ${report.unknown.length} (MCP tool schemas need tools/list)`);
+    }
+    for (const finding of report.findings) out.push(`  ${finding.level}: ${finding.message}`);
+    out.push("");
+  }
+  const method = reports[0]?.report.counter;
+  if (method?.method === "local") {
+    out.push(
+      "counts are a local estimate (o200k_base); for Claude it runs low, use --tokens api for exact numbers",
+    );
+  } else if (method) {
+    out.push(`counts from ${method.id}`);
+  }
+  return `${out.join("\n")}\n`;
+}
+
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+function budgetDeltaText(delta: BudgetDelta): string {
+  const out = [`budget change against ${delta.ref} (${delta.commit.slice(0, 10)}):`];
+  for (const e of delta.entries) {
+    const who = e.agent ? `agent ${e.agent}` : "main agent";
+    const totals =
+      e.base === null
+        ? `new, ${e.head} tokens`
+        : e.head === null
+          ? `gone, was ${e.base} tokens`
+          : e.delta === 0 && e.lines.length === 0
+            ? `unchanged, ${e.head} tokens`
+            : `${e.base} -> ${e.head} (${signed(e.delta)})`;
+    out.push(`${e.vendor}, ${who}: ${totals}`);
+    for (const line of e.lines) {
+      const what = line.change === "changed" ? "" : ` (${line.change})`;
+      out.push(`  ${padStart(signed(line.delta), 7)}  ${pad(line.kind, 11)} ${line.name}${what}`);
+    }
+  }
+  return `${out.join("\n")}\n`;
+}
+
+// ---------- program ----------
+
+/** Replaceable parts of the CLI, for tests and embedding. */
+export interface ProgramHooks {
+  /** Drivers by vendor id; default: each adapter's `run`, else its headless CLI in Docker. */
+  drivers?: Readonly<Record<string, Driver>>;
+  /** The `docker` command and the host environment the Docker drivers use. */
+  sandbox?: SandboxHooks;
+}
+
+export function program(
+  io: IO = processIO,
+  onExit: (code: number) => void = () => {},
+  serve: Partial<ServeHooks> = {},
+  hooks: ProgramHooks = {},
+): Command {
+  const root = new Command("daedalyze")
+    .description("Daedalyze: see, measure, lint and test an agentic harness")
+    .version(VERSION)
+    .exitOverride()
+    .configureOutput({ writeOut: io.stdout, writeErr: io.stderr });
+
+  withCommon(
+    root.command("scan").description("inventory of harness components by vendor and layer"),
+    ["text", "json"],
+  )
+    .addOption(
+      new Option("--tokens <method>", "token counting")
+        .choices(["local", "api", "off"])
+        .default("local"),
+    )
+    .option("--model <id>", "model whose tokenizer --tokens api uses")
+    .option("--no-cache", "do not use the token cache")
+    .action(
+      async (
+        path: string,
+        options: CommonOptions & { tokens: string; model?: string; cache: boolean },
+      ) => {
+        const harness = await loadHarness(harnessOptions(path, options));
+        let ir = harness.ir;
+        if (options.tokens !== "off") {
+          const counter = counterFor(options);
+          ir = await withTokens(ir, { repo: harness.repo, counter });
+          await saveCounter(counter);
+        }
+        if (options.format === "json") {
+          io.stdout(
+            json({
+              repository: harness.repo.root,
+              launchDir: harness.repo.launchDir ?? ".",
+              layers: harness.layers,
+              roots: harness.roots,
+              adapters: harness.parts.map((p) => ({
+                id: p.adapter.id,
+                vendors: p.ir.vendors,
+                files: p.files,
+              })),
+              ir,
+            }),
+          );
+        } else {
+          io.stdout(scanText(harness, ir));
+        }
+        onExit(EXIT.ok);
+      },
+    );
+
+  withCommon(root.command("lint").description("static findings, no model calls"), [
+    "text",
+    "json",
+    "sarif",
+  ])
+    .addOption(
+      new Option("--fail-on <level>", "lowest finding level that makes the exit code 1")
+        .choices([...LEVELS, "never"])
+        .default("error"),
+    )
+    .action(async (path: string, options: CommonOptions & { failOn: string }) => {
+      const harness = await loadHarness(harnessOptions(path, options));
+      const findings = lint(harness.ir, lintConfig(harness.config));
+      if (options.format === "json") io.stdout(json({ findings }));
+      else if (options.format === "sarif")
+        io.stdout(`${JSON.stringify(toSarif(findings, VERSION), null, 2)}\n`);
+      else io.stdout(lintText(findings));
+      const failing = LEVELS.slice(
+        0,
+        LEVELS.indexOf(options.failOn as (typeof LEVELS)[number]) + 1,
+      );
+      onExit(
+        findings.some((f) => (failing as readonly string[]).includes(f.level))
+          ? EXIT.findings
+          : EXIT.ok,
+      );
+    });
+
+  withCommon(
+    root
+      .command("budget")
+      .description("context composition at session start and budget thresholds"),
+    ["text", "json"],
+  )
+    .option("--vendor <id>", "only this adapter (claude-code, codex)")
+    .option("--agent <name>", "only this agent; default: the main agent and every agent")
+    .addOption(
+      new Option("--tokens <method>", "token counting").choices(["local", "api"]).default("local"),
+    )
+    .option("--model <id>", "model whose tokenizer --tokens api uses")
+    .option("--no-cache", "do not use the token cache")
+    .option("--base <ref>", "show the change against a git ref, e.g. main")
+    .action(
+      async (
+        path: string,
+        options: CommonOptions & {
+          vendor?: string;
+          agent?: string;
+          tokens: string;
+          model?: string;
+          cache: boolean;
+          base?: string;
+        },
+      ) => {
+        const harness = await loadHarness(harnessOptions(path, options));
+        const counter = counterFor(options);
+        const reports = await budgetReports(harness, options, counter);
+        if (options.agent && reports.length === 0) {
+          throw new UsageError(`agent ${options.agent} is not found`);
+        }
+        let delta: BudgetDelta | undefined;
+        if (options.base) {
+          const base = await baseTree(harness.repo.root, options.base);
+          try {
+            // Same options on both sides; the user layer is not part of the ref.
+            const baseHarness = await loadHarness(harnessOptions(base.dir, options));
+            const baseReports = await budgetReports(baseHarness, options, counter, true);
+            delta = { ref: base.ref, commit: base.commit, ...budgetDelta(baseReports, reports) };
+          } finally {
+            base.cleanup();
+          }
+        }
+        await saveCounter(counter);
+        if (options.format === "json") io.stdout(json(delta ? { reports, delta } : { reports }));
+        else io.stdout(delta ? budgetDeltaText(delta) : budgetText(reports));
+        const failed = reports.some((r) => r.report.findings.some((f) => f.level === "error"));
+        onExit(failed ? EXIT.findings : EXIT.ok);
+      },
+    );
+
+  withCommon(root.command("graph").description("export the component graph"), [
+    "json",
+    "dot",
+    "mermaid",
+  ])
+    .option("--rules", "include rule nodes")
+    .action(async (path: string, options: CommonOptions & { rules?: boolean }) => {
+      const harness = await loadHarness(harnessOptions(path, options));
+      const graphOptions = { rules: options.rules === true };
+      if (options.format === "dot") io.stdout(toDot(harness.ir, graphOptions));
+      else if (options.format === "mermaid") io.stdout(toMermaid(harness.ir, graphOptions));
+      else io.stdout(json(graphView(harness.ir, graphOptions)));
+      onExit(EXIT.ok);
+    });
+
+  registerTraceCommands(root, io, onExit);
+  registerServeCommand(root, io, onExit, { counter: counterFor, saveCounter, ...serve });
+  registerDriftCommand(root, io, onExit);
+  registerDatasetCommands(root, io, onExit);
+  registerRunCommand(root, io, onExit, hooks.drivers, hooks.sandbox);
+  registerReportCommand(
+    root,
+    io,
+    onExit,
+    () => counterFor({ tokens: "local", cache: true }),
+    saveCounter,
+    VERSION,
+  );
+  return root;
+}
+
+/** Runs `daedalyze` with arguments (without the node and script paths) and returns the exit code. */
+export async function run(
+  argv: readonly string[],
+  io: IO = processIO,
+  hooks: ProgramHooks = {},
+): Promise<number> {
+  let code: number = EXIT.ok;
+  try {
+    await program(
+      io,
+      (c) => {
+        code = c;
+      },
+      {},
+      hooks,
+    ).parseAsync([...argv], { from: "user" });
+    return code;
+  } catch (error) {
+    if (error instanceof CommanderError) {
+      // --help and --version exit with 0; usage errors are configuration errors.
+      return error.exitCode === 0 ? EXIT.ok : EXIT.config;
+    }
+    if (error instanceof ConfigError || error instanceof UsageError) {
+      io.stderr(`daedalyze: ${error.message}\n`);
+      return EXIT.config;
+    }
+    if (error instanceof Anthropic.AuthenticationError || isMissingCredentials(error)) {
+      io.stderr(
+        "daedalyze: --tokens api needs Anthropic credentials: run `ant auth login`, or set ANTHROPIC_API_KEY\n",
+      );
+      return EXIT.config;
+    }
+    if (error instanceof Anthropic.APIError) {
+      io.stderr(`daedalyze: token counting failed: ${error.message}\n`);
+      return EXIT.config;
+    }
+    throw error;
+  }
+}
+
+function isMissingCredentials(error: unknown): boolean {
+  return error instanceof Anthropic.AnthropicError && /api ?key|auth/i.test(error.message);
+}

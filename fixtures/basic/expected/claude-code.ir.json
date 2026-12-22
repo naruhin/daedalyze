@@ -1,0 +1,332 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "claude-code"
+  ],
+  "nodes": [
+    {
+      "id": "claude-code:agent:project:code-reviewer",
+      "kind": "agent",
+      "name": "code-reviewer",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": ".claude/agents/code-reviewer.md",
+        "range": [
+          1,
+          10
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "code-reviewer",
+        "description": "Reviews a change for correctness and style. Use after code was modified.",
+        "tools": "Read, Grep, Glob",
+        "model": "sonnet",
+        "skills": [
+          "security-checklist"
+        ]
+      },
+      "description": "Reviews a change for correctness and style. Use after code was modified.",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob"
+      ],
+      "model": "sonnet"
+    },
+    {
+      "id": "claude-code:command:project:release-notes",
+      "kind": "command",
+      "name": "release-notes",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": ".claude/commands/release-notes.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "description": "Draft release notes from the commits since the last tag",
+        "disable-model-invocation": true
+      },
+      "description": "Draft release notes from the commits since the last tag"
+    },
+    {
+      "id": "claude-code:hook:project:PostToolUse:Edit|Write:0.0",
+      "kind": "hook",
+      "name": "PostToolUse:Edit|Write:0.0",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": ".claude/settings.json",
+        "range": [
+          22,
+          25
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "command": "npx biome format --write"
+      },
+      "event": "post-tool-use",
+      "rawEvent": "PostToolUse",
+      "matcher": "Edit|Write",
+      "handler": {
+        "type": "command",
+        "command": "npx biome format --write"
+      }
+    },
+    {
+      "id": "claude-code:hook:project:PreToolUse:Bash:0.0",
+      "kind": "hook",
+      "name": "PreToolUse:Bash:0.0",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": ".claude/settings.json",
+        "range": [
+          11,
+          14
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "command": "./scripts/guard-bash.sh"
+      },
+      "event": "pre-tool-use",
+      "rawEvent": "PreToolUse",
+      "matcher": "Bash",
+      "handler": {
+        "type": "command",
+        "command": "./scripts/guard-bash.sh"
+      }
+    },
+    {
+      "id": "claude-code:instruction:project:.claude/rules/api.md",
+      "kind": "instruction",
+      "name": ".claude/rules/api.md",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": ".claude/rules/api.md",
+        "range": [
+          1,
+          9
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "src/api/**"
+        ]
+      },
+      "raw": {
+        "paths": [
+          "src/api/**"
+        ]
+      }
+    },
+    {
+      "id": "claude-code:instruction:project:CLAUDE.md",
+      "kind": "instruction",
+      "name": "CLAUDE.md",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": "CLAUDE.md",
+        "range": [
+          1,
+          26
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "claude-code:mcpServer:project:tracker",
+      "kind": "mcpServer",
+      "name": "tracker",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": ".mcp.json",
+        "range": [
+          3,
+          6
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "@example/tracker-mcp"
+        ]
+      },
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@example/tracker-mcp"
+      ]
+    },
+    {
+      "id": "claude-code:rule:project:.claude/rules/api.md#259cb1d144db",
+      "kind": "rule",
+      "name": "Return errors in the problem+json format.",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": ".claude/rules/api.md",
+        "range": [
+          9,
+          9
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:return"
+      },
+      "text": "Return errors in the problem+json format."
+    },
+    {
+      "id": "claude-code:rule:project:.claude/rules/api.md#c2b1bb1158e3",
+      "kind": "rule",
+      "name": "Validate every request body with the shared schema helpers.",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": ".claude/rules/api.md",
+        "range": [
+          8,
+          8
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:validate"
+      },
+      "text": "Validate every request body with the shared schema helpers."
+    },
+    {
+      "id": "claude-code:rule:project:CLAUDE.md#4323566f64e8",
+      "kind": "rule",
+      "name": "Keep public API changes backwards compatible.",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": "CLAUDE.md",
+        "range": [
+          10,
+          10
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:keep"
+      },
+      "text": "Keep public API changes backwards compatible."
+    },
+    {
+      "id": "claude-code:rule:project:CLAUDE.md#ad0763f31629",
+      "kind": "rule",
+      "name": "Run `npm test` before every commit.",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": "CLAUDE.md",
+        "range": [
+          7,
+          7
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:run"
+      },
+      "text": "Run `npm test` before every commit."
+    },
+    {
+      "id": "claude-code:rule:project:CLAUDE.md#c7e18d75da3e",
+      "kind": "rule",
+      "name": "Never access the database directly from request handlers;...",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": "CLAUDE.md",
+        "range": [
+          8,
+          9
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Never access the database directly from request handlers; go through the repository layer."
+    },
+    {
+      "id": "claude-code:skill:project:security-checklist",
+      "kind": "skill",
+      "name": "security-checklist",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": ".claude/skills/security-checklist/SKILL.md",
+        "range": [
+          1,
+          10
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "security-checklist",
+        "description": "Checks a change against the team security checklist. Use when a change touches auth, payments or user data."
+      },
+      "description": "Checks a change against the team security checklist. Use when a change touches auth, payments or user data."
+    }
+  ],
+  "edges": [
+    {
+      "type": "contains",
+      "from": "claude-code:instruction:project:.claude/rules/api.md",
+      "to": "claude-code:rule:project:.claude/rules/api.md#259cb1d144db"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:instruction:project:.claude/rules/api.md",
+      "to": "claude-code:rule:project:.claude/rules/api.md#c2b1bb1158e3"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:instruction:project:CLAUDE.md",
+      "to": "claude-code:rule:project:CLAUDE.md#4323566f64e8"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:instruction:project:CLAUDE.md",
+      "to": "claude-code:rule:project:CLAUDE.md#ad0763f31629"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:instruction:project:CLAUDE.md",
+      "to": "claude-code:rule:project:CLAUDE.md#c7e18d75da3e"
+    }
+  ]
+}

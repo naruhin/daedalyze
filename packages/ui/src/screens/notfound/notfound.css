@@ -1,0 +1,170 @@
+/* Not found (the Loadout prototype, "not-found"). Colours only from the --dz-* tokens. */
+.dz-nf {
+  max-width: 860px;
+}
+.dz-nf-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.dz-nf-back:hover {
+  color: var(--dz-fg);
+}
+.dz-nf h1 {
+  margin: 4px 0 6px;
+  font-weight: 600;
+  font-size: 24.5px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.dz-nf-id {
+  margin: 0;
+  color: var(--dz-fg-2);
+  overflow-wrap: anywhere;
+}
+.dz-nf-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0 26px;
+}
+.dz-nf-field {
+  position: relative;
+  margin-bottom: 12px;
+}
+.dz-nf-input {
+  width: 100%;
+  height: 46px;
+  padding: 0 44px 0 14px;
+  border: 1px solid var(--dz-border-strong);
+  background: var(--dz-input);
+  color: var(--dz-fg);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+:where(:root:not([data-theme="redline"])) .dz-nf-input {
+  border-color: var(--dz-control-border);
+  border-radius: var(--dz-radius);
+}
+.dz-nf-input::placeholder {
+  color: var(--dz-muted);
+  font-weight: 400;
+}
+/* One focus mark: the red frame with its glow, no second ring. */
+.dz-nf-input:focus,
+.dz-nf-input:focus-visible {
+  outline: none;
+  border-color: var(--dz-accent);
+}
+:where(:root[data-theme="redline"]) .dz-nf-input:focus {
+  box-shadow: 0 0 16px -4px var(--dz-glow);
+}
+.dz-nf-input::-webkit-search-cancel-button {
+  display: none;
+}
+.dz-nf-clear {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--dz-fg-2);
+}
+.dz-nf-clear:hover {
+  color: var(--dz-fg);
+}
+.dz-nf-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dz-nf-none {
+  font-size: 13px;
+  color: var(--dz-muted);
+}
+.dz-nf-hit {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 10px;
+  width: 100%;
+  padding: 8px 12px;
+}
+.dz-nf-ic {
+  grid-row: span 2;
+  display: inline-flex;
+  color: var(--k);
+}
+.dz-nf-hit b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 13px;
+}
+.dz-nf-group {
+  grid-row: span 2;
+  font-size: 11px;
+  color: var(--dz-muted);
+}
+.dz-nf-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--dz-muted);
+}
+
+/*
+ * Redline skin: the condensed upper-case display type of this screen
+ * (the calm base above sets it in the UI font, sentence case).
+ */
+:root[data-theme="redline"] .dz-nf-back {
+  font-family: var(--dz-font-display);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+:root[data-theme="redline"] .dz-nf h1 {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 38px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+:root[data-theme="redline"] .dz-nf-input {
+  font-family: var(--dz-font-display);
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+}
+:root[data-theme="redline"] .dz-nf-hit b {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 17px;
+}
+:root[data-theme="redline"] .dz-nf-group {
+  font-family: var(--dz-font-display);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}

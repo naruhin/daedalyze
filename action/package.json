@@ -1,0 +1,16 @@
+{
+  "name": "@daedalyze/action",
+  "version": "0.0.0",
+  "description": "GitHub Action: lint the agent harness of a pull request and report its context-budget change",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "@daedalyze/cli": "workspace:*",
+    "esbuild": "^0.28.2",
+    "yaml": "^2.9.1"
+  }
+}

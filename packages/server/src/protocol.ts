@@ -1,0 +1,561 @@
+/**
+ * Protocol of the local server: JSON-RPC 2.0 over stdio (IDE shells) and over
+ * HTTP and WebSocket on loopback (browser). The UI imports only these types;
+ * it never imports the engine. Every number carries its origin where it is
+ * not obvious: `observed` (from logs) or `computed` (from the config).
+ *
+ * Versioning: new methods and new optional fields keep `PROTOCOL_VERSION`;
+ * renames and removals bump it.
+ */
+import type {
+  BudgetFinding,
+  BudgetLine,
+  BudgetReport,
+  CoverageReport,
+  DriftReport,
+  LintLevel,
+} from "@daedalyze/engine";
+import type {
+  HarnessIR,
+  IRNode,
+  NodeKind,
+  SourceRef,
+  TraceEvent,
+  TraceEventType,
+} from "@daedalyze/ir";
+import type { SessionSummary } from "@daedalyze/store";
+
+export const PROTOCOL_VERSION = 1;
+
+/** JSON-RPC error codes. -32000..-32099 are the server's own. */
+export const ErrorCodes = {
+  ParseError: -32700,
+  InvalidRequest: -32600,
+  MethodNotFound: -32601,
+  InvalidParams: -32602,
+  InternalError: -32603,
+  /** Configuration or environment problem: a bad `.daedalyze/config.yaml`, an unknown vendor. */
+  ConfigError: -32001,
+  /** The session, vendor or agent asked for does not exist. */
+  NotFound: -32002,
+  /** Another `trace/import` is running. */
+  Busy: -32003,
+  /** The client cancelled the request (LSP `RequestCancelled`). */
+  Cancelled: -32800,
+} as const;
+
+// ---------- initialize, workspace ----------
+
+export interface VendorInfo {
+  /** Adapter id: `claude-code`, `codex`, `custom`. */
+  adapter: string;
+  /** Vendor ids the adapter produced nodes for. */
+  vendors: string[];
+  /** Files that made the adapter detect the vendor, repo-relative. */
+  files: string[];
+  /** Node kinds the vendor can express; absent when it can express all. */
+  kinds?: NodeKind[];
+  /** The adapter imports session logs. */
+  traces: boolean;
+}
+
+export interface InitializeResult {
+  protocolVersion: number;
+  serverVersion: string;
+  /** Version of the IR schema of `workspace/ir`. */
+  irSchemaVersion: string;
+  root: string;
+  launchDir: string;
+  layers: string[];
+  roots: string[];
+  vendors: VendorInfo[];
+  /** How tokens are counted: a local estimate or the provider API. */
+  tokens: { method: "local" | "api"; id: string };
+}
+
+export interface IrParams {
+  /** Include rule nodes and their `contains` edges. Default false. */
+  rules?: boolean;
+}
+
+/** `workspace/changed` notification: the server reloaded the harness or imported sessions. */
+export interface ChangedNotification {
+  reason: "reload" | "import";
+}
+
+// ---------- findings ----------
+
+export type FindingSource = "lint" | "budget" | "trace" | "drift";
+
+/** A finding of any analysis, in one shape for the Problems panel and the overview. */
+export interface Finding {
+  source: FindingSource;
+  code: string;
+  level: LintLevel;
+  message: string;
+  recommendation?: string;
+  nodeId?: string;
+  /** Repo-relative file and 1-based line range. */
+  location?: SourceRef;
+  /** Other nodes involved: the other copies of a duplicate, the counterpart of a drift. */
+  related?: string[];
+  /** Example sessions, for findings from the logs. */
+  sessions?: SessionRef[];
+  /** For budget findings: the vendor and agent (`null`: main agent). */
+  vendor?: string;
+  agent?: string | null;
+  /** What the finding costs, for ranking the Fix queue; absent when not known. */
+  impact?: FindingImpact;
+}
+
+/**
+ * Context tokens a finding costs (estimate, from the config). `per: "session"`:
+ * paid at every session start; `"once"`: a one-time cost.
+ * - `trace/never-used`: tokens of the component at session start; `sessions` = starts in the logs.
+ * - `budget/*`: tokens over the crossed threshold.
+ * - `context/duplicate-rule`: tokens of the duplicated rule.
+ * - `triggers/duplicate-description`: tokens of the duplicated listing at start.
+ */
+export interface FindingImpact {
+  tokens: number;
+  per: "session" | "once";
+  sessions?: number;
+}
+
+export interface FindingsResult {
+  findings: Finding[];
+  counts: Record<LintLevel, number>;
+}
+
+// ---------- context ----------
+
+export interface ContextSummary {
+  vendor: string;
+  /** `null` for the main agent. */
+  agent: string | null;
+  /** Known tokens at session start. */
+  total: number;
+  /** Lines whose size is not known statically. */
+  unknown: number;
+  /** Worst budget finding level, if a threshold is crossed. */
+  level?: BudgetFinding["level"];
+  /** Threshold configured for this agent, crossed or not; absent when none is set. */
+  threshold?: { warn?: number; fail?: number };
+  /** Node id of the agent; absent for the main agent. */
+  nodeId?: string;
+  /** Tokens per node kind. */
+  byKind: BudgetReport["byKind"];
+  /**
+   * Lines loaded at start whose component is observable, enabled and has no use
+   * in the imported sessions: tokens (known sizes summed) and lines. Absent when
+   * the vendor has no imported sessions.
+   */
+  deadWeight?: { tokens: number; items: number };
+}
+
+export interface ContextListResult {
+  counter: BudgetReport["counter"] | null;
+  contexts: ContextSummary[];
+}
+
+export interface ContextParams {
+  vendor: string;
+  /** Agent name; omitted or `null` for the main agent. */
+  agent?: string | null;
+}
+
+/** Use of a component in the imported sessions, from the coverage report (logs). */
+export interface LineUsage {
+  /** Events that referred to it; `null` when the logs cannot show its use. */
+  uses: number | null;
+  /** Sessions in which it was used. */
+  sessions: number;
+  observable: boolean;
+  /** The vendor did not log every run: the counts are lower bounds. */
+  partial?: boolean;
+  lastUsed?: string;
+}
+
+export type ContextLine = BudgetLine & {
+  /** Absent when the component is not judged: its vendor has no imported sessions. */
+  usage?: LineUsage;
+};
+
+export interface ContextResult {
+  vendor: string;
+  agent: string | null;
+  report: Omit<BudgetReport, "lines"> & { lines: ContextLine[] };
+  /** Imported sessions of the vendor. */
+  sessions: number;
+}
+
+// ---------- coverage, drift ----------
+
+export interface CoverageParams {
+  /** Sessions needed before a component is reported as never used. Default 5. */
+  minSessions?: number;
+}
+
+export type CoverageResult = CoverageReport;
+export type DriftResult = DriftReport;
+
+// ---------- overview ----------
+
+export interface Overview {
+  root: string;
+  vendors: string[];
+  components: {
+    total: number;
+    byKind: Partial<Record<NodeKind, number>>;
+    /** The same counts per vendor. */
+    byVendor?: Record<string, Partial<Record<NodeKind, number>>>;
+  };
+  contexts: ContextSummary[];
+  findings: {
+    counts: Record<LintLevel, number>;
+    /** Most severe first, at most 20. */
+    top: Finding[];
+  };
+  coverage: {
+    sessions: number;
+    /** Vendors whose components could not be judged: no imported sessions. */
+    vendorsWithoutSessions: string[];
+    from?: string;
+    to?: string;
+    /** Observable, enabled components with at least one use. */
+    used: number;
+    /** Observable, enabled components with no use in any session. */
+    unused: number;
+    /** Components switched off in the config (`load: "never"`, hooks aside): not counted as used or unused. */
+    disabled: number;
+    /** Components the logs cannot show (always-loaded instructions, hooks the vendor does not log). */
+    notObservable: number;
+    /** Components named in logs but absent from the config. */
+    unknown: number;
+  };
+  drift: {
+    vendors: string[];
+    /** One entry per pair of vendors. */
+    pairs: DriftPair[];
+  };
+}
+
+export interface DriftPair {
+  a: string;
+  b: string;
+  same: number;
+  diverged: number;
+  /** In one vendor only, not marked as meant for one vendor. */
+  only: number;
+  /** In one vendor only and listed in `drift.single`. */
+  intended: number;
+  /** The other vendor has no such kind of component. */
+  noCounterpart: number;
+}
+
+// ---------- sessions ----------
+
+export interface SessionsParams {
+  vendor?: string;
+  /** Default 50, at most 500. */
+  limit?: number;
+  offset?: number;
+}
+
+/**
+ * Totals of one session from its events (logs). The store keeps no prompt or
+ * tool-result text, so a session has no title: name it by vendor, start, branch and model.
+ */
+export interface SessionStats {
+  /** From the first to the last event. */
+  durationMs?: number;
+  prompts: number;
+  modelCalls: number;
+  toolCalls: number;
+  /** Subagent runs started. */
+  subagents: number;
+  /** `error` events. */
+  errors: number;
+  /** Tool results with status `error`. */
+  toolFailures: number;
+  /** Tool results with status `denied`. */
+  denied: number;
+  compactions: number;
+  /** Largest context of one main-agent model call; `null` without model calls. */
+  peakContext: number | null;
+  /** Models of the model calls, in order of first use. */
+  models: string[];
+  /** Git branch at session start, when logged. */
+  branch?: string;
+  /** Skill invoked most often, by its logged name. */
+  topSkill?: string;
+  /**
+   * Main-agent context per model call, downsampled to at most 24 points (largest
+   * value of each bucket). `null` = unknown, never 0.
+   */
+  sparkline: (number | null)[];
+}
+
+export type SessionListItem = SessionSummary & { summary?: SessionStats };
+
+export interface SessionsResult {
+  total: number;
+  sessions: SessionListItem[];
+}
+
+export interface SessionRef {
+  vendor: string;
+  sessionId: string;
+}
+
+/** One agent of a session: the root, or a subagent run. */
+export interface AgentRun {
+  /** `agentPath` of its events; the root agent has a path of one element. */
+  path: string[];
+  /** Subagent type for subagents (`code-reviewer`), `main` for the root. */
+  name: string;
+  /** Node id of the agent in the current config, if bound. */
+  nodeId?: string;
+  events: number;
+  firstTs?: string;
+  lastTs?: string;
+  /** Tokens the agent's model calls read and wrote, summed. */
+  usage: { input: number; cached: number; cacheWrite: number; output: number; calls: number };
+  /** Peak context of one model call: input with cache reads and writes. */
+  peakContext: number;
+  children: AgentRun[];
+}
+
+/** One point of the context-growth chart: a model call. */
+export interface ContextSample {
+  ts: string;
+  /** Index of the event in the session's time-ordered events. */
+  index: number;
+  agentPath: string[];
+  turn?: number;
+  /**
+   * Input with cache reads and writes: what the model saw. `null` after a
+   * compaction whose resulting size the vendor did not log (always for Codex).
+   */
+  context: number | null;
+  output: number;
+  /** Set on a compaction: the context before it. */
+  compactedFrom?: number;
+}
+
+export interface SessionDetail {
+  session: SessionSummary;
+  agents: AgentRun;
+  context: ContextSample[];
+  counts: Partial<Record<TraceEventType, number>>;
+  /** Components named in the session but absent from the config. */
+  unbound: { kind: string; name: string; uses: number }[];
+}
+
+export interface EventsParams extends SessionRef {
+  /** Default 0. */
+  offset?: number;
+  /** Default 1000, at most 5000. */
+  limit?: number;
+  /** Only events of this agent (exact `agentPath`). */
+  agentPath?: string[];
+  types?: TraceEventType[];
+}
+
+export interface EventsResult {
+  /** Events matching the filter, before paging. */
+  total: number;
+  /** Time-ordered, with `refs` bound to the current config. */
+  events: (TraceEvent & { index: number })[];
+}
+
+export interface MarksParams extends SessionRef {
+  /** Default and maximum 20000. */
+  limit?: number;
+}
+
+/** One event of a session, reduced for the swimlane. */
+export interface SessionMark {
+  /** Index of the event, as in `sessions/events`. */
+  i: number;
+  /** Milliseconds from the session start. */
+  t: number;
+  agentPath: string[];
+  type: TraceEventType;
+  /** First config node the event refers to. */
+  nodeId?: string;
+  /**
+   * Tokens the event carries: context of a model call, size of a tool or MCP
+   * result, of a prompt, of a loaded file, returned by a subagent, the context
+   * after a compaction (`null` when not logged).
+   */
+  tokens?: number | null;
+  /** Tool result status; `blocked` for a hook that blocked; `error` for an error event. */
+  status?: "ok" | "error" | "denied" | "blocked";
+}
+
+export interface MarksResult {
+  /** Events of the session. */
+  total: number;
+  /** The first `limit` events, time-ordered. */
+  marks: SessionMark[];
+}
+
+// ---------- components ----------
+
+export interface ComponentParams {
+  nodeId: string;
+}
+
+/** Where a component loads at session start: one line of a context report (estimate). */
+export interface ComponentAtStart {
+  vendor: string;
+  /** `null` for the main agent. */
+  agent: string | null;
+  tokens: number | null;
+  part: BudgetLine["part"];
+  reason: string;
+}
+
+/** Use of a component in the imported sessions (coverage and the usage index). */
+export interface ComponentUsage {
+  /** False also when its vendor has no imported sessions (`vendorSessions` 0). */
+  observable: boolean;
+  partial?: boolean;
+  uses: number;
+  /** Sessions in which it was used. */
+  sessions: number;
+  /** Imported sessions of its vendor. */
+  vendorSessions: number;
+  lastUsed?: string;
+  /** Sessions that used it, newest first: at most 50 in `component/get`, 20 in `usage/map`. */
+  bySession: { vendor: string; sessionId: string; startedAt?: string; uses: number }[];
+}
+
+export type TwinStatus = "same" | "diverged" | "only" | "intended" | "noCounterpart";
+
+export interface ComponentResult {
+  /** IR node with tokens of its whole text. */
+  node: IRNode;
+  atStart: ComponentAtStart[];
+  /** Tokens of the whole text (estimate); `null` when not countable statically. */
+  bodyTokens: number | null;
+  usage: ComponentUsage & {
+    /** Uses per agent that used it (`null`: main agent), most first. */
+    byAgent: { agent: string | null; uses: number }[];
+  };
+  findings: Finding[];
+  /** Counterpart in another vendor, from the drift report. */
+  twin?: {
+    nodeId?: string;
+    vendor: string;
+    status: TwinStatus;
+    /** How the pair was found. */
+    by?: "manual" | "name" | "text" | "similar";
+    /** Word overlap of the two texts, 0..1. */
+    similarity?: number;
+  };
+  /** Nodes that contain, reference, delegate to, use or invoke it. */
+  loadedBy: string[];
+}
+
+// ---------- usage map ----------
+
+export interface UsageMapParams {
+  vendor?: string;
+}
+
+export interface UsageMapAgent {
+  /** Opaque key: `<vendor>:main` or `<vendor>:agent:<name>`. */
+  key: string;
+  vendor: string;
+  /** `null` for the main agent. */
+  agent: string | null;
+  nodeId?: string;
+  /** Sessions in which the agent ran. */
+  sessions: number;
+}
+
+export interface UsageMapItem {
+  nodeId: string;
+  kind: NodeKind;
+  name: string;
+  vendor: string;
+  /**
+   * Tokens at session start: in the main agent of its vendor, else the largest
+   * agent context; `null` when loaded with unknown size; absent when not loaded at start.
+   */
+  tokensAtStart?: number | null;
+  /** Its use in the logs, as in `component/get` (newest 20 sessions); absent from older servers. */
+  usage?: ComponentUsage;
+}
+
+export interface UsageMapEdge {
+  /** `UsageMapAgent.key`. */
+  agent: string;
+  nodeId: string;
+  /** Events of the agent that referred to the node (logs). */
+  uses: number;
+  /** Sessions with at least one such event. */
+  sessions: number;
+  /** The node is in the agent's context at session start (config). */
+  atStart?: true;
+}
+
+export interface UsageMapResult {
+  agents: UsageMapAgent[];
+  /** Every component of the selected vendors but rules, with or without edges. */
+  items: UsageMapItem[];
+  edges: UsageMapEdge[];
+}
+
+// ---------- trace import ----------
+
+export interface ImportParams {
+  vendor?: string;
+}
+
+export interface ImportResultMessage {
+  imported: number;
+  unchanged: number;
+  failed: { session: string; error: string }[];
+}
+
+/** `trace/progress` notification during `trace/import`. */
+export interface ImportProgressNotification {
+  vendor: string;
+  done: number;
+  total: number;
+}
+
+// ---------- method table ----------
+
+/** Requests: method → [params, result]. */
+export interface Methods {
+  initialize: [Record<string, never> | undefined, InitializeResult];
+  "workspace/reload": [Record<string, never> | undefined, InitializeResult];
+  "workspace/ir": [IrParams | undefined, HarnessIR];
+  "workspace/overview": [Record<string, never> | undefined, Overview];
+  "findings/list": [Record<string, never> | undefined, FindingsResult];
+  "context/list": [Record<string, never> | undefined, ContextListResult];
+  "context/get": [ContextParams, ContextResult];
+  "coverage/get": [CoverageParams | undefined, CoverageResult];
+  "drift/get": [Record<string, never> | undefined, DriftResult];
+  "sessions/list": [SessionsParams | undefined, SessionsResult];
+  "sessions/get": [SessionRef, SessionDetail];
+  "sessions/events": [EventsParams, EventsResult];
+  "sessions/marks": [MarksParams, MarksResult];
+  "component/get": [ComponentParams, ComponentResult];
+  "usage/map": [UsageMapParams | undefined, UsageMapResult];
+  "trace/import": [ImportParams | undefined, ImportResultMessage];
+}
+
+export type Method = keyof Methods;
+export type ParamsOf<M extends Method> = Methods[M][0];
+export type ResultOf<M extends Method> = Methods[M][1];
+
+/** Server → client notifications. */
+export interface Notifications {
+  "workspace/changed": ChangedNotification;
+  "trace/progress": ImportProgressNotification;
+}

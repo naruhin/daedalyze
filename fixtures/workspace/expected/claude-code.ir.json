@@ -1,0 +1,417 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "claude-code"
+  ],
+  "nodes": [
+    {
+      "id": "claude-code:hook:user:Stop:*:0.0",
+      "kind": "hook",
+      "name": "Stop:*:0.0",
+      "vendor": "claude-code",
+      "layer": "user",
+      "source": {
+        "file": "~/.claude/settings.json",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "command": "notify-send done"
+      },
+      "event": "stop",
+      "rawEvent": "Stop",
+      "handler": {
+        "type": "command",
+        "command": "notify-send done"
+      }
+    },
+    {
+      "id": "claude-code:instruction:project:CLAUDE.md",
+      "kind": "instruction",
+      "name": "CLAUDE.md",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": "CLAUDE.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "claude-code:instruction:project:shop-api/.claude/rules/handlers.md",
+      "kind": "instruction",
+      "name": "shop-api/.claude/rules/handlers.md",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": "shop-api/.claude/rules/handlers.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "shop-api/src/handlers/**"
+        ]
+      },
+      "raw": {
+        "paths": [
+          "src/handlers/**"
+        ]
+      }
+    },
+    {
+      "id": "claude-code:instruction:project:shop-api/CLAUDE.md",
+      "kind": "instruction",
+      "name": "shop-api/CLAUDE.md",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": "shop-api/CLAUDE.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "shop-api/**"
+        ]
+      },
+      "raw": {}
+    },
+    {
+      "id": "claude-code:instruction:project:shop-web/CLAUDE.md",
+      "kind": "instruction",
+      "name": "shop-web/CLAUDE.md",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": "shop-web/CLAUDE.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "shop-web/**"
+        ]
+      },
+      "raw": {}
+    },
+    {
+      "id": "claude-code:instruction:user:~/.claude/CLAUDE.md",
+      "kind": "instruction",
+      "name": "~/.claude/CLAUDE.md",
+      "vendor": "claude-code",
+      "layer": "user",
+      "source": {
+        "file": "~/.claude/CLAUDE.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "claude-code:instruction:user:~/.claude/rules/typescript.md",
+      "kind": "instruction",
+      "name": "~/.claude/rules/typescript.md",
+      "vendor": "claude-code",
+      "layer": "user",
+      "source": {
+        "file": "~/.claude/rules/typescript.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "**/*.ts"
+        ]
+      },
+      "raw": {
+        "paths": "**/*.ts"
+      }
+    },
+    {
+      "id": "claude-code:plugin:user:formatter@acme-tools",
+      "kind": "plugin",
+      "name": "formatter@acme-tools",
+      "vendor": "claude-code",
+      "layer": "user",
+      "source": {
+        "file": "~/.claude/settings.json",
+        "range": [
+          10,
+          10
+        ]
+      },
+      "load": "never",
+      "raw": true,
+      "ext": {
+        "enabled": true
+      },
+      "version": "1.4.0"
+    },
+    {
+      "id": "claude-code:plugin:user:legacy-lint@acme-tools",
+      "kind": "plugin",
+      "name": "legacy-lint@acme-tools",
+      "vendor": "claude-code",
+      "layer": "user",
+      "source": {
+        "file": "~/.claude/settings.json",
+        "range": [
+          11,
+          11
+        ]
+      },
+      "load": "never",
+      "raw": false,
+      "ext": {
+        "enabled": false
+      }
+    },
+    {
+      "id": "claude-code:rule:project:CLAUDE.md#5f4e8a19fc87",
+      "kind": "rule",
+      "name": "Never commit directly to main.",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": "CLAUDE.md",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Never commit directly to main."
+    },
+    {
+      "id": "claude-code:rule:project:shop-api/.claude/rules/handlers.md#e1d8626f92d3",
+      "kind": "rule",
+      "name": "Validate every request body.",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": "shop-api/.claude/rules/handlers.md",
+        "range": [
+          6,
+          6
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:validate"
+      },
+      "text": "Validate every request body."
+    },
+    {
+      "id": "claude-code:rule:project:shop-api/CLAUDE.md#ff383015d467",
+      "kind": "rule",
+      "name": "Run `make test` before pushing.",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": "shop-api/CLAUDE.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:run"
+      },
+      "text": "Run `make test` before pushing."
+    },
+    {
+      "id": "claude-code:rule:project:shop-web/CLAUDE.md#d12c6761a1d0",
+      "kind": "rule",
+      "name": "Keep components small.",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": "shop-web/CLAUDE.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:keep"
+      },
+      "text": "Keep components small."
+    },
+    {
+      "id": "claude-code:rule:user:~/.claude/CLAUDE.md#d47fa340b167",
+      "kind": "rule",
+      "name": "Always answer in English.",
+      "vendor": "claude-code",
+      "layer": "user",
+      "source": {
+        "file": "~/.claude/CLAUDE.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:always"
+      },
+      "text": "Always answer in English."
+    },
+    {
+      "id": "claude-code:rule:user:~/.claude/rules/typescript.md#413b94b3af95",
+      "kind": "rule",
+      "name": "Prefer type aliases over interfaces.",
+      "vendor": "claude-code",
+      "layer": "user",
+      "source": {
+        "file": "~/.claude/rules/typescript.md",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:prefer"
+      },
+      "text": "Prefer type aliases over interfaces."
+    },
+    {
+      "id": "claude-code:skill:project:shop-api:deploy-api",
+      "kind": "skill",
+      "name": "shop-api:deploy-api",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": "shop-api/.claude/skills/deploy-api/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "shop-api/**"
+        ]
+      },
+      "raw": {
+        "name": "deploy-api",
+        "description": "Deploys the shop API to staging."
+      },
+      "description": "Deploys the shop API to staging."
+    },
+    {
+      "id": "claude-code:skill:project:workspace-help",
+      "kind": "skill",
+      "name": "workspace-help",
+      "vendor": "claude-code",
+      "layer": "project",
+      "source": {
+        "file": ".claude/skills/workspace-help/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "workspace-help",
+        "description": "Explains how the services of this workspace fit together."
+      },
+      "description": "Explains how the services of this workspace fit together."
+    },
+    {
+      "id": "claude-code:skill:user:personal-notes",
+      "kind": "skill",
+      "name": "personal-notes",
+      "vendor": "claude-code",
+      "layer": "user",
+      "source": {
+        "file": "~/.claude/skills/personal-notes/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "personal-notes",
+        "description": "Keeps personal notes about the current task."
+      },
+      "description": "Keeps personal notes about the current task."
+    }
+  ],
+  "edges": [
+    {
+      "type": "contains",
+      "from": "claude-code:instruction:project:CLAUDE.md",
+      "to": "claude-code:rule:project:CLAUDE.md#5f4e8a19fc87"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:instruction:project:shop-api/.claude/rules/handlers.md",
+      "to": "claude-code:rule:project:shop-api/.claude/rules/handlers.md#e1d8626f92d3"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:instruction:project:shop-api/CLAUDE.md",
+      "to": "claude-code:rule:project:shop-api/CLAUDE.md#ff383015d467"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:instruction:project:shop-web/CLAUDE.md",
+      "to": "claude-code:rule:project:shop-web/CLAUDE.md#d12c6761a1d0"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:instruction:user:~/.claude/CLAUDE.md",
+      "to": "claude-code:rule:user:~/.claude/CLAUDE.md#d47fa340b167"
+    },
+    {
+      "type": "contains",
+      "from": "claude-code:instruction:user:~/.claude/rules/typescript.md",
+      "to": "claude-code:rule:user:~/.claude/rules/typescript.md#413b94b3af95"
+    }
+  ]
+}

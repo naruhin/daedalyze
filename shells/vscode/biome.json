@@ -1,0 +1,7 @@
+{
+  "root": false,
+  "extends": "//",
+  "files": {
+    "includes": ["**", "!dist", "!media/ui", "!node_modules", "!LICENSE", "!*.vsix"]
+  }
+}

@@ -1,0 +1,13 @@
+# Only dist/, media/, package.json, README.md and LICENSE go into the .vsix.
+# dist/ (extension.cjs, daedalyze.mjs) and media/ui/ are build outputs of `pnpm build`.
+src/**
+test/**
+scripts/**
+node_modules/**
+tsconfig.json
+biome.json
+**/*.map
+**/*.ts
+*.vsix
+media/icon-marketplace.svg
+.vscode-test/**

@@ -1,0 +1,229 @@
+import { ConfigError } from "@daedalyze/adapter-kit";
+import { z } from "zod";
+import { UsageError } from "./host.ts";
+import { ErrorCodes, type Method, type Notifications } from "./protocol.ts";
+import { type HarnessService, MAX_MARKS, RpcError } from "./service.ts";
+
+export interface CallContext {
+  signal: AbortSignal;
+  notify<N extends keyof Notifications>(method: N, params: Notifications[N]): void;
+}
+
+const none = z.object({}).strict().optional();
+const vendor = z.string().min(1).max(100);
+const sessionRef = { vendor, sessionId: z.string().min(1).max(500) };
+const count = (max: number) => z.number().int().nonnegative().max(max);
+const EVENT_TYPES = [
+  "session.start",
+  "session.end",
+  "instruction.loaded",
+  "prompt.submitted",
+  "model.call",
+  "tool.call",
+  "tool.result",
+  "skill.invoked",
+  "agent.spawned",
+  "agent.returned",
+  "hook.fired",
+  "mcp.call",
+  "context.compacted",
+  "permission.requested",
+  "error",
+] as const;
+
+/** Parameters of each method. Unknown fields are refused, so a typo is an error, not a no-op. */
+const PARAMS: Record<Method, z.ZodType> = {
+  initialize: none,
+  "workspace/reload": none,
+  "workspace/ir": z.object({ rules: z.boolean().optional() }).strict().optional(),
+  "workspace/overview": none,
+  "findings/list": none,
+  "context/list": none,
+  "context/get": z
+    .object({ vendor, agent: z.string().min(1).max(500).nullable().optional() })
+    .strict(),
+  "coverage/get": z
+    .object({ minSessions: z.number().int().positive().max(1_000_000).optional() })
+    .strict()
+    .optional(),
+  "drift/get": none,
+  "sessions/list": z
+    .object({
+      vendor: vendor.optional(),
+      limit: count(Number.MAX_SAFE_INTEGER).optional(),
+      offset: count(Number.MAX_SAFE_INTEGER).optional(),
+    })
+    .strict()
+    .optional(),
+  "sessions/get": z.object(sessionRef).strict(),
+  "sessions/events": z
+    .object({
+      ...sessionRef,
+      offset: count(Number.MAX_SAFE_INTEGER).optional(),
+      limit: count(Number.MAX_SAFE_INTEGER).optional(),
+      agentPath: z.array(z.string().max(500)).max(100).optional(),
+      types: z.array(z.enum(EVENT_TYPES)).max(EVENT_TYPES.length).optional(),
+    })
+    .strict(),
+  "sessions/marks": z.object({ ...sessionRef, limit: count(MAX_MARKS).optional() }).strict(),
+  "component/get": z.object({ nodeId: z.string().min(1).max(1000) }).strict(),
+  "usage/map": z.object({ vendor: vendor.optional() }).strict().optional(),
+  "trace/import": z.object({ vendor: vendor.optional() }).strict().optional(),
+};
+
+type Handler = (service: HarnessService, params: never, context: CallContext) => Promise<unknown>;
+
+const HANDLERS: Record<Method, Handler> = {
+  initialize: (s) => s.initialize(),
+  "workspace/reload": (s) => s.reload(),
+  "workspace/ir": (s, p) => s.ir(p),
+  "workspace/overview": (s) => s.overview(),
+  "findings/list": (s) => s.findings(),
+  "context/list": (s) => s.contextList(),
+  "context/get": (s, p) => s.context(p),
+  "coverage/get": (s, p) => s.coverage(p),
+  "drift/get": (s) => s.drift(),
+  "sessions/list": (s, p) => s.sessionList(p),
+  "sessions/get": (s, p) => s.session(p),
+  "sessions/events": (s, p) => s.events(p),
+  "sessions/marks": (s, p) => s.marks(p),
+  "component/get": (s, p) => s.component(p),
+  "usage/map": (s, p) => s.usageMap(p),
+  "trace/import": (s, p, c) =>
+    s.importTraces(p, {
+      signal: c.signal,
+      progress: (progress) => c.notify("trace/progress", progress),
+    }),
+};
+
+export const METHODS = Object.keys(HANDLERS) as Method[];
+
+const isMethod = (method: string): method is Method => Object.hasOwn(HANDLERS, method);
+
+/** Maps any error of a call to a JSON-RPC error. Messages of unexpected errors are kept: the client is local. */
+export function toRpcError(error: unknown): RpcError {
+  if (error instanceof RpcError) return error;
+  if (error instanceof UsageError || error instanceof ConfigError)
+    return new RpcError(ErrorCodes.ConfigError, error.message);
+  if (error instanceof z.ZodError)
+    return new RpcError(ErrorCodes.InvalidParams, "invalid params", z.treeifyError(error));
+  if (error instanceof Error && error.name === "AbortError")
+    return new RpcError(ErrorCodes.Cancelled, "request cancelled");
+  return new RpcError(
+    ErrorCodes.InternalError,
+    error instanceof Error ? error.message : "internal error",
+  );
+}
+
+/** Validates the params and calls the method. Throws `RpcError`. */
+export async function dispatch(
+  service: HarnessService,
+  method: string,
+  params: unknown,
+  context: CallContext,
+): Promise<unknown> {
+  if (!isMethod(method)) throw new RpcError(ErrorCodes.MethodNotFound, `no method ${method}`);
+  try {
+    const parsed = PARAMS[method].parse(params ?? undefined);
+    return await HANDLERS[method](service, parsed as never, context);
+  } catch (error) {
+    throw toRpcError(error);
+  }
+}
+
+// ---------- JSON-RPC 2.0 messages, for HTTP and WebSocket ----------
+
+export type Id = string | number | null;
+
+interface Response {
+  jsonrpc: "2.0";
+  id: Id;
+  result?: unknown;
+  error?: { code: number; message: string; data?: unknown };
+}
+
+const MAX_BATCH = 50;
+
+const failure = (id: Id, error: RpcError): Response => ({
+  jsonrpc: "2.0",
+  id,
+  error: {
+    code: error.code,
+    message: error.message,
+    ...(error.data !== undefined ? { data: error.data } : {}),
+  },
+});
+
+const validId = (id: unknown): id is Id =>
+  id === null || typeof id === "string" || (typeof id === "number" && Number.isFinite(id));
+
+/** One client connection: makes the context of each call and cancels calls by id. */
+export interface RpcPeer {
+  context(id: Id): CallContext;
+  /** `$/cancelRequest` (LSP): abort the call with this id. */
+  cancel?(id: Id): void;
+}
+
+async function handleOne(
+  service: HarnessService,
+  message: unknown,
+  peer: RpcPeer,
+): Promise<Response | null> {
+  if (typeof message !== "object" || message === null || Array.isArray(message)) {
+    return failure(null, new RpcError(ErrorCodes.InvalidRequest, "invalid request"));
+  }
+  const m = message as Record<string, unknown>;
+  const hasId = "id" in m;
+  const id = hasId && validId(m.id) ? m.id : null;
+  if (
+    m.jsonrpc !== "2.0" ||
+    typeof m.method !== "string" ||
+    (hasId && !validId(m.id)) ||
+    (m.params !== undefined && (typeof m.params !== "object" || m.params === null))
+  ) {
+    return failure(id, new RpcError(ErrorCodes.InvalidRequest, "invalid request"));
+  }
+  if (m.method === "$/cancelRequest" && !hasId) {
+    const target = (m.params as { id?: unknown } | undefined)?.id;
+    if (validId(target)) peer.cancel?.(target);
+    return null;
+  }
+  // Positional params are not used by any method.
+  if (Array.isArray(m.params)) {
+    return hasId
+      ? failure(id, new RpcError(ErrorCodes.InvalidParams, "params must be an object"))
+      : null;
+  }
+  try {
+    const result = await dispatch(service, m.method, m.params, peer.context(id));
+    return hasId ? { jsonrpc: "2.0", id, result: result ?? null } : null;
+  } catch (error) {
+    return hasId ? failure(id, toRpcError(error)) : null;
+  }
+}
+
+/**
+ * Handles one JSON-RPC payload (a request, a notification or a batch) and
+ * returns the response payload, or `null` when nothing is to be sent back.
+ */
+export async function handlePayload(
+  service: HarnessService,
+  text: string,
+  peer: RpcPeer,
+): Promise<Response | Response[] | null> {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    return failure(null, new RpcError(ErrorCodes.ParseError, "parse error"));
+  }
+  if (!Array.isArray(payload)) return handleOne(service, payload, peer);
+  if (payload.length === 0)
+    return failure(null, new RpcError(ErrorCodes.InvalidRequest, "empty batch"));
+  if (payload.length > MAX_BATCH)
+    return failure(null, new RpcError(ErrorCodes.InvalidRequest, `batch over ${MAX_BATCH}`));
+  const responses = (
+    await Promise.all(payload.map((message) => handleOne(service, message, peer)))
+  ).filter((r): r is Response => r !== null);
+  return responses.length > 0 ? responses : null;
+}

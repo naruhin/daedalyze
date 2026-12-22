@@ -1,0 +1,252 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import { TraceEvent } from "@daedalyze/ir";
+
+/**
+ * Results of scenario runs. Unlike the trace store, this is not a cache:
+ * runs cost money and cannot be imported again. Tables only ever gain
+ * columns; a newer database is never dropped.
+ *
+ * Kept: events (sizes and digests, as for imported sessions), verdicts with
+ * their short details, cost and timing. Not kept: the reply text, the
+ * transcript and tool inputs.
+ */
+
+export interface BatchInput {
+  batchId: string;
+  /** Repository root the batch ran for. */
+  root: string;
+  startedAt: string;
+  endedAt: string;
+  status: "completed" | "partial";
+  stopped?: string;
+  costUsd: number;
+  /** Options as given: max cost, parallel, threshold, filters. */
+  options: Record<string, unknown>;
+}
+
+export interface RunInput {
+  runId: string;
+  batchId: string;
+  scenario: string;
+  dataset: string;
+  file: string;
+  vendor: string;
+  index: number;
+  status: string;
+  error?: string;
+  startedAt: string;
+  durationMs: number;
+  costUsd?: number;
+  score: number | null;
+  passed: number;
+  failed: number;
+  unknown: number;
+  /** Grader results: label, type, weight, verdict, detail. */
+  results: unknown[];
+  events: TraceEvent[];
+}
+
+export type BatchSummary = BatchInput & { runs: number };
+export type RunSummary = Omit<RunInput, "events">;
+
+const RUNS_VERSION = 1;
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS batches (
+  batch_id TEXT PRIMARY KEY,
+  root TEXT NOT NULL,
+  started_at TEXT NOT NULL,
+  ended_at TEXT NOT NULL,
+  status TEXT NOT NULL,
+  stopped TEXT,
+  cost_usd REAL NOT NULL,
+  options TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS batches_root ON batches (root);
+CREATE TABLE IF NOT EXISTS runs (
+  run_id TEXT PRIMARY KEY,
+  batch_id TEXT NOT NULL,
+  scenario TEXT NOT NULL,
+  dataset TEXT NOT NULL,
+  file TEXT NOT NULL,
+  vendor TEXT NOT NULL,
+  idx INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  error TEXT,
+  started_at TEXT NOT NULL,
+  duration_ms INTEGER NOT NULL,
+  cost_usd REAL,
+  score REAL,
+  passed REAL NOT NULL,
+  failed REAL NOT NULL,
+  unknown REAL NOT NULL,
+  results TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS runs_batch ON runs (batch_id);
+CREATE INDEX IF NOT EXISTS runs_scenario ON runs (vendor, scenario);
+CREATE TABLE IF NOT EXISTS run_events (
+  run_id TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  data TEXT NOT NULL,
+  PRIMARY KEY (run_id, seq)
+);
+`;
+
+const normalizeDir = (path: string): string => path.replace(/\\/g, "/").replace(/\/+$/, "");
+const rootKey = (path: string) =>
+  process.platform === "win32" ? normalizeDir(path).toLowerCase() : normalizeDir(path);
+
+export class RunStore {
+  private constructor(private readonly db: DatabaseSync) {}
+
+  /** Opens or creates the run store. `":memory:"` gives a throwaway store. */
+  static async open(file: string): Promise<RunStore> {
+    const { DatabaseSync } = await import("node:sqlite");
+    if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
+    const db = new DatabaseSync(file);
+    const version = (db.prepare("PRAGMA user_version").get() as { user_version: number })
+      .user_version;
+    if (version > RUNS_VERSION) {
+      db.close();
+      throw new Error(
+        `${file} was written by a newer Daedalyze (run store ${version}); update to read it`,
+      );
+    }
+    db.exec("PRAGMA journal_mode = WAL");
+    db.exec(SCHEMA);
+    if (version < RUNS_VERSION) db.exec(`PRAGMA user_version = ${RUNS_VERSION}`);
+    return new RunStore(db);
+  }
+
+  close(): void {
+    this.db.close();
+  }
+
+  /** Stores a batch and its runs in one transaction. Events are validated. */
+  putBatch(batch: BatchInput, runs: readonly RunInput[]): void {
+    const checked = runs.map((r) => ({ ...r, events: r.events.map((e) => TraceEvent.parse(e)) }));
+    this.db.exec("BEGIN");
+    try {
+      this.db
+        .prepare(
+          `INSERT OR REPLACE INTO batches
+           (batch_id, root, started_at, ended_at, status, stopped, cost_usd, options)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          batch.batchId,
+          rootKey(batch.root),
+          batch.startedAt,
+          batch.endedAt,
+          batch.status,
+          batch.stopped ?? null,
+          batch.costUsd,
+          JSON.stringify(batch.options),
+        );
+      const run = this.db.prepare(
+        `INSERT OR REPLACE INTO runs
+         (run_id, batch_id, scenario, dataset, file, vendor, idx, status, error, started_at,
+          duration_ms, cost_usd, score, passed, failed, unknown, results)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      const event = this.db.prepare(
+        "INSERT OR REPLACE INTO run_events (run_id, seq, data) VALUES (?, ?, ?)",
+      );
+      for (const r of checked) {
+        run.run(
+          r.runId,
+          batch.batchId,
+          r.scenario,
+          r.dataset,
+          r.file,
+          r.vendor,
+          r.index,
+          r.status,
+          r.error ?? null,
+          r.startedAt,
+          Math.round(r.durationMs),
+          r.costUsd ?? null,
+          r.score,
+          r.passed,
+          r.failed,
+          r.unknown,
+          JSON.stringify(r.results),
+        );
+        r.events.forEach((e, seq) => {
+          event.run(r.runId, seq, JSON.stringify(e));
+        });
+      }
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  /** Batches of a repository, newest first. */
+  batches(root: string, limit = 20): BatchSummary[] {
+    const rows = this.db
+      .prepare(
+        `SELECT b.*, (SELECT count(*) FROM runs r WHERE r.batch_id = b.batch_id) AS runs
+         FROM batches b WHERE root = ? ORDER BY started_at DESC LIMIT ?`,
+      )
+      .all(rootKey(root), Math.trunc(limit)) as Record<string, unknown>[];
+    return rows.map((row) => ({
+      batchId: String(row.batch_id),
+      root: String(row.root),
+      startedAt: String(row.started_at),
+      endedAt: String(row.ended_at),
+      status: row.status as BatchInput["status"],
+      ...(row.stopped ? { stopped: String(row.stopped) } : {}),
+      costUsd: Number(row.cost_usd),
+      options: JSON.parse(String(row.options)) as Record<string, unknown>,
+      runs: Number(row.runs),
+    }));
+  }
+
+  /** Runs of a batch in plan order. */
+  runs(batchId: string): RunSummary[] {
+    const rows = this.db
+      .prepare("SELECT * FROM runs WHERE batch_id = ? ORDER BY dataset, scenario, vendor, idx")
+      .all(batchId) as Record<string, unknown>[];
+    return rows.map((row) => ({
+      runId: String(row.run_id),
+      batchId: String(row.batch_id),
+      scenario: String(row.scenario),
+      dataset: String(row.dataset),
+      file: String(row.file),
+      vendor: String(row.vendor),
+      index: Number(row.idx),
+      status: String(row.status),
+      ...(row.error ? { error: String(row.error) } : {}),
+      startedAt: String(row.started_at),
+      durationMs: Number(row.duration_ms),
+      ...(row.cost_usd !== null ? { costUsd: Number(row.cost_usd) } : {}),
+      score: row.score === null ? null : Number(row.score),
+      passed: Number(row.passed),
+      failed: Number(row.failed),
+      unknown: Number(row.unknown),
+      results: JSON.parse(String(row.results)) as unknown[],
+    }));
+  }
+
+  runEvents(runId: string): TraceEvent[] {
+    const rows = this.db
+      .prepare("SELECT data FROM run_events WHERE run_id = ? ORDER BY seq")
+      .all(runId) as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as TraceEvent);
+  }
+
+  /** Mean cost of runs that reported one: of a scenario on a vendor, or of every scenario. */
+  averageCost(vendor: string, scenario?: string): number | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT avg(cost_usd) AS avg FROM runs
+         WHERE vendor = ? AND cost_usd IS NOT NULL AND status != 'skipped'${scenario !== undefined ? " AND scenario = ?" : ""}`,
+      )
+      .get(...(scenario !== undefined ? [vendor, scenario] : [vendor])) as { avg: number | null };
+    return row.avg ?? undefined;
+  }
+}

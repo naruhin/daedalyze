@@ -1,0 +1,185 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { TraceEvent } from "@daedalyze/ir";
+import { afterAll, describe, expect, it } from "vitest";
+import { type RunInput, RunStore, TraceStore } from "../src/index.ts";
+
+const base = {
+  sessionId: "s1",
+  agentPath: ["main"],
+  vendor: "v",
+  origin: "observed" as const,
+  refs: [],
+};
+const events: TraceEvent[] = [
+  {
+    ...base,
+    ts: "2026-12-01T10:00:00Z",
+    type: "session.start",
+    from: "log",
+    model: "m",
+    vendorVersion: "2.1",
+  },
+  { ...base, ts: "2026-12-01T10:00:01Z", type: "tool.call", callId: "c1", tool: "Read" },
+  { ...base, ts: "2026-12-01T10:00:02Z", type: "skill.invoked", skill: "review" },
+];
+const sources = [{ path: "/logs/s1.jsonl", size: 10, mtimeMs: 1 }];
+const tmp = mkdtempSync(join(tmpdir(), "dz-store-"));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+describe("TraceStore", () => {
+  it("stores sessions and returns events in order, filtered by type", async () => {
+    const store = await TraceStore.open(":memory:");
+    store.putSession({ vendor: "v", sessionId: "s1", cwd: "C:\\repo\\api\\", sources, events });
+    const [session] = store.sessions();
+    expect(session).toMatchObject({
+      sessionId: "s1",
+      cwd: "C:/repo/api",
+      model: "m",
+      vendorVersion: "2.1",
+      startedAt: "2026-12-01T10:00:00Z",
+      endedAt: "2026-12-01T10:00:02Z",
+      events: 3,
+    });
+    expect(store.events("v", "s1").map((e) => e.type)).toEqual([
+      "session.start",
+      "tool.call",
+      "skill.invoked",
+    ]);
+    expect(store.events("v", "s1", { types: ["skill.invoked"] })).toHaveLength(1);
+    store.close();
+  });
+
+  it("replaces a session on re-import and knows when the sources are unchanged", async () => {
+    const store = await TraceStore.open(":memory:");
+    store.putSession({ vendor: "v", sessionId: "s1", sources, events });
+    expect(store.isCurrent("v", "s1", sources)).toBe(true);
+    expect(store.isCurrent("v", "s1", [{ path: "/logs/s1.jsonl", size: 11, mtimeMs: 1 }])).toBe(
+      false,
+    );
+    expect(store.isCurrent("v", "other", sources)).toBe(false);
+    // A newer importer re-imports unchanged logs.
+    expect(store.isCurrent("v", "s1", sources, "2")).toBe(false);
+    store.putSession({ vendor: "v", sessionId: "s1", sources, importer: "2", events });
+    expect(store.isCurrent("v", "s1", sources, "2")).toBe(true);
+    expect(store.isCurrent("v", "s1", sources, "3")).toBe(false);
+    store.putSession({ vendor: "v", sessionId: "s1", sources, events: events.slice(0, 1) });
+    expect(store.events("v", "s1")).toHaveLength(1);
+    expect(store.sessions()).toHaveLength(1);
+  });
+
+  it("filters sessions by vendor and directory", async () => {
+    const store = await TraceStore.open(":memory:");
+    store.putSession({ vendor: "v", sessionId: "a", cwd: "/r/app", sources, events: [] });
+    store.putSession({ vendor: "v", sessionId: "b", cwd: "/r/app/sub", sources, events: [] });
+    store.putSession({ vendor: "v", sessionId: "c", cwd: "/r/apple", sources, events: [] });
+    store.putSession({ vendor: "w", sessionId: "d", cwd: "/r/app", sources, events: [] });
+    expect(
+      store
+        .sessions({ under: "/r/app" })
+        .map((s) => s.sessionId)
+        .sort(),
+    ).toEqual(["a", "b", "d"]);
+    expect(
+      store
+        .sessions({ under: "/r/app", vendor: "v" })
+        .map((s) => s.sessionId)
+        .sort(),
+    ).toEqual(["a", "b"]);
+    expect(store.deleteSessions({ vendor: "w" })).toBe(1);
+    expect(store.sessions()).toHaveLength(3);
+  });
+
+  it("rejects events that do not match the schema and keeps the old data", async () => {
+    const store = await TraceStore.open(":memory:");
+    store.putSession({ vendor: "v", sessionId: "s1", sources, events });
+    const bad = { ...base, ts: "x", type: "tool.call" } as unknown as TraceEvent;
+    expect(() =>
+      store.putSession({ vendor: "v", sessionId: "s1", sources, events: [bad] }),
+    ).toThrow();
+    expect(store.events("v", "s1")).toHaveLength(3);
+  });
+
+  it("persists to a file", async () => {
+    const file = join(tmp, "nested/store.sqlite");
+    const first = await TraceStore.open(file);
+    first.putSession({ vendor: "v", sessionId: "s1", sources, events });
+    first.close();
+    const second = await TraceStore.open(file);
+    expect(second.sessions()).toHaveLength(1);
+    second.close();
+  });
+});
+
+describe("run store", () => {
+  const event = (runId: string): TraceEvent =>
+    ({
+      type: "session.start",
+      ts: "2026-01-01T00:00:00.000Z",
+      sessionId: runId,
+      agentPath: ["main"],
+      vendor: "claude-code",
+      origin: "observed",
+      refs: [],
+      from: "run",
+    }) as TraceEvent;
+  const run = (runId: string, scenario: string, costUsd?: number): RunInput => ({
+    runId,
+    batchId: "b1",
+    scenario,
+    dataset: "default",
+    file: `.daedalyze/scenarios/${scenario}.yaml`,
+    vendor: "claude-code",
+    index: 1,
+    status: "completed",
+    startedAt: "2026-01-01T00:00:00.000Z",
+    durationMs: 1200,
+    ...(costUsd !== undefined ? { costUsd } : {}),
+    score: 0.5,
+    passed: 1,
+    failed: 1,
+    unknown: 0,
+    results: [{ label: "skill_invoked x", verdict: "pass" }],
+    events: [event(runId)],
+  });
+
+  it("keeps batches, runs and their events, and averages costs", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "dz-runs-"));
+    try {
+      const file = join(dir, "runs.sqlite");
+      const store = await RunStore.open(file);
+      store.putBatch(
+        {
+          batchId: "b1",
+          root: "C:\\work\\repo\\",
+          startedAt: "2026-01-01T00:00:00.000Z",
+          endedAt: "2026-01-01T00:01:00.000Z",
+          status: "partial",
+          stopped: "limit",
+          costUsd: 0.3,
+          options: { threshold: 1 },
+        },
+        [run("r1", "a", 0.1), run("r2", "a", 0.2), run("r3", "b")],
+      );
+      store.close();
+      // Reopened: results survive; they are not a cache.
+      const again = await RunStore.open(file);
+      const [batch] = again.batches("C:/work/repo");
+      expect(batch).toMatchObject({ batchId: "b1", status: "partial", stopped: "limit", runs: 3 });
+      expect(again.runs("b1").map((r) => [r.runId, r.costUsd ?? null, r.results])).toEqual([
+        ["r1", 0.1, [{ label: "skill_invoked x", verdict: "pass" }]],
+        ["r2", 0.2, [{ label: "skill_invoked x", verdict: "pass" }]],
+        ["r3", null, [{ label: "skill_invoked x", verdict: "pass" }]],
+      ]);
+      expect(again.runEvents("r2")).toEqual([event("r2")]);
+      expect(again.averageCost("claude-code", "a")).toBeCloseTo(0.15);
+      expect(again.averageCost("claude-code", "b")).toBeUndefined();
+      expect(again.averageCost("claude-code")).toBeCloseTo(0.15);
+      expect(again.averageCost("codex")).toBeUndefined();
+      again.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

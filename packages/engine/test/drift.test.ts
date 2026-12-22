@@ -1,0 +1,128 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { HarnessIR } from "@daedalyze/ir";
+import { describe, expect, it } from "vitest";
+import {
+  DriftConfig,
+  type DriftItem,
+  drift,
+  normalizeText,
+  SourceReader,
+  similarity,
+} from "../src/index.ts";
+
+const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
+const golden = (vendor: string) =>
+  HarnessIR.parse(
+    JSON.parse(readFileSync(join(fixtures, `basic/expected/${vendor}.ir.json`), "utf8")),
+  );
+const claude = golden("claude-code");
+const codex = golden("codex");
+const ir: HarnessIR = {
+  ...claude,
+  vendors: ["claude-code", "codex"],
+  nodes: [...claude.nodes, ...codex.nodes],
+  edges: [],
+};
+const reader = () => new SourceReader({ root: join(fixtures, "basic/repo") });
+const id = (vendor: string, suffix: string) =>
+  ir.nodes.find((n) => n.vendor === vendor && n.id.endsWith(suffix))?.id ?? suffix;
+const summary = (items: DriftItem[]) =>
+  items.map((i) => [i.family, i.status, i.by ?? "-", ...i.sides.map((s) => s.name)]);
+
+describe("drift", () => {
+  it("pairs components by name, then text, then similarity", async () => {
+    const report = await drift(ir, reader());
+    expect(report.vendors).toEqual(["claude-code", "codex"]);
+    const byStatus = (status: DriftItem["status"]) =>
+      summary(report.items.filter((i) => i.status === status));
+    expect(byStatus("diverged")).toEqual([
+      ["instruction", "diverged", "name", "CLAUDE.md", "AGENTS.md"],
+      ["agent", "diverged", "similar", "code-reviewer", "reviewer"],
+    ]);
+    // The path-scoped rule file and the nested AGENTS.md cover the same directory.
+    expect(byStatus("same")).toContainEqual([
+      "instruction",
+      "same",
+      "name",
+      ".claude/rules/api.md",
+      "src/api/AGENTS.md",
+    ]);
+    expect(byStatus("same").filter((i) => i[0] === "rule")).toHaveLength(4);
+    expect(byStatus("same")).toContainEqual([
+      "hook",
+      "same",
+      "name",
+      "PreToolUse:Bash:0.0",
+      "PreToolUse:^Bash$:0.0",
+    ]);
+    expect(byStatus("only").map((i) => i.slice(3))).toEqual([
+      ["Keep public API changes backwards compatible."],
+      ["release-notes"],
+      ["PostToolUse:Edit|Write:0.0"],
+    ]);
+    expect(report.findings.map((f) => f.code).sort()).toEqual([
+      "drift/diverged",
+      "drift/diverged",
+      "drift/missing",
+      "drift/missing",
+      "drift/missing",
+    ]);
+  });
+
+  it("applies manual pairs, forbidden pairs and single-vendor components from the config", async () => {
+    const reviewer = id("claude-code", ":agent:project:code-reviewer");
+    const codexReviewer = id("codex", ":agent:project:reviewer");
+    const notes = id("claude-code", ":command:project:release-notes");
+    const config = DriftConfig.parse({
+      unmatch: [[reviewer, codexReviewer]],
+      single: [notes, "claude-code:skill:project:gone"],
+    });
+    const report = await drift(ir, reader(), { config });
+    const agents = summary(report.items.filter((i) => i.family === "agent"));
+    expect(agents).toEqual([
+      ["agent", "only", "-", "code-reviewer"],
+      ["agent", "only", "-", "reviewer"],
+    ]);
+    expect(report.items.find((i) => i.sides[0]?.nodeId === notes)).toMatchObject({
+      status: "only",
+      intended: true,
+    });
+    expect(report.findings.some((f) => f.nodeId === notes)).toBe(false);
+    expect(report.findings.filter((f) => f.code === "drift/unknown-id")).toHaveLength(1);
+
+    const forced = await drift(ir, reader(), {
+      config: DriftConfig.parse({
+        match: [[notes, id("codex", ":skill:project:security-checklist")]],
+      }),
+    });
+    expect(summary(forced.items.filter((i) => i.by === "manual"))).toEqual([
+      ["skill", "diverged", "manual", "release-notes", "security-checklist"],
+    ]);
+  });
+
+  it("tells a kind the other vendor cannot express from a missing component", async () => {
+    const report = await drift(ir, reader(), {
+      kinds: { codex: ["instruction", "rule", "skill", "agent", "mcpServer"] },
+    });
+    expect(report.items.find((i) => i.family === "hook" && i.status !== "same")).toMatchObject({
+      status: "no-counterpart",
+      missingIn: "codex",
+    });
+  });
+
+  it("compares texts without vendor names and Markdown markup", () => {
+    expect(normalizeText("## Read `CLAUDE.md` first\n- Ask **Claude Code**")).toBe(
+      normalizeText("Read AGENTS.md first\n* Ask Codex"),
+    );
+    expect(similarity("a b c d", "a b c e")).toBeCloseTo(0.75);
+    expect(similarity("", "a")).toBe(0);
+  });
+
+  it("has nothing to compare with one vendor", async () => {
+    const report = await drift(claude, reader());
+    expect(report.vendors).toEqual(["claude-code"]);
+    expect(report.items.every((i) => i.status === "only")).toBe(true);
+  });
+});

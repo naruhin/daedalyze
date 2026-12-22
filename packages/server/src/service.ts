@@ -1,0 +1,1330 @@
+import { createHash } from "node:crypto";
+import {
+  bindEvents,
+  type CoverageRow,
+  graphView,
+  lint,
+  lintConfig,
+  localCounter,
+  type TokenCounter,
+  withTokens,
+} from "@daedalyze/engine";
+import {
+  type HarnessIR,
+  IR_SCHEMA_VERSION,
+  type IRNode,
+  type NodeKind,
+  type TraceEvent,
+} from "@daedalyze/ir";
+import { defaultStoreFile, type SessionSummary, TraceStore } from "@daedalyze/store";
+import {
+  ADAPTERS,
+  agentOf,
+  budgetReports,
+  builtinsByVendor,
+  coverageReport,
+  driftReport,
+  type Harness,
+  type HarnessOptions,
+  homeOf,
+  importTraces,
+  loadHarness,
+  repositorySessions,
+  UsageError,
+  type VendorReport,
+} from "./host.ts";
+import {
+  type AgentRun,
+  type ChangedNotification,
+  type ComponentParams,
+  type ComponentResult,
+  type ComponentUsage,
+  type ContextLine,
+  type ContextListResult,
+  type ContextParams,
+  type ContextResult,
+  type ContextSample,
+  type ContextSummary,
+  type CoverageParams,
+  type CoverageResult,
+  type DriftPair,
+  type DriftResult,
+  ErrorCodes,
+  type EventsParams,
+  type EventsResult,
+  type Finding,
+  type FindingsResult,
+  type ImportParams,
+  type ImportProgressNotification,
+  type ImportResultMessage,
+  type InitializeResult,
+  type IrParams,
+  type LineUsage,
+  type MarksParams,
+  type MarksResult,
+  type Overview,
+  PROTOCOL_VERSION,
+  type SessionDetail,
+  type SessionMark,
+  type SessionRef,
+  type SessionStats,
+  type SessionsParams,
+  type SessionsResult,
+  type TwinStatus,
+  type UsageMapEdge,
+  type UsageMapItem,
+  type UsageMapParams,
+  type UsageMapResult,
+} from "./protocol.ts";
+
+export const SERVER_VERSION = "0.0.0";
+
+/** A JSON-RPC error with a code of `ErrorCodes`. */
+export class RpcError extends Error {
+  constructor(
+    readonly code: number,
+    message: string,
+    readonly data?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+export interface ServiceOptions extends HarnessOptions {
+  /** Trace store file. Default: the user cache. `":memory:"` for tests. */
+  store?: string;
+  /** Token counter. Default: the local estimate; the API counter is opt-in by the caller. */
+  counter?: TokenCounter;
+  /** Home directory with vendor session logs, for `trace/import`. Default: the user's home. */
+  logsHome?: string;
+}
+
+type Listener = (notification: ChangedNotification) => void;
+
+const LEVEL_ORDER = { error: 0, warn: 1, info: 2 } as const;
+const MAX_SESSIONS = 500;
+const MAX_EVENTS = 5000;
+/** Bound events of recently opened sessions: the Sessions screen pages through one at a time. */
+const SESSION_CACHE = 4;
+/** Coverage reports kept per `minSessions` value, for the current store contents. */
+const COVERAGE_CACHE = 4;
+/** Most marks `sessions/marks` returns: a whole session for the swimlane. */
+export const MAX_MARKS = 20_000;
+/** Totals of sessions for `sessions/list`, by session and import time: a re-import changes the key. */
+const STATS_CACHE = 5000;
+/** Points of a session's context sparkline. */
+const SPARKLINE_POINTS = 24;
+/** Sessions listed per component by `component/get`. */
+const COMPONENT_SESSIONS = 50;
+/** Sessions per item in `usage/map`. */
+const MAP_SESSIONS = 20;
+/** Event types the session totals need; hook runs, loads and returns are skipped for speed. */
+const STAT_TYPES = [
+  "session.start",
+  "prompt.submitted",
+  "model.call",
+  "tool.call",
+  "tool.result",
+  "skill.invoked",
+  "agent.spawned",
+  "context.compacted",
+  "error",
+] as const;
+/** Edge types by which a node brings another into play. */
+const LOADING_EDGES = new Set(["contains", "references", "canDelegate", "canUse", "canInvoke"]);
+
+/** Least recently used entry first; `get` moves an entry to the end. */
+class Lru<V> {
+  private readonly map = new Map<string, V>();
+  constructor(private readonly size: number) {}
+  get(key: string): V | undefined {
+    const value = this.map.get(key);
+    if (value !== undefined) {
+      this.map.delete(key);
+      this.map.set(key, value);
+    }
+    return value;
+  }
+  set(key: string, value: V): void {
+    this.map.delete(key);
+    this.map.set(key, value);
+    while (this.map.size > this.size) {
+      const oldest = this.map.keys().next().value;
+      if (oldest === undefined) break;
+      this.map.delete(oldest);
+    }
+  }
+  delete(key: string, value?: V): void {
+    if (value === undefined || this.map.get(key) === value) this.map.delete(key);
+  }
+  clear(): void {
+    this.map.clear();
+  }
+}
+
+interface BoundSession {
+  summary: SessionDetail["session"];
+  events: (TraceEvent & { index: number })[];
+  unbound: { kind: string; name: string }[];
+}
+
+/** Who used what in all imported sessions of the repository: events bound to the config. */
+interface UsageIndex {
+  agents: Map<
+    string,
+    { key: string; vendor: string; agent: string | null; nodeId?: string; sessions: Set<string> }
+  >;
+  /** By agent key and node id. */
+  edges: Map<string, { agent: string; nodeId: string; uses: number; sessions: Set<string> }>;
+  /** By node id: uses per session key and per agent name (`""` for the main agent). */
+  byNode: Map<string, { sessions: Map<string, number>; agents: Map<string, number> }>;
+  /** By session key. */
+  sessions: Map<string, { vendor: string; sessionId: string; startedAt?: string }>;
+}
+
+/**
+ * The analyses of one repository behind the protocol. Results are cached until
+ * `reload` (config changed) or an import (logs changed); the store is
+ * re-checked on every call, so an import by the CLI is picked up too.
+ */
+export class HarnessService {
+  private harness?: Promise<Harness>;
+  private store?: Promise<TraceStore>;
+  /** Results that depend on the config only; cleared by `reload` and imports. */
+  private readonly cache = new Map<string, Promise<unknown>>();
+  /** IR with token counts, per loaded harness: a load that a reload overtook cannot leak in. */
+  private readonly counted = new WeakMap<Harness, Promise<HarnessIR>>();
+  /** Results that also depend on the store; dropped when its contents change. */
+  private stamp?: string;
+  private readonly coverageCache = new Lru<Promise<CoverageResult>>(COVERAGE_CACHE);
+  private readonly sessions = new Lru<BoundSession>(SESSION_CACHE);
+  private readonly stats = new Lru<SessionStats>(STATS_CACHE);
+  private usageIndex?: Promise<UsageIndex>;
+  private readonly listeners = new Set<Listener>();
+  private importing = false;
+  readonly counter: TokenCounter;
+
+  constructor(private readonly options: ServiceOptions) {
+    this.counter = options.counter ?? localCounter();
+  }
+
+  /** Subscribes to `workspace/changed`; returns the unsubscribe function. */
+  onChanged(listener: Listener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  async close(): Promise<void> {
+    const store = this.store;
+    this.store = undefined;
+    if (store) (await store.catch(() => undefined))?.close();
+  }
+
+  // ---------- caches ----------
+
+  private load(): Promise<Harness> {
+    if (!this.harness) {
+      const loading = loadHarness(this.options);
+      this.harness = loading;
+      // A failed load is not cached: fixing the config and calling again must work.
+      loading.catch(() => {
+        if (this.harness === loading) this.harness = undefined;
+      });
+    }
+    return this.harness;
+  }
+
+  private openStore(): Promise<TraceStore> {
+    if (!this.store) {
+      const opening = TraceStore.open(this.options.store ?? defaultStoreFile());
+      this.store = opening;
+      opening.catch(() => {
+        if (this.store === opening) this.store = undefined;
+      });
+    }
+    return this.store;
+  }
+
+  private memo<T>(key: string, make: () => Promise<T>): Promise<T> {
+    let value = this.cache.get(key) as Promise<T> | undefined;
+    if (!value) {
+      const made = make();
+      value = made;
+      this.cache.set(key, made);
+      made.catch(() => {
+        if (this.cache.get(key) === made) this.cache.delete(key);
+      });
+    }
+    return value;
+  }
+
+  /**
+   * Checks whether the sessions of the repository changed since the last call,
+   * by us or by an import from the CLI, and drops what depended on them.
+   */
+  private async checkStore(): Promise<void> {
+    const harness = await this.load();
+    const store = await this.openStore();
+    const hash = createHash("sha256");
+    for (const s of store.sessions({ under: harness.repo.root })) {
+      hash.update(`${s.vendor}\u0000${s.sessionId}\u0000${s.importedAt}\u0000`);
+    }
+    const stamp = hash.digest("hex");
+    if (stamp !== this.stamp) {
+      this.stamp = stamp;
+      this.coverageCache.clear();
+      this.sessions.clear();
+      this.usageIndex = undefined;
+    }
+  }
+
+  private changed(reason: ChangedNotification["reason"]): void {
+    this.cache.clear();
+    this.stamp = undefined;
+    this.coverageCache.clear();
+    this.sessions.clear();
+    this.usageIndex = undefined;
+    for (const listener of this.listeners) listener({ reason });
+  }
+
+  // ---------- methods ----------
+
+  async initialize(): Promise<InitializeResult> {
+    const harness = await this.load();
+    return {
+      protocolVersion: PROTOCOL_VERSION,
+      serverVersion: SERVER_VERSION,
+      irSchemaVersion: IR_SCHEMA_VERSION,
+      root: harness.repo.root,
+      launchDir: harness.repo.launchDir ?? ".",
+      layers: [...harness.layers],
+      roots: harness.roots,
+      vendors: harness.parts.map((part) => ({
+        adapter: part.adapter.id,
+        vendors: part.ir.vendors,
+        files: part.files,
+        ...(part.adapter.kinds ? { kinds: [...part.adapter.kinds] } : {}),
+        traces: Boolean(part.adapter.traceSources && part.adapter.importTrace),
+      })),
+      tokens: { method: this.counter.method === "api" ? "api" : "local", id: this.counter.id },
+    };
+  }
+
+  async reload(): Promise<InitializeResult> {
+    this.harness = undefined;
+    this.changed("reload");
+    return this.initialize();
+  }
+
+  ir(params: IrParams = {}): Promise<HarnessIR> {
+    return this.memo(`ir:${params.rules === true}`, async () => {
+      const harness = await this.load();
+      let counted = this.counted.get(harness);
+      if (!counted) {
+        counted = withTokens(harness.ir, { repo: harness.repo, counter: this.counter });
+        this.counted.set(harness, counted);
+      }
+      return graphView(await counted, { rules: params.rules === true });
+    });
+  }
+
+  private budgets(): Promise<VendorReport[]> {
+    return this.memo("budgets", async () => budgetReports(await this.load(), {}, this.counter));
+  }
+
+  /** Imported sessions of the repository per vendor. */
+  private async vendorSessions(): Promise<Map<string, number>> {
+    await this.checkStore();
+    const harness = await this.load();
+    const store = await this.openStore();
+    const counts = new Map<string, number>();
+    for (const s of store.sessions({ under: harness.repo.root })) {
+      counts.set(s.vendor, (counts.get(s.vendor) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  async contextList(): Promise<ContextListResult> {
+    const harness = await this.load();
+    const [reports, coverage, counts] = await Promise.all([
+      this.budgets(),
+      this.coverage(),
+      this.vendorSessions(),
+    ]);
+    const rows = rowIndex(coverage);
+    return {
+      counter: reports[0]?.report.counter ?? null,
+      contexts: reports.map((r) => {
+        const summary = summarize(r, agentNode(harness, r));
+        if (!counts.get(r.vendor)) return summary;
+        const dead = r.report.lines.filter((line) => isDeadWeight(rows.get(line.nodeId)));
+        const tokens = dead.reduce((sum, line) => sum + (line.tokens ?? 0), 0);
+        return { ...summary, deadWeight: { tokens, items: dead.length } };
+      }),
+    };
+  }
+
+  async context(params: ContextParams): Promise<ContextResult> {
+    const agent = params.agent ?? null;
+    const reports = await this.budgets();
+    const match = reports.find(
+      (r) =>
+        r.vendor === params.vendor &&
+        (agentOf(r.report) === agent ||
+          (agent !== null && agentOf(r.report)?.endsWith(`:${agent}`) === true)),
+    );
+    if (!match) {
+      throw new RpcError(
+        ErrorCodes.NotFound,
+        `no context for ${params.vendor}${agent ? ` agent ${agent}` : ""}`,
+      );
+    }
+    const [coverage, counts] = await Promise.all([this.coverage(), this.vendorSessions()]);
+    const rows = rowIndex(coverage);
+    const lines = match.report.lines.map((line): ContextLine => {
+      const row = rows.get(line.nodeId);
+      return row ? { ...line, usage: lineUsage(row) } : line;
+    });
+    return {
+      vendor: match.vendor,
+      agent: agentOf(match.report),
+      report: { ...match.report, lines },
+      sessions: counts.get(match.vendor) ?? 0,
+    };
+  }
+
+  async coverage(params: CoverageParams = {}): Promise<CoverageResult> {
+    await this.checkStore();
+    const key = String(params.minSessions ?? 5);
+    let report = this.coverageCache.get(key);
+    if (!report) {
+      const making = (async () => {
+        const harness = await this.load();
+        const store = await this.openStore();
+        return coverageReport(harness, repositorySessions(store, harness.repo.root), {
+          minSessions: params.minSessions ?? 5,
+        });
+      })();
+      report = making;
+      this.coverageCache.set(key, making);
+      making.catch(() => this.coverageCache.delete(key, making));
+    }
+    return report;
+  }
+
+  drift(): Promise<DriftResult> {
+    return this.memo("drift", async () => driftReport(await this.load()));
+  }
+
+  async findings(): Promise<FindingsResult> {
+    const harness = await this.load();
+    const [budgets, coverage, drift, counted] = await Promise.all([
+      this.budgets(),
+      this.coverage(),
+      this.drift(),
+      this.ir({ rules: true }),
+    ]);
+    const atStart = startTokens(budgets);
+    const bodyOf = new Map(counted.nodes.map((n) => [n.id, n.tokens?.count]));
+    const vendorOfNode = new Map(harness.ir.nodes.map((n) => [n.id, n.vendor]));
+    const perSession = (tokens: number | null | undefined): Finding["impact"] | undefined =>
+      tokens ? { tokens, per: "session" } : undefined;
+    const findings: Finding[] = [];
+    for (const f of lint(harness.ir, lintConfig(harness.config))) {
+      // A duplicate costs its own size again at every start it is loaded at.
+      const impact =
+        f.code === "context/duplicate-rule"
+          ? perSession(bodyOf.get(f.nodeId))
+          : f.code === "triggers/duplicate-description"
+            ? perSession(atStart.get(f.nodeId))
+            : undefined;
+      findings.push({
+        source: "lint",
+        code: f.code,
+        level: f.level,
+        message: f.message,
+        recommendation: f.recommendation,
+        nodeId: f.nodeId,
+        location: f.source,
+        ...(f.related?.length ? { related: f.related } : {}),
+        ...(impact ? { impact } : {}),
+      });
+    }
+    for (const entry of budgets) {
+      const node = agentNode(harness, entry);
+      for (const f of entry.report.findings) {
+        findings.push({
+          source: "budget",
+          code: f.code,
+          level: f.level,
+          message: f.message,
+          ...(node ? { nodeId: node.id, location: node.source } : {}),
+          vendor: entry.vendor,
+          agent: agentOf(entry.report),
+          ...(f.tokens > f.threshold
+            ? { impact: { tokens: f.tokens - f.threshold, per: "session" as const } }
+            : {}),
+        });
+      }
+    }
+    // Trace findings name example sessions by id; the protocol refers to a session by vendor too.
+    const store = await this.openStore();
+    const vendorOf = new Map<string, string>();
+    const starts = new Map<string, number>();
+    for (const session of store.sessions({ under: harness.repo.root })) {
+      vendorOf.set(session.sessionId, session.vendor);
+      starts.set(session.vendor, (starts.get(session.vendor) ?? 0) + 1);
+    }
+    for (const f of coverage.findings) {
+      const tokens = f.code === "trace/never-used" && f.nodeId ? atStart.get(f.nodeId) : undefined;
+      const nodeVendor = f.nodeId ? vendorOfNode.get(f.nodeId) : undefined;
+      findings.push({
+        source: "trace",
+        code: f.code,
+        level: f.level,
+        message: f.message,
+        recommendation: f.recommendation,
+        ...(f.nodeId ? { nodeId: f.nodeId } : {}),
+        ...(f.source ? { location: f.source } : {}),
+        sessions: f.sessions.flatMap((sessionId) => {
+          const vendor = vendorOf.get(sessionId);
+          return vendor ? [{ vendor, sessionId }] : [];
+        }),
+        ...(tokens
+          ? {
+              impact: {
+                tokens,
+                per: "session" as const,
+                sessions: nodeVendor ? (starts.get(nodeVendor) ?? 0) : 0,
+              },
+            }
+          : {}),
+      });
+    }
+    for (const f of drift.findings) {
+      findings.push({
+        source: "drift",
+        code: f.code,
+        level: f.level,
+        message: f.message,
+        recommendation: f.recommendation,
+        ...(f.nodeId ? { nodeId: f.nodeId } : {}),
+        ...(f.source ? { location: f.source } : {}),
+        ...(f.related?.length ? { related: f.related } : {}),
+      });
+    }
+    findings.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
+    const counts = { error: 0, warn: 0, info: 0 };
+    for (const f of findings) counts[f.level] += 1;
+    return { findings, counts };
+  }
+
+  async overview(): Promise<Overview> {
+    const harness = await this.load();
+    const [contexts, findings, coverage, drift] = await Promise.all([
+      this.contextList(),
+      this.findings(),
+      this.coverage(),
+      this.drift(),
+    ]);
+    const byKind: Partial<Record<NodeKind, number>> = {};
+    const byVendor: Record<string, Partial<Record<NodeKind, number>>> = {};
+    for (const node of harness.ir.nodes) {
+      byKind[node.kind] = (byKind[node.kind] ?? 0) + 1;
+      const kinds = byVendor[node.vendor] ?? {};
+      kinds[node.kind] = (kinds[node.kind] ?? 0) + 1;
+      byVendor[node.vendor] = kinds;
+    }
+    // Hooks are never context, so `load: "never"` is their normal mode; for other kinds it
+    // means switched off (a disabled MCP server, an AGENTS.md off the launch path).
+    const disabled = (r: CoverageResult["rows"][number]) => r.load === "never" && r.kind !== "hook";
+    const observable = coverage.rows.filter((r) => r.observable && !disabled(r));
+    return {
+      root: harness.repo.root,
+      vendors: harness.ir.vendors,
+      components: { total: harness.ir.nodes.length, byKind, byVendor },
+      contexts: contexts.contexts,
+      findings: { counts: findings.counts, top: findings.findings.slice(0, 20) },
+      coverage: {
+        sessions: coverage.sessions,
+        ...(coverage.from ? { from: coverage.from } : {}),
+        ...(coverage.to ? { to: coverage.to } : {}),
+        vendorsWithoutSessions: coverage.vendorsWithoutSessions,
+        used: observable.filter((r) => r.uses > 0).length,
+        unused: observable.filter((r) => r.uses === 0).length,
+        disabled: coverage.rows.filter(disabled).length,
+        notObservable: coverage.rows.filter((r) => !r.observable && !disabled(r)).length,
+        unknown: coverage.unbound.length,
+      },
+      drift: { vendors: drift.vendors, pairs: driftPairs(drift) },
+    };
+  }
+
+  async sessionList(params: SessionsParams = {}): Promise<SessionsResult> {
+    const harness = await this.load();
+    const store = await this.openStore();
+    const all = store
+      .sessions({ under: harness.repo.root })
+      .filter((s) => !params.vendor || s.vendor === params.vendor);
+    const offset = params.offset ?? 0;
+    const limit = Math.min(params.limit ?? 50, MAX_SESSIONS);
+    return {
+      total: all.length,
+      sessions: all
+        .slice(offset, offset + limit)
+        .map((s) => ({ ...s, summary: this.sessionStats(store, s) })),
+    };
+  }
+
+  /** Totals of one session, read once per import of it. */
+  private sessionStats(store: TraceStore, session: SessionSummary): SessionStats {
+    const key = `${session.vendor}\u0000${session.sessionId}\u0000${session.importedAt}`;
+    let stats = this.stats.get(key);
+    if (!stats) {
+      const events = store.events(session.vendor, session.sessionId, { types: STAT_TYPES });
+      stats = sessionStats(events, session);
+      this.stats.set(key, stats);
+    }
+    return stats;
+  }
+
+  /** Events of one session, time-ordered and bound to the current config. */
+  private async bound(ref: SessionRef): Promise<BoundSession> {
+    await this.checkStore();
+    const key = `${ref.vendor}\u0000${ref.sessionId}`;
+    const hit = this.sessions.get(key);
+    if (hit) return hit;
+    const harness = await this.load();
+    const store = await this.openStore();
+    const summary = store
+      .sessions({ under: harness.repo.root, vendor: ref.vendor })
+      .find((s) => s.sessionId === ref.sessionId);
+    if (!summary) {
+      throw new RpcError(
+        ErrorCodes.NotFound,
+        `no imported session ${ref.vendor} ${ref.sessionId} for this repository`,
+      );
+    }
+    const raw = store.events(ref.vendor, ref.sessionId);
+    const home = homeOf(harness);
+    const { events, unbound } = bindEvents(harness.ir, raw, {
+      root: harness.repo.root,
+      ...(home ? { home } : {}),
+      builtins: builtinsByVendor(),
+    });
+    // Subagent logs are read after the main log: order by time, stable. The session
+    // start opens the timeline even when a hook line before it has an earlier time.
+    const first = (e: TraceEvent) =>
+      e.type === "session.start" && e.agentPath.length <= 1 ? 0 : 1;
+    const ordered = events
+      .map((event, i) => ({ event, i }))
+      .sort(
+        (a, b) =>
+          first(a.event) - first(b.event) || a.event.ts.localeCompare(b.event.ts) || a.i - b.i,
+      )
+      .map(({ event }, index) => ({ ...event, index }));
+    const value: BoundSession = {
+      summary,
+      events: ordered,
+      unbound: unbound.map(({ kind, name }) => ({ kind, name })),
+    };
+    this.sessions.set(key, value);
+    return value;
+  }
+
+  async session(ref: SessionRef): Promise<SessionDetail> {
+    const { summary, events, unbound } = await this.bound(ref);
+    const counts: SessionDetail["counts"] = {};
+    for (const e of events) counts[e.type] = (counts[e.type] ?? 0) + 1;
+    const uses = new Map<string, { kind: string; name: string; uses: number }>();
+    for (const u of unbound) {
+      const key = `${u.kind}\u0000${u.name}`;
+      const entry = uses.get(key) ?? { ...u, uses: 0 };
+      entry.uses += 1;
+      uses.set(key, entry);
+    }
+    return {
+      session: summary,
+      agents: agentTree(events),
+      context: contextSamples(events),
+      counts,
+      unbound: [...uses.values()],
+    };
+  }
+
+  async events(params: EventsParams): Promise<EventsResult> {
+    const { events } = await this.bound(params);
+    const path = params.agentPath ? JSON.stringify(params.agentPath) : undefined;
+    const types = params.types ? new Set<string>(params.types) : undefined;
+    const matching =
+      path || types
+        ? events.filter(
+            (e) => (!path || JSON.stringify(e.agentPath) === path) && (!types || types.has(e.type)),
+          )
+        : events;
+    const offset = params.offset ?? 0;
+    const limit = Math.min(params.limit ?? 1000, MAX_EVENTS);
+    return { total: matching.length, events: matching.slice(offset, offset + limit) };
+  }
+
+  async marks(params: MarksParams): Promise<MarksResult> {
+    const { summary, events } = await this.bound(params);
+    const start = Date.parse(summary.startedAt ?? events[0]?.ts ?? "");
+    const limit = Math.min(params.limit ?? MAX_MARKS, MAX_MARKS);
+    return { total: events.length, marks: events.slice(0, limit).map((e) => markOf(e, start)) };
+  }
+
+  /** Bound events of every imported session, reduced to who used what; one per store state. */
+  private async usage(): Promise<UsageIndex> {
+    await this.checkStore();
+    if (!this.usageIndex) {
+      const making = (async () => {
+        const harness = await this.load();
+        const store = await this.openStore();
+        return usageIndex(harness, store);
+      })();
+      this.usageIndex = making;
+      making.catch(() => {
+        if (this.usageIndex === making) this.usageIndex = undefined;
+      });
+    }
+    return this.usageIndex;
+  }
+
+  async usageMap(params: UsageMapParams = {}): Promise<UsageMapResult> {
+    const harness = await this.load();
+    const [index, reports] = await Promise.all([this.usage(), this.budgets()]);
+    const wanted = (vendor: string) => !params.vendor || vendor === params.vendor;
+    const agents = new Map<string, UsageMapResult["agents"][number]>();
+    for (const a of index.agents.values()) {
+      if (!wanted(a.vendor)) continue;
+      agents.set(a.key, {
+        key: a.key,
+        vendor: a.vendor,
+        agent: a.agent,
+        ...(a.nodeId ? { nodeId: a.nodeId } : {}),
+        sessions: a.sessions.size,
+      });
+    }
+    const edges = new Map<string, UsageMapEdge>();
+    for (const [key, e] of index.edges) {
+      if (!agents.has(e.agent)) continue;
+      edges.set(key, { agent: e.agent, nodeId: e.nodeId, uses: e.uses, sessions: e.sessions.size });
+    }
+    for (const r of reports) {
+      if (!wanted(r.vendor)) continue;
+      const agent = agentOf(r.report);
+      const key = agentKey(r.vendor, agent);
+      if (!agents.has(key)) {
+        const node = agentNode(harness, r);
+        agents.set(key, {
+          key,
+          vendor: r.vendor,
+          agent,
+          ...(node ? { nodeId: node.id } : {}),
+          sessions: 0,
+        });
+      }
+      for (const nodeId of new Set(r.report.lines.map((line) => line.nodeId))) {
+        const edgeKey = `${key}\u0000${nodeId}`;
+        const edge = edges.get(edgeKey) ?? { agent: key, nodeId, uses: 0, sessions: 0 };
+        edges.set(edgeKey, { ...edge, atStart: true });
+      }
+    }
+    const [coverage, counts] = await Promise.all([this.coverage(), this.vendorSessions()]);
+    const rows = rowIndex(coverage);
+    const atStart = startTokens(reports);
+    const items = new Map<string, UsageMapItem>();
+    // Every component of the vendors, with or without wires: one never used and not
+    // loaded at start is exactly what the map must show. Rules belong to their file.
+    for (const node of harness.ir.nodes) {
+      if (node.kind === "rule" || !wanted(node.vendor)) continue;
+      items.set(node.id, {
+        nodeId: node.id,
+        kind: node.kind,
+        name: node.name,
+        vendor: node.vendor,
+        ...(atStart.has(node.id) ? { tokensAtStart: atStart.get(node.id) ?? null } : {}),
+        usage: usageOf(node, rows.get(node.id), counts, index, MAP_SESSIONS),
+      });
+    }
+    return {
+      agents: [...agents.values()].sort(
+        (a, b) =>
+          a.vendor.localeCompare(b.vendor) ||
+          Number(a.agent !== null) - Number(b.agent !== null) ||
+          (a.agent ?? "").localeCompare(b.agent ?? ""),
+      ),
+      items: [...items.values()].sort(
+        (a, b) =>
+          a.vendor.localeCompare(b.vendor) ||
+          a.kind.localeCompare(b.kind) ||
+          a.name.localeCompare(b.name),
+      ),
+      edges: [...edges.values()]
+        .filter((e) => items.has(e.nodeId))
+        .sort((a, b) => a.agent.localeCompare(b.agent) || a.nodeId.localeCompare(b.nodeId)),
+    };
+  }
+
+  async component(params: ComponentParams): Promise<ComponentResult> {
+    const harness = await this.load();
+    const counted = await this.ir({ rules: true });
+    const node = counted.nodes.find((n) => n.id === params.nodeId);
+    if (!node) throw new RpcError(ErrorCodes.NotFound, `no component ${params.nodeId}`);
+    const [reports, coverage, counts, index, findings, drift] = await Promise.all([
+      this.budgets(),
+      this.coverage(),
+      this.vendorSessions(),
+      this.usage(),
+      this.findings(),
+      this.drift(),
+    ]);
+    const atStart: ComponentResult["atStart"] = [];
+    for (const r of reports) {
+      for (const line of r.report.lines) {
+        if (line.nodeId !== node.id) continue;
+        atStart.push({
+          vendor: r.vendor,
+          agent: agentOf(r.report),
+          tokens: line.tokens,
+          part: line.part,
+          reason: line.reason,
+        });
+      }
+    }
+    const row = coverage.rows.find((r) => r.nodeId === node.id);
+    const used = index.byNode.get(node.id);
+    const byAgent = [...(used?.agents ?? [])]
+      .map(([agent, uses]) => ({ agent: agent === "" ? null : agent, uses }))
+      .sort((a, b) => b.uses - a.uses || (a.agent ?? "").localeCompare(b.agent ?? ""));
+    const twin = twinOf(drift, node.id);
+    return {
+      node,
+      atStart,
+      bodyTokens: node.tokens?.count ?? null,
+      usage: {
+        ...usageOf(node, row, counts, index, COMPONENT_SESSIONS),
+        byAgent,
+      },
+      findings: findings.findings.filter((f) => f.nodeId === node.id),
+      ...(twin ? { twin } : {}),
+      loadedBy: [
+        ...new Set(
+          harness.ir.edges
+            .filter((e) => e.to === node.id && LOADING_EDGES.has(e.type))
+            .map((e) => e.from),
+        ),
+      ].sort(),
+    };
+  }
+
+  async importTraces(
+    params: ImportParams = {},
+    hooks: { progress?: (p: ImportProgressNotification) => void; signal?: AbortSignal } = {},
+  ): Promise<ImportResultMessage> {
+    if (this.importing) throw new RpcError(ErrorCodes.Busy, "an import is already running");
+    if (params.vendor && !ADAPTERS.some((a) => a.id === params.vendor)) {
+      throw new UsageError(`unknown vendor ${params.vendor}`);
+    }
+    this.importing = true;
+    try {
+      const harness = await this.load();
+      const store = await this.openStore();
+      const result = await importTraces(
+        harness.repo.root,
+        store,
+        {
+          ...(params.vendor ? { vendor: params.vendor } : {}),
+          ...(this.options.logsHome ? { home: this.options.logsHome } : {}),
+        },
+        hooks,
+      );
+      return result;
+    } finally {
+      this.importing = false;
+      this.changed("import");
+    }
+  }
+}
+
+/** The agent node a budget report is for; none for the main agent. */
+function agentNode(harness: Harness, { vendor, report }: VendorReport): IRNode | undefined {
+  const agent = agentOf(report);
+  if (agent === null) return undefined;
+  const part = harness.parts.find((p) => p.adapter.id === vendor);
+  return part?.ir.nodes.find((n) => n.kind === "agent" && n.name === agent);
+}
+
+function summarize({ vendor, report }: VendorReport, node: IRNode | undefined): ContextSummary {
+  const levels = report.findings.map((f) => f.level);
+  const level = levels.includes("error") ? "error" : levels.includes("warn") ? "warn" : undefined;
+  return {
+    vendor,
+    agent: agentOf(report),
+    total: report.total,
+    unknown: report.unknown.length,
+    ...(level ? { level } : {}),
+    ...(report.threshold ? { threshold: report.threshold } : {}),
+    ...(node ? { nodeId: node.id } : {}),
+    byKind: report.byKind,
+  };
+}
+
+/** The use of one node in the logs: coverage counts and the newest sessions that used it. */
+function usageOf(
+  node: { id: string; vendor: string },
+  row: CoverageRow | undefined,
+  counts: ReadonlyMap<string, number>,
+  index: UsageIndex,
+  limit: number,
+): ComponentUsage {
+  const used = index.byNode.get(node.id);
+  const bySession = [...(used?.sessions ?? [])]
+    .flatMap(([key, uses]) => {
+      const s = index.sessions.get(key);
+      return s ? [{ ...s, uses }] : [];
+    })
+    .sort((a, b) => (b.startedAt ?? "").localeCompare(a.startedAt ?? ""))
+    .slice(0, limit);
+  return {
+    observable: row?.observable ?? false,
+    ...(row?.partial ? { partial: true } : {}),
+    uses: row?.uses ?? 0,
+    sessions: row?.sessions ?? 0,
+    vendorSessions: counts.get(node.vendor) ?? 0,
+    ...(row?.lastUsed ? { lastUsed: row.lastUsed } : {}),
+    bySession,
+  };
+}
+
+const rowIndex = (coverage: CoverageResult): Map<string, CoverageRow> =>
+  new Map(coverage.rows.map((row) => [row.nodeId, row]));
+
+/** Loaded at start, observable, enabled and never used in the imported sessions. */
+const isDeadWeight = (row: CoverageRow | undefined): boolean =>
+  row?.observable === true && row.uses === 0 && (row.load !== "never" || row.kind === "hook");
+
+const lineUsage = (row: CoverageRow): LineUsage => ({
+  uses: row.observable ? row.uses : null,
+  sessions: row.sessions,
+  observable: row.observable,
+  ...(row.partial ? { partial: true } : {}),
+  ...(row.lastUsed ? { lastUsed: row.lastUsed } : {}),
+});
+
+/**
+ * Tokens of each node at session start: in the main agent of its vendor where
+ * it loads there, else the largest agent context. Lines of one node in one
+ * context are summed; `null` when no line of it has a known size.
+ */
+export function startTokens(reports: readonly VendorReport[]): Map<string, number | null> {
+  const main = new Map<string, number | null>();
+  const agents = new Map<string, number | null>();
+  for (const { report } of reports) {
+    const here = new Map<string, number | null>();
+    for (const line of report.lines) {
+      const prev = here.get(line.nodeId) ?? null;
+      here.set(line.nodeId, line.tokens === null ? prev : (prev ?? 0) + line.tokens);
+    }
+    const target = agentOf(report) === null ? main : agents;
+    for (const [id, tokens] of here) {
+      const prev = target.get(id);
+      target.set(
+        id,
+        prev === undefined || prev === null
+          ? tokens
+          : tokens === null
+            ? prev
+            : Math.max(prev, tokens),
+      );
+    }
+  }
+  for (const [id, tokens] of agents) if (!main.has(id)) main.set(id, tokens);
+  return main;
+}
+
+/** At most `points` values: the largest known value of each bucket, `null` when none is known. */
+export function downsample(
+  values: readonly (number | null)[],
+  points = SPARKLINE_POINTS,
+): (number | null)[] {
+  if (values.length <= points) return [...values];
+  const out: (number | null)[] = [];
+  for (let b = 0; b < points; b++) {
+    const from = Math.floor((b * values.length) / points);
+    const to = Math.floor(((b + 1) * values.length) / points);
+    let best: number | null = null;
+    for (let i = from; i < to; i++) {
+      const v = values[i] ?? null;
+      if (v !== null && (best === null || v > best)) best = v;
+    }
+    out.push(best);
+  }
+  return out;
+}
+
+/** Totals of one session from its events; see `SessionStats`. */
+export function sessionStats(
+  events: readonly TraceEvent[],
+  session: Pick<SessionSummary, "startedAt" | "endedAt" | "model">,
+): SessionStats {
+  const stats: SessionStats = {
+    prompts: 0,
+    modelCalls: 0,
+    toolCalls: 0,
+    subagents: 0,
+    errors: 0,
+    toolFailures: 0,
+    denied: 0,
+    compactions: 0,
+    peakContext: null,
+    models: [],
+    sparkline: [],
+  };
+  const models = new Set<string>();
+  const skills = new Map<string, number>();
+  const main: { ts: string; context: number | null }[] = [];
+  for (const e of events) {
+    switch (e.type) {
+      case "session.start":
+        if (e.gitBranch && e.agentPath.length <= 1) stats.branch ??= e.gitBranch;
+        break;
+      case "prompt.submitted":
+        stats.prompts += 1;
+        break;
+      case "model.call": {
+        stats.modelCalls += 1;
+        models.add(e.model);
+        if (e.agentPath.length <= 1) {
+          const context = contextOf(e);
+          main.push({ ts: e.ts, context: context > 0 ? context : null });
+          if (context > 0) stats.peakContext = Math.max(stats.peakContext ?? 0, context);
+        }
+        break;
+      }
+      case "tool.call":
+        stats.toolCalls += 1;
+        break;
+      case "tool.result":
+        if (e.status === "error") stats.toolFailures += 1;
+        else if (e.status === "denied") stats.denied += 1;
+        break;
+      case "skill.invoked":
+        skills.set(e.skill, (skills.get(e.skill) ?? 0) + 1);
+        break;
+      case "agent.spawned":
+        stats.subagents += 1;
+        break;
+      case "context.compacted":
+        stats.compactions += 1;
+        break;
+      case "error":
+        stats.errors += 1;
+        break;
+      default:
+        break;
+    }
+  }
+  if (models.size === 0 && session.model) models.add(session.model);
+  stats.models = [...models];
+  let top: [string, number] | undefined;
+  for (const entry of skills) if (!top || entry[1] > top[1]) top = entry;
+  if (top) stats.topSkill = top[0];
+  const start = session.startedAt ? Date.parse(session.startedAt) : Number.NaN;
+  const end = session.endedAt ? Date.parse(session.endedAt) : Number.NaN;
+  if (Number.isFinite(start) && Number.isFinite(end) && end >= start)
+    stats.durationMs = end - start;
+  // Subagent logs may be stored before the main log ends: order by time, stable.
+  const ordered = main
+    .map((point, i) => ({ point, i }))
+    .sort((a, b) => a.point.ts.localeCompare(b.point.ts) || a.i - b.i);
+  stats.sparkline = downsample(ordered.map(({ point }) => point.context));
+  return stats;
+}
+
+/** One event reduced for the swimlane; `start` is the session start in epoch ms. */
+export function markOf(e: TraceEvent & { index: number }, start: number): SessionMark {
+  const at = Date.parse(e.ts);
+  const mark: SessionMark = {
+    i: e.index,
+    t: Number.isFinite(at) && Number.isFinite(start) ? Math.max(0, at - start) : 0,
+    agentPath: e.agentPath,
+    type: e.type,
+  };
+  if (e.refs[0]) mark.nodeId = e.refs[0];
+  switch (e.type) {
+    case "model.call":
+      mark.tokens = contextOf(e);
+      break;
+    case "tool.result":
+      mark.status = e.status;
+      if (e.resultTokens !== undefined) mark.tokens = e.resultTokens;
+      break;
+    case "mcp.call":
+      if (e.resultTokens !== undefined) mark.tokens = e.resultTokens;
+      break;
+    case "prompt.submitted":
+    case "instruction.loaded":
+      if (e.tokens !== undefined) mark.tokens = e.tokens;
+      break;
+    case "agent.returned":
+      if (e.returnedTokens !== undefined) mark.tokens = e.returnedTokens;
+      break;
+    case "context.compacted":
+      mark.tokens = e.tokensAfter ?? null;
+      break;
+    case "hook.fired":
+      if (e.decision === "block") mark.status = "blocked";
+      break;
+    case "permission.requested":
+      if (e.decision === "deny") mark.status = "denied";
+      break;
+    case "error":
+      mark.status = "error";
+      break;
+    default:
+      break;
+  }
+  return mark;
+}
+
+/** Key of an agent in the usage map. */
+const agentKey = (vendor: string, agent: string | null): string =>
+  agent === null ? `${vendor}:main` : `${vendor}:agent:${agent}`;
+
+/** Agent of each run of a session, by `agentPath`: its config name where bound, else the logged one. */
+function runAgents(
+  events: readonly (TraceEvent & { index: number })[],
+  nameOf: (nodeId: string) => string | undefined,
+): Map<string, { agent: string | null; nodeId?: string }> {
+  const runs = new Map<string, { agent: string | null; nodeId?: string }>();
+  const walk = (run: AgentRun) => {
+    const name = run.nodeId ? nameOf(run.nodeId) : undefined;
+    runs.set(
+      JSON.stringify(run.path),
+      run.path.length <= 1
+        ? { agent: null }
+        : { agent: name ?? run.name, ...(run.nodeId ? { nodeId: run.nodeId } : {}) },
+    );
+    for (const child of run.children) walk(child);
+  };
+  if (events.length > 0) walk(agentTree(events));
+  return runs;
+}
+
+/** Who used what in all imported sessions of the repository. */
+function usageIndex(harness: Harness, store: TraceStore): UsageIndex {
+  const index: UsageIndex = {
+    agents: new Map(),
+    edges: new Map(),
+    byNode: new Map(),
+    sessions: new Map(),
+  };
+  const names = new Map(harness.ir.nodes.map((n) => [n.id, n.name]));
+  const home = homeOf(harness);
+  const options = {
+    root: harness.repo.root,
+    ...(home ? { home } : {}),
+    builtins: builtinsByVendor(),
+  };
+  for (const session of store.sessions({ under: harness.repo.root })) {
+    const sessionKey = `${session.vendor}\u0000${session.sessionId}`;
+    index.sessions.set(sessionKey, {
+      vendor: session.vendor,
+      sessionId: session.sessionId,
+      ...(session.startedAt ? { startedAt: session.startedAt } : {}),
+    });
+    const raw = store.events(session.vendor, session.sessionId);
+    const events = bindEvents(harness.ir, raw, options).events.map((e, i) => ({ ...e, index: i }));
+    const runs = runAgents(events, (id) => names.get(id));
+    const root = events[0]?.agentPath[0] ?? "main";
+    for (const e of events) {
+      const path = e.agentPath.length > 0 ? e.agentPath : [root];
+      const run = runs.get(JSON.stringify(path)) ?? { agent: null };
+      const key = agentKey(session.vendor, run.agent);
+      let agent = index.agents.get(key);
+      if (!agent) {
+        agent = {
+          key,
+          vendor: session.vendor,
+          agent: run.agent,
+          ...(run.nodeId ? { nodeId: run.nodeId } : {}),
+          sessions: new Set(),
+        };
+        index.agents.set(key, agent);
+      }
+      agent.sessions.add(sessionKey);
+      for (const ref of new Set(e.refs)) {
+        const edgeKey = `${key}\u0000${ref}`;
+        const edge = index.edges.get(edgeKey) ?? {
+          agent: key,
+          nodeId: ref,
+          uses: 0,
+          sessions: new Set<string>(),
+        };
+        edge.uses += 1;
+        edge.sessions.add(sessionKey);
+        index.edges.set(edgeKey, edge);
+        const byNode = index.byNode.get(ref) ?? { sessions: new Map(), agents: new Map() };
+        byNode.sessions.set(sessionKey, (byNode.sessions.get(sessionKey) ?? 0) + 1);
+        const name = run.agent ?? "";
+        byNode.agents.set(name, (byNode.agents.get(name) ?? 0) + 1);
+        index.byNode.set(ref, byNode);
+      }
+    }
+  }
+  return index;
+}
+
+const TWIN: Record<string, TwinStatus> = {
+  same: "same",
+  diverged: "diverged",
+  only: "only",
+  "no-counterpart": "noCounterpart",
+};
+
+/** The counterpart of a node in another vendor, from the drift report. */
+function twinOf(drift: DriftResult, nodeId: string): ComponentResult["twin"] | undefined {
+  const item = drift.items.find((i) => i.sides.some((side) => side.nodeId === nodeId));
+  if (!item) return undefined;
+  const other = item.sides.find((side) => side.nodeId !== nodeId);
+  const vendor = other?.vendor ?? item.missingIn;
+  if (!vendor) return undefined;
+  const status =
+    item.status === "only" && item.intended ? "intended" : (TWIN[item.status] ?? "only");
+  return {
+    ...(other ? { nodeId: other.nodeId } : {}),
+    vendor,
+    status,
+    ...(item.by ? { by: item.by } : {}),
+    ...(item.similarity !== undefined ? { similarity: item.similarity } : {}),
+  };
+}
+
+/** Drift counts per pair of vendors, as `daedalyze drift` prints them. */
+export function driftPairs(report: DriftResult): DriftPair[] {
+  const pairs: DriftPair[] = [];
+  for (let i = 0; i < report.vendors.length; i++) {
+    for (let j = i + 1; j < report.vendors.length; j++) {
+      const a = report.vendors[i] ?? "";
+      const b = report.vendors[j] ?? "";
+      const pair: DriftPair = {
+        a,
+        b,
+        same: 0,
+        diverged: 0,
+        only: 0,
+        intended: 0,
+        noCounterpart: 0,
+      };
+      for (const item of report.items) {
+        const vendors = item.sides.map((side) => side.vendor);
+        const inPair =
+          item.sides.length === 2
+            ? vendors.includes(a) && vendors.includes(b)
+            : (vendors[0] === a && item.missingIn === b) ||
+              (vendors[0] === b && item.missingIn === a);
+        if (!inPair) continue;
+        if (item.status === "same") pair.same += 1;
+        else if (item.status === "diverged") pair.diverged += 1;
+        else if (item.status === "no-counterpart") pair.noCounterpart += 1;
+        else if (item.intended) pair.intended += 1;
+        else pair.only += 1;
+      }
+      pairs.push(pair);
+    }
+  }
+  return pairs;
+}
+
+/** Context the model saw in one call: input with cache reads and writes. */
+const contextOf = (e: Extract<TraceEvent, { type: "model.call" }>): number =>
+  e.inputTokens + (e.cachedTokens ?? 0) + (e.cacheWriteTokens ?? 0);
+
+/** `code-reviewer#a1b2c3` → `code-reviewer`. */
+const runName = (segment: string): string => segment.replace(/#[^#]*$/, "");
+
+export function agentTree(events: readonly (TraceEvent & { index: number })[]): AgentRun {
+  const runs = new Map<string, AgentRun>();
+  // A run finds its config node through the spawn event: by the vendor agent id
+  // where the log has one (Claude Code), else by parent path and agent name (Codex).
+  const byId = new Map<string, string>();
+  const byName = new Map<string, string>();
+  for (const e of events) {
+    if (e.type !== "agent.spawned" || !e.refs[0]) continue;
+    if (e.agentId) byId.set(e.agentId, e.refs[0]);
+    const key = JSON.stringify([...e.agentPath, e.agent]);
+    if (!byName.has(key)) byName.set(key, e.refs[0]);
+  }
+  const runOf = (path: string[]): AgentRun => {
+    const key = JSON.stringify(path);
+    let run = runs.get(key);
+    if (!run) {
+      const last = path[path.length - 1] ?? "main";
+      const id = last.includes("#") ? last.slice(last.lastIndexOf("#") + 1) : undefined;
+      const nodeId =
+        (id ? byId.get(id) : undefined) ??
+        (path.length > 1
+          ? byName.get(JSON.stringify([...path.slice(0, -1), runName(last)]))
+          : undefined);
+      run = {
+        path,
+        name: path.length <= 1 ? "main" : runName(last),
+        ...(nodeId ? { nodeId } : {}),
+        events: 0,
+        usage: { input: 0, cached: 0, cacheWrite: 0, output: 0, calls: 0 },
+        peakContext: 0,
+        children: [],
+      };
+      runs.set(key, run);
+      if (path.length > 1) runOf(path.slice(0, -1)).children.push(run);
+    }
+    return run;
+  };
+  const root = runOf([events[0]?.agentPath[0] ?? "main"]);
+  for (const e of events) {
+    const run = e.agentPath.length > 0 ? runOf(e.agentPath) : root;
+    run.events += 1;
+    run.firstTs ??= e.ts;
+    run.lastTs = e.ts;
+    if (e.type === "model.call") {
+      run.usage.input += e.inputTokens;
+      run.usage.cached += e.cachedTokens ?? 0;
+      run.usage.cacheWrite += e.cacheWriteTokens ?? 0;
+      run.usage.output += e.outputTokens;
+      run.usage.calls += 1;
+      run.peakContext = Math.max(run.peakContext, contextOf(e));
+    }
+  }
+  return root;
+}
+
+export function contextSamples(
+  events: readonly (TraceEvent & { index: number })[],
+): ContextSample[] {
+  const samples: ContextSample[] = [];
+  for (const e of events) {
+    if (e.type === "model.call") {
+      samples.push({
+        ts: e.ts,
+        index: e.index,
+        agentPath: e.agentPath,
+        ...(e.turn !== undefined ? { turn: e.turn } : {}),
+        context: contextOf(e),
+        output: e.outputTokens,
+      });
+    } else if (e.type === "context.compacted") {
+      samples.push({
+        ts: e.ts,
+        index: e.index,
+        agentPath: e.agentPath,
+        ...(e.turn !== undefined ? { turn: e.turn } : {}),
+        context: e.tokensAfter ?? null,
+        output: 0,
+        compactedFrom: e.tokensBefore,
+      });
+    }
+  }
+  return samples;
+}

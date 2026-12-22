@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["node", "vscode"]
+  },
+  "include": ["src", "test", "scripts"],
+  "exclude": ["dist", "media", "node_modules"]
+}

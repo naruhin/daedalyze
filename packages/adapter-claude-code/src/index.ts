@@ -1,0 +1,691 @@
+import { join, posix } from "node:path";
+import {
+  asString,
+  asStringList,
+  countLines,
+  type Detection,
+  type HarnessAdapter,
+  HOME_PREFIX,
+  hooksFromEventMap,
+  type LayerSet,
+  launchDirOf,
+  lineAt,
+  listDir,
+  listHomeDir,
+  nodeId,
+  parseFrontmatter,
+  placeOf,
+  type RepoRef,
+  type RuleOptions,
+  readConfig,
+  readHomeJsonPart,
+  readHomeText,
+  readText,
+  rulesOf,
+  sortIR,
+  underDir,
+  walk,
+  walkHome,
+} from "@daedalyze/adapter-kit";
+import {
+  type Edge,
+  type HarnessIR,
+  type InstructionNode,
+  IR_SCHEMA_VERSION,
+  type IRNode,
+  type Layer,
+  type LoadMode,
+  type McpServerNode,
+  type PluginNode,
+} from "@daedalyze/ir";
+import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser";
+import { resolveContext } from "./context.ts";
+import { headless } from "./headless.ts";
+import { importTrace, minePrompts, traceSources } from "./trace.ts";
+
+export { CLAUDE_CODE_LIMITS, resolveContext } from "./context.ts";
+export { CLAUDE_CODE_VERSION, headless } from "./headless.ts";
+export {
+  encodeProjectDir,
+  importTrace,
+  minePrompts,
+  parseMcpTool,
+  runDetails,
+  traceSources,
+} from "./trace.ts";
+
+const VENDOR = "claude-code";
+const DEFAULT_LAYERS: LayerSet = ["project", "local"];
+
+/**
+ * Claude Code adapter: project, local and user layers.
+ *
+ * Loading follows the Claude Code docs as of December 2026 (memory, skills,
+ * sub-agents, settings pages):
+ * - `CLAUDE.md`, `CLAUDE.local.md`, rules, skills, agents and commands of the
+ *   launch directory and of every ancestor up to the repository root load at
+ *   start.
+ * - `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules` and `.claude/skills` of a
+ *   directory below the launch directory load once a file there is touched:
+ *   `load: "conditional"` with `scope.paths: ["<dir>/**"]`. Nested agents and
+ *   commands are not documented to load and are not read.
+ * - `settings.json`, `settings.local.json` and `.mcp.json` are read from the
+ *   launch directory only.
+ * - The user layer is `~/.claude`: CLAUDE.md, rules, skills, agents, commands,
+ *   hooks of settings.json; plugins are listed, not opened.
+ *
+ * - With the user layer, `~/.claude.json` is read only for MCP servers of the
+ *   user and local scopes and for `disabledMcpjsonServers` of the launch
+ *   directory; server entries are redacted (see `redactServer`).
+ *
+ * Not read yet: managed settings, plugin contents, `CLAUDE_CONFIG_DIR`.
+ */
+export const adapter: HarnessAdapter = {
+  id: VENDOR,
+  upstream: ">=2.1.0",
+  kinds: ["instruction", "rule", "skill", "agent", "command", "hook", "mcpServer", "plugin"],
+  capabilities: {
+    // Session-start loads are not in the transcript; only lazy nested CLAUDE.md loads are.
+    instructionLoad: "computed",
+    hooks: "declarative",
+    traceImport: true,
+    headlessRun: true,
+    mcpMock: false,
+    write: false,
+  },
+  // Names extracted from the bundles of npm releases 1.0.0, 1.0.60, 1.0.128, 2.0.0, 2.0.40
+  // (2.0.37 and 2.0.41), 2.0.77, 2.1.0, 2.1.100, 2.1.200, 2.1.280 and 2.1.353. Ranges are
+  // widened to the sampled releases around a change: `since` is the last sample without the
+  // name, `until` the first sample without it again. A name gated by a flag or a plan counts
+  // as built in. Sessions without a version match every entry.
+  builtins: {
+    agents: [
+      { name: "Bash", since: "2.0.40", until: "2.1.100" },
+      { name: "claude", since: "2.1.100" },
+      { name: "claude-code-guide", since: "2.0.40" },
+      { name: "comment-thread-analyst", since: "2.1.200" },
+      { name: "Explore", since: "2.0.0" },
+      { name: "fork", since: "2.1.0" },
+      { name: "general-purpose", since: "1.0.0" },
+      { name: "output-style-setup", since: "1.0.60", until: "2.0.40" },
+      { name: "Plan", since: "2.0.0" },
+      { name: "statusline-setup", since: "1.0.60" },
+      { name: "web-fetch", since: "2.1.200" },
+      { name: "worker", since: "2.1.100" },
+      { name: "workflow-subagent", since: "2.1.100" },
+    ],
+    // Bundled skills and prompt commands that inject a body like a skill does.
+    skills: [
+      { name: "artifact-capabilities", since: "2.1.200" },
+      { name: "artifact-components", since: "2.1.200", until: "2.1.353" },
+      { name: "artifact-dashboard", since: "2.1.200", until: "2.1.353" },
+      { name: "artifact-data-table", since: "2.1.200", until: "2.1.353" },
+      { name: "artifact-design", since: "2.1.100" },
+      { name: "artifact-diagramming", since: "2.1.200" },
+      { name: "artifact-explainer", since: "2.1.200", until: "2.1.353" },
+      { name: "artifact-pr-review", since: "2.1.200", until: "2.1.353" },
+      { name: "artifact-report", since: "2.1.200", until: "2.1.353" },
+      { name: "auto-mode-setup", since: "2.1.100", until: "2.1.280" },
+      { name: "batch", since: "2.1.0" },
+      { name: "claude-api", since: "2.1.0" },
+      { name: "claude-code-docs", since: "2.1.100" },
+      { name: "claude-in-chrome", since: "2.1.0" },
+      { name: "code-review", since: "2.1.100" },
+      { name: "code-walkthrough", since: "2.1.100", until: "2.1.280" },
+      { name: "commit", since: "2.1.200" },
+      { name: "commit-push-pr", since: "2.1.100" },
+      { name: "cowork-plugin", since: "2.1.100" },
+      { name: "dataviz", since: "2.1.100" },
+      { name: "debug", since: "2.1.0" },
+      { name: "design", since: "2.1.100" },
+      { name: "design-sync", since: "2.1.100" },
+      { name: "doc", since: "2.1.200", until: "2.1.353" },
+      { name: "doctor", since: "2.1.200" },
+      { name: "dream", since: "2.1.0", until: "2.1.200" },
+      { name: "explain-usage", since: "2.1.200" },
+      { name: "fewer-permission-prompts", since: "2.1.100" },
+      "init",
+      { name: "insights", since: "2.1.0" },
+      { name: "keybindings-help", since: "2.1.0" },
+      { name: "loop", since: "2.1.0" },
+      { name: "memory-types", since: "2.1.100", until: "2.1.353" },
+      { name: "output-style:new", since: "1.0.60", until: "2.0.40" },
+      { name: "plan-artifact", since: "2.1.100", until: "2.1.280" },
+      { name: "plugin-authoring", since: "2.1.200" },
+      { name: "pr", since: "2.1.200" },
+      { name: "pr-comments", until: "2.1.100" },
+      { name: "pr-explainer", since: "2.1.100", until: "2.1.280" },
+      { name: "prototype", since: "2.1.200", until: "2.1.353" },
+      "review",
+      { name: "run", since: "2.1.100" },
+      { name: "run-skill-generator", since: "2.1.100" },
+      { name: "schedule", since: "2.1.0" },
+      { name: "security-review", since: "1.0.60" },
+      { name: "send-to-project", since: "2.1.280" },
+      { name: "setup-claude", since: "2.1.200" },
+      { name: "setup-cowork", since: "2.1.100" },
+      { name: "simplify", since: "2.1.0" },
+      { name: "slides", since: "2.1.200" },
+      { name: "statusline", since: "1.0.60" },
+      { name: "team-onboarding", since: "2.1.0" },
+      { name: "update-config", since: "2.1.0" },
+      { name: "verify", since: "2.1.100" },
+      { name: "whiteboard", since: "2.1.200" },
+      { name: "workflow-authoring", since: "2.1.200" },
+      { name: "workshop", since: "2.1.200", until: "2.1.353" },
+    ],
+    // Connectors of the claude.ai account appear as `mcp__claude_ai_<Name>__<tool>`.
+    mcpServers: ["claude_ai_*"],
+  },
+  detect,
+  parse,
+  resolveContext,
+  traceSources,
+  importTrace,
+  minePrompts,
+  headless,
+  // Bump when a fix changes the events of unchanged logs.
+  traceVersion: 4,
+  // Checked against the bundled code of the npm releases (see SPEC, "Логи сессий Claude Code").
+  traceGaps: {
+    hooks: [
+      // Run outside the conversation; failures go to stderr only.
+      {
+        events: ["SessionEnd", "Notification", "StopFailure", "InstructionsLoaded"],
+        missing: "all",
+      },
+      // 1.0.x: result lines per hook, none for JSON output without plain text.
+      { until: "2.0.0", missing: "silent" },
+      // Progress lines and attachments dropped; Stop summaries from 2.0.41.
+      { since: "2.0.0", until: "2.0.41", missing: "all" },
+      { since: "2.0.41", until: "2.1.8", except: ["Stop", "SubagentStop"], missing: "all" },
+      // 2.1.8 to 2.1.84: one hook_progress line per matched hook, complete.
+      { since: "2.1.85", until: "2.1.97", except: ["Stop", "SubagentStop"], missing: "all" },
+      // 2.1.97+: hook_success without output is dropped; Stop summaries list every hook.
+      { since: "2.1.97", except: ["Stop", "SubagentStop"], missing: "silent" },
+    ],
+  },
+};
+
+async function detect(repo: RepoRef): Promise<Detection | null> {
+  const files: string[] = [];
+  for (const candidate of [
+    "CLAUDE.md",
+    ".claude/CLAUDE.md",
+    ".claude/settings.json",
+    ".mcp.json",
+  ]) {
+    if ((await readText(repo.root, candidate)) !== null) files.push(candidate);
+  }
+  for (const dir of [".claude/agents", ".claude/skills", ".claude/rules", ".claude/commands"]) {
+    if ((await listDir(repo.root, dir)).length > 0) files.push(dir);
+  }
+  return files.length > 0 ? { vendor: VENDOR, files } : null;
+}
+
+/** Collects nodes and edges of one parse. */
+class Sink {
+  readonly nodes: IRNode[] = [];
+  readonly edges: Edge[] = [];
+  /** `.mcp.json` servers turned off by `disabledMcpjsonServers` of any settings layer. */
+  readonly disabledMcpjson = new Set<string>();
+  constructor(readonly ruleOptions: RuleOptions) {}
+}
+
+/** A file to turn into nodes: where it is shown (`file`) and its text. */
+interface Source {
+  file: string;
+  text: string;
+  layer: Layer;
+}
+
+const MEMORY = /(?:^|\/)CLAUDE(?:\.local)?\.md$/;
+const IN_CLAUDE_DIR = /^(?:(.*)\/)?\.claude\/(rules|skills|agents|commands)\/(.+)$/;
+
+/** `apps/web:deploy` for a skill of `apps/web`, plain `deploy` at the root. */
+const qualify = (owner: string, name: string): string => (owner === "" ? name : `${owner}:${name}`);
+
+async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<HarnessIR> {
+  const launch = launchDirOf(repo);
+  const sink = new Sink((await readConfig(repo.root)).rules);
+  const wants = (layer: Layer): boolean => layers.includes(layer);
+  const read = async (file: string, layer: Layer): Promise<Source | null> => {
+    const text = await readText(repo.root, file);
+    return text === null ? null : { file, text, layer };
+  };
+
+  const files = await walk(repo.root, "", (path) => MEMORY.test(path) || IN_CLAUDE_DIR.test(path));
+
+  for (const file of files) {
+    if (MEMORY.test(file)) {
+      const layer: Layer = file.endsWith("CLAUDE.local.md") ? "local" : "project";
+      if (!wants(layer)) continue;
+      // `.claude/CLAUDE.md` belongs to the directory that holds `.claude/`.
+      const dir = posix.dirname(file).replace(/(?:^|\/)\.claude$/, "");
+      const owner = dir === "." ? "" : dir;
+      const place = placeOf(owner, launch);
+      if (place === "aside") continue;
+      const source = await read(file, layer);
+      if (!source) continue;
+      if (place === "on-path") addInstruction(sink, source, "always");
+      else addInstruction(sink, source, "conditional", [`${owner}/**`]);
+      continue;
+    }
+
+    const match = IN_CLAUDE_DIR.exec(file);
+    if (!match || !wants("project")) continue;
+    const owner = match[1] ?? "";
+    const area = match[2] as "rules" | "skills" | "agents" | "commands";
+    const inner = match[3] ?? "";
+    const place = placeOf(owner, launch);
+    if (place === "aside") continue;
+    if (!inner.endsWith(".md")) continue;
+
+    if (area === "rules") {
+      const source = await read(file, "project");
+      if (!source) continue;
+      // `paths` are relative to the directory that holds `.claude/`.
+      const paths = asStringList(parseFrontmatter(source.text).data.paths);
+      const scoped = paths ? underDir(owner, paths) : undefined;
+      if (place === "on-path")
+        addInstruction(sink, source, scoped ? "conditional" : "always", scoped);
+      else addInstruction(sink, source, "conditional", scoped ?? [`${owner}/**`]);
+    } else if (area === "skills") {
+      const parts = inner.split("/");
+      if (parts.length !== 2 || parts[1] !== "SKILL.md") continue;
+      const source = await read(file, "project");
+      if (!source) continue;
+      const scope = place === "below" ? [`${owner}/**`] : undefined;
+      addSkill(sink, source, owner, parts[0] ?? "", scope);
+    } else if (place === "on-path") {
+      // Nested agents and commands are not documented to load.
+      const source = await read(file, "project");
+      if (!source) continue;
+      if (area === "agents") addAgent(sink, source, owner);
+      else addCommand(sink, source, qualify(owner, inner.slice(0, -".md".length)));
+    }
+  }
+
+  const prefix = launch === "" ? "" : `${launch}/`;
+  if (wants("project")) {
+    sink.nodes.push(...(await mcpServers(repo, `${prefix}.mcp.json`)));
+  }
+  const settings: [string, Layer][] = [
+    [`${prefix}.claude/settings.json`, "project"],
+    [`${prefix}.claude/settings.local.json`, "local"],
+  ];
+  for (const [file, layer] of settings) {
+    if (!wants(layer)) continue;
+    const source = await read(file, layer);
+    if (source) addSettings(sink, source);
+  }
+
+  if (wants("user")) {
+    await parseUserLayer(repo, launch, sink);
+    sink.nodes.push(...(await claudeJsonServers(repo, launch, sink)));
+  }
+  // A turned-off project server never starts, so its tools are never in context.
+  for (const node of sink.nodes) {
+    if (
+      node.kind === "mcpServer" &&
+      node.layer === "project" &&
+      sink.disabledMcpjson.has(node.name)
+    )
+      node.load = "never";
+  }
+
+  return sortIR({
+    schemaVersion: IR_SCHEMA_VERSION,
+    vendors: [VENDOR],
+    nodes: sink.nodes,
+    edges: sink.edges,
+  });
+}
+
+/** `~/.claude`: the user layer. Sensitive files are refused by the `*Home*` helpers. */
+async function parseUserLayer(repo: RepoRef, launch: string, sink: Sink): Promise<void> {
+  const read = async (rel: string): Promise<Source | null> => {
+    const text = await readHomeText(repo, rel);
+    return text === null ? null : { file: `${HOME_PREFIX}${rel}`, text, layer: "user" };
+  };
+
+  const memory = await read(".claude/CLAUDE.md");
+  if (memory) addInstruction(sink, memory, "always");
+
+  // User rules: `paths` are relative to the session's working directory.
+  for (const rel of await walkHome(repo, ".claude/rules", (_p, name) => name.endsWith(".md"))) {
+    const source = await read(rel);
+    if (!source) continue;
+    const paths = asStringList(parseFrontmatter(source.text).data.paths);
+    const scoped = paths ? underDir(launch, paths) : undefined;
+    addInstruction(sink, source, scoped ? "conditional" : "always", scoped);
+  }
+
+  for (const entry of await listHomeDir(repo, ".claude/skills")) {
+    if (!entry.isDirectory) continue;
+    const source = await read(`.claude/skills/${entry.name}/SKILL.md`);
+    if (source) addSkill(sink, source, "", entry.name, undefined);
+  }
+
+  for (const rel of await walkHome(repo, ".claude/agents", (_p, name) => name.endsWith(".md"))) {
+    const source = await read(rel);
+    if (source) addAgent(sink, source, "");
+  }
+
+  for (const rel of await walkHome(repo, ".claude/commands", (_p, name) => name.endsWith(".md"))) {
+    const source = await read(rel);
+    if (source) addCommand(sink, source, rel.slice(".claude/commands/".length, -".md".length));
+  }
+
+  const settings = await read(".claude/settings.json");
+  if (settings) {
+    const installed = await read(".claude/plugins/installed_plugins.json");
+    addSettings(sink, settings, installed ? installedVersions(installed.text) : new Map());
+  }
+}
+
+function addInstruction(sink: Sink, source: Source, load: LoadMode, paths?: string[]): void {
+  const { data, body, bodyStartLine } = parseFrontmatter(source.text);
+  const instruction: InstructionNode = {
+    id: nodeId(VENDOR, "instruction", source.layer, source.file),
+    kind: "instruction",
+    name: source.file,
+    vendor: VENDOR,
+    layer: source.layer,
+    source: { file: source.file, range: [1, countLines(source.text)] },
+    load,
+    ...(paths ? { scope: { paths } } : {}),
+    raw: data,
+  };
+  const rules = rulesOf(instruction, body, bodyStartLine, sink.ruleOptions);
+  sink.nodes.push(instruction, ...rules.nodes);
+  sink.edges.push(...rules.edges);
+}
+
+function addSkill(
+  sink: Sink,
+  source: Source,
+  owner: string,
+  dirName: string,
+  scope: string[] | undefined,
+): void {
+  const { data } = parseFrontmatter(source.text);
+  const name = qualify(owner, asString(data.name) ?? dirName);
+  const description = asString(data.description);
+  sink.nodes.push({
+    id: nodeId(VENDOR, "skill", source.layer, name),
+    kind: "skill",
+    name,
+    vendor: VENDOR,
+    layer: source.layer,
+    source: { file: source.file, range: [1, countLines(source.text)] },
+    load: scope ? "conditional" : "on-invoke",
+    ...(scope ? { scope: { paths: scope } } : {}),
+    raw: data,
+    ...(description ? { description } : {}),
+  });
+}
+
+function addAgent(sink: Sink, source: Source, owner: string): void {
+  const { data } = parseFrontmatter(source.text);
+  const name = qualify(owner, asString(data.name) ?? posix.basename(source.file, ".md"));
+  const description = asString(data.description);
+  const tools = asStringList(data.tools);
+  const model = asString(data.model);
+  sink.nodes.push({
+    id: nodeId(VENDOR, "agent", source.layer, name),
+    kind: "agent",
+    name,
+    vendor: VENDOR,
+    layer: source.layer,
+    source: { file: source.file, range: [1, countLines(source.text)] },
+    load: "on-invoke",
+    raw: data,
+    ...(description ? { description } : {}),
+    ...(tools ? { tools } : {}),
+    ...(model ? { model } : {}),
+  });
+}
+
+function addCommand(sink: Sink, source: Source, name: string): void {
+  const { data } = parseFrontmatter(source.text);
+  const description = asString(data.description);
+  sink.nodes.push({
+    id: nodeId(VENDOR, "command", source.layer, name),
+    kind: "command",
+    name,
+    vendor: VENDOR,
+    layer: source.layer,
+    source: { file: source.file, range: [1, countLines(source.text)] },
+    load: "on-invoke",
+    raw: data,
+    ...(description ? { description } : {}),
+  });
+}
+
+const rangeOfJson = (text: string, path: (string | number)[]): [number, number] => {
+  const tree = parseTree(text);
+  const node = tree && findNodeAtLocation(tree, path);
+  if (!node) return [1, countLines(text)];
+  return [lineAt(text, node.offset), lineAt(text, node.offset + node.length)];
+};
+
+/** Hooks and enabled plugins of one settings file. */
+function addSettings(sink: Sink, source: Source, versions = new Map<string, string>()): void {
+  const root = parseJsonc(source.text) as
+    | {
+        hooks?: unknown;
+        enabledPlugins?: Record<string, unknown>;
+        disabledMcpjsonServers?: unknown;
+      }
+    | undefined;
+  for (const name of asStringList(root?.disabledMcpjsonServers) ?? [])
+    sink.disabledMcpjson.add(name);
+  sink.nodes.push(
+    ...hooksFromEventMap({
+      vendor: VENDOR,
+      layer: source.layer,
+      file: source.file,
+      events: root?.hooks,
+      rangeOf: (event, group, index) =>
+        rangeOfJson(source.text, ["hooks", event, group, "hooks", index]),
+    }),
+  );
+
+  const plugins = root?.enabledPlugins;
+  if (!plugins || typeof plugins !== "object" || Array.isArray(plugins)) return;
+  for (const name of Object.keys(plugins).sort()) {
+    const enabled = plugins[name] === true;
+    const version = versions.get(name);
+    const plugin: PluginNode = {
+      id: nodeId(VENDOR, "plugin", source.layer, name),
+      kind: "plugin",
+      name,
+      vendor: VENDOR,
+      layer: source.layer,
+      source: { file: source.file, range: rangeOfJson(source.text, ["enabledPlugins", name]) },
+      // The plugin's skills, agents and hooks carry their own load modes once
+      // plugin contents are read; the bundle itself is not context.
+      load: "never",
+      raw: plugins[name],
+      ext: { enabled },
+      ...(version ? { version } : {}),
+    };
+    sink.nodes.push(plugin);
+  }
+}
+
+/** `name@marketplace` -> version from `~/.claude/plugins/installed_plugins.json`. */
+function installedVersions(text: string): Map<string, string> {
+  const versions = new Map<string, string>();
+  const root = parseJsonc(text) as { plugins?: Record<string, unknown> } | undefined;
+  for (const [name, installs] of Object.entries(root?.plugins ?? {})) {
+    const first = Array.isArray(installs) ? installs[0] : installs;
+    const version =
+      first && typeof first === "object"
+        ? asString((first as Record<string, unknown>).version)
+        : undefined;
+    if (version) versions.set(name, version);
+  }
+  return versions;
+}
+
+async function mcpServers(repo: RepoRef, file: string): Promise<McpServerNode[]> {
+  const text = await readText(repo.root, file);
+  if (text === null) return [];
+  const root = parseJsonc(text) as { mcpServers?: Record<string, unknown> } | undefined;
+  const servers = root?.mcpServers;
+  if (!servers || typeof servers !== "object") return [];
+  return Object.keys(servers)
+    .sort()
+    .map((name) =>
+      mcpNode(name, (servers[name] ?? {}) as Record<string, unknown>, "project", {
+        file,
+        range: rangeOfJson(text, ["mcpServers", name]),
+      }),
+    );
+}
+
+function mcpNode(
+  name: string,
+  raw: Record<string, unknown>,
+  layer: Layer,
+  source: McpServerNode["source"],
+): McpServerNode {
+  const command = asString(raw.command);
+  const url = asString(raw.url);
+  const args = Array.isArray(raw.args)
+    ? raw.args.filter((arg): arg is string => typeof arg === "string")
+    : undefined;
+  const declared = asString(raw.type);
+  const transport: McpServerNode["transport"] =
+    declared === "http" || declared === "sse" || declared === "stdio"
+      ? declared
+      : command
+        ? "stdio"
+        : url
+          ? "http"
+          : "unknown";
+  return {
+    id: nodeId(VENDOR, "mcpServer", layer, name),
+    kind: "mcpServer",
+    name,
+    vendor: VENDOR,
+    layer,
+    source,
+    // Tool schemas of a connected server sit in context unless the vendor
+    // defers them; resolveContext is the place to refine this.
+    load: "always",
+    raw,
+    transport,
+    ...(command ? { command } : {}),
+    ...(args && args.length > 0 ? { args } : {}),
+    ...(url ? { url } : {}),
+  };
+}
+
+const CLAUDE_JSON = ".claude.json";
+const REDACTED = "<redacted>";
+const isEnvReference = (value: unknown) =>
+  typeof value === "string" && /^\$\{[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?\}$/.test(value);
+const SECRET_FLAG = /(key|token|secret|password|passwd|auth|credential)/i;
+const SECRET_VALUE = /^[A-Za-z0-9_\-+=]{24,}$/;
+
+/**
+ * An MCP server entry of `~/.claude.json` reduced to its shape. The file also
+ * holds account data, and server entries there often carry literal tokens:
+ * values of `env` and `headers` are replaced unless they reference a
+ * variable, the URL loses its query and credentials, and arguments that look
+ * like secrets (or follow a secret-looking flag) are replaced.
+ */
+function redactServer(entry: unknown): Record<string, unknown> {
+  const raw = entry && typeof entry === "object" ? (entry as Record<string, unknown>) : {};
+  const out: Record<string, unknown> = {};
+  if (typeof raw.type === "string") out.type = raw.type;
+  if (typeof raw.command === "string") out.command = raw.command;
+  if (Array.isArray(raw.args)) {
+    out.args = raw.args.map((arg, i, all) => {
+      if (typeof arg !== "string") return REDACTED;
+      const previous = i > 0 ? all[i - 1] : undefined;
+      const afterFlag =
+        typeof previous === "string" && /^-/.test(previous) && SECRET_FLAG.test(previous);
+      const inline = /^--?[^=]+=/.test(arg) && SECRET_FLAG.test(arg.split("=")[0] ?? "");
+      if (inline) return `${arg.split("=")[0]}=${REDACTED}`;
+      return afterFlag || SECRET_VALUE.test(arg) ? REDACTED : arg;
+    });
+  }
+  if (typeof raw.url === "string") {
+    try {
+      const url = new URL(raw.url);
+      out.url = `${url.protocol}//${url.host}${url.pathname}`;
+    } catch {
+      out.url = REDACTED;
+    }
+  }
+  for (const key of ["env", "headers"] as const) {
+    const map = raw[key];
+    if (!map || typeof map !== "object" || Array.isArray(map)) continue;
+    out[key] = Object.fromEntries(
+      Object.entries(map).map(([k, v]) => [k, isEnvReference(v) ? v : REDACTED]),
+    );
+  }
+  return out;
+}
+
+const samePath = (a: string, b: string) => {
+  const norm = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
+  return process.platform === "win32"
+    ? norm(a).toLowerCase() === norm(b).toLowerCase()
+    : norm(a) === norm(b);
+};
+
+/**
+ * MCP servers of the user scope (top-level `mcpServers`) and of the local scope
+ * (`projects[<launch dir>].mcpServers`) in `~/.claude.json`, plus the
+ * `.mcp.json` servers turned off for the launch directory. Nothing else of the
+ * file is read into the IR.
+ */
+async function claudeJsonServers(
+  repo: RepoRef,
+  launch: string,
+  sink: Sink,
+): Promise<McpServerNode[]> {
+  const cwd = launch === "" ? repo.root : join(repo.root, launch);
+  const part = await readHomeJsonPart(repo, CLAUDE_JSON, (root) => {
+    const data = root && typeof root === "object" ? (root as Record<string, unknown>) : {};
+    const servers: { layer: Layer; path: string[]; name: string; raw: Record<string, unknown> }[] =
+      [];
+    const take = (map: unknown, layer: Layer, path: string[]) => {
+      if (!map || typeof map !== "object" || Array.isArray(map)) return;
+      for (const name of Object.keys(map).sort()) {
+        servers.push({
+          layer,
+          path: [...path, name],
+          name,
+          raw: redactServer((map as Record<string, unknown>)[name]),
+        });
+      }
+    };
+    take(data.mcpServers, "user", ["mcpServers"]);
+    const projects = data.projects;
+    let disabled: string[] = [];
+    if (projects && typeof projects === "object") {
+      const key = Object.keys(projects).find((k) => samePath(k, cwd));
+      const project = key ? (projects as Record<string, unknown>)[key] : undefined;
+      if (key && project && typeof project === "object") {
+        const entry = project as Record<string, unknown>;
+        take(entry.mcpServers, "local", ["projects", key, "mcpServers"]);
+        disabled = asStringList(entry.disabledMcpjsonServers) ?? [];
+      }
+    }
+    return { servers, disabled };
+  });
+  if (!part) return [];
+  for (const name of part.value.disabled) sink.disabledMcpjson.add(name);
+  const file = `${HOME_PREFIX}${CLAUDE_JSON}`;
+  return part.value.servers.map((s) =>
+    mcpNode(s.name, s.raw, s.layer, { file, range: part.range(s.path) ?? [1, 1] }),
+  );
+}
+
+export default adapter;

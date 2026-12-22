@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "command": "notify-send done" }]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "formatter@acme-tools": true,
+    "legacy-lint@acme-tools": false
+  }
+}

@@ -1,0 +1,358 @@
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import type { HeadlessCli, HeadlessExit, RunOutcome, RunRequest } from "@daedalyze/adapter-kit";
+import type { Driver } from "./run.ts";
+
+/**
+ * Headless runs in Docker. One image holds every vendor CLI; each run gets:
+ * - the working copy mounted at `/work` and an empty home at `/home/dz`, both
+ *   host temp directories (the home is deleted after the outcome is read: it
+ *   holds the session transcript with prompt and tool text);
+ * - an internal network with no route out, shared only with a proxy container
+ *   that tunnels HTTPS (CONNECT, port 443) to the hosts the CLI names and
+ *   refuses everything else;
+ * - credentials through the environment of the `docker` process (`-e NAME`
+ *   without a value), never on a command line.
+ */
+
+export const SANDBOX_HOME = "/home/dz";
+export const SANDBOX_WORKDIR = "/work";
+const PROXY_PORT = 3128;
+const OUTPUT_LIMIT = 64 * 1024 * 1024;
+
+export interface ExecResult {
+  code: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+export interface ExecOptions {
+  /** Extra environment of the `docker` process (credentials for `-e NAME`). */
+  env?: Record<string, string>;
+  signal?: AbortSignal;
+}
+
+/** Runs `docker <args>`. Injected in tests. */
+export type DockerExec = (args: string[], options?: ExecOptions) => Promise<ExecResult>;
+
+export const dockerExec: DockerExec = (args, options = {}) =>
+  new Promise((resolve, reject) => {
+    const child = spawn("docker", args, {
+      env: { ...process.env, ...options.env },
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    let size = 0;
+    const take = (into: Buffer[]) => (chunk: Buffer) => {
+      size += chunk.length;
+      if (size <= OUTPUT_LIMIT) into.push(chunk);
+    };
+    child.stdout.on("data", take(out));
+    child.stderr.on("data", take(err));
+    const abort = () => child.kill();
+    options.signal?.addEventListener("abort", abort, { once: true });
+    child.on("error", (error) => {
+      options.signal?.removeEventListener("abort", abort);
+      reject(
+        (error as NodeJS.ErrnoException).code === "ENOENT"
+          ? new Error("docker is not installed or not on PATH")
+          : error,
+      );
+    });
+    child.on("close", (code) => {
+      options.signal?.removeEventListener("abort", abort);
+      resolve({
+        code,
+        stdout: Buffer.concat(out).toString("utf8"),
+        stderr: Buffer.concat(err).toString("utf8"),
+      });
+    });
+  });
+
+// ---------- image ----------
+
+/**
+ * The egress proxy. Plain Node, no dependencies; runs in its own container on
+ * the default bridge network plus the run's internal network. Blocked targets
+ * go to stderr (host and port only).
+ */
+export const PROXY_SCRIPT = `import http from "node:http";
+import net from "node:net";
+const allow = new Set(process.argv.slice(2).map((h) => h.toLowerCase()));
+const server = http.createServer((req, res) => {
+  res.writeHead(403).end("daedalyze sandbox: only HTTPS to allowed hosts\\n");
+});
+server.on("connect", (req, socket, head) => {
+  const m = /^([A-Za-z0-9.-]+):(\\d+)$/.exec(req.url ?? "");
+  const host = m?.[1]?.toLowerCase();
+  if (!host || m?.[2] !== "443" || !allow.has(host)) {
+    process.stderr.write("blocked " + (req.url ?? "") + "\\n");
+    socket.end("HTTP/1.1 403 Forbidden\\r\\n\\r\\n");
+    return;
+  }
+  const up = net.connect(443, host, () => {
+    socket.write("HTTP/1.1 200 Connection Established\\r\\n\\r\\n");
+    if (head.length > 0) up.write(head);
+    up.pipe(socket);
+    socket.pipe(up);
+  });
+  up.on("error", () => socket.destroy());
+  socket.on("error", () => up.destroy());
+});
+server.listen(${PROXY_PORT}, "0.0.0.0");
+`;
+
+export interface ImageSpec {
+  tag: string;
+  dockerfile: string;
+  /** Build context files besides the Dockerfile. */
+  files: Record<string, string>;
+  /** `package@version` of each CLI, for the plan. */
+  packages: string[];
+}
+
+/** The sandbox image for a set of CLIs; the tag is a digest of its contents. */
+export function imageSpec(clis: readonly HeadlessCli[]): ImageSpec {
+  const packages = [...new Set(clis.map((c) => `${c.install.npm}@${c.install.version}`))].sort();
+  const dockerfile = [
+    "FROM node:22-bookworm-slim",
+    "RUN apt-get update \\",
+    " && apt-get install -y --no-install-recommends git ripgrep ca-certificates \\",
+    " && rm -rf /var/lib/apt/lists/*",
+    ...(packages.length > 0
+      ? [`RUN npm install -g ${packages.join(" ")} && npm cache clean --force`]
+      : []),
+    "COPY proxy.mjs /opt/daedalyze/proxy.mjs",
+    `RUN mkdir -p ${SANDBOX_HOME} ${SANDBOX_WORKDIR} && chown node:node ${SANDBOX_HOME} ${SANDBOX_WORKDIR}`,
+    "USER node",
+    `ENV HOME=${SANDBOX_HOME}`,
+    `WORKDIR ${SANDBOX_WORKDIR}`,
+    "",
+  ].join("\n");
+  const files = { "proxy.mjs": PROXY_SCRIPT };
+  const digest = createHash("sha256").update(dockerfile).update(PROXY_SCRIPT).digest("hex");
+  return { tag: `daedalyze-sandbox:${digest.slice(0, 12)}`, dockerfile, files, packages };
+}
+
+/** The Docker server version, or null when Docker is missing or not running. */
+export async function dockerVersion(exec: DockerExec = dockerExec): Promise<string | null> {
+  try {
+    const result = await exec(["version", "--format", "{{.Server.Version}}"]);
+    return result.code === 0 ? result.stdout.trim() || null : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function imageExists(tag: string, exec: DockerExec = dockerExec): Promise<boolean> {
+  const result = await exec(["image", "inspect", "--format", "{{.Id}}", tag]);
+  return result.code === 0;
+}
+
+/** Builds the image unless it exists. Returns whether a build ran. */
+export async function ensureImage(
+  spec: ImageSpec,
+  options: { exec?: DockerExec; signal?: AbortSignal } = {},
+): Promise<boolean> {
+  const exec = options.exec ?? dockerExec;
+  if (await imageExists(spec.tag, exec)) return false;
+  const context = await mkdtemp(join(tmpdir(), "dz-image-"));
+  try {
+    await writeFile(join(context, "Dockerfile"), spec.dockerfile);
+    for (const [name, text] of Object.entries(spec.files))
+      await writeFile(join(context, name), text);
+    const result = await exec(["build", "-t", spec.tag, context], {
+      ...(options.signal ? { signal: options.signal } : {}),
+    });
+    if (result.code !== 0) {
+      const tail = result.stderr.trim().split("\n").slice(-5).join("\n");
+      throw new Error(`docker build failed:\n${tail}`);
+    }
+    return true;
+  } finally {
+    await rm(context, { recursive: true, force: true });
+  }
+}
+
+// ---------- credentials ----------
+
+/**
+ * Values for the sandbox's credential variables, from the host environment.
+ * Empty when none is set.
+ */
+export function resolveSecrets(
+  secrets: Readonly<Record<string, readonly string[]>>,
+  hostEnv: NodeJS.ProcessEnv,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [name, sources] of Object.entries(secrets)) {
+    const from = sources.find((s) => (hostEnv[s] ?? "") !== "");
+    if (from) out[name] = hostEnv[from] as string;
+  }
+  return out;
+}
+
+/** The host variables a CLI accepts, when none of them is set; null when one is. */
+export function missingCredentials(
+  cli: HeadlessCli,
+  hostEnv: NodeJS.ProcessEnv = process.env,
+): readonly string[] | null {
+  return cli.credentials.some((name) => (hostEnv[name] ?? "") !== "") ? null : cli.credentials;
+}
+
+// ---------- driver ----------
+
+export interface DockerDriverOptions {
+  image: string;
+  exec?: DockerExec;
+  hostEnv?: NodeJS.ProcessEnv;
+  /** Parent directory of the run's home; the OS temp directory by default. */
+  tempBase?: string;
+  /** `uid:gid` for the container; the host user on POSIX hosts by default. */
+  user?: string;
+  memory?: string;
+  cpus?: number;
+}
+
+const hostUser = (): string | undefined =>
+  typeof process.getuid === "function" && typeof process.getgid === "function"
+    ? `${process.getuid()}:${process.getgid()}`
+    : undefined;
+
+const safeId = (runId: string) => runId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 16) || "run";
+
+/** A runner driver that starts a vendor CLI in the sandbox image. */
+export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Driver {
+  const exec = options.exec ?? dockerExec;
+  const hostEnv = options.hostEnv ?? process.env;
+  const user = options.user ?? hostUser();
+
+  return async (request: RunRequest): Promise<RunOutcome> => {
+    const invocation = cli.invocation(request, {
+      home: SANDBOX_HOME,
+      workdir: SANDBOX_WORKDIR,
+    });
+    const secrets = resolveSecrets(invocation.secrets, hostEnv);
+    if (Object.keys(secrets).length === 0)
+      throw new Error(`no credentials: set one of ${cli.credentials.join(", ")}`);
+
+    const id = safeId(request.runId);
+    const network = `dz-net-${id}`;
+    const proxy = `dz-proxy-${id}`;
+    const agent = `dz-run-${id}`;
+    const home = await mkdtemp(join(options.tempBase ?? tmpdir(), "dz-home-"));
+    let networkUp = false;
+    let proxyUp = false;
+    try {
+      for (const [rel, text] of Object.entries(invocation.homeFiles)) {
+        const path = join(home, rel);
+        await mkdir(dirname(path), { recursive: true });
+        await writeFile(path, text);
+      }
+
+      const must = async (args: string[], what: string) => {
+        const result = await exec(args);
+        if (result.code !== 0)
+          throw new Error(`${what} failed: ${result.stderr.trim().split("\n").at(-1) ?? ""}`);
+      };
+      await must(["network", "create", "--internal", network], "docker network create");
+      networkUp = true;
+      await must(
+        [
+          "run",
+          "-d",
+          "--rm",
+          "--name",
+          proxy,
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          options.image,
+          "node",
+          "/opt/daedalyze/proxy.mjs",
+          ...invocation.egress,
+        ],
+        "starting the egress proxy",
+      );
+      proxyUp = true;
+      await must(["network", "connect", network, proxy], "docker network connect");
+
+      const proxyUrl = `http://${proxy}:${PROXY_PORT}`;
+      const env: Record<string, string> = {
+        ...invocation.env,
+        HOME: SANDBOX_HOME,
+        HTTPS_PROXY: proxyUrl,
+        HTTP_PROXY: proxyUrl,
+        https_proxy: proxyUrl,
+        http_proxy: proxyUrl,
+        NO_PROXY: "",
+      };
+      const args = [
+        "run",
+        "--rm",
+        "--name",
+        agent,
+        "--network",
+        network,
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        "512",
+        "--memory",
+        options.memory ?? "4g",
+        ...(options.cpus ? ["--cpus", String(options.cpus)] : []),
+        ...(user ? ["--user", user] : []),
+        "--mount",
+        `type=bind,source=${request.workdir},target=${SANDBOX_WORKDIR}`,
+        "--mount",
+        `type=bind,source=${home},target=${SANDBOX_HOME}`,
+        "-w",
+        SANDBOX_WORKDIR,
+        ...Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]),
+        // Name only: docker takes the value from its own environment.
+        ...Object.keys(secrets).flatMap((k) => ["-e", k]),
+        options.image,
+        ...invocation.argv,
+      ];
+
+      // Killing the docker client leaves the container running; kill it by name.
+      const kill = () => void exec(["kill", agent]).catch(() => undefined);
+      request.signal?.addEventListener("abort", kill, { once: true });
+      let result: ExecResult;
+      try {
+        result = await exec(args, { env: secrets });
+      } finally {
+        request.signal?.removeEventListener("abort", kill);
+      }
+
+      const reason = request.signal?.aborted ? request.signal.reason : undefined;
+      const timedOut = (reason as Error | undefined)?.name === "TimeoutError";
+      const exit: HeadlessExit = {
+        exitCode: result.code,
+        stdout: result.stdout,
+        stderr: result.stderr,
+        timedOut,
+        home,
+        workdir: request.workdir,
+        sandboxHome: SANDBOX_HOME,
+        sandboxWorkdir: SANDBOX_WORKDIR,
+      };
+      const outcome = await cli.collect(exit, request);
+      if (request.signal?.aborted && !timedOut)
+        return { ...outcome, status: "error", error: "stopped" };
+      return outcome;
+    } finally {
+      if (proxyUp) await exec(["rm", "-f", proxy]).catch(() => undefined);
+      if (networkUp) await exec(["network", "rm", network]).catch(() => undefined);
+      await rm(home, { recursive: true, force: true });
+    }
+  };
+}

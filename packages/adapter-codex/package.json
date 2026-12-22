@@ -1,0 +1,31 @@
+{
+  "name": "@daedalyze/adapter-codex",
+  "version": "0.0.0",
+  "description": "Daedalyze adapter for Codex CLI",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@daedalyze/adapter-kit": "workspace:*",
+    "@daedalyze/ir": "workspace:*",
+    "jsonc-parser": "^3.3.1",
+    "smol-toml": "^1.9.1"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

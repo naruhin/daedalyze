@@ -1,0 +1,84 @@
+import { CONFIG_FILE, ConfigError, type DaedalyzeConfig } from "@daedalyze/adapter-kit";
+import { z } from "zod";
+
+const Field = z.string().min(1);
+const Glob = z.string().min(1);
+
+/** Edge types a custom source can declare from frontmatter lists. */
+export const CustomEdgeType = z.enum(["canInvoke", "canDelegate", "canUse", "references"]);
+export type CustomEdgeType = z.infer<typeof CustomEdgeType>;
+
+/** IR fields that can be lifted from frontmatter. Each kind uses the ones it has. */
+export const LiftedField = z.enum(["name", "description", "status", "triggers", "tools", "model"]);
+export type LiftedField = z.infer<typeof LiftedField>;
+
+export const EntitySpec = z.strictObject({
+  /** Globs relative to the source root. */
+  files: z.array(Glob).min(1),
+  exclude: z.array(Glob).default([]),
+  /** IR field -> frontmatter field. Unmapped IR fields read the frontmatter field of the same name. */
+  fields: z.partialRecord(LiftedField, Field).default({}),
+  /** Frontmatter field with a list of strings, each one becomes a `rule` node. */
+  rules: Field.optional(),
+  /** Edge type -> frontmatter field(s) with names of the target nodes. */
+  edges: z.partialRecord(CustomEdgeType, z.union([Field, z.array(Field).min(1)])).default({}),
+  /** Subtype of `document` nodes, e.g. `context`, `reference`, `knowledge`. */
+  docKind: z.string().min(1).optional(),
+});
+export type EntitySpec = z.infer<typeof EntitySpec>;
+
+const OneOrMany = z
+  .union([EntitySpec, z.array(EntitySpec).min(1)])
+  .transform((value) => (Array.isArray(value) ? value : [value]));
+
+/** Entity kinds a custom layout can describe, in the order files are claimed. */
+export const ENTITY_KINDS = ["agent", "skill", "command", "instruction", "document"] as const;
+export type EntityKind = (typeof ENTITY_KINDS)[number];
+
+export const CustomSource = z.strictObject({
+  adapter: z.literal("custom"),
+  /** Becomes the `vendor` of every node; part of node ids, so no `:`. */
+  id: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9._-]*$/, "lowercase letters, digits, '.', '_' and '-' only"),
+  /** Repo-relative directory the globs are relative to. */
+  root: z.string().min(1).default("."),
+  entities: z.strictObject({
+    agent: OneOrMany.optional(),
+    skill: OneOrMany.optional(),
+    command: OneOrMany.optional(),
+    instruction: OneOrMany.optional(),
+    document: OneOrMany.optional(),
+  }),
+  /** Optional manifest that maps short names to paths. */
+  index: z
+    .strictObject({
+      /** Path relative to the source root. */
+      file: z.string().min(1),
+      /** Top-level key holding the entries: a map `name -> path | {pathField}` or a list. */
+      entries: z.string().min(1),
+      pathField: z.string().min(1).default("path"),
+    })
+    .optional(),
+});
+export type CustomSource = z.infer<typeof CustomSource>;
+
+/** The `custom` entries of `sources`, validated. Throws `ConfigError` on a bad entry. */
+export function customSources(config: DaedalyzeConfig): CustomSource[] {
+  const result: CustomSource[] = [];
+  config.sources.forEach((entry, index) => {
+    if (entry.adapter !== "custom") return;
+    const parsed = CustomSource.safeParse(entry);
+    if (!parsed.success) {
+      const issues = parsed.error.issues
+        .map((issue) => `sources.${index}.${issue.path.join(".")}: ${issue.message}`)
+        .join("; ");
+      throw new ConfigError(CONFIG_FILE, issues);
+    }
+    result.push(parsed.data);
+  });
+  const ids = result.map((source) => source.id);
+  const duplicate = ids.find((id, i) => ids.indexOf(id) !== i);
+  if (duplicate) throw new ConfigError(CONFIG_FILE, `duplicate custom source id "${duplicate}"`);
+  return result;
+}

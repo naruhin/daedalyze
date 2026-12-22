@@ -1,0 +1,197 @@
+{
+  "name": "daedalyze-vscode",
+  "displayName": "Daedalyze",
+  "description": "Analyse the agentic harness of a repository: components, context budgets, findings and sessions of Claude Code and Codex",
+  "version": "0.0.0",
+  "publisher": "daedalyze",
+  "private": true,
+  "license": "Apache-2.0",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#1f1f1f",
+    "theme": "dark"
+  },
+  "preview": true,
+  "categories": [
+    "Linters",
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "claude code",
+    "codex",
+    "agents",
+    "harness",
+    "context",
+    "tokens",
+    "mcp",
+    "skills",
+    "lint"
+  ],
+  "main": "./dist/extension.cjs",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "activationEvents": [
+    "workspaceContains:CLAUDE.md",
+    "workspaceContains:AGENTS.md",
+    "workspaceContains:.claude",
+    "workspaceContains:.codex",
+    "workspaceContains:.mcp.json",
+    "onCommand:daedalyze.open",
+    "onCommand:daedalyze.import",
+    "onCommand:daedalyze.reload"
+  ],
+  "capabilities": {
+    "virtualWorkspaces": false,
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Daedalyze only reads the harness files. The Node.js path cannot be set by an untrusted workspace.",
+      "restrictedConfigurations": [
+        "daedalyze.nodePath"
+      ]
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "daedalyze.open",
+        "title": "Open",
+        "category": "Daedalyze"
+      },
+      {
+        "command": "daedalyze.import",
+        "title": "Import Session Logs",
+        "category": "Daedalyze"
+      },
+      {
+        "command": "daedalyze.reload",
+        "title": "Reload",
+        "category": "Daedalyze",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "daedalyze.showInGraph",
+        "title": "Show Component Page",
+        "category": "Daedalyze"
+      },
+      {
+        "command": "daedalyze.openSource",
+        "title": "Open Source File",
+        "category": "Daedalyze"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "daedalyze.showInGraph",
+          "when": "false"
+        },
+        {
+          "command": "daedalyze.openSource",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "daedalyze.reload",
+          "when": "view == daedalyze.components",
+          "group": "navigation"
+        },
+        {
+          "command": "daedalyze.open",
+          "when": "view == daedalyze.components"
+        },
+        {
+          "command": "daedalyze.import",
+          "when": "view == daedalyze.components"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "daedalyze.showInGraph",
+          "when": "view == daedalyze.components && viewItem == component",
+          "group": "navigation"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "daedalyze",
+          "title": "Daedalyze",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "daedalyze": [
+        {
+          "id": "daedalyze.components",
+          "name": "Components"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "daedalyze.components",
+        "contents": "No harness components found yet. Daedalyze reads CLAUDE.md, AGENTS.md, .claude/, .codex/ and .mcp.json of the first workspace folder.\n[Open Daedalyze](command:daedalyze.open)\n[Reload](command:daedalyze.reload)"
+      }
+    ],
+    "configuration": {
+      "title": "Daedalyze",
+      "properties": {
+        "daedalyze.nodePath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path to the Node.js executable that runs the analysis server. Node 22.13 or newer is required. Empty: `node` on the `PATH`.",
+          "scope": "machine"
+        },
+        "daedalyze.userLayer": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Also read the user layer (`~/.claude`, `~/.codex`) of the harness.",
+          "scope": "window"
+        },
+        "daedalyze.problems": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show findings in the Problems panel.",
+          "scope": "window"
+        },
+        "daedalyze.theme": {
+          "type": "string",
+          "enum": [
+            "ide",
+            "light",
+            "dark",
+            "redline"
+          ],
+          "default": "ide",
+          "enumDescriptions": [
+            "Follow the colours of the editor theme",
+            "Light grey and white with a blue accent",
+            "Dark grey with a blue accent",
+            "Black with a red accent"
+          ],
+          "markdownDescription": "Colour theme of the Daedalyze panel. The settings menu in the panel header changes it for the open panel only.",
+          "scope": "window"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "vscode:prepublish": "node scripts/build.mjs",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@daedalyze/cli": "workspace:*",
+    "@daedalyze/server": "workspace:*",
+    "@daedalyze/ui": "workspace:*",
+    "@types/vscode": "~1.96.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "vscode-jsonrpc": "^10.0.2"
+  }
+}

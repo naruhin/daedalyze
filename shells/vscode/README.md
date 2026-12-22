@@ -1,0 +1,68 @@
+# Daedalyze for VS Code
+
+See what your coding agents load, what they actually use, and what is broken in their setup.
+
+Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS.md`, `.claude/`,
+`.codex/`, `.mcp.json`: instructions, rules, skills, agents, hooks and MCP servers of
+**Claude Code** and **Codex** — and connects it with the session logs on your machine.
+
+## What you get
+
+- **Context of every agent.** **Daedalyze: Open** shows what each agent loads at session start,
+  how many tokens each item costs, and whether past sessions ever used it. Items loaded every
+  time but never used are your _dead weight_.
+- **Fix queue.** Findings ranked by the tokens they cost. Keys: `J`/`K` move, `O` opens the file,
+  `C` or `Enter` opens the component, `D` hides a finding, `U` brings it back.
+- **Component pages.** Where a component loads, the sessions that used it, its findings and a
+  link to the exact line.
+- **Sessions.** Imported sessions with their outcome and context growth; a session page with a
+  context chart synced to the lanes of agents and tools.
+- **Vendors and usage map.** What differs between Claude Code and Codex in the same repository,
+  and how components are wired.
+- **Components view** in the activity bar: components by vendor and kind with token counts
+  (`≈` marks a local estimate). Click to open the file.
+- **Problems panel.** Lint, budget, log and drift findings next to your other diagnostics.
+- **Command palette** inside the panel: `Ctrl+K` jumps to any screen, component or session.
+
+Run **Daedalyze: Import Session Logs** to bring in your local Claude Code and Codex sessions;
+without them you see the configuration, with them also what was used.
+
+## Privacy
+
+- Everything runs locally, in a Node.js process the extension starts. No telemetry.
+- Daedalyze only reads files. It never runs the hooks, plugins or MCP servers of the repository.
+- Session logs are reduced to sizes, digests, tool and skill names and file paths. The text of
+  your prompts and of tool results is not stored.
+- Your user-level configuration (`~/.claude`, `~/.codex`) is read only when you turn on
+  `daedalyze.userLayer`. Credentials files are never opened.
+
+## Requirements
+
+Node.js 22.13 or newer on the `PATH`, or set `daedalyze.nodePath`.
+
+## Settings
+
+| Setting               | Default | Meaning                                                              |
+| --------------------- | ------- | -------------------------------------------------------------------- |
+| `daedalyze.theme`     | `ide`   | Panel colours: `ide` (follow the editor), `light`, `dark`, `redline` |
+| `daedalyze.userLayer` | `false` | Also read the user layer (`~/.claude`, `~/.codex`)                   |
+| `daedalyze.problems`  | `true`  | Show findings in the Problems panel                                  |
+| `daedalyze.nodePath`  | `""`    | Node.js executable; empty uses `node` on the `PATH`                  |
+
+Repository settings — budgets, lint rules, vendor drift exceptions — live in
+`.daedalyze/config.yaml`. If it is broken, the analysis stops with the error (see the
+**Daedalyze** output channel); saving the fixed file restarts it.
+
+## Also available
+
+- The `daedalyze` command line (`npm install -g @daedalyze/cli`): the same analysis in a terminal,
+  `daedalyze ui` opens this interface in a browser.
+- A GitHub Action that comments the context-budget change and the new findings on every pull
+  request.
+
+## Building from source
+
+`pnpm --filter daedalyze-vscode build` builds the UI bundle, `dist/extension.cjs` and
+`dist/daedalyze.mjs`, and copies the UI to `media/ui/` (`node scripts/build.mjs --skip-ui` reuses
+an existing UI build). `pnpm --filter daedalyze-vscode package` produces a `.vsix`.
+`media/icon.png` is rendered from `media/icon-marketplace.svg`.

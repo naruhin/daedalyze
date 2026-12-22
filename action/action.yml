@@ -1,0 +1,131 @@
+name: Daedalyze
+description: Lint the agent harness of a pull request and report how it changes what agents load at start. No model calls.
+author: Daedalyze
+branding:
+  icon: shield
+  color: red
+
+inputs:
+  path:
+    description: Repository directory to analyse, relative to the workspace.
+    default: "."
+  base:
+    description: Git ref or commit to compare with. Default the base commit of the pull request; on other events nothing is compared.
+    default: ""
+  fail-on:
+    description: Lowest finding level that fails the check (error, warn, info, never).
+    default: error
+  fail-scope:
+    description: "new: only findings the pull request adds fail the check; all: every finding does."
+    default: new
+  comment:
+    description: Post the report as a pull request comment and update it on later runs.
+    default: "true"
+  sarif:
+    description: Upload the lint findings to GitHub code scanning.
+    default: "true"
+  token:
+    description: Token for the comment. Needs pull-requests write.
+    default: ${{ github.token }}
+
+outputs:
+  exit-code:
+    description: Exit code of `daedalyze report` (0 passed, 1 findings or budget, 3 configuration error).
+    value: ${{ steps.report.outputs.exit-code }}
+  report:
+    description: Path of the Markdown report.
+    value: ${{ steps.report.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check Node.js
+      id: node
+      shell: bash
+      run: |
+        if node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)' 2>/dev/null; then
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "ok=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Set up Node.js 22
+      if: steps.node.outputs.ok != 'true'
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    - name: Fetch the base commit
+      id: base
+      shell: bash
+      env:
+        INPUT_BASE: ${{ inputs.base }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        INPUT_PATH: ${{ inputs.path }}
+      run: |
+        base="${INPUT_BASE:-$PR_BASE}"
+        if [ -n "$base" ] && ! git -C "$INPUT_PATH" cat-file -e "${base}^{commit}" 2>/dev/null; then
+          # A shallow checkout has only the head; the base tree is enough.
+          git -C "$INPUT_PATH" fetch --no-tags --depth=1 origin "$base" \
+            || echo "::warning::Daedalyze: could not fetch $base; comparing is skipped"
+          git -C "$INPUT_PATH" cat-file -e "${base}^{commit}" 2>/dev/null || base=""
+        fi
+        echo "ref=$base" >> "$GITHUB_OUTPUT"
+
+    - name: Report
+      id: report
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_FAIL_SCOPE: ${{ inputs.fail-scope }}
+        BASE: ${{ steps.base.outputs.ref }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      run: |
+        out="$RUNNER_TEMP/daedalyze"
+        mkdir -p "$out"
+        sub="${INPUT_PATH#./}"; sub="${sub%/}"; [ "$sub" = "." ] && sub=""
+        link="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$HEAD_SHA/${sub:+$sub/}"
+        args=(report "$INPUT_PATH" --fail-on "$INPUT_FAIL_ON" --fail-scope "$INPUT_FAIL_SCOPE"
+          --sarif "$out/daedalyze.sarif" --link-base "$link")
+        [ -n "$BASE" ] && args+=(--base "$BASE")
+        set +e
+        node "$GITHUB_ACTION_PATH/dist/daedalyze.mjs" "${args[@]}" > "$out/report.md"
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        if [ -s "$out/report.md" ]; then
+          cat "$out/report.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "report=$out/report.md" >> "$GITHUB_OUTPUT"
+        fi
+        [ -s "$out/daedalyze.sarif" ] && echo "sarif=$out/daedalyze.sarif" >> "$GITHUB_OUTPUT"
+        exit 0
+
+    - name: Upload to code scanning
+      if: inputs.sarif == 'true' && steps.report.outputs.sarif != ''
+      continue-on-error: true
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ steps.report.outputs.sarif }}
+        checkout_path: ${{ github.workspace }}/${{ inputs.path }}
+        category: daedalyze
+
+    - name: Comment on the pull request
+      if: inputs.comment == 'true' && steps.report.outputs.report != '' && (github.event_name == 'pull_request' || github.event_name == 'pull_request_target')
+      continue-on-error: true
+      shell: bash
+      env:
+        DAEDALYZE_TOKEN: ${{ inputs.token }}
+        REPORT: ${{ steps.report.outputs.report }}
+      run: node "$GITHUB_ACTION_PATH/dist/comment.mjs" "$REPORT"
+
+    - name: Result
+      shell: bash
+      env:
+        CODE: ${{ steps.report.outputs.exit-code }}
+      run: |
+        case "$CODE" in
+          0) echo "Daedalyze: passed" ;;
+          1) echo "::error::Daedalyze: the harness check failed; see the report in the job summary"; exit 1 ;;
+          *) echo "::error::Daedalyze: could not analyse the repository (exit $CODE); see the Report step"; exit "${CODE:-3}" ;;
+        esac

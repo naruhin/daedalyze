@@ -1,0 +1,247 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "codex"
+  ],
+  "nodes": [
+    {
+      "id": "codex:agent:project:reviewer",
+      "kind": "agent",
+      "name": "reviewer",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": ".codex/agents/reviewer.toml",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "reviewer",
+        "description": "Reviews a change for correctness and style. Use after code was modified.",
+        "developer_instructions": "You review the diff you are given. Report concrete problems with file and line.\nDo not modify files.\n"
+      },
+      "description": "Reviews a change for correctness and style. Use after code was modified."
+    },
+    {
+      "id": "codex:hook:project:PreToolUse:^Bash$:0.0",
+      "kind": "hook",
+      "name": "PreToolUse:^Bash$:0.0",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": ".codex/hooks.json",
+        "range": [
+          7,
+          10
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "command": "./scripts/guard-bash.sh"
+      },
+      "event": "pre-tool-use",
+      "rawEvent": "PreToolUse",
+      "matcher": "^Bash$",
+      "handler": {
+        "type": "command",
+        "command": "./scripts/guard-bash.sh"
+      }
+    },
+    {
+      "id": "codex:instruction:project:AGENTS.md",
+      "kind": "instruction",
+      "name": "AGENTS.md",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          1,
+          25
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "codex:instruction:project:src/api/AGENTS.md",
+      "kind": "instruction",
+      "name": "src/api/AGENTS.md",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": "src/api/AGENTS.md",
+        "range": [
+          1,
+          4
+        ]
+      },
+      "load": "never",
+      "raw": {},
+      "ext": {
+        "notLoaded": "below-launch-dir"
+      }
+    },
+    {
+      "id": "codex:mcpServer:project:tracker",
+      "kind": "mcpServer",
+      "name": "tracker",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": ".codex/config.toml",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "@example/tracker-mcp"
+        ]
+      },
+      "ext": {
+        "rangePrecision": "file"
+      },
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@example/tracker-mcp"
+      ]
+    },
+    {
+      "id": "codex:rule:project:AGENTS.md#ad0763f31629",
+      "kind": "rule",
+      "name": "Run `npm test` before every commit.",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          7,
+          7
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:run"
+      },
+      "text": "Run `npm test` before every commit."
+    },
+    {
+      "id": "codex:rule:project:AGENTS.md#c7e18d75da3e",
+      "kind": "rule",
+      "name": "Never access the database directly from request handlers;...",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          8,
+          9
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Never access the database directly from request handlers; go through the repository layer."
+    },
+    {
+      "id": "codex:rule:project:src/api/AGENTS.md#259cb1d144db",
+      "kind": "rule",
+      "name": "Return errors in the problem+json format.",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": "src/api/AGENTS.md",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "never",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:return"
+      },
+      "text": "Return errors in the problem+json format."
+    },
+    {
+      "id": "codex:rule:project:src/api/AGENTS.md#c2b1bb1158e3",
+      "kind": "rule",
+      "name": "Validate every request body with the shared schema helpers.",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": "src/api/AGENTS.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "never",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:validate"
+      },
+      "text": "Validate every request body with the shared schema helpers."
+    },
+    {
+      "id": "codex:skill:project:security-checklist",
+      "kind": "skill",
+      "name": "security-checklist",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": ".agents/skills/security-checklist/SKILL.md",
+        "range": [
+          1,
+          10
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "security-checklist",
+        "description": "Checks a change against the team security checklist. Use when a change touches auth, payments or user data."
+      },
+      "description": "Checks a change against the team security checklist. Use when a change touches auth, payments or user data."
+    }
+  ],
+  "edges": [
+    {
+      "type": "contains",
+      "from": "codex:instruction:project:AGENTS.md",
+      "to": "codex:rule:project:AGENTS.md#ad0763f31629"
+    },
+    {
+      "type": "contains",
+      "from": "codex:instruction:project:AGENTS.md",
+      "to": "codex:rule:project:AGENTS.md#c7e18d75da3e"
+    },
+    {
+      "type": "contains",
+      "from": "codex:instruction:project:src/api/AGENTS.md",
+      "to": "codex:rule:project:src/api/AGENTS.md#259cb1d144db"
+    },
+    {
+      "type": "contains",
+      "from": "codex:instruction:project:src/api/AGENTS.md",
+      "to": "codex:rule:project:src/api/AGENTS.md#c2b1bb1158e3"
+    }
+  ]
+}

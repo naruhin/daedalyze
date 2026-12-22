@@ -1,0 +1,35 @@
+{
+  "name": "@daedalyze/ui",
+  "version": "0.0.0",
+  "description": "Daedalyze web UI: one React bundle for the VS Code webview, JCEF and the browser",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "snapshot": "tsx scripts/snapshot.ts",
+    "shot": "tsx scripts/shot.ts"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-virtual": "^3.15.4",
+    "radix-ui": "^1.9.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@daedalyze/adapter-claude-code": "workspace:*",
+    "@daedalyze/server": "workspace:*",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "happy-dom": "^21.0.4",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.4"
+  }
+}

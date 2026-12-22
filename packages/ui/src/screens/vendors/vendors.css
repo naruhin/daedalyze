@@ -1,0 +1,387 @@
+/*
+ * Vendors screen (the Loadout prototype, "compare"): the VS header,
+ * the rows of pairs with a status connector, empty slots. Colours only from
+ * the --dz-* tokens, so the IDE theme maps them too.
+ */
+.dz-vendors {
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+.dz-vs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px minmax(0, 1fr);
+  align-items: center;
+  margin: 4px 0 18px;
+}
+.dz-vs-side {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.dz-vs-side[data-right] {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.dz-vs-name {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 19.5px;
+  line-height: 1.1;
+  color: var(--dz-fg);
+}
+.dz-vs-side[data-right] .dz-vs-name {
+  margin-left: auto;
+}
+.dz-vs-name:hover {
+  color: var(--dz-accent-text);
+}
+.dz-vs-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--dz-muted);
+}
+.dz-vs-sub b {
+  color: var(--dz-fg-2);
+  font-weight: 600;
+}
+.dz-vs-mid {
+  text-align: center;
+  font-weight: 600;
+  font-size: 20px;
+  color: var(--dz-accent-text);
+}
+:root[data-theme="redline"] .dz-vs-mid {
+  color: var(--dz-accent);
+  text-shadow: 0 0 18px var(--dz-glow);
+}
+
+.dz-vfilters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 20px;
+}
+
+.dz-vrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 54px;
+  margin-bottom: 6px;
+}
+
+.dz-vcard {
+  --cut: calc(var(--dz-cut-scale) * 8px);
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 10px;
+  padding: 8px 12px;
+}
+.dz-vcard > :first-child {
+  grid-row: span 2;
+}
+.dz-vcard:hover {
+  --edge: color-mix(in srgb, var(--k) 55%, var(--dz-border));
+  --fill: var(--dz-raised);
+}
+.dz-vcard:focus-within {
+  --edge: var(--dz-accent);
+}
+.dz-vcard-vendor {
+  display: none;
+}
+.dz-vcard-name {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.15;
+  color: var(--dz-fg);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.dz-vcard-name:hover {
+  color: var(--dz-accent-text);
+  text-decoration: underline;
+}
+.dz-vcard-tok {
+  grid-row: span 2;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--dz-fg-2);
+}
+.dz-vcard-tok small {
+  font-size: 11px;
+  color: var(--dz-muted);
+}
+.dz-vcard-file {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--dz-muted);
+}
+.dz-vcard-file > * {
+  font-size: 11.5px;
+}
+/* Quiet file links: sans, muted, no underline until hover or focus. */
+.dz-vendors .dz-vcard-file .dz-file.dz-link {
+  font-family: var(--dz-font);
+  color: var(--dz-muted);
+  text-decoration-color: transparent;
+}
+.dz-vendors .dz-vcard-file .dz-file.dz-link:hover,
+.dz-vendors .dz-vcard-file .dz-file.dz-link:focus-visible {
+  color: var(--dz-fg);
+  text-decoration-color: currentColor;
+}
+.dz-vcard-file .font-mono {
+  font-family: var(--dz-font);
+}
+
+/* The connector: a glowing line in the status colour, dashed half-way for an empty slot. */
+.dz-vconn {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.dz-vconn::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  background: var(--c);
+}
+:root[data-theme="redline"] .dz-vconn::before {
+  box-shadow: 0 0 8px var(--c);
+}
+.dz-vrow:has(> .dz-vempty:first-child) .dz-vconn::before {
+  left: 50%;
+}
+.dz-vconn[data-miss]::before {
+  right: 50%;
+  background: repeating-linear-gradient(90deg, var(--c) 0 6px, transparent 6px 10px);
+  box-shadow: none;
+}
+.dz-vrow:has(> .dz-vempty:first-child) .dz-vconn[data-miss]::before {
+  right: 0;
+}
+.dz-vconn span {
+  position: relative;
+  padding: 2px 10px;
+  background: var(--dz-bg);
+  border: 1px solid var(--c);
+  color: var(--c);
+  font-weight: 600;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.dz-vempty {
+  display: grid;
+  place-items: center;
+  min-height: 50px;
+  padding: 6px 12px;
+  border: 1px dashed var(--dz-border-strong);
+  color: var(--dz-muted);
+  font-size: 12px;
+  text-align: center;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--dz-fg) 3%, transparent) 0 4px,
+    transparent 4px 10px
+  );
+}
+:root[data-theme="redline"] .dz-vempty {
+  border-color: #4a4a55;
+}
+.dz-vempty code,
+.dz-vnote code {
+  font-family: var(--dz-mono);
+  font-size: 11.5px;
+  color: var(--dz-fg-2);
+}
+
+.dz-vnote {
+  margin: 18px 0 0;
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+
+@media (max-width: 900px) {
+  .dz-vs-unk {
+    display: none;
+  }
+  .dz-vs,
+  .dz-vrow {
+    grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr);
+  }
+  .dz-vconn span {
+    padding: 2px 5px;
+  }
+  .dz-vcard {
+    grid-template-columns: 18px minmax(0, 1fr);
+    padding: 7px 9px;
+  }
+  .dz-vcard > :first-child {
+    grid-row: span 3;
+  }
+  .dz-vcard-tok {
+    grid-row: auto;
+    grid-column: 2;
+    text-align: left;
+  }
+  .dz-vcard-file {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 600px) {
+  .dz-vs,
+  .dz-vrow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .dz-vs-side[data-right] {
+    flex-direction: row;
+    text-align: left;
+  }
+  .dz-vs-side[data-right] .dz-vs-name {
+    margin-left: 0;
+  }
+  .dz-vs-mid {
+    text-align: left;
+    padding-left: 18px;
+  }
+  .dz-vconn {
+    justify-items: start;
+  }
+  .dz-vconn::before {
+    display: none;
+  }
+  .dz-vrow {
+    margin-bottom: 14px;
+  }
+  .dz-vcard-vendor {
+    position: absolute;
+    top: 7px;
+    right: 12px;
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: var(--dz-track);
+    color: var(--dz-muted);
+  }
+  .dz-vcard-name {
+    margin-right: 90px;
+  }
+}
+
+:root:not([data-theme="redline"]) .dz-vs-mid {
+  color: var(--dz-muted);
+}
+
+/*
+ * Redline skin: the condensed upper-case display type of this screen
+ * (the calm base above sets it in the UI font, sentence case).
+ */
+:root[data-theme="redline"] .dz-vs-name {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+:root[data-theme="redline"] .dz-vs-mid {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 40px;
+  letter-spacing: 0.1em;
+}
+:root[data-theme="redline"] .dz-vcard-name {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+}
+:root[data-theme="redline"] .dz-vcard-tok {
+  font-family: var(--dz-font-display);
+  font-size: 15px;
+}
+:root[data-theme="redline"] .dz-vconn span {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+@media (max-width: 900px) {
+  :root[data-theme="redline"] .dz-vconn span {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+}
+@media (max-width: 600px) {
+  :root[data-theme="redline"] .dz-vcard-vendor {
+    font-family: var(--dz-font-display);
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: var(--dz-track);
+    text-transform: uppercase;
+  }
+}
+
+/* Redline: smaller display titles in narrow panels. */
+@media (max-width: 900px) {
+  :root[data-theme="redline"] .dz-vs-name {
+    font-size: 22px;
+  }
+}
+@media (max-width: 900px) {
+  :root[data-theme="redline"] .dz-vs-mid {
+    font-size: 28px;
+  }
+}
+@media (max-width: 900px) {
+  :root[data-theme="redline"] .dz-vconn span {
+    font-size: 11px;
+  }
+}
+@media (max-width: 900px) {
+  :root[data-theme="redline"] .dz-vcard-name {
+    font-size: 15px;
+  }
+}
+@media (max-width: 600px) {
+  :root[data-theme="redline"] .dz-vs-mid {
+    font-size: 22px;
+  }
+}
+@media (max-width: 600px) {
+  :root[data-theme="redline"] .dz-vcard-vendor {
+    font-size: 11px;
+  }
+}

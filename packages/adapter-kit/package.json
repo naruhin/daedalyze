@@ -1,0 +1,48 @@
+{
+  "name": "@daedalyze/adapter-kit",
+  "version": "0.0.0",
+  "description": "Adapter contract, parsing helpers and conformance suite for harness adapters",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./conformance": "./src/conformance.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./conformance": {
+        "types": "./dist/conformance.d.ts",
+        "default": "./dist/conformance.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@daedalyze/ir": "workspace:*",
+    "jsonc-parser": "^3.3.1",
+    "picomatch": "^4.0.7",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "vitest": ">=3"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/picomatch": "^4.0.3"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

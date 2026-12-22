@@ -1,0 +1,1392 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the flagged pairs style unrelated parts (card, mini card, rows, treemap); the file is ordered by screen part for reading. */
+/*
+ * The Context screen and the item page (the Loadout prototype): item
+ * cards, the ranking with the what-if switch, the treemap, the shelves, the
+ * item hero and its tiles. Only --dz-* tokens of theme.css; in the IDE theme
+ * the same rules give square, flat surfaces (--dz-cut-scale 0, no glow).
+ * Classes start with `ld-` so they never meet the shell's `dz-` classes.
+ */
+
+.ld-stage {
+  max-width: 1240px;
+}
+
+.ld-dim {
+  color: var(--dz-muted);
+}
+
+.ld-r {
+  text-align: right;
+}
+
+.ld-sec {
+  margin-bottom: 26px;
+}
+
+.ld-note {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--dz-muted);
+}
+
+/* ---------- what-if banner ---------- */
+
+.ld-wibanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: -6px 0 18px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--dz-ok) 45%, var(--dz-border));
+  background: color-mix(in srgb, var(--dz-ok) 6%, var(--dz-bg));
+  font-size: 13px;
+  color: var(--dz-fg-2);
+}
+.ld-wtag {
+  padding: 1px 8px;
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: var(--dz-track);
+  color: var(--dz-bg);
+  background: var(--dz-fg-2);
+}
+.ld-wibanner b {
+  color: var(--dz-fg);
+}
+.ld-sav {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--dz-ok);
+}
+.ld-was {
+  margin-right: 10px;
+  font-size: 0.5em;
+  color: var(--dz-muted);
+}
+
+/* ---------- bar head, notes under the bar ---------- */
+
+.ld-barhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.ld-barhead .dz-caplegend {
+  margin: 0;
+}
+.ld-capfoot {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--dz-fg-2);
+}
+.ld-firstnote {
+  margin-top: -4px;
+}
+.ld-capwarn {
+  margin: 4px 0 8px;
+  padding: 7px 10px;
+  border-left: 3px solid var(--dz-warn);
+  border-radius: var(--dz-radius);
+  background: color-mix(in srgb, var(--dz-warn) 6%, transparent);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--dz-fg-2);
+}
+.ld-snippet {
+  margin: 4px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--dz-border-strong);
+  background: var(--dz-panel);
+  font-size: 12.5px;
+  color: var(--dz-fg-2);
+}
+.ld-snippet p {
+  margin: 0 0 8px;
+}
+.ld-snippet-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ld-snippet pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 8px;
+  overflow-x: auto;
+  border: 1px solid var(--dz-border-strong);
+  background: var(--dz-input);
+  font-family: var(--dz-mono);
+  font-size: 12px;
+  color: var(--dz-fg);
+  user-select: text;
+}
+
+.dz-tiles.ld-tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 18px 0 24px;
+}
+
+/* The first rows of the queue above the cards, only while the queue is a drawer. */
+.ld-qtop {
+  display: none;
+}
+
+/* ---------- item cards ---------- */
+
+.ld-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  grid-auto-flow: dense;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ld-slot {
+  position: relative;
+  display: flex;
+  transition:
+    filter 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ld-slot[data-big] {
+  grid-column: span 2;
+}
+:root[data-theme="redline"] .ld-slot:hover {
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--k) 45%, transparent));
+  transform: translateY(-2px);
+}
+:root[data-theme="redline"] .ld-slot:has(.ld-card:focus-visible) {
+  filter: drop-shadow(0 0 8px var(--dz-glow));
+}
+.ld-card.dz-blade {
+  --edge: var(--dz-border-strong);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 150px;
+  padding: 0;
+}
+.ld-card.dz-blade:hover {
+  --edge: color-mix(in srgb, var(--k) 55%, var(--dz-border-strong));
+  --fill: var(--dz-hover);
+}
+.ld-card.dz-blade:focus-visible {
+  --edge: var(--dz-accent);
+}
+/* The kind colour: a short bar at the left edge. */
+.ld-rar {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: -1px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--k);
+}
+:root[data-theme="redline"] .ld-rar {
+  box-shadow: 0 0 10px var(--k);
+}
+.ld-ctop {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 10px 14px 0 16px;
+}
+.ld-price {
+  flex: none;
+  margin-left: auto;
+  text-align: right;
+  font-weight: 600;
+  font-size: 16.5px;
+  line-height: 1.2;
+  color: var(--dz-fg);
+}
+.ld-slot[data-big] .ld-price {
+  font-size: 24px;
+}
+.ld-price small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: var(--dz-track);
+  color: var(--dz-muted);
+}
+.ld-nm {
+  display: -webkit-box;
+  padding: 4px 14px 0 16px;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.ld-slot[data-big] .ld-nm {
+  font-size: 20px;
+}
+.ld-why {
+  display: -webkit-box;
+  padding: 3px 14px 0 16px;
+  overflow: hidden;
+  font-size: 11.5px;
+  color: var(--dz-muted);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.ld-why b {
+  font-weight: 600;
+  color: var(--dz-fg-2);
+}
+.ld-body {
+  padding: 4px 14px 0 16px;
+  font-size: 12px;
+  color: var(--dz-fg-2);
+}
+.ld-use {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: auto;
+  padding: 8px 14px 10px 16px;
+  border-top: 1px solid color-mix(in srgb, var(--dz-fg) 6%, transparent);
+  font-size: 11.5px;
+  color: var(--dz-fg-2);
+}
+.ld-use[data-tone="muted"] {
+  font-style: italic;
+  color: var(--dz-muted);
+}
+.ld-use[data-tone="dead"] {
+  font-weight: 600;
+  color: var(--dz-accent-text);
+}
+.ld-slot[data-dead] .ld-card.dz-blade {
+  --edge: color-mix(in srgb, var(--dz-dead) 70%, transparent);
+  --fill:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--dz-dead) 8%, transparent) 0 4px,
+      transparent 4px 12px
+    ),
+    var(--dz-dead-fill);
+}
+.ld-slot[data-dead] .ld-nm,
+.ld-slot[data-dead] .ld-ctop {
+  opacity: 0.62;
+}
+.ld-slot[data-off] .ld-card.dz-blade {
+  --edge: var(--dz-control-border);
+  --fill:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--dz-fg) 5%, transparent) 0 3px,
+      transparent 3px 9px
+    ),
+    var(--dz-input);
+}
+.ld-slot[data-off] .ld-card > :not(.ld-offstamp) {
+  opacity: 0.45;
+}
+.ld-offstamp {
+  position: absolute;
+  top: 46%;
+  right: 12px;
+  padding: 2px 8px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--dz-bg);
+  background: var(--dz-fg-2);
+  transform: rotate(-6deg);
+}
+
+/* The findings flag of a card: level glyph and count on the level hue. */
+.ld-flag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px 2px;
+  font-weight: 600;
+  font-size: 11px;
+  white-space: nowrap;
+  color: #1a1400;
+  background: var(--dz-warn);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    calc(100% - var(--dz-cut-scale) * 5px) 100%,
+    calc(var(--dz-cut-scale) * 5px) 100%
+  );
+}
+.ld-flag[data-level="error"] {
+  background: var(--dz-error);
+}
+.ld-flag[data-level="info"] {
+  color: #001522;
+  background: var(--dz-info);
+}
+:root:not([data-theme="redline"]) .ld-flag {
+  color: var(--dz-bg);
+}
+
+/* ---------- what-if box, ranking, the Loaded / Off switch ---------- */
+
+.ld-whatif.dz-blade {
+  --edge: var(--dz-border-strong);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 10px;
+  padding: 14px 16px;
+  font-size: 13px;
+  color: var(--dz-fg-2);
+}
+.ld-whatif.dz-blade[data-on] {
+  --edge: color-mix(in srgb, var(--dz-ok) 60%, transparent);
+  --fill: color-mix(in srgb, var(--dz-ok) 5%, var(--dz-panel));
+}
+.ld-whatif b {
+  font-size: 13px;
+  color: var(--dz-fg);
+}
+.ld-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.ld-ranklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--dz-border);
+  background: color-mix(in srgb, var(--dz-panel) 85%, transparent);
+}
+.ld-rank {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) minmax(60px, 160px) 70px 104px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--dz-border);
+}
+.ld-rank:last-child {
+  border-bottom: 0;
+}
+.ld-rank-i {
+  font-size: 13px;
+  color: var(--dz-muted);
+}
+.ld-rank-nm {
+  font-weight: 600;
+  font-size: 13px;
+  text-align: left;
+  color: var(--dz-fg);
+  overflow-wrap: anywhere;
+}
+.ld-rank-nm:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--dz-accent);
+}
+.ld-rank-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.ld-rank-sub [data-dead] {
+  color: var(--dz-accent-text);
+}
+.ld-rank-bar {
+  height: 8px;
+  background: var(--dz-badge);
+  transform: skewX(calc(var(--dz-cut-scale) * -18deg));
+}
+.ld-rank-bar i {
+  display: block;
+  height: 100%;
+  background: var(--k);
+}
+.ld-rank[data-dead] .ld-rank-bar i {
+  background: repeating-linear-gradient(-45deg, var(--dz-dead) 0 2px, var(--dz-dead-fill) 2px 4px);
+}
+.ld-rank[data-off] > :not(.ld-keep) {
+  opacity: 0.45;
+}
+.ld-rank-tok {
+  text-align: right;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.ld-keep {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 10px 0 7px;
+  border: 1px solid var(--dz-ok);
+  background: color-mix(in srgb, var(--dz-ok) 8%, transparent);
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--dz-fg);
+  cursor: pointer;
+}
+.ld-keep i {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--dz-ok);
+  background: var(--dz-ok);
+}
+.ld-keep i::after {
+  content: "";
+  width: 7px;
+  height: 4px;
+  border-bottom: 2px solid var(--dz-bg);
+  border-left: 2px solid var(--dz-bg);
+  transform: translateY(-1px) rotate(-45deg);
+}
+.ld-keep[aria-pressed="false"] {
+  border-color: var(--dz-control-border);
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--dz-fg) 6%, transparent) 0 3px,
+    transparent 3px 8px
+  );
+  color: var(--dz-fg-2);
+}
+.ld-keep[aria-pressed="false"] i {
+  border-color: var(--dz-muted);
+  background: transparent;
+}
+.ld-keep[aria-pressed="false"] i::after {
+  display: none;
+}
+.ld-keep:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ld-keep:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+
+/* ---------- treemap ---------- */
+
+.ld-tmwrap {
+  margin-bottom: 8px;
+}
+.ld-tmfallback {
+  display: none;
+}
+.ld-treemap {
+  position: relative;
+  height: 360px;
+  border: 1px solid var(--dz-border-strong);
+  background: var(--dz-input);
+}
+.ld-tm {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  overflow: hidden;
+  border: 0;
+  background: color-mix(in srgb, var(--k) 22%, var(--dz-input));
+  box-shadow:
+    inset 0 2px 0 var(--k),
+    inset 0 0 0 1px color-mix(in srgb, var(--dz-bg) 70%, transparent);
+  text-align: left;
+  color: var(--dz-fg);
+  cursor: pointer;
+}
+.ld-tm:hover {
+  background: color-mix(in srgb, var(--k) 36%, var(--dz-input));
+}
+.ld-tm:focus-visible {
+  z-index: 1;
+  outline-offset: -2px;
+}
+.ld-tm b {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ld-tm span {
+  font-weight: 600;
+  font-size: 16.5px;
+}
+.ld-tm [data-sm] {
+  font-size: 13px;
+}
+.ld-tm em {
+  display: block;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--dz-fg-2);
+}
+.ld-tm .ld-tm-tiny {
+  font-size: 12px;
+  color: var(--dz-fg-2);
+}
+.ld-tm[data-dead] {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--dz-dead) 30%, transparent) 0 3px,
+      transparent 3px 9px
+    ),
+    var(--dz-dead-fill);
+  box-shadow:
+    inset 0 2px 0 var(--dz-dead),
+    inset 0 0 0 1px color-mix(in srgb, var(--dz-dead) 45%, transparent);
+}
+.ld-tm[data-off] {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--dz-fg) 12%, transparent) 0 2px,
+      transparent 2px 7px
+    ),
+    var(--dz-input);
+  box-shadow:
+    inset 0 2px 0 var(--dz-control-border),
+    inset 0 0 0 1px var(--dz-bg);
+}
+.ld-tm[data-more] {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--dz-fg) 5%, transparent) 0 1px,
+      transparent 1px 5px
+    ),
+    var(--dz-raised);
+  box-shadow:
+    inset 0 2px 0 var(--dz-fg-2),
+    inset 0 0 0 1px var(--dz-bg);
+}
+
+/* ---------- tables ---------- */
+
+.ld-tablewrap {
+  overflow-x: auto;
+}
+.ld-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.ld-table th,
+.ld-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--dz-border);
+  text-align: left;
+  vertical-align: middle;
+}
+.ld-table th {
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: var(--dz-track);
+  color: var(--dz-muted);
+}
+.ld-table .ld-r {
+  text-align: right;
+}
+.ld-table td:nth-child(2) {
+  white-space: nowrap;
+}
+
+/* ---------- shelves: mini cards ---------- */
+
+.ld-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ld-mini.dz-blade {
+  --edge: var(--dz-border);
+  --fill: var(--dz-input);
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  width: 100%;
+  height: 100%;
+  padding: 9px 12px;
+}
+.ld-mini.dz-blade:hover {
+  --edge: color-mix(in srgb, var(--k) 55%, var(--dz-border));
+  --fill: var(--dz-raised);
+}
+.ld-mini.dz-blade:focus-visible {
+  --edge: var(--dz-accent);
+}
+.ld-mini > svg {
+  grid-row: span 2;
+  color: var(--k);
+}
+.ld-mini > b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.1;
+  overflow-wrap: break-word;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.ld-mini .ld-mini-r {
+  grid-row: span 2;
+  font-size: 13px;
+  text-align: right;
+  color: var(--dz-fg-2);
+}
+.ld-mini .ld-mini-r small {
+  font-family: var(--dz-font);
+  font-size: 11px;
+  color: var(--dz-muted);
+}
+.ld-mini .ld-mini-s {
+  grid-column: 2;
+  overflow: hidden;
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--dz-muted);
+}
+.ld-mini.dz-blade[data-tone="dead"] {
+  --edge: color-mix(in srgb, var(--dz-dead) 55%, transparent);
+  --fill:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--dz-dead) 7%, transparent) 0 4px,
+      transparent 4px 12px
+    ),
+    var(--dz-dead-fill);
+}
+.ld-mini.dz-blade[data-tone="ghost"] {
+  --edge: var(--dz-border-strong);
+  --fill:
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--dz-fg) 2.5%, transparent) 0 1px,
+      transparent 1px 7px
+    ),
+    var(--dz-input);
+}
+.ld-mini.dz-blade[data-tone="ghost"] > b {
+  font-style: italic;
+  color: var(--dz-fg-2);
+}
+
+/* ---------- item page ---------- */
+
+/* The verdict column follows the stat tiles in the reading order; wide, it runs beside both. */
+.ld-itempage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  grid-template-areas:
+    "head right"
+    "body right";
+  grid-template-rows: auto 1fr;
+  column-gap: 22px;
+  max-width: 1500px;
+}
+.ld-ihead {
+  grid-area: head;
+}
+.ld-ibody {
+  grid-area: body;
+}
+.ld-iright {
+  grid-area: right;
+  padding-top: 30px;
+}
+.ld-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  letter-spacing: var(--dz-track);
+  color: var(--dz-muted);
+  cursor: pointer;
+}
+.ld-back:hover {
+  color: var(--dz-fg);
+}
+.ld-ihero.dz-blade {
+  --edge: var(--dz-border-strong);
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 20px;
+  padding: 22px 24px;
+}
+:root[data-theme="redline"] .ld-ihero.dz-blade {
+  --edge: color-mix(in srgb, var(--k) 60%, var(--dz-border));
+  --fill:
+    radial-gradient(
+      600px 220px at 0% 0%,
+      color-mix(in srgb, var(--k) 16%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(180deg, #111116, #0b0b0e);
+}
+.ld-iframe {
+  display: grid;
+  place-items: center;
+  width: 116px;
+  height: 116px;
+  border: 1px solid color-mix(in srgb, var(--k) 50%, transparent);
+  background:
+    radial-gradient(
+      circle at 50% 40%,
+      color-mix(in srgb, var(--k) 25%, transparent),
+      transparent 70%
+    ),
+    var(--dz-input);
+  color: var(--k);
+  clip-path: polygon(
+    calc(var(--dz-cut-scale) * 18px) 0,
+    100% 0,
+    100% calc(100% - var(--dz-cut-scale) * 18px),
+    calc(100% - var(--dz-cut-scale) * 18px) 100%,
+    0 100%,
+    0 calc(var(--dz-cut-scale) * 18px)
+  );
+}
+:root[data-theme="redline"] .ld-iframe svg {
+  filter: drop-shadow(0 0 10px var(--k));
+}
+.ld-ikind {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--k);
+}
+.ld-ihero h1 {
+  margin: 2px 0 8px;
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+/* Open <file>: a long path is cut at the end in a narrow pane (the title has it whole). */
+.ld-iopen.dz-btn {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.ld-iopen-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ld-idesc {
+  max-width: 70ch;
+  margin: 10px 0 12px;
+  color: var(--dz-fg-2);
+}
+.ld-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.ld-pills .dz-chip {
+  white-space: normal;
+}
+.ld-istats {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 22px;
+}
+.ld-costlist {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 2px;
+}
+.ld-costlist > span {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+.ld-costlist b {
+  font-weight: 600;
+  font-size: 15.5px;
+  line-height: 1.2;
+  color: var(--dz-fg);
+}
+.ld-costlist small {
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.ld-costlist span span {
+  margin-left: 4px;
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--dz-fg-2);
+}
+.dz-tile-v.ld-status {
+  font-size: 24px;
+}
+.ld-status[data-tone="ok"] {
+  color: var(--dz-ok);
+}
+.ld-status[data-tone="dead"] {
+  color: var(--dz-accent-text);
+}
+.ld-status[data-tone="warn"] {
+  color: var(--dz-warn);
+}
+.ld-status[data-tone="muted"] {
+  color: var(--dz-muted);
+}
+
+/* Use by session: one labelled cell per session (few), or bars (many). */
+.ld-ustrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ld-ucell {
+  display: grid;
+  gap: 1px;
+  min-width: 120px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--k) 45%, var(--dz-border));
+  background: color-mix(in srgb, var(--k) 10%, var(--dz-input));
+  text-align: left;
+  color: var(--dz-fg);
+  cursor: pointer;
+}
+.ld-ucell b {
+  font-weight: 600;
+  font-size: 15.5px;
+  line-height: 1.2;
+  color: var(--k);
+}
+.ld-ucell span {
+  font-family: var(--dz-mono);
+  font-size: 12px;
+}
+.ld-ucell small {
+  font-size: 11px;
+  color: var(--dz-muted);
+}
+.ld-ucell[data-zero] {
+  border-color: color-mix(in srgb, var(--dz-dead) 60%, transparent);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--dz-dead) 12%, transparent) 0 3px,
+      transparent 3px 9px
+    ),
+    var(--dz-dead-fill);
+}
+.ld-ucell[data-zero] b {
+  color: var(--dz-accent-text);
+}
+.ld-ucell[data-na] {
+  border-style: dashed;
+  border-color: var(--dz-control-border);
+  background: var(--dz-input);
+}
+.ld-ucell[data-na] b {
+  color: var(--dz-muted);
+}
+.ld-ucell:hover {
+  filter: brightness(1.25);
+}
+.ld-track {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 92px;
+  margin: 0;
+  padding: 10px 12px 0;
+  list-style: none;
+  border: 1px solid var(--dz-border);
+  border-bottom-color: var(--dz-border-strong);
+  background: var(--dz-input);
+}
+.ld-track li {
+  display: flex;
+  flex: 1;
+  min-width: 6px;
+  max-width: 46px;
+  height: 100%;
+}
+.ld-track button {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.ld-track button:hover {
+  background: color-mix(in srgb, var(--dz-fg) 4%, transparent);
+}
+.ld-track i {
+  display: block;
+  width: 100%;
+  background: var(--k);
+}
+:root[data-theme="redline"] .ld-track i {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--k) 50%, transparent);
+}
+.ld-track i[data-zero] {
+  height: 6px;
+  background: var(--dz-dead);
+}
+.ld-track i[data-na] {
+  height: 6px;
+  background: var(--dz-border-strong);
+  box-shadow: none;
+}
+.ld-trackaxis {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 2px 0;
+  font-size: 11px;
+  color: var(--dz-muted);
+}
+
+/* Rows of the item page: carried by, by agent, seen in sessions, rules inside. */
+.ld-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--dz-border);
+  background: color-mix(in srgb, var(--dz-panel) 85%, transparent);
+}
+.ld-rows > li {
+  border-bottom: 1px solid var(--dz-border);
+}
+.ld-rows > li:last-child {
+  border-bottom: 0;
+}
+.ld-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--dz-fg);
+}
+button.ld-row {
+  cursor: pointer;
+}
+button.ld-row:hover {
+  background: var(--dz-raised);
+}
+button.ld-row:focus-visible {
+  outline-offset: -2px;
+}
+.ld-row-n {
+  font-weight: 600;
+  font-size: 13px;
+}
+.ld-row-n small {
+  margin-left: 6px;
+  font-family: var(--dz-font);
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.ld-row-s {
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.ld-row-v {
+  grid-row: span 2;
+  font-weight: 600;
+  font-size: 13px;
+  text-align: right;
+}
+.ld-row-v small {
+  margin-left: 4px;
+  font-family: var(--dz-font);
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--dz-muted);
+}
+.ld-row-bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  background: var(--dz-badge);
+  transform: skewX(calc(var(--dz-cut-scale) * -18deg));
+}
+.ld-row-bar i {
+  display: block;
+  height: 100%;
+  background: var(--k);
+}
+
+/* Twin in the other vendor: this item, the match, the other one. */
+.ld-twin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px minmax(0, 1fr);
+  align-items: center;
+}
+.ld-twin-cx {
+  font-size: 12px;
+  text-align: center;
+  color: var(--dz-muted);
+}
+.ld-twin-cx b {
+  display: block;
+  font-size: 20px;
+}
+.ld-twin-cx[data-same] {
+  color: var(--dz-ok);
+}
+.ld-twin-cx[data-diverged] {
+  color: var(--dz-warn);
+}
+.ld-emptyslot {
+  display: grid;
+  place-items: center;
+  min-height: 50px;
+  padding: 6px 10px;
+  border: 1px dashed var(--dz-control-border);
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--dz-fg) 2%, transparent) 0 4px,
+    transparent 4px 10px
+  );
+  font-size: 12px;
+  text-align: center;
+  color: var(--dz-muted);
+}
+
+/* ---------- narrow ---------- */
+
+/* The queue is a drawer: its first rows stand above the items. */
+@media (max-width: 1180px) {
+  .ld-qtop {
+    display: block;
+    margin: 0 0 22px;
+  }
+  .ld-itempage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "head"
+      "right"
+      "body";
+    grid-template-rows: auto;
+  }
+  .ld-iright {
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .dz-tiles.ld-tiles,
+  .ld-istats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ld-rank {
+    grid-template-columns: 22px minmax(0, 1fr) 60px 104px;
+  }
+  .ld-rank-bar {
+    display: none;
+  }
+  .ld-ihero.dz-blade {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px;
+  }
+  .ld-iframe {
+    width: 76px;
+    height: 76px;
+  }
+}
+
+@media (max-width: 700px) {
+  /*
+   * The growth table: the date is in the session title already; the session
+   * column keeps a readable width and stays put while the rest scrolls inside
+   * the table's own box.
+   */
+  .ld-table th:nth-child(2),
+  .ld-table td:nth-child(2) {
+    display: none;
+  }
+  .ld-table {
+    min-width: 470px;
+  }
+  .ld-table th:first-child,
+  .ld-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 170px;
+    max-width: 210px;
+    background: var(--dz-bg);
+    box-shadow: inset -1px 0 0 var(--dz-border);
+  }
+  .ld-tmwrap {
+    display: none;
+  }
+  .ld-tmfallback {
+    display: block;
+  }
+  .ld-slot[data-big] {
+    grid-column: auto;
+  }
+  .ld-twin {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+@media (forced-colors: active) {
+  .ld-flag,
+  .ld-iframe {
+    clip-path: none;
+    border: 1px solid CanvasText;
+  }
+}
+
+/*
+ * Redline skin: the condensed upper-case display type of this screen
+ * (the calm base above sets it in the UI font, sentence case).
+ */
+:root[data-theme="redline"] .ld-wtag {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: var(--dz-track);
+  text-transform: uppercase;
+}
+:root[data-theme="redline"] .ld-sav {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 16px;
+}
+:root[data-theme="redline"] .ld-price {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1;
+}
+:root[data-theme="redline"] .ld-price small {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: var(--dz-track);
+  text-transform: uppercase;
+}
+:root[data-theme="redline"] .ld-nm {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1.08;
+  letter-spacing: 0.02em;
+}
+:root[data-theme="redline"] .ld-use[data-tone="dead"] {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+:root[data-theme="redline"] .ld-offstamp {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+:root[data-theme="redline"] .ld-flag {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+:root[data-theme="redline"] .ld-whatif b {
+  font-family: var(--dz-font-display);
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+:root[data-theme="redline"] .ld-rank-i {
+  font-family: var(--dz-font-display);
+  font-size: 14px;
+}
+:root[data-theme="redline"] .ld-rank-nm {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 17px;
+}
+:root[data-theme="redline"] .ld-rank-tok {
+  font-family: var(--dz-font-display);
+  font-weight: 600;
+  font-size: 16px;
+}
+:root[data-theme="redline"] .ld-keep {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+:root[data-theme="redline"] .ld-tm b {
+  font-family: var(--dz-font-display);
+  font-weight: 600;
+  font-size: 15px;
+}
+:root[data-theme="redline"] .ld-tm span {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 22px;
+}
+:root[data-theme="redline"] .ld-tm .ld-tm-tiny {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+:root[data-theme="redline"] .ld-table th {
+  font-family: var(--dz-font-display);
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: var(--dz-track);
+  text-transform: uppercase;
+}
+:root[data-theme="redline"] .ld-mini > b {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+}
+:root[data-theme="redline"] .ld-mini .ld-mini-r {
+  font-family: var(--dz-font-display);
+  font-size: 15px;
+}
+:root[data-theme="redline"] .ld-back {
+  font-family: var(--dz-font-display);
+  font-size: 12px;
+  letter-spacing: var(--dz-track);
+  text-transform: uppercase;
+}
+:root[data-theme="redline"] .ld-ikind {
+  font-family: var(--dz-font-display);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+}
+:root[data-theme="redline"] .ld-ihero h1 {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+:root[data-theme="redline"] .ld-costlist b {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.05;
+}
+:root[data-theme="redline"] .ld-ucell b {
+  font-family: var(--dz-font-display);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1;
+}
+:root[data-theme="redline"] .ld-row-n {
+  font-family: var(--dz-font-display);
+  font-weight: 600;
+  font-size: 15px;
+}
+:root[data-theme="redline"] .ld-row-v {
+  font-family: var(--dz-font-display);
+  font-weight: 600;
+  font-size: 16px;
+}
+:root[data-theme="redline"] .ld-twin-cx {
+  font-family: var(--dz-font-display);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+
+/* Redline: kind-tinted blades with a glowing full-height rarity edge. */
+:root[data-theme="redline"] .ld-card.dz-blade {
+  --edge: color-mix(in srgb, var(--k) 45%, var(--dz-border));
+  --fill: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--k) 10%, var(--dz-panel)) 0%,
+    var(--dz-panel) 60%
+  );
+}
+:root[data-theme="redline"] .ld-card.dz-blade:hover {
+  --edge: color-mix(in srgb, var(--k) 70%, var(--dz-border));
+  --fill: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--k) 16%, var(--dz-raised)) 0%,
+    var(--dz-raised) 60%
+  );
+}
+:root[data-theme="redline"] .ld-card.dz-blade:focus-visible {
+  --edge: var(--dz-accent);
+}
+:root[data-theme="redline"] .ld-rar {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  border-radius: 0;
+}
+:root[data-theme="redline"] .ld-slot[data-big] .ld-price {
+  font-size: 34px;
+}
+:root[data-theme="redline"] .ld-slot[data-big] .ld-nm {
+  font-size: 28px;
+}
+:root[data-theme="redline"] .ld-capwarn {
+  border-radius: 0;
+}
+
+/* Redline: smaller display titles in narrow panels. */
+@media (max-width: 900px) {
+  :root[data-theme="redline"] .ld-ihero h1 {
+    font-size: 32px;
+  }
+}

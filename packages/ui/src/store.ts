@@ -1,0 +1,262 @@
+import type { ImportProgressNotification, SessionRef } from "@daedalyze/server/protocol";
+import { create } from "zustand";
+import { applyTheme, DEFAULT_THEME, type ThemeName } from "./theme.ts";
+
+/**
+ * The screens of the UI. `context` is home: the loadout of one agent. `item`
+ * is the page of one component, `session` the page of one session. The other
+ * routes are lists or overviews. `firstrun` opens at start when nothing is
+ * imported yet; `notfound` stands in for an item, session or link that does
+ * not exist in the current data.
+ */
+export const ROUTES = [
+  "context",
+  "item",
+  "sessions",
+  "session",
+  "vendors",
+  "map",
+  "firstrun",
+  "notfound",
+] as const;
+export type Route = (typeof ROUTES)[number];
+
+export const isRoute = (value: unknown): value is Route =>
+  (ROUTES as readonly unknown[]).includes(value);
+
+/** The screens of the top navigation, in the order of Alt+1…4. */
+export const NAV_ROUTES = ["context", "sessions", "vendors", "map"] as const satisfies Route[];
+export type NavRoute = (typeof NAV_ROUTES)[number];
+
+export const ROUTE_TITLES: Record<Route, string> = {
+  context: "Context",
+  item: "Component",
+  sessions: "Sessions",
+  session: "Session",
+  vendors: "Vendors",
+  map: "Usage map",
+  firstrun: "First run",
+  notfound: "Not found",
+};
+
+/** The top-nav entry a route belongs to: a session is under Sessions, a component under Context. */
+export const NAV_OF: Record<Route, NavRoute | undefined> = {
+  context: "context",
+  item: undefined,
+  sessions: "sessions",
+  session: "sessions",
+  vendors: "vendors",
+  map: "map",
+  firstrun: undefined,
+  notfound: undefined,
+};
+
+/** Screens of the four-tab UI before the redesign; links and the VS Code shell may still name them. */
+export const LEGACY_TABS = ["overview", "graph", "context", "sessions"] as const;
+export type LegacyTab = (typeof LEGACY_TABS)[number];
+
+/** A screen of the old UI as a route of the new one. */
+export function routeOfTab(tab: string): Route | undefined {
+  if (isRoute(tab)) return tab;
+  if (tab === "overview") return "context";
+  if (tab === "graph") return "map";
+  return undefined;
+}
+
+export interface ContextRef {
+  vendor: string;
+  /** `null` for the main agent. */
+  agent: string | null;
+}
+
+/** Where the user is: a screen and what it shows. */
+export interface Place {
+  route: Route;
+  /** `item`: the component shown. */
+  nodeId?: string;
+  /** `context`: the agent shown (vendor and agent); absent: the first agent. */
+  context?: ContextRef;
+  /** `session`: the session shown. */
+  session?: SessionRef;
+  /** `session`: index of the selected event (`EventsResult.events[].index`). */
+  event?: number;
+  /** `notfound`: what was asked for (the id, or the link), for the page to name it. */
+  missing?: string;
+}
+
+/** Places kept for "Back"; older ones are dropped. */
+const HISTORY_LIMIT = 50;
+
+export interface UiState extends Place {
+  /** Earlier places, the most recent last. A move to another screen or subject pushes the place left. */
+  history: Place[];
+  /** Colour theme; `setTheme` also sets `<html data-theme>`. */
+  theme: ThemeName;
+  /** Progress of the running `trace/import`, from the server's `trace/progress`. */
+  importProgress?: ImportProgressNotification;
+  /** The command palette (Ctrl+K, `/`) is open, with this text in its field. */
+  palette: { open: boolean; query: string };
+  /** The Fix queue drawer is open (below 1180 px the right rail is a drawer). */
+  queueOpen: boolean;
+  /** The agent rail drawer is open (below 760 px the left rail is a drawer). */
+  railOpen: boolean;
+  /** Single-key shortcuts (`/`, `[`, `]`) are on; they can be switched off (WCAG 2.1.4). */
+  shortcuts: boolean;
+  /** The place was set by the user or a link: the start rule (first run) no longer applies. */
+  placed: boolean;
+
+  /** Goes to a place. A move to another route, component or session is a history entry. */
+  navigate(place: Place): void;
+  /** A screen of the top navigation; Context keeps the agent shown last. */
+  showScreen(route: Route): void;
+  /** Context of an agent (`agent: null`: the main agent). */
+  showContext(context?: ContextRef): void;
+  /** The page of a component. */
+  showNode(nodeId: string): void;
+  /** The page of a session, optionally at an event. */
+  showSession(session: SessionRef, event?: number): void;
+  /** Selects an event on the session page (no history entry); `undefined` clears it. */
+  selectEvent(event: number | undefined): void;
+  /** The not-found page for something asked for. */
+  showMissing(what: string): void;
+  /** Returns to the last place in `history`. */
+  back(): void;
+  /** Goes to a place without recording history (URL changes, messages from the shell). */
+  restore(place: Place): void;
+  setTheme(theme: ThemeName): void;
+  openPalette(query?: string): void;
+  closePalette(): void;
+  /** Opens or closes the Fix queue drawer; opening it closes the agent rail drawer. */
+  setQueueOpen(open: boolean): void;
+  /** Opens or closes the agent rail drawer; opening it closes the Fix queue drawer. */
+  setRailOpen(open: boolean): void;
+  setShortcuts(on: boolean): void;
+
+  /** @deprecated Old screens: a tab name of the four-tab UI, mapped to a route. */
+  setTab(tab: LegacyTab | Route): void;
+  /** @deprecated Old screens: sets the component without moving. */
+  selectNode(nodeId: string | undefined): void;
+}
+
+export const placeOf = (s: Place): Place => ({
+  route: s.route,
+  ...(s.nodeId !== undefined ? { nodeId: s.nodeId } : {}),
+  ...(s.context !== undefined ? { context: s.context } : {}),
+  ...(s.session !== undefined ? { session: s.session } : {}),
+  ...(s.event !== undefined ? { event: s.event } : {}),
+  ...(s.missing !== undefined ? { missing: s.missing } : {}),
+});
+
+/** What a route shows: two places with the same subject differ only in details (agent, event). */
+function subjectOf(p: Place): string {
+  if (p.route === "item") return `item:${p.nodeId ?? ""}`;
+  if (p.route === "session") return `session:${p.session?.vendor}/${p.session?.sessionId}`;
+  if (p.route === "notfound") return `notfound:${p.missing ?? ""}`;
+  return p.route;
+}
+
+const SHORTCUTS_KEY = "daedalyze.shortcuts";
+
+function storedShortcuts(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(SHORTCUTS_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export const useUi = create<UiState>((set, get) => {
+  /**
+   * Moves to `place`. The items of other screens stay (Context keeps its
+   * agent); a move to another subject remembers the place left.
+   */
+  const go = (place: Place) =>
+    set((s) => {
+      const next: Partial<UiState> = {
+        route: place.route,
+        event: place.event,
+        missing: place.missing,
+        placed: true,
+        ...(place.nodeId !== undefined ? { nodeId: place.nodeId } : {}),
+        ...(place.context !== undefined ? { context: place.context } : {}),
+        ...(place.session !== undefined ? { session: place.session } : {}),
+      };
+      const same = subjectOf({ ...s, ...next } as Place) === subjectOf(s);
+      return same ? next : { ...next, history: [...s.history, placeOf(s)].slice(-HISTORY_LIMIT) };
+    });
+  return {
+    route: "context",
+    history: [],
+    theme: DEFAULT_THEME,
+    palette: { open: false, query: "" },
+    queueOpen: false,
+    railOpen: false,
+    shortcuts: storedShortcuts(),
+    placed: false,
+    navigate: go,
+    showScreen: (route) => go({ route }),
+    showContext: (context) => go({ route: "context", ...(context ? { context } : {}) }),
+    showNode: (nodeId) => go({ route: "item", nodeId }),
+    showSession: (session, event) =>
+      go({ route: "session", session, ...(event !== undefined ? { event } : {}) }),
+    selectEvent: (event) => set({ event }),
+    showMissing: (missing) => go({ route: "notfound", missing }),
+    back: () =>
+      set((s) => {
+        const last = s.history.at(-1);
+        // The items open on other screens stay as they are.
+        return last
+          ? { event: undefined, missing: undefined, ...last, history: s.history.slice(0, -1) }
+          : {};
+      }),
+    restore: (place) =>
+      set({
+        nodeId: undefined,
+        context: undefined,
+        session: undefined,
+        event: undefined,
+        missing: undefined,
+        placed: true,
+        ...place,
+      }),
+    setTheme: (theme) => {
+      applyTheme(theme);
+      set({ theme });
+    },
+    openPalette: (query = "") => set({ palette: { open: true, query } }),
+    closePalette: () => set({ palette: { open: false, query: get().palette.query } }),
+    setQueueOpen: (queueOpen) => set(queueOpen ? { queueOpen, railOpen: false } : { queueOpen }),
+    setRailOpen: (railOpen) => set(railOpen ? { railOpen, queueOpen: false } : { railOpen }),
+    setShortcuts: (shortcuts) => {
+      try {
+        globalThis.localStorage?.setItem(SHORTCUTS_KEY, shortcuts ? "on" : "off");
+      } catch {
+        // Storage blocked: the choice lasts until the page reloads.
+      }
+      set({ shortcuts });
+    },
+    setTab: (tab) => go({ route: routeOfTab(tab) ?? "context" }),
+    selectNode: (nodeId) => set({ nodeId }),
+  };
+});
+
+/**
+ * Opens what a `focus` message of the VS Code shell names: a component, a
+ * session, or a screen (`route`, or `tab` with the old tab names: overview →
+ * Context, graph → Usage map).
+ */
+export function applyFocus(message: {
+  route?: string;
+  tab?: string;
+  nodeId?: string;
+  session?: SessionRef;
+}): void {
+  const ui = useUi.getState();
+  const route = routeOfTab(message.route ?? message.tab ?? "");
+  if (message.nodeId) ui.showNode(message.nodeId);
+  else if (message.session) ui.showSession(message.session);
+  else if (route) ui.showScreen(route);
+}
+
+/** `TAB_TITLES` of the old screens. */
+export const TAB_TITLES: Record<Route, string> = ROUTE_TITLES;

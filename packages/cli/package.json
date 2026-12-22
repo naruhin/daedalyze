@@ -1,0 +1,43 @@
+{
+  "name": "@daedalyze/cli",
+  "version": "0.0.0",
+  "description": "Daedalyze command line: daedalyze, alias dz",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist",
+    "ui"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "bin": {
+      "daedalyze": "./dist/bin.js",
+      "dz": "./dist/bin.js"
+    }
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@daedalyze/adapter-claude-code": "workspace:*",
+    "@daedalyze/adapter-codex": "workspace:*",
+    "@daedalyze/adapter-custom": "workspace:*",
+    "@daedalyze/adapter-kit": "workspace:*",
+    "@daedalyze/engine": "workspace:*",
+    "@daedalyze/ir": "workspace:*",
+    "@daedalyze/runner": "workspace:*",
+    "@daedalyze/server": "workspace:*",
+    "@daedalyze/store": "workspace:*",
+    "commander": "^15.1.0"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

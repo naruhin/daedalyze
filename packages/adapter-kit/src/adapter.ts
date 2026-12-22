@@ -1,0 +1,357 @@
+import type { HarnessIR, Layer, NodeKind, Origin, TraceEvent } from "@daedalyze/ir";
+
+/**
+ * A repository on disk. All paths an adapter reports are relative to `root`,
+ * except files of the user layer, which start with `~/` and are relative to
+ * `homeDir`.
+ */
+export interface RepoRef {
+  root: string;
+  /**
+   * Repo-relative POSIX directory the vendor CLI is started in. Default: the
+   * root. It decides which nested configuration is loaded at start and which
+   * only on demand.
+   */
+  launchDir?: string;
+  /**
+   * Home directory the user layer is read from. Default: the current user's
+   * home directory. Tests point it at a fake home.
+   */
+  homeDir?: string;
+}
+
+/** Layers to read. Adapters read `project` and `local` by default; `user` on request. */
+export type LayerSet = readonly Layer[];
+
+export interface Detection {
+  vendor: string;
+  /** Repo-relative files that made the adapter recognise the vendor. */
+  files: string[];
+  /** Version of the vendor CLI, when it is installed and was asked. */
+  cliVersion?: string;
+}
+
+/** A point in a session at which the context composition is asked for. */
+export type ContextPoint =
+  | { phase: "session-start"; agent?: string }
+  | { phase: "file-access"; path: string; agent?: string }
+  | { phase: "skill-invoke"; skill: string; agent?: string };
+
+export interface LoadedItem {
+  nodeId: string;
+  /**
+   * `full` = the node's content; `metadata` = name and description (skills,
+   * agents, commands listed for selection); `name` = only the name and the
+   * file path (e.g. deferred MCP tools, Codex skill listing without
+   * descriptions).
+   */
+  part: "full" | "metadata" | "name";
+  /** The vendor cuts the text to this size, e.g. a per-file or per-description limit. */
+  truncate?: { unit: "chars" | "bytes"; max: number };
+  reason: string;
+  /** `unknown` marks an assumption the vendor docs do not confirm. */
+  origin: Origin;
+}
+
+export interface AdapterCapabilities {
+  /** Whether "instruction X was loaded" is seen in traces or derived from vendor rules. */
+  instructionLoad: "observed" | "computed" | "unknown";
+  /** `code` = hooks are programs (OpenCode plugins) and cannot be analysed statically. */
+  hooks: "declarative" | "code" | "none";
+  traceImport: boolean;
+  headlessRun: boolean;
+  mcpMock: boolean;
+  write: boolean;
+}
+
+// The types below are placeholders for phases 1 to 3. Their shape is fixed by
+// the spec; fields are added when the corresponding engine part lands.
+
+/**
+ * A name the vendor provides itself. A trailing `*` matches a prefix. With
+ * `since` (inclusive) and `until` (exclusive) it applies only to sessions of
+ * those vendor versions; sessions without a version match every entry.
+ */
+export type BuiltinName = string | { name: string; since?: string; until?: string };
+
+/** Names the vendor provides without any config file. */
+export interface VendorBuiltins {
+  agents?: readonly BuiltinName[];
+  /** Skills and commands, as they appear in `skill.invoked`. */
+  skills?: readonly BuiltinName[];
+  /** MCP servers that come from the vendor account, not from a config file. */
+  mcpServers?: readonly BuiltinName[];
+}
+
+/** Compares dotted numeric versions (`2.1.10` > `2.1.9`); a pre-release or build suffix is ignored. */
+export function compareVersions(a: string, b: string): number {
+  const parts = (v: string) =>
+    v
+      .split(/[-+]/)[0]
+      ?.split(".")
+      .map((p) => Number.parseInt(p, 10) || 0) ?? [];
+  const [pa, pb] = [parts(a), parts(b)];
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/** The gap that applies to runs of `rawEvent` in a session of `version`, the widest first. */
+export function hookLogGap(
+  gaps: TraceGaps | undefined,
+  rawEvent: string,
+  version: string | undefined,
+): HookLogGap["missing"] | undefined {
+  let found: HookLogGap["missing"] | undefined;
+  for (const gap of gaps?.hooks ?? []) {
+    if (gap.events && !gap.events.includes(rawEvent)) continue;
+    if (gap.except?.includes(rawEvent)) continue;
+    // A session of unknown version is only hit by gaps of every version.
+    if (version === undefined ? gap.since || gap.until : false) continue;
+    if (version !== undefined && gap.since && compareVersions(version, gap.since) < 0) continue;
+    if (version !== undefined && gap.until && compareVersions(version, gap.until) >= 0) continue;
+    if (gap.missing === "all") return "all";
+    found = "silent";
+  }
+  return found;
+}
+
+/** Whether `name` is one of the built-in names for a session of `version`. */
+export function isBuiltin(
+  name: string,
+  list: readonly BuiltinName[] | undefined,
+  version?: string,
+): boolean {
+  return (list ?? []).some((entry) => {
+    const b = typeof entry === "string" ? { name: entry } : entry;
+    const matches = b.name.endsWith("*") ? name.startsWith(b.name.slice(0, -1)) : b.name === name;
+    if (!matches || version === undefined) return matches;
+    if (b.since && compareVersions(version, b.since) < 0) return false;
+    if (b.until && compareVersions(version, b.until) >= 0) return false;
+    return true;
+  });
+}
+
+/**
+ * Hook runs a vendor's logs leave out, for some vendor versions. Coverage shows
+ * hooks hit by an `all` gap in every session as not observable, and marks
+ * counts as lower bounds where a session had any gap.
+ */
+export interface HookLogGap {
+  /** First vendor version with the gap (inclusive); from the start when absent. */
+  since?: string;
+  /** First version without it (exclusive); still open when absent. */
+  until?: string;
+  /** Raw hook events affected; every event when absent. */
+  events?: readonly string[];
+  /** Raw hook events not affected. */
+  except?: readonly string[];
+  /** `all`: no run is logged; `silent`: runs that printed nothing are not logged. */
+  missing: "all" | "silent";
+}
+
+export interface TraceGaps {
+  hooks?: readonly HookLogGap[];
+}
+
+/** One session in the vendor logs. */
+export interface TraceSource {
+  /** The main log file of the session. */
+  path: string;
+  /** Vendor session id, when known without reading the file. */
+  sessionId?: string;
+  /**
+   * Every file the session is read from (the main file first, then subagent
+   * logs). The store compares their size and mtime to skip unchanged sessions.
+   */
+  files: string[];
+}
+
+export interface TraceSourceOptions {
+  /**
+   * A log file or directory to read instead of the vendor's default location.
+   * Sessions found there are taken as they are, without matching the repository.
+   */
+  from?: string;
+}
+
+/**
+ * A prompt the user typed in a session, with its text. Only `minePrompts`
+ * returns text; the caller shows it for confirmation before anything is
+ * written, and never stores it with the trace.
+ */
+export interface MinedPrompt {
+  sessionId: string;
+  /** Turn the prompt opened, as numbered by `importTrace`. */
+  turn: number;
+  ts: string;
+  text: string;
+}
+
+/** One headless run of a scenario prompt in a working copy of the repository. */
+export interface RunRequest {
+  /** Unique id of the run; the session id of its events. */
+  runId: string;
+  prompt: string;
+  /** Working copy of the repository the run may modify; the vendor CLI starts here. */
+  workdir: string;
+  model?: string;
+  maxTurns: number;
+  /** Cost the run may still spend, in USD; a CLI that can stop itself at a cost uses it. */
+  maxCostUsd?: number;
+  timeoutSeconds: number;
+  /** Tool permission entries in the vendor's syntax; empty: the vendor's defaults. */
+  allowedTools: readonly string[];
+  disallowedTools: readonly string[];
+  /** Extra environment of the run (`EVAL_*` keys only). */
+  env: Readonly<Record<string, string>>;
+  signal?: AbortSignal;
+}
+
+/**
+ * What a run produced. Events follow the trace schema (`session.start` has
+ * `from: "run"`). The other fields serve the graders and stay in memory:
+ * the store keeps events, verdicts and cost, never the reply or tool inputs.
+ */
+export interface RunOutcome {
+  status: "completed" | "max-turns" | "timeout" | "error";
+  events: TraceEvent[];
+  /** Final reply of the main agent. */
+  lastMessage?: string;
+  /** The session as JSON lines, for `regex` graders on `trace`. */
+  transcript?: string;
+  /** Tool inputs by call id, for `input_match` and argument patterns. */
+  toolInputs?: ReadonlyMap<string, unknown>;
+  /** Cost the vendor reported, in USD. */
+  costUsd?: number;
+  error?: string;
+  /** The working directory as the run saw it, when it differs from the request (a container). */
+  workdir?: string;
+}
+
+/** How to start the vendor CLI for one headless run inside a sandbox. */
+export interface HeadlessInvocation {
+  /** Command and arguments, started in the working copy. */
+  argv: string[];
+  /** Environment without secrets. */
+  env: Record<string, string>;
+  /**
+   * Credentials: variable in the sandbox → host variables to take it from, in
+   * order. Values are passed through the environment, never the command line.
+   */
+  secrets: Record<string, readonly string[]>;
+  /** Files written into the run's empty home directory first, relative to it. */
+  homeFiles: Record<string, string>;
+  /** Hosts the run may reach (port 443); everything else is blocked. */
+  egress: string[];
+}
+
+/** What the sandbox hands back after the CLI exits. */
+export interface HeadlessExit {
+  exitCode: number | null;
+  stdout: string;
+  stderr: string;
+  timedOut: boolean;
+  /** Host paths of the run's home directory and working copy. */
+  home: string;
+  workdir: string;
+  /** The same two paths as the CLI saw them inside the sandbox. */
+  sandboxHome: string;
+  sandboxWorkdir: string;
+}
+
+/**
+ * A vendor CLI that can run a prompt non-interactively. The runner builds the
+ * sandbox (container image, network, mounts); the adapter knows the flags,
+ * the credentials, and how to read the outcome back from the CLI's output
+ * and session logs.
+ */
+export interface HeadlessCli {
+  /** npm package that installs the CLI into the sandbox image. */
+  install: { npm: string; version: string };
+  /** Host variables that can authenticate the CLI; one must be set. */
+  credentials: readonly string[];
+  /** Request fields the CLI enforces; the runner warns about the others before a batch. */
+  supports: { maxTurns: boolean; maxCost: boolean; toolLists: boolean; reportsCost: boolean };
+  invocation(request: RunRequest, sandbox: { home: string; workdir: string }): HeadlessInvocation;
+  collect(exit: HeadlessExit, request: RunRequest): Promise<RunOutcome>;
+}
+
+export interface IRPatch {
+  ops: unknown[];
+}
+
+export interface FileEdit {
+  file: string;
+  range: [start: number, end: number];
+  newText: string;
+}
+
+/**
+ * One vendor = one adapter. The engine holds the entities; everything about
+ * how a vendor loads, prioritises and runs them lives behind this interface.
+ */
+export interface HarnessAdapter {
+  /** Vendor id: "claude-code", "codex", "copilot-cli", "opencode", ... */
+  id: string;
+  /** Semver range of the vendor CLI this adapter was verified against. */
+  upstream: string;
+  capabilities: AdapterCapabilities;
+  /**
+   * Node kinds the vendor can express at all. `drift` reports a component of
+   * a kind the other vendor lacks as having no counterpart, not as missing.
+   */
+  kinds?: readonly NodeKind[];
+
+  /**
+   * Components the vendor ships itself. Trace events that name them are not
+   * reported as components missing from the config. The lists may lag behind
+   * the vendor; a stale entry only makes such a finding disappear.
+   */
+  builtins?: VendorBuiltins;
+
+  /** Finds vendor files. Never executes anything from the repository. */
+  detect(repo: RepoRef): Promise<Detection | null>;
+  /** Builds the IR from files. Never executes hooks, plugins or MCP servers. */
+  parse(repo: RepoRef, layers?: LayerSet): Promise<HarnessIR>;
+  /** Vendor loading semantics: what is in context at the given point. */
+  resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[];
+
+  /**
+   * Sessions in the vendor logs that ran in the repository or below it. Reads
+   * directory listings and the working directory recorded in each log; never
+   * opens logs of other projects.
+   */
+  traceSources?(repo: RepoRef, options?: TraceSourceOptions): Promise<TraceSource[]>;
+  /**
+   * Version of `importTrace`. Bump it when a fix changes the events of logs
+   * that did not change; stored sessions of an older version are re-imported.
+   */
+  traceVersion?: number;
+  /** What the vendor's logs leave out; see `HookLogGap`. */
+  traceGaps?: TraceGaps;
+  /**
+   * Normalises one session into trace events. Prompts and tool results are
+   * reduced to sizes and digests; their text never leaves this method.
+   */
+  importTrace?(source: TraceSource): AsyncIterable<TraceEvent>;
+  /**
+   * Prompts the user typed in the main agent of one session, numbered by turn
+   * as `importTrace` numbers them. Injected context, tool results, subagent
+   * tasks and local commands are not prompts. For `daedalyze dataset mine`.
+   */
+  minePrompts?(source: TraceSource): AsyncIterable<MinedPrompt>;
+  /**
+   * Runs a prompt headless with the project harness loaded (`headlessRun`).
+   * Isolation (container, network) is the caller's; the adapter only drives
+   * its CLI in `workdir`.
+   */
+  run?(request: RunRequest): Promise<RunOutcome>;
+  /** The vendor CLI's non-interactive mode, run by the runner in a sandbox. */
+  headless?: HeadlessCli;
+  write?(patch: IRPatch): Promise<FileEdit[]>;
+  /** JSON Schemas the editor builds its forms from. */
+  entitySchemas?(): Partial<Record<NodeKind, unknown>>;
+}

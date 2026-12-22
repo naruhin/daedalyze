@@ -1,0 +1,30 @@
+sources:
+  - adapter: custom
+    id: ai-spec
+    root: .ai
+    entities:
+      agent:
+        files: ["agents/*.md"]
+        exclude: ["agents/agents.md"]
+        fields: { description: role, status: status }
+        rules: constraints
+        edges:
+          canInvoke: skills
+          references: reads
+          canDelegate: escalates_to
+      skill:
+        files: ["skills/*.md"]
+        exclude: ["skills/skills.md"]
+        fields: { description: summary, triggers: trigger_phrases }
+        edges:
+          references: related_skills
+      instruction:
+        files: ["policies/*.md"]
+      document:
+        - { files: ["context/*.md"], docKind: context }
+        - { files: ["references/*.md"], docKind: reference }
+        - { files: ["knowledge/**/*.md"], docKind: knowledge }
+    index:
+      file: _index.yaml
+      entries: spec_files
+      pathField: path

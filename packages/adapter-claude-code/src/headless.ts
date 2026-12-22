@@ -1,0 +1,127 @@
+import { join } from "node:path";
+import type {
+  HeadlessCli,
+  HeadlessExit,
+  HeadlessInvocation,
+  RunOutcome,
+  RunRequest,
+} from "@daedalyze/adapter-kit";
+import type { TraceEvent } from "@daedalyze/ir";
+import { encodeProjectDir, importTrace, runDetails, traceSources } from "./trace.ts";
+
+/**
+ * `claude -p` in a sandbox. The home directory is empty, so only the
+ * project's harness loads (no user layer). MCP servers are switched off
+ * until mocks replace them: a real server would run code of the repository
+ * and reach the network.
+ */
+
+/** Version the sandbox image installs; verified against this adapter. */
+export const CLAUDE_CODE_VERSION = "2.1.288";
+
+function invocation(request: RunRequest): HeadlessInvocation {
+  const argv = [
+    "claude",
+    "-p",
+    request.prompt,
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--session-id",
+    request.runId,
+    "--max-turns",
+    String(request.maxTurns),
+    "--strict-mcp-config",
+    "--mcp-config",
+    '{"mcpServers":{}}',
+  ];
+  if (request.model) argv.push("--model", request.model);
+  if (request.maxCostUsd !== undefined) argv.push("--max-budget-usd", String(request.maxCostUsd));
+  // With a tool list, everything else is refused (no one answers prompts in
+  // print mode); without one, the container is the boundary.
+  argv.push("--permission-mode", request.allowedTools.length > 0 ? "dontAsk" : "bypassPermissions");
+  // Variadic flags last: they would take the arguments that follow them.
+  if (request.disallowedTools.length > 0)
+    argv.push("--disallowedTools", ...request.disallowedTools);
+  if (request.allowedTools.length > 0) argv.push("--allowedTools", ...request.allowedTools);
+  return {
+    argv,
+    env: {
+      ...request.env,
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+      DISABLE_AUTOUPDATER: "1",
+    },
+    secrets: {
+      ANTHROPIC_API_KEY: ["ANTHROPIC_API_KEY"],
+      CLAUDE_CODE_OAUTH_TOKEN: ["CLAUDE_CODE_OAUTH_TOKEN"],
+    },
+    homeFiles: {},
+    egress: ["api.anthropic.com"],
+  };
+}
+
+interface ResultLine {
+  subtype?: string;
+  is_error?: boolean;
+  result?: string;
+  total_cost_usd?: number;
+}
+
+function resultLine(stdout: string): ResultLine | undefined {
+  let found: ResultLine | undefined;
+  for (const line of stdout.split("\n")) {
+    if (!line.startsWith("{")) continue;
+    try {
+      const entry = JSON.parse(line) as { type?: string } & ResultLine;
+      if (entry.type === "result") found = entry;
+    } catch {
+      // A partial line at a kill.
+    }
+  }
+  return found;
+}
+
+async function collect(exit: HeadlessExit, request: RunRequest): Promise<RunOutcome> {
+  const result = resultLine(exit.stdout);
+  const dir = join(exit.home, ".claude", "projects", encodeProjectDir(exit.sandboxWorkdir));
+  const sources = await traceSources({ root: exit.workdir }, { from: dir });
+  const source = sources.find((s) => s.sessionId === request.runId) ?? sources[0];
+  const events: TraceEvent[] = [];
+  let details: Awaited<ReturnType<typeof runDetails>> | undefined;
+  if (source) {
+    for await (const e of importTrace(source)) {
+      events.push(e.type === "session.start" ? { ...e, from: "run" } : e);
+    }
+    details = await runDetails(source);
+  }
+  const status: RunOutcome["status"] = exit.timedOut
+    ? "timeout"
+    : result?.subtype === "error_max_turns"
+      ? "max-turns"
+      : result && !result.is_error && result.subtype === "success"
+        ? "completed"
+        : "error";
+  const error =
+    status === "error"
+      ? (result?.result ?? (exit.stderr.trim().split("\n").at(-1) || `exit code ${exit.exitCode}`))
+      : undefined;
+  const lastMessage = result?.result ?? details?.lastMessage;
+  return {
+    status,
+    events,
+    transcript: exit.stdout,
+    workdir: exit.sandboxWorkdir,
+    ...(details ? { toolInputs: details.toolInputs } : {}),
+    ...(lastMessage !== undefined && status !== "error" ? { lastMessage } : {}),
+    ...(typeof result?.total_cost_usd === "number" ? { costUsd: result.total_cost_usd } : {}),
+    ...(error ? { error: error.slice(0, 500) } : {}),
+  };
+}
+
+export const headless: HeadlessCli = {
+  install: { npm: "@anthropic-ai/claude-code", version: CLAUDE_CODE_VERSION },
+  credentials: ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"],
+  supports: { maxTurns: true, maxCost: true, toolLists: true, reportsCost: true },
+  invocation,
+  collect,
+};

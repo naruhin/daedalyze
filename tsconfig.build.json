@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": ".build",
+    "rootDir": ".",
+    "declaration": true,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": [
+    "packages/ir/src",
+    "packages/adapter-kit/src",
+    "packages/adapter-claude-code/src",
+    "packages/adapter-codex/src",
+    "packages/adapter-custom/src",
+    "packages/engine/src",
+    "packages/store/src",
+    "packages/runner/src",
+    "packages/server/src",
+    "packages/cli/src"
+  ],
+  "exclude": ["packages/ui"]
+}

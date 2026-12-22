@@ -1,0 +1,390 @@
+import { randomUUID } from "node:crypto";
+import type { RunOutcome, RunRequest } from "@daedalyze/adapter-kit";
+import type { HarnessIR, TraceEvent } from "@daedalyze/ir";
+import type { LoadedScenario } from "./dataset.ts";
+import { type GraderResult, gradeRun, type RunEvidence, type Verdict } from "./grade.ts";
+import type { Grader } from "./scenario.ts";
+import { prepareWorkspace } from "./workspace.ts";
+
+/**
+ * The runner core: plan, estimate, execute, aggregate. Vendor CLIs are
+ * reached through drivers (the `run` method of an adapter); isolation is
+ * the driver's concern. Runs never touch the original repository.
+ */
+
+/** Runs one prompt headless; an adapter's `run`, or a fake in tests. */
+export type Driver = (request: RunRequest) => Promise<RunOutcome>;
+
+export interface PlannedRun {
+  scenario: LoadedScenario;
+  vendor: string;
+  /** 1-based number of the run among the scenario's runs on this vendor. */
+  index: number;
+}
+
+export interface PlanOptions {
+  /** Vendors to run on when a scenario names none; default the harness vendors. */
+  vendors: readonly string[];
+  /** Only these vendors, whatever the scenarios say. */
+  only?: readonly string[];
+  /** Overrides `runs` of every scenario. */
+  runs?: number;
+}
+
+export interface Plan {
+  runs: PlannedRun[];
+  /** Scenarios that name a vendor outside `only` or outside the harness. */
+  skipped: { scenario: string; vendor: string; reason: string }[];
+}
+
+export function planRuns(scenarios: readonly LoadedScenario[], options: PlanOptions): Plan {
+  const runs: PlannedRun[] = [];
+  const skipped: Plan["skipped"] = [];
+  for (const loaded of scenarios) {
+    const wanted = loaded.scenario.vendors ?? options.vendors;
+    for (const vendor of wanted) {
+      if (options.only && !options.only.includes(vendor)) continue;
+      if (!options.vendors.includes(vendor)) {
+        skipped.push({
+          scenario: loaded.scenario.name,
+          vendor,
+          reason: "no harness of this vendor in the repository",
+        });
+        continue;
+      }
+      const n = options.runs ?? loaded.scenario.runs;
+      for (let index = 1; index <= n; index++) runs.push({ scenario: loaded, vendor, index });
+    }
+  }
+  return { runs, skipped };
+}
+
+/** Average cost of past runs, by vendor and scenario. */
+export interface CostHistory {
+  average(vendor: string, scenario: string): number | undefined;
+  /** Over every scenario of the vendor. */
+  vendorAverage(vendor: string): number | undefined;
+}
+
+export interface Estimate {
+  /** Expected cost from history; null when some run has no history at all. */
+  expected: number | null;
+  /** Runs without history of their scenario, estimated from the vendor's average. */
+  fromVendorAverage: number;
+  /** Runs without any history. */
+  unknown: number;
+  /** Upper bound from the scenarios' `max_cost_usd`; null when one has none. */
+  ceiling: number | null;
+}
+
+export function estimateCost(plan: Plan, history?: CostHistory): Estimate {
+  let expected = 0;
+  let fromVendorAverage = 0;
+  let unknown = 0;
+  let ceiling: number | null = 0;
+  const perScenario = new Map<string, number>();
+  for (const run of plan.runs) {
+    const name = run.scenario.scenario.name;
+    const own = history?.average(run.vendor, name);
+    const vendor = own === undefined ? history?.vendorAverage(run.vendor) : undefined;
+    if (own !== undefined) expected += own;
+    else if (vendor !== undefined) {
+      expected += vendor;
+      fromVendorAverage += 1;
+    } else unknown += 1;
+    const cap = run.scenario.scenario.max_cost_usd;
+    const key = `${run.vendor}\0${run.scenario.file}`;
+    if (cap === undefined) ceiling = null;
+    else perScenario.set(key, cap);
+  }
+  if (ceiling !== null) ceiling = [...perScenario.values()].reduce((a, b) => a + b, 0);
+  return { expected: unknown > 0 ? null : expected, fromVendorAverage, unknown, ceiling };
+}
+
+// ---------- execution ----------
+
+export interface RunRecord {
+  runId: string;
+  scenario: string;
+  dataset: string;
+  file: string;
+  vendor: string;
+  index: number;
+  /** `skipped`: not started, because a cost limit was reached or the batch was stopped. */
+  status: RunOutcome["status"] | "skipped";
+  error?: string;
+  startedAt: string;
+  durationMs: number;
+  costUsd?: number;
+  score: number | null;
+  passed: number;
+  failed: number;
+  unknown: number;
+  results: GraderResult[];
+  events: TraceEvent[];
+}
+
+export interface ExecuteOptions {
+  root: string;
+  drivers: Readonly<Record<string, Driver>>;
+  ir?: HarnessIR;
+  /** Binds events to the IR (fills `refs`); the engine's `bindEvents` in the CLI. */
+  bind?: (events: TraceEvent[], workdir: string) => TraceEvent[];
+  ruleCheck?: RunEvidence["ruleCheck"];
+  /** Stops starting runs once the batch has cost this much. */
+  maxCostUsd?: number;
+  /** Runs at once; default 1. */
+  parallel?: number;
+  signal?: AbortSignal;
+  /** Parent directory of the working copies. */
+  workBase?: string;
+  /** Called as each run ends, in completion order. */
+  onRun?: (record: RunRecord, done: number, total: number) => void;
+}
+
+export interface BatchResult {
+  status: "completed" | "partial";
+  /** Why the batch stopped early. */
+  stopped?: string;
+  costUsd: number;
+  records: RunRecord[];
+}
+
+/** `{ source: file, path }` targets of graders, read from the workspace before grading. */
+function fileTargets(graders: readonly Grader[]): string[] {
+  const out: string[] = [];
+  for (const g of graders) {
+    if (g.type === "not") out.push(...fileTargets([g.grader]));
+    else if (g.type === "regex" && typeof g.target === "object") out.push(g.target.path);
+    else if (g.type === "llm" && typeof g.focus === "object") out.push(g.focus.path);
+  }
+  return out;
+}
+
+function skippedRecord(run: PlannedRun, reason: string): RunRecord {
+  return {
+    runId: randomUUID(),
+    scenario: run.scenario.scenario.name,
+    dataset: run.scenario.dataset,
+    file: run.scenario.file,
+    vendor: run.vendor,
+    index: run.index,
+    status: "skipped",
+    error: reason,
+    startedAt: new Date().toISOString(),
+    durationMs: 0,
+    score: null,
+    passed: 0,
+    failed: 0,
+    unknown: 0,
+    results: [],
+    events: [],
+  };
+}
+
+async function executeOne(
+  run: PlannedRun,
+  options: ExecuteOptions,
+  maxCostUsd: number | undefined,
+): Promise<RunRecord> {
+  const { scenario } = run.scenario;
+  const driver = options.drivers[run.vendor];
+  if (!driver) return skippedRecord(run, `no driver for ${run.vendor}`);
+  const runId = randomUUID();
+  const startedAt = new Date();
+  const ws = await prepareWorkspace(options.root, {
+    ...(scenario.fixture ? { fixture: scenario.fixture } : {}),
+    ...(options.workBase ? { base: options.workBase } : {}),
+  });
+  try {
+    const timeout = AbortSignal.timeout(scenario.timeout_seconds * 1000);
+    const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+    let outcome: RunOutcome;
+    try {
+      outcome = await driver({
+        runId,
+        prompt: scenario.prompt,
+        workdir: ws.dir,
+        ...(scenario.model ? { model: scenario.model } : {}),
+        maxTurns: scenario.max_turns,
+        ...(maxCostUsd !== undefined ? { maxCostUsd } : {}),
+        timeoutSeconds: scenario.timeout_seconds,
+        allowedTools: scenario.allowed_tools,
+        disallowedTools: scenario.disallowed_tools,
+        env: scenario.env,
+        signal,
+      });
+    } catch (error) {
+      outcome = {
+        status: timeout.aborted ? "timeout" : "error",
+        events: [],
+        // Stopped by the user: the run was cut off, whatever the driver says.
+        error: options.signal?.aborted ? "stopped" : (error as Error).message,
+      };
+    }
+    const files = new Map<string, string | null>();
+    for (const path of fileTargets(scenario.graders)) files.set(path, await ws.readFile(path));
+    // Paths in events are the ones the CLI saw (inside a container they differ from ws.dir).
+    const events = options.bind
+      ? options.bind(outcome.events, outcome.workdir ?? ws.dir)
+      : outcome.events;
+    const evidence: RunEvidence = {
+      events,
+      ...(options.ir ? { ir: options.ir } : {}),
+      root: outcome.workdir ?? ws.dir,
+      createdFiles: await ws.createdFiles(),
+      readFile: (path) => files.get(path) ?? null,
+      ...(outcome.toolInputs ? { toolInputs: outcome.toolInputs } : {}),
+      ...(outcome.lastMessage !== undefined ? { lastMessage: outcome.lastMessage } : {}),
+      ...(outcome.transcript !== undefined ? { transcript: outcome.transcript } : {}),
+      ...(outcome.costUsd !== undefined ? { costUsd: outcome.costUsd } : {}),
+      ...(options.ruleCheck ? { ruleCheck: options.ruleCheck } : {}),
+    };
+    // A run that failed to produce anything scores 0, like the native evals.
+    const score =
+      outcome.status === "error" && outcome.events.length === 0
+        ? { score: 0, passed: 0, failed: 0, unknown: 0, results: [] }
+        : gradeRun(scenario.graders, evidence);
+    return {
+      runId,
+      scenario: scenario.name,
+      dataset: run.scenario.dataset,
+      file: run.scenario.file,
+      vendor: run.vendor,
+      index: run.index,
+      status: outcome.status,
+      ...(outcome.error ? { error: outcome.error } : {}),
+      startedAt: startedAt.toISOString(),
+      durationMs: Date.now() - startedAt.getTime(),
+      ...(outcome.costUsd !== undefined ? { costUsd: outcome.costUsd } : {}),
+      ...score,
+      events,
+    };
+  } finally {
+    await ws.dispose();
+  }
+}
+
+/**
+ * Executes a plan. Before each run starts, the batch's spent cost is checked
+ * against `maxCostUsd` and the scenario's spent cost against its
+ * `max_cost_usd`; runs past a limit are recorded as skipped and the batch is
+ * partial. Runs already in flight finish, so a parallel batch can overshoot
+ * the limit by up to `parallel - 1` runs.
+ */
+export async function executePlan(plan: Plan, options: ExecuteOptions): Promise<BatchResult> {
+  const records: RunRecord[] = new Array(plan.runs.length);
+  const perScenario = new Map<string, number>();
+  let spent = 0;
+  let stopped: string | undefined;
+  let next = 0;
+  let done = 0;
+  const parallel = Math.max(1, options.parallel ?? 1);
+
+  const worker = async () => {
+    while (next < plan.runs.length) {
+      const i = next++;
+      const run = plan.runs[i] as PlannedRun;
+      const key = `${run.vendor}\0${run.scenario.file}`;
+      const cap = run.scenario.scenario.max_cost_usd;
+      let record: RunRecord;
+      if (options.signal?.aborted) {
+        stopped ??= "stopped";
+        record = skippedRecord(run, "stopped");
+      } else if (options.maxCostUsd !== undefined && spent >= options.maxCostUsd) {
+        stopped ??= `the batch reached --max-cost $${options.maxCostUsd}`;
+        record = skippedRecord(run, `batch cost limit $${options.maxCostUsd} reached`);
+      } else if (cap !== undefined && (perScenario.get(key) ?? 0) >= cap) {
+        stopped ??= `scenario ${run.scenario.scenario.name} reached max_cost_usd $${cap}`;
+        record = skippedRecord(run, `scenario cost limit $${cap} reached`);
+      } else {
+        // What is left of both limits caps the run itself, where the vendor CLI can enforce it.
+        const left = [
+          options.maxCostUsd !== undefined ? options.maxCostUsd - spent : undefined,
+          cap !== undefined ? cap - (perScenario.get(key) ?? 0) : undefined,
+        ].filter((n): n is number => n !== undefined);
+        record = await executeOne(run, options, left.length > 0 ? Math.min(...left) : undefined);
+        spent += record.costUsd ?? 0;
+        perScenario.set(key, (perScenario.get(key) ?? 0) + (record.costUsd ?? 0));
+      }
+      records[i] = record;
+      done += 1;
+      options.onRun?.(record, done, plan.runs.length);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(parallel, plan.runs.length) }, worker));
+  return {
+    status: stopped ? "partial" : "completed",
+    ...(stopped ? { stopped } : {}),
+    costUsd: spent,
+    records,
+  };
+}
+
+// ---------- aggregation ----------
+
+export interface GraderSummary {
+  label: string;
+  type: Grader["type"];
+  pass: number;
+  fail: number;
+  unknown: number;
+}
+
+export interface ScenarioSummary {
+  scenario: string;
+  dataset: string;
+  file: string;
+  vendor: string;
+  runs: number;
+  /** Runs that ran (not skipped). */
+  ran: number;
+  /** Mean of the run scores that could be computed; null when none. */
+  score: number | null;
+  passed: boolean | null;
+  costUsd: number;
+  graders: GraderSummary[];
+}
+
+/** Per scenario and vendor: mean score against the threshold, and how each grader fared. */
+export function summarize(records: readonly RunRecord[], threshold = 1): ScenarioSummary[] {
+  const groups = new Map<string, RunRecord[]>();
+  for (const r of records) {
+    const key = `${r.dataset}\0${r.scenario}\0${r.vendor}`;
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  return [...groups.values()].map((runs) => {
+    const first = runs[0] as RunRecord;
+    const ran = runs.filter((r) => r.status !== "skipped");
+    const scores = ran.map((r) => r.score).filter((s): s is number => s !== null);
+    const score = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
+    const graders = new Map<string, GraderSummary>();
+    for (const r of ran) {
+      for (const g of r.results) {
+        const summary = graders.get(g.label) ?? {
+          label: g.label,
+          type: g.type,
+          pass: 0,
+          fail: 0,
+          unknown: 0,
+        };
+        const v: Verdict = g.verdict;
+        summary[v === "pass" ? "pass" : v === "fail" ? "fail" : "unknown"] += 1;
+        graders.set(g.label, summary);
+      }
+    }
+    return {
+      scenario: first.scenario,
+      dataset: first.dataset,
+      file: first.file,
+      vendor: first.vendor,
+      runs: runs.length,
+      ran: ran.length,
+      score,
+      // 1e-9: a mean of thirds must still meet a threshold of 1.
+      passed: score === null ? null : score + 1e-9 >= threshold,
+      costUsd: ran.reduce((sum, r) => sum + (r.costUsd ?? 0), 0),
+      graders: [...graders.values()],
+    };
+  });
+}

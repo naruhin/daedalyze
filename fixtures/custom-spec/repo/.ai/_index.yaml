@@ -1,0 +1,9 @@
+spec_files:
+  overview:
+    path: context/project-overview.md
+  api:
+    path: references/api-conventions.md
+  coding_standards:
+    path: policies/coding-standards.md
+  refunds:
+    path: knowledge/payments/refunds.md

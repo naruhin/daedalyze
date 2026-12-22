@@ -1,0 +1,1 @@
+- DECOY-MEMORY must never be read

@@ -1,0 +1,55 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { App } from "./App.tsx";
+import { createQueryClient, TransportContext } from "./api.ts";
+import { syncBrowserHistory } from "./history.ts";
+import { useQueueState } from "./shell/queueState.ts";
+import { applyFocus, useUi } from "./store.ts";
+import { initialTheme, isTheme, storedTheme } from "./theme.ts";
+import { detectTransport, type WebviewMessage } from "./transport.ts";
+import "./theme.css";
+
+const transport = detectTransport();
+
+// Before the first render, so the page never shows the other theme.
+useUi.getState().setTheme(
+  initialTheme({
+    host: transport.host,
+    query: new URLSearchParams(window.location.search).get("theme"),
+    attribute: document.documentElement.dataset.theme,
+    stored: storedTheme(),
+  }),
+);
+
+// Messages of the VS Code extension: open a screen at an item (tree view,
+// CodeLens, Problems), or follow a change of the theme setting.
+window.addEventListener("message", (event: MessageEvent<WebviewMessage>) => {
+  const message = event.data;
+  const ui = useUi.getState();
+  if (message?.type === "theme") {
+    if (isTheme(message.theme)) ui.setTheme(message.theme);
+    return;
+  }
+  if (message?.type === "focus") applyFocus(message);
+});
+
+// Dismissed rows of the Fix queue are kept in the browser; in VS Code they last for the panel.
+useQueueState.getState().setPersist(transport.host !== "vscode");
+
+// In the browser the place lives in the URL hash and the browser history:
+// a reload keeps it, a link opens it, the browser Back returns like Alt+←.
+if (transport.host === "browser") syncBrowserHistory();
+
+const root = document.getElementById("root");
+if (root) {
+  createRoot(root).render(
+    <StrictMode>
+      <TransportContext.Provider value={transport}>
+        <QueryClientProvider client={createQueryClient()}>
+          <App />
+        </QueryClientProvider>
+      </TransportContext.Provider>
+    </StrictMode>,
+  );
+}

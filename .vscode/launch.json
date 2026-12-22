@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Daedalyze extension",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": ["--extensionDevelopmentPath=${workspaceFolder}/shells/vscode"],
+      "outFiles": ["${workspaceFolder}/shells/vscode/dist/**/*.cjs"],
+      "preLaunchTask": "build extension"
+    }
+  ]
+}

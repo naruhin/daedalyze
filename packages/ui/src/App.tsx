@@ -1,0 +1,34 @@
+import { useRpc, useWorkspaceChanges } from "./api.ts";
+import { ErrorView, Loading } from "./components.tsx";
+import { useFocusOnMove } from "./shell/focus.ts";
+import { useShellKeys, useStartRoute } from "./shell/keys.ts";
+import { CommandPalette } from "./shell/Palette.tsx";
+import { SCREENS } from "./shell/routes.tsx";
+import { TopBar } from "./shell/TopBar.tsx";
+import { ROUTE_TITLES, useUi } from "./store.ts";
+
+/**
+ * The app shell of the Loadout: the top bar with the red line, the screen of
+ * the current route, and the command palette. Screens that want rails wrap
+ * themselves in `<Frame>` (shell/Frame.tsx).
+ */
+export function App() {
+  useWorkspaceChanges();
+  useShellKeys();
+  useStartRoute();
+  useFocusOnMove();
+  const init = useRpc("initialize");
+  const route = useUi((s) => s.route);
+  if (init.isPending) return <Loading what="harness" />;
+  if (init.isError) return <ErrorView error={init.error} retry={() => void init.refetch()} />;
+  const Screen = SCREENS[route];
+  return (
+    <div className="dz-app">
+      <TopBar />
+      <main id="dz-main" className="dz-main" aria-label={ROUTE_TITLES[route]}>
+        <Screen />
+      </main>
+      <CommandPalette />
+    </div>
+  );
+}

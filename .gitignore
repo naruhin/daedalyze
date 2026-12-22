@@ -1,0 +1,18 @@
+node_modules/
+dist/
+# A GitHub Action runs from the repository: the release commits its bundle.
+!action/dist/
+coverage/
+*.tsbuildinfo
+.DS_Store
+
+# local tool state (traces, run results, token cache)
+.daedalyze/cache/
+dist-demo/
+shots/
+.build/
+.release/
+# The web UI copied into the CLI package by `pnpm build:packages`.
+packages/cli/ui/
+shells/vscode/media/ui/
+*.vsix

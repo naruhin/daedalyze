@@ -1,0 +1,32 @@
+{
+  "name": "@daedalyze/engine",
+  "version": "0.0.0",
+  "description": "Daedalyze engine: token counting, context budget, lint",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@daedalyze/adapter-kit": "workspace:*",
+    "@daedalyze/ir": "workspace:*",
+    "js-tiktoken": "^1.0.21",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

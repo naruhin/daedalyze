@@ -1,0 +1,2104 @@
+{
+  "S1.jsonl": [
+    {
+      "type": "session.start",
+      "ts": "2026-12-01T10:00:01Z",
+      "sessionId": "S1",
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 1
+      },
+      "from": "log",
+      "vendorVersion": "2.1.200",
+      "model": "claude-opus-5-5",
+      "cwd": "/w/basic",
+      "gitBranch": "main"
+    },
+    {
+      "type": "prompt.submitted",
+      "ts": "2026-12-01T10:00:01Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 1
+      },
+      "bytes": 43
+    },
+    {
+      "type": "instruction.loaded",
+      "ts": "2026-12-01T10:00:02Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 2
+      },
+      "reason": "lazy-path",
+      "file": "/w/basic/src/api/CLAUDE.md"
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-01T10:00:03Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 3
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 10,
+      "outputTokens": 40,
+      "cachedTokens": 0,
+      "cacheWriteTokens": 900
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-01T10:00:04Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 4
+      },
+      "callId": "tu_read",
+      "tool": "Read",
+      "inputDigest": "sha256:99992332f6a550315240ae4e96b7673a54ad70c161284e1de8ab2aa270e84524",
+      "paths": [
+        "/w/basic/src/api/users.ts"
+      ]
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-01T10:00:05Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 5
+      },
+      "callId": "tu_read",
+      "tool": "Read",
+      "status": "ok",
+      "resultBytes": 26
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-01T10:00:06Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 6
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 5,
+      "outputTokens": 20,
+      "cachedTokens": 900,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-01T10:00:06Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 6
+      },
+      "callId": "tu_skill",
+      "tool": "Skill",
+      "inputDigest": "sha256:13a94436102b25878383bd6f224428511a844c11d908c22a0da078596e55274e"
+    },
+    {
+      "type": "skill.invoked",
+      "ts": "2026-12-01T10:00:06Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 6
+      },
+      "skill": "security-checklist",
+      "by": "model",
+      "callId": "tu_skill"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-01T10:00:07Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 7
+      },
+      "callId": "tu_skill",
+      "tool": "Skill",
+      "status": "ok",
+      "resultBytes": 35
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-01T10:00:09Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 9
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 5,
+      "outputTokens": 15,
+      "cachedTokens": 920,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-01T10:00:09Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 9
+      },
+      "callId": "tu_bash",
+      "tool": "Bash",
+      "inputDigest": "sha256:9178ac939ad908d8fd89e97596cdc0e5e28dee903ccb18dc79d0fb98698cbd14"
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-01T10:00:10Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 10
+      },
+      "rawEvent": "PreToolUse",
+      "hookName": "PreToolUse:Bash",
+      "command": "./scripts/guard-bash.sh",
+      "decision": "modify",
+      "exitCode": 0,
+      "durationMs": 40,
+      "callId": "tu_bash"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-01T10:00:11Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 12
+      },
+      "callId": "tu_bash",
+      "tool": "Bash",
+      "status": "ok",
+      "resultBytes": 14
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-01T10:00:12Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 13
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 5,
+      "outputTokens": 30,
+      "cachedTokens": 940,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-01T10:00:12Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 13
+      },
+      "callId": "tu_agent",
+      "tool": "Agent",
+      "inputDigest": "sha256:db2cba437eb701012bd615fc58be13a4d6f5a04f67c667e9cf10555a55cd7531"
+    },
+    {
+      "type": "agent.spawned",
+      "ts": "2026-12-01T10:00:12Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 13
+      },
+      "agent": "code-reviewer",
+      "callId": "tu_agent",
+      "agentId": "a1b2c3"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-01T10:00:13Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 14
+      },
+      "callId": "tu_agent",
+      "tool": "Agent",
+      "status": "ok",
+      "resultBytes": 32
+    },
+    {
+      "type": "agent.returned",
+      "ts": "2026-12-01T10:00:13Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 14
+      },
+      "agent": "code-reviewer",
+      "callId": "tu_agent",
+      "agentId": "a1b2c3",
+      "returnedTokens": 97,
+      "durationMs": 4100
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-01T10:00:14Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 15
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 5,
+      "outputTokens": 25,
+      "cachedTokens": 960,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-01T10:00:14Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 15
+      },
+      "callId": "tu_mcp",
+      "tool": "mcp__tracker__create_issue",
+      "inputDigest": "sha256:6ca512df4b3f85abfded1a2165d0196877fb057df0a46fcecf7d2a77a6e51412"
+    },
+    {
+      "type": "mcp.call",
+      "ts": "2026-12-01T10:00:14Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 15
+      },
+      "server": "tracker",
+      "tool": "create_issue",
+      "callId": "tu_mcp"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-01T10:00:15Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 16
+      },
+      "callId": "tu_mcp",
+      "tool": "mcp__tracker__create_issue",
+      "status": "denied",
+      "resultBytes": 225
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-01T10:00:16Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 17
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 5,
+      "outputTokens": 50,
+      "cachedTokens": 980,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-01T10:00:16Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 17
+      },
+      "callId": "tu_edit",
+      "tool": "Edit",
+      "inputDigest": "sha256:f32b51a4e0d9355a7ff2b539260216939787fef187ec44cd6db3c90816a667b5",
+      "paths": [
+        "/w/basic/src/api/users.ts"
+      ]
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-01T10:00:17Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 18
+      },
+      "rawEvent": "PostToolUse",
+      "hookName": "PostToolUse:Edit",
+      "command": "npx biome format --write",
+      "decision": "block",
+      "exitCode": 2,
+      "durationMs": 300,
+      "callId": "tu_edit"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-01T10:00:18Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 19
+      },
+      "callId": "tu_edit",
+      "tool": "Edit",
+      "status": "error",
+      "resultBytes": 40
+    },
+    {
+      "type": "context.compacted",
+      "ts": "2026-12-01T10:00:19Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 20
+      },
+      "tokensBefore": 160000,
+      "tokensAfter": 9000,
+      "trigger": "auto"
+    },
+    {
+      "type": "prompt.submitted",
+      "ts": "2026-12-01T10:00:21Z",
+      "sessionId": "S1",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 22
+      },
+      "bytes": 124
+    },
+    {
+      "type": "skill.invoked",
+      "ts": "2026-12-01T10:00:21Z",
+      "sessionId": "S1",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 22
+      },
+      "skill": "release-notes",
+      "by": "user"
+    },
+    {
+      "type": "error",
+      "ts": "2026-12-01T10:00:25Z",
+      "sessionId": "S1",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 26
+      },
+      "errorType": "api",
+      "message": "API Error: 529 overloaded"
+    },
+    {
+      "type": "error",
+      "ts": "2026-12-01T10:00:26Z",
+      "sessionId": "S1",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 27
+      },
+      "errorType": "api_error",
+      "message": "overloaded"
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-01T10:00:27Z",
+      "sessionId": "S1",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 29
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 5,
+      "outputTokens": 10,
+      "cachedTokens": 1000,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-01T10:00:27Z",
+      "sessionId": "S1",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 29
+      },
+      "callId": "tu_skill2",
+      "tool": "Skill",
+      "inputDigest": "sha256:ffcba696f027ad0f048fc00ef8358e69549944707eb074ea88f357568aa434c0"
+    },
+    {
+      "type": "skill.invoked",
+      "ts": "2026-12-01T10:00:27Z",
+      "sessionId": "S1",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 29
+      },
+      "skill": "deploy-prod",
+      "by": "model",
+      "callId": "tu_skill2"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-01T10:00:28Z",
+      "sessionId": "S1",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1.jsonl",
+        "line": 30
+      },
+      "callId": "tu_skill2",
+      "tool": "Skill",
+      "status": "ok",
+      "resultBytes": 28
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-01T10:00:32Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "code-reviewer#a1b2c3"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1/subagents/agent-a1b2c3.jsonl",
+        "line": 2
+      },
+      "model": "claude-haiku-5-5",
+      "inputTokens": 3,
+      "outputTokens": 12,
+      "cachedTokens": 2000,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-01T10:00:32Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "code-reviewer#a1b2c3"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1/subagents/agent-a1b2c3.jsonl",
+        "line": 2
+      },
+      "callId": "tu_grep",
+      "tool": "Grep",
+      "inputDigest": "sha256:2525b6f8b7e809c1e293f4b4050427a6aefa088e47653697c95228efa86ca177"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-01T10:00:33Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "code-reviewer#a1b2c3"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1/subagents/agent-a1b2c3.jsonl",
+        "line": 3
+      },
+      "callId": "tu_grep",
+      "tool": "Grep",
+      "status": "ok",
+      "resultBytes": 16
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-01T10:00:34Z",
+      "sessionId": "S1",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "code-reviewer#a1b2c3"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S1/subagents/agent-a1b2c3.jsonl",
+        "line": 4
+      },
+      "model": "claude-haiku-5-5",
+      "inputTokens": 3,
+      "outputTokens": 97,
+      "cachedTokens": 3000,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "session.end",
+      "ts": "2026-12-01T10:00:34Z",
+      "sessionId": "S1",
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": []
+    }
+  ],
+  "S2.jsonl": [
+    {
+      "type": "session.start",
+      "ts": "2026-11-01T09:00:00Z",
+      "sessionId": "S2",
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 1
+      },
+      "from": "log",
+      "vendorVersion": "1.0.55",
+      "model": "claude-sonnet-4-5",
+      "cwd": "/w/basic/src"
+    },
+    {
+      "type": "prompt.submitted",
+      "ts": "2026-11-01T09:00:00Z",
+      "sessionId": "S2",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 2
+      },
+      "bytes": 15
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-11-01T09:00:01Z",
+      "sessionId": "S2",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 3
+      },
+      "model": "claude-sonnet-4-5",
+      "inputTokens": 4,
+      "outputTokens": 8,
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-11-01T09:00:01Z",
+      "sessionId": "S2",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 3
+      },
+      "callId": "tu_task",
+      "tool": "Task",
+      "inputDigest": "sha256:47b6fff9a4951eb9108043e1eb5d1d008cf9f44b96e8694acf15446410d5fc61"
+    },
+    {
+      "type": "agent.spawned",
+      "ts": "2026-11-01T09:00:01Z",
+      "sessionId": "S2",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 3
+      },
+      "agent": "general-purpose",
+      "callId": "tu_task"
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-11-01T09:00:03Z",
+      "sessionId": "S2",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "sidechain"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 5
+      },
+      "model": "claude-sonnet-4-5",
+      "inputTokens": 4,
+      "outputTokens": 6,
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-11-01T09:00:03Z",
+      "sessionId": "S2",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "sidechain"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 5
+      },
+      "callId": "tu_ls",
+      "tool": "LS",
+      "inputDigest": "sha256:03a53f3b02cc3c3648d4ac3b40f4b824174c67f60c2a114c0ea4da560f3dd68e"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-11-01T09:00:04Z",
+      "sessionId": "S2",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 6
+      },
+      "callId": "tu_task",
+      "tool": "Task",
+      "status": "ok",
+      "resultBytes": 4
+    },
+    {
+      "type": "agent.returned",
+      "ts": "2026-11-01T09:00:04Z",
+      "sessionId": "S2",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 6
+      },
+      "agent": "general-purpose",
+      "callId": "tu_task",
+      "durationMs": 900
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-11-01T09:00:05Z",
+      "sessionId": "S2",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 7
+      },
+      "rawEvent": "PostToolUse",
+      "hookName": "PostToolUse:MultiEdit",
+      "decision": "none",
+      "callId": "tu_x",
+      "command": "npx biome format --write",
+      "exitCode": 0
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-11-01T09:00:05Z",
+      "sessionId": "S2",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 9
+      },
+      "rawEvent": "PostToolUse",
+      "hookName": "PostToolUse:MultiEdit",
+      "command": "./scripts/lint-changed.sh",
+      "decision": "none",
+      "exitCode": 1,
+      "callId": "tu_x"
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-11-01T09:00:06Z",
+      "sessionId": "S2",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 10
+      },
+      "model": "claude-sonnet-4-5",
+      "inputTokens": 4,
+      "outputTokens": 5,
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-11-01T09:00:06Z",
+      "sessionId": "S2",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 10
+      },
+      "callId": "tu_sc",
+      "tool": "SlashCommand",
+      "inputDigest": "sha256:66ad69e9f5179d0c669166e8c2bd686631469fc676d90d730e39f0ee5c3d0957"
+    },
+    {
+      "type": "skill.invoked",
+      "ts": "2026-11-01T09:00:06Z",
+      "sessionId": "S2",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S2.jsonl",
+        "line": 10
+      },
+      "skill": "release-notes",
+      "by": "model",
+      "callId": "tu_sc"
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-11-01T09:00:07Z",
+      "sessionId": "S2",
+      "agentPath": [
+        "main",
+        "agent#old1"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "agent-old1.jsonl",
+        "line": 1
+      },
+      "model": "claude-sonnet-4-5",
+      "inputTokens": 1,
+      "outputTokens": 1,
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "session.end",
+      "ts": "2026-11-01T09:00:07Z",
+      "sessionId": "S2",
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": []
+    }
+  ],
+  "S3.jsonl": [
+    {
+      "type": "session.start",
+      "ts": "2026-12-03T10:00:00Z",
+      "sessionId": "S3",
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 1
+      },
+      "from": "log",
+      "vendorVersion": "2.1.247",
+      "model": "claude-opus-5-5",
+      "cwd": "/w/basic",
+      "gitBranch": "main"
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:00Z",
+      "sessionId": "S3",
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 1
+      },
+      "rawEvent": "SessionStart",
+      "hookName": "SessionStart:startup",
+      "command": "./scripts/session-context.sh",
+      "decision": "modify",
+      "exitCode": 0,
+      "durationMs": 30,
+      "callId": "5d1c0e9a-0000-4000-8000-000000000001"
+    },
+    {
+      "type": "prompt.submitted",
+      "ts": "2026-12-03T10:00:01Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 3
+      },
+      "bytes": 40
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:02Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 4
+      },
+      "rawEvent": "UserPromptSubmit",
+      "hookName": "UserPromptSubmit",
+      "decision": "modify",
+      "callId": "hook-6f1e2d3c-0000-4000-8000-000000000002"
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-03T10:00:03Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 5
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "cachedTokens": 100,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-03T10:00:03Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 5
+      },
+      "callId": "tu_edit3",
+      "tool": "Edit",
+      "inputDigest": "sha256:f32b51a4e0d9355a7ff2b539260216939787fef187ec44cd6db3c90816a667b5",
+      "paths": [
+        "/w/basic/src/api/users.ts"
+      ]
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:04Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 6
+      },
+      "rawEvent": "PostToolUse",
+      "hookName": "PostToolUse:Edit",
+      "command": "npx biome format --write",
+      "decision": "none",
+      "exitCode": 0,
+      "durationMs": 400,
+      "callId": "tu_edit3"
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:04Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 8
+      },
+      "rawEvent": "PostToolUse",
+      "hookName": "PostToolUse:Edit",
+      "command": "./scripts/lint-changed.sh",
+      "decision": "none",
+      "exitCode": 1,
+      "durationMs": 120,
+      "callId": "tu_edit3"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-03T10:00:05Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 9
+      },
+      "callId": "tu_edit3",
+      "tool": "Edit",
+      "status": "ok",
+      "resultBytes": 22
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-03T10:00:06Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 10
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "cachedTokens": 100,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-03T10:00:06Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 10
+      },
+      "callId": "tu_bash3",
+      "tool": "Bash",
+      "inputDigest": "sha256:ad1686665270a1d1d4adc015808205829ec2078bbeee89be03d1b3a0245f32a0"
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:07Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 11
+      },
+      "rawEvent": "PreToolUse",
+      "hookName": "PreToolUse:Bash",
+      "command": "./scripts/guard-bash.sh",
+      "decision": "block",
+      "callId": "tu_bash3"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-03T10:00:07Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 11
+      },
+      "callId": "tu_bash3",
+      "tool": "Bash",
+      "status": "error",
+      "resultBytes": 80
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-03T10:00:08Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 12
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "cachedTokens": 100,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-03T10:00:08Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 12
+      },
+      "callId": "tu_write3",
+      "tool": "Write",
+      "inputDigest": "sha256:882e54ee10a216fa420f3e3596503f9f8273f605023c43c7105da259775f6b15",
+      "paths": [
+        "/w/basic/src/api/new.ts"
+      ]
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:09Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 14
+      },
+      "rawEvent": "PostToolUse",
+      "hookName": "PostToolUse:Write",
+      "command": "npx biome format --write",
+      "decision": "none",
+      "durationMs": 60000,
+      "callId": "tu_write3"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-03T10:00:10Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 16
+      },
+      "callId": "tu_write3",
+      "tool": "Write",
+      "status": "ok",
+      "resultBytes": 23
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:11Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 17
+      },
+      "rawEvent": "PostToolUse",
+      "hookName": "PostToolUse:Write",
+      "decision": "none",
+      "exitCode": 0
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:12Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 18
+      },
+      "rawEvent": "Stop",
+      "hookName": "Stop",
+      "command": "./scripts/check-done.sh",
+      "decision": "none",
+      "exitCode": 0,
+      "durationMs": 50,
+      "callId": "stop-1"
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:12Z",
+      "sessionId": "S3",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 20
+      },
+      "rawEvent": "Stop",
+      "command": "node ~/.claude/notify.cjs",
+      "decision": "none",
+      "durationMs": 20,
+      "callId": "stop-1"
+    },
+    {
+      "type": "prompt.submitted",
+      "ts": "2026-12-03T10:00:13Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 21
+      },
+      "bytes": 24
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:14Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 22
+      },
+      "rawEvent": "Stop",
+      "command": "./scripts/check-done.sh",
+      "decision": "block"
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:14Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 23
+      },
+      "rawEvent": "Stop",
+      "command": "node ~/.claude/notify.cjs",
+      "decision": "none",
+      "durationMs": 15,
+      "callId": "stop-2"
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-03T10:00:20Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 24
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "cachedTokens": 100,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-03T10:00:20Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 24
+      },
+      "callId": "tu_bash3b",
+      "tool": "Bash",
+      "inputDigest": "sha256:ddeec372f6de13a8412730f268ff3a1898e9ba9961c32bd08bad4938f8f46b51"
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:20Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 25
+      },
+      "rawEvent": "PreToolUse",
+      "hookName": "PreToolUse:Bash",
+      "command": "./scripts/guard-bash.sh",
+      "decision": "block",
+      "exitCode": 2,
+      "durationMs": 15,
+      "callId": "tu_bash3b"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-03T10:00:21Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 26
+      },
+      "callId": "tu_bash3b",
+      "tool": "Bash",
+      "status": "error",
+      "resultBytes": 78
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-03T10:00:22Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 27
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "cachedTokens": 100,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-03T10:00:22Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 27
+      },
+      "callId": "tu_edit3b",
+      "tool": "Edit",
+      "inputDigest": "sha256:d1fbd395319f78f2ea722183f6e34449bec0d6b9d4cc3e98b00ea0d7d7fcaf45",
+      "paths": [
+        "/w/basic/src/api/users.ts"
+      ]
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:23Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 28
+      },
+      "rawEvent": "PostToolUse",
+      "hookName": "PostToolUse:Edit",
+      "decision": "block",
+      "callId": "tu_edit3b"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-03T10:00:23Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 29
+      },
+      "callId": "tu_edit3b",
+      "tool": "Edit",
+      "status": "ok",
+      "resultBytes": 24
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:25Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 30
+      },
+      "rawEvent": "Stop",
+      "hookName": "Stop",
+      "decision": "block",
+      "callId": "stop-3",
+      "command": "./scripts/check-done.sh",
+      "exitCode": 0,
+      "durationMs": 30
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:27Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 33
+      },
+      "rawEvent": "SubagentStop",
+      "hookName": "SubagentStop",
+      "command": "./scripts/review-gate.sh",
+      "decision": "none",
+      "exitCode": 0,
+      "durationMs": 10,
+      "callId": "sub-stop-1"
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:27Z",
+      "sessionId": "S3",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S3.jsonl",
+        "line": 34
+      },
+      "rawEvent": "SubagentStop",
+      "command": "npx biome format --write",
+      "decision": "none",
+      "durationMs": 5,
+      "callId": "sub-stop-1"
+    },
+    {
+      "type": "session.end",
+      "ts": "2026-12-03T10:00:27Z",
+      "sessionId": "S3",
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": []
+    }
+  ],
+  "S4.jsonl": [
+    {
+      "type": "session.start",
+      "ts": "2026-12-03T10:00:00Z",
+      "sessionId": "S4",
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S4.jsonl",
+        "line": 1
+      },
+      "from": "log",
+      "vendorVersion": "2.1.50",
+      "model": "claude-opus-5-5",
+      "cwd": "/w/basic",
+      "gitBranch": "main"
+    },
+    {
+      "type": "prompt.submitted",
+      "ts": "2026-12-03T10:00:00Z",
+      "sessionId": "S4",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S4.jsonl",
+        "line": 1
+      },
+      "bytes": 17
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-03T10:00:01Z",
+      "sessionId": "S4",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S4.jsonl",
+        "line": 2
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "cachedTokens": 100,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-03T10:00:01Z",
+      "sessionId": "S4",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S4.jsonl",
+        "line": 2
+      },
+      "callId": "tu_bash4",
+      "tool": "Bash",
+      "inputDigest": "sha256:9178ac939ad908d8fd89e97596cdc0e5e28dee903ccb18dc79d0fb98698cbd14"
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:01Z",
+      "sessionId": "S4",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S4.jsonl",
+        "line": 3
+      },
+      "rawEvent": "PreToolUse",
+      "hookName": "PreToolUse:Bash",
+      "command": "./scripts/guard-bash.sh",
+      "decision": "none",
+      "callId": "tu_bash4"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-03T10:00:02Z",
+      "sessionId": "S4",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S4.jsonl",
+        "line": 4
+      },
+      "callId": "tu_bash4",
+      "tool": "Bash",
+      "status": "ok",
+      "resultBytes": 22
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-03T10:00:03Z",
+      "sessionId": "S4",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S4.jsonl",
+        "line": 5
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "cachedTokens": 100,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-03T10:00:03Z",
+      "sessionId": "S4",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S4.jsonl",
+        "line": 5
+      },
+      "callId": "tu_edit4",
+      "tool": "Edit",
+      "inputDigest": "sha256:b99952a0162f30ac708152e6de8b931156e4ee3330d0ced4cda24cf87f4874e6",
+      "paths": [
+        "/w/basic/src/api/users.ts"
+      ]
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:03Z",
+      "sessionId": "S4",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S4.jsonl",
+        "line": 6
+      },
+      "rawEvent": "PostToolUse",
+      "hookName": "PostToolUse:Edit",
+      "command": "npx biome format --write",
+      "decision": "none",
+      "callId": "tu_edit4"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-03T10:00:04Z",
+      "sessionId": "S4",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S4.jsonl",
+        "line": 7
+      },
+      "callId": "tu_edit4",
+      "tool": "Edit",
+      "status": "ok",
+      "resultBytes": 22
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:05Z",
+      "sessionId": "S4",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S4.jsonl",
+        "line": 8
+      },
+      "rawEvent": "Stop",
+      "hookName": "Stop",
+      "command": "./scripts/check-done.sh",
+      "decision": "none",
+      "callId": "stop-4"
+    },
+    {
+      "type": "hook.fired",
+      "ts": "2026-12-03T10:00:05Z",
+      "sessionId": "S4",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S4.jsonl",
+        "line": 9
+      },
+      "rawEvent": "Stop",
+      "hookName": "Stop",
+      "command": "node ~/.claude/notify.cjs",
+      "decision": "none",
+      "callId": "stop-4"
+    },
+    {
+      "type": "session.end",
+      "ts": "2026-12-03T10:00:05Z",
+      "sessionId": "S4",
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": []
+    }
+  ]
+}

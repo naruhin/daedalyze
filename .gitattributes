@@ -1,0 +1,7 @@
+# Line endings: LF in the repository and in working copies (Biome expects LF).
+* text=auto eol=lf
+
+*.png binary
+*.woff2 binary
+*.vsix binary
+*.sqlite binary

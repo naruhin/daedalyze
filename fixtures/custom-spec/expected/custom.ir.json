@@ -1,0 +1,588 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "ai-spec"
+  ],
+  "nodes": [
+    {
+      "id": "ai-spec:agent:project:implementer",
+      "name": "implementer",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/agents/implementer.md",
+        "range": [
+          1,
+          14
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "name": "implementer",
+        "role": "Writes the code for one planned task.",
+        "status": "active",
+        "reads": [
+          "coding_standards",
+          "glossary",
+          "refunds"
+        ],
+        "skills": [
+          "write_tests",
+          "db-migration"
+        ],
+        "escalates_to": [
+          "planner"
+        ],
+        "constraints": [
+          "Run the tests before handing work back."
+        ]
+      },
+      "kind": "agent",
+      "description": "Writes the code for one planned task.",
+      "status": "active",
+      "ext": {
+        "unresolved": {
+          "reads": [
+            "glossary"
+          ]
+        }
+      }
+    },
+    {
+      "id": "ai-spec:agent:project:legacy-reviewer",
+      "name": "legacy-reviewer",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/agents/legacy-reviewer.md",
+        "range": [
+          1,
+          11
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "name": "legacy-reviewer",
+        "role": "Old review agent kept for reference.",
+        "status": "deprecated",
+        "skills": [
+          "code-review",
+          "release_notes"
+        ],
+        "escalates_to": [
+          "human"
+        ]
+      },
+      "kind": "agent",
+      "description": "Old review agent kept for reference.",
+      "status": "deprecated",
+      "ext": {
+        "unresolved": {
+          "escalates_to": [
+            "human"
+          ]
+        }
+      }
+    },
+    {
+      "id": "ai-spec:agent:project:planner",
+      "name": "planner",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/agents/planner.md",
+        "range": [
+          1,
+          15
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "name": "planner",
+        "role": "Breaks a request into tasks and assigns them.",
+        "status": "active",
+        "reads": [
+          "overview",
+          "api"
+        ],
+        "skills": [
+          "code_review"
+        ],
+        "escalates_to": [
+          "implementer"
+        ],
+        "constraints": [
+          "Never write code yourself.",
+          "Keep every task small enough for one pull request."
+        ]
+      },
+      "kind": "agent",
+      "description": "Breaks a request into tasks and assigns them.",
+      "status": "active"
+    },
+    {
+      "id": "ai-spec:document:project:api-conventions",
+      "name": "api-conventions",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/references/api-conventions.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "instructed",
+      "raw": {},
+      "kind": "document",
+      "docKind": "reference"
+    },
+    {
+      "id": "ai-spec:document:project:project-overview",
+      "name": "project-overview",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/context/project-overview.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "instructed",
+      "raw": {},
+      "kind": "document",
+      "docKind": "context"
+    },
+    {
+      "id": "ai-spec:document:project:refunds",
+      "name": "refunds",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/knowledge/payments/refunds.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "instructed",
+      "raw": {},
+      "kind": "document",
+      "docKind": "knowledge"
+    },
+    {
+      "id": "ai-spec:instruction:project:coding-standards",
+      "name": "coding-standards",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/policies/coding-standards.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "instructed",
+      "raw": {},
+      "kind": "instruction"
+    },
+    {
+      "id": "ai-spec:instruction:project:security",
+      "name": "security",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/policies/security.md",
+        "range": [
+          1,
+          9
+        ]
+      },
+      "load": "instructed",
+      "raw": {},
+      "kind": "instruction"
+    },
+    {
+      "id": "ai-spec:rule:project:coding-standards#4ae1501af9a3",
+      "kind": "rule",
+      "name": "Never use `any` in exported types.",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/policies/coding-standards.md",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "instructed",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Never use `any` in exported types."
+    },
+    {
+      "id": "ai-spec:rule:project:coding-standards#cf1903f801da",
+      "kind": "rule",
+      "name": "Keep functions under 50 lines.",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/policies/coding-standards.md",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "instructed",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:keep"
+      },
+      "text": "Keep functions under 50 lines."
+    },
+    {
+      "id": "ai-spec:rule:project:implementer#bc8da60688b2",
+      "kind": "rule",
+      "name": "Run the tests before handing work back.",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/agents/implementer.md",
+        "range": [
+          9,
+          9
+        ]
+      },
+      "load": "instructed",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "declared:constraints"
+      },
+      "text": "Run the tests before handing work back."
+    },
+    {
+      "id": "ai-spec:rule:project:planner#0ee67f2c608f",
+      "kind": "rule",
+      "name": "Never write code yourself.",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/agents/planner.md",
+        "range": [
+          9,
+          9
+        ]
+      },
+      "load": "instructed",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "declared:constraints"
+      },
+      "text": "Never write code yourself."
+    },
+    {
+      "id": "ai-spec:rule:project:planner#e87679c9a980",
+      "kind": "rule",
+      "name": "Keep every task small enough for one pull request.",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/agents/planner.md",
+        "range": [
+          10,
+          10
+        ]
+      },
+      "load": "instructed",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "declared:constraints"
+      },
+      "text": "Keep every task small enough for one pull request."
+    },
+    {
+      "id": "ai-spec:rule:project:security#06611cfa22aa",
+      "kind": "rule",
+      "name": "Do not log customer email addresses.",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/policies/security.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "instructed",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:do not"
+      },
+      "text": "Do not log customer email addresses."
+    },
+    {
+      "id": "ai-spec:rule:project:security#caabaa59a8ef",
+      "kind": "rule",
+      "name": "Store secrets only in the secret manager.",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/policies/security.md",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "instructed",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:only"
+      },
+      "text": "Store secrets only in the secret manager."
+    },
+    {
+      "id": "ai-spec:skill:project:code-review",
+      "name": "code-review",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/skills/code-review.md",
+        "range": [
+          1,
+          10
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "name": "code-review",
+        "summary": "Reviews a change against the coding standards.",
+        "trigger_phrases": [
+          "review this",
+          "is this ready to merge"
+        ],
+        "related_skills": [
+          "write_tests"
+        ]
+      },
+      "kind": "skill",
+      "description": "Reviews a change against the coding standards.",
+      "triggers": [
+        "review this",
+        "is this ready to merge"
+      ]
+    },
+    {
+      "id": "ai-spec:skill:project:db-migration",
+      "name": "db-migration",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/skills/db-migration.md",
+        "range": [
+          1,
+          10
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "name": "db-migration",
+        "summary": "Plans a reversible database migration.",
+        "trigger_phrases": [
+          "add a column",
+          "migrate the schema"
+        ],
+        "related_skills": [
+          "code_review",
+          "rollback-plan"
+        ]
+      },
+      "kind": "skill",
+      "description": "Plans a reversible database migration.",
+      "triggers": [
+        "add a column",
+        "migrate the schema"
+      ],
+      "ext": {
+        "unresolved": {
+          "related_skills": [
+            "rollback-plan"
+          ]
+        }
+      }
+    },
+    {
+      "id": "ai-spec:skill:project:release-notes",
+      "name": "release-notes",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/skills/release-notes.md",
+        "range": [
+          1,
+          9
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "name": "release-notes",
+        "summary": "Drafts release notes from merged pull requests.",
+        "trigger_phrases": [
+          "write release notes"
+        ]
+      },
+      "kind": "skill",
+      "description": "Drafts release notes from merged pull requests.",
+      "triggers": [
+        "write release notes"
+      ]
+    },
+    {
+      "id": "ai-spec:skill:project:write_tests",
+      "name": "write_tests",
+      "vendor": "ai-spec",
+      "layer": "project",
+      "source": {
+        "file": ".ai/skills/write_tests.md",
+        "range": [
+          1,
+          10
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "name": "write_tests",
+        "summary": "Writes unit tests for a change.",
+        "trigger_phrases": [
+          "add tests",
+          "cover with tests"
+        ],
+        "related_skills": [
+          "code-review"
+        ]
+      },
+      "kind": "skill",
+      "description": "Writes unit tests for a change.",
+      "triggers": [
+        "add tests",
+        "cover with tests"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "type": "canDelegate",
+      "from": "ai-spec:agent:project:implementer",
+      "to": "ai-spec:agent:project:planner"
+    },
+    {
+      "type": "canDelegate",
+      "from": "ai-spec:agent:project:planner",
+      "to": "ai-spec:agent:project:implementer"
+    },
+    {
+      "type": "canInvoke",
+      "from": "ai-spec:agent:project:implementer",
+      "to": "ai-spec:skill:project:db-migration"
+    },
+    {
+      "type": "canInvoke",
+      "from": "ai-spec:agent:project:implementer",
+      "to": "ai-spec:skill:project:write_tests"
+    },
+    {
+      "type": "canInvoke",
+      "from": "ai-spec:agent:project:legacy-reviewer",
+      "to": "ai-spec:skill:project:code-review"
+    },
+    {
+      "type": "canInvoke",
+      "from": "ai-spec:agent:project:legacy-reviewer",
+      "to": "ai-spec:skill:project:release-notes"
+    },
+    {
+      "type": "canInvoke",
+      "from": "ai-spec:agent:project:planner",
+      "to": "ai-spec:skill:project:code-review"
+    },
+    {
+      "type": "contains",
+      "from": "ai-spec:agent:project:implementer",
+      "to": "ai-spec:rule:project:implementer#bc8da60688b2"
+    },
+    {
+      "type": "contains",
+      "from": "ai-spec:agent:project:planner",
+      "to": "ai-spec:rule:project:planner#0ee67f2c608f"
+    },
+    {
+      "type": "contains",
+      "from": "ai-spec:agent:project:planner",
+      "to": "ai-spec:rule:project:planner#e87679c9a980"
+    },
+    {
+      "type": "contains",
+      "from": "ai-spec:instruction:project:coding-standards",
+      "to": "ai-spec:rule:project:coding-standards#4ae1501af9a3"
+    },
+    {
+      "type": "contains",
+      "from": "ai-spec:instruction:project:coding-standards",
+      "to": "ai-spec:rule:project:coding-standards#cf1903f801da"
+    },
+    {
+      "type": "contains",
+      "from": "ai-spec:instruction:project:security",
+      "to": "ai-spec:rule:project:security#06611cfa22aa"
+    },
+    {
+      "type": "contains",
+      "from": "ai-spec:instruction:project:security",
+      "to": "ai-spec:rule:project:security#caabaa59a8ef"
+    },
+    {
+      "type": "references",
+      "from": "ai-spec:agent:project:implementer",
+      "to": "ai-spec:document:project:refunds"
+    },
+    {
+      "type": "references",
+      "from": "ai-spec:agent:project:implementer",
+      "to": "ai-spec:instruction:project:coding-standards"
+    },
+    {
+      "type": "references",
+      "from": "ai-spec:agent:project:planner",
+      "to": "ai-spec:document:project:api-conventions"
+    },
+    {
+      "type": "references",
+      "from": "ai-spec:agent:project:planner",
+      "to": "ai-spec:document:project:project-overview"
+    },
+    {
+      "type": "references",
+      "from": "ai-spec:skill:project:code-review",
+      "to": "ai-spec:skill:project:write_tests"
+    },
+    {
+      "type": "references",
+      "from": "ai-spec:skill:project:db-migration",
+      "to": "ai-spec:skill:project:code-review"
+    },
+    {
+      "type": "references",
+      "from": "ai-spec:skill:project:write_tests",
+      "to": "ai-spec:skill:project:code-review"
+    }
+  ]
+}

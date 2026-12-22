@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "plugins": {
+    "formatter@acme-tools": [
+      { "scope": "user", "installPath": "/fake/cache/acme-tools/formatter/1.4.0", "version": "1.4.0" }
+    ]
+  }
+}

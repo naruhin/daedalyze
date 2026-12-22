@@ -1,0 +1,35 @@
+{
+  "name": "@daedalyze/adapter-custom",
+  "version": "0.0.0",
+  "description": "Daedalyze adapter for a vendor-neutral layout described in .daedalyze/config.yaml",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@daedalyze/adapter-kit": "workspace:*",
+    "@daedalyze/ir": "workspace:*",
+    "picomatch": "^4.0.7",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/picomatch": "^4.0.3"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

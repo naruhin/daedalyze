@@ -1,0 +1,26 @@
+{
+  "files": {
+    "includes": [
+      "**",
+      "!**/fixtures",
+      "!**/schema",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/dist-demo",
+      "!**/shots",
+      "!packages/cli/ui",
+      "!.build",
+      "!.release"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
+}

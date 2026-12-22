@@ -1,0 +1,31 @@
+# Daedalyze CLI
+
+See, measure, lint and test the agent harness of a repository — instructions, rules, skills, agents,
+hooks and MCP servers of Claude Code and Codex — and connect it with what past sessions actually
+used.
+
+```sh
+npm install -g @daedalyze/cli     # Node 22.13 or later; commands: daedalyze, or dz for short
+
+dz scan                 # components by vendor, layer and load mode, with token estimates
+dz lint                 # static findings; --format text|json|sarif
+dz budget               # what every agent loads at session start; --base main for the change
+dz drift                # components that differ between the vendors of the repository
+dz trace import         # import local session logs (sizes and digests only, never prompt text)
+dz coverage             # which components the sessions used, and which never
+dz report --base main   # lint, budget change and drift for a pull request (Markdown, JSON, SARIF)
+dz ui                   # the web UI in your browser, on 127.0.0.1
+dz dataset validate     # check the scenarios in .daedalyze/scenarios
+dz run --dry-run        # plan and cost estimate of running the scenarios
+dz run                  # run them with the real vendor CLI in Docker and grade them
+```
+
+Only `dz run` calls a model, after showing the plan and the cost estimate and asking for
+confirmation; it runs the vendor CLI in a Docker sandbox on a copy of the repository. Token counts
+are a local estimate unless you ask for `--tokens api`, which sends the counted files to the
+Anthropic count-tokens endpoint.
+
+Apart from `dz run`, Daedalyze only reads files: it never runs the hooks or MCP servers of the
+repository it analyses. Imported sessions and run results stay in your user cache directory.
+
+License: Apache-2.0.
