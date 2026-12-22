@@ -4,6 +4,7 @@ import { readText, walk } from "@daedalyze/adapter-kit";
 import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import picomatch from "picomatch";
 import { LineCounter, type Node, parseDocument } from "yaml";
+import { badPatterns, MOCK_NAME, MOCKS_DIR, MockServer, normalizeMock } from "./mocks.ts";
 import {
   GRADER_TYPES,
   type Grader,
@@ -43,6 +44,10 @@ export interface LoadedScenario {
 
 export interface Dataset {
   scenarios: LoadedScenario[];
+  /** MCP mocks of the repository (`.daedalyze/mocks/`) by server name. */
+  mocks: Map<string, MockServer>;
+  /** Repo-relative file of each mock. */
+  mockFiles: Map<string, string>;
   /** Files that did not parse, and every other problem found while loading. */
   diagnostics: Diagnostic[];
 }
@@ -232,7 +237,92 @@ export async function loadDataset(root: string): Promise<Dataset> {
       seen.set(key, loaded);
     }
   }
-  return { scenarios, diagnostics };
+  const mocks = await loadMocks(root);
+  diagnostics.push(...mocks.diagnostics);
+  return { scenarios, diagnostics, mocks: mocks.mocks, mockFiles: mocks.files };
+}
+
+const isMockFile = (name: string) => /\.(ya?ml|json)$/i.test(name);
+
+/** Reads the MCP mocks under `.daedalyze/mocks/`: one file per server, named after it. */
+export async function loadMocks(root: string): Promise<{
+  mocks: Map<string, MockServer>;
+  files: Map<string, string>;
+  diagnostics: Diagnostic[];
+}> {
+  const mocks = new Map<string, MockServer>();
+  const files = new Map<string, string>();
+  const diagnostics: Diagnostic[] = [];
+  for (const file of await walk(root, MOCKS_DIR, (_path, name) => isMockFile(name))) {
+    const name = posix.basename(file).replace(/\.(ya?ml|json)$/i, "");
+    const error = (message: string, extra: { line?: number; path?: string } = {}) =>
+      diagnostics.push({ level: "error", file, ...extra, message });
+    if (posix.dirname(file) !== MOCKS_DIR) {
+      error("mock files belong directly in .daedalyze/mocks/, named after the MCP server");
+      continue;
+    }
+    if (!MOCK_NAME.test(name)) {
+      error(`${name} is not a usable MCP server name`);
+      continue;
+    }
+    const earlier = files.get(name);
+    if (earlier) {
+      error(`the mock of ${name} is already defined in ${earlier}`);
+      continue;
+    }
+    const text = await readText(root, file);
+    if (text === null) continue;
+    const counter = new LineCounter();
+    const doc = parseDocument(text, { lineCounter: counter, prettyErrors: false });
+    if (doc.errors.length > 0) {
+      for (const e of doc.errors)
+        error(`invalid YAML: ${e.message.split("\n")[0]}`, {
+          line: counter.linePos(e.pos[0]).line,
+        });
+      continue;
+    }
+    const lineOf = lineFinder(doc, counter);
+    const located = (path: (string | number)[]) => {
+      const line = lineOf(path);
+      return {
+        ...(line !== undefined ? { line } : {}),
+        ...(path.length > 0 ? { path: path.join(".") } : {}),
+      };
+    };
+    const result = MockServer.safeParse(normalizeMock(doc.toJS() ?? {}));
+    if (!result.success) {
+      for (const issue of result.error.issues)
+        error(
+          issue.message,
+          located(issue.path.map((p) => (typeof p === "number" ? p : String(p)))),
+        );
+      continue;
+    }
+    const bad = badPatterns(result.data);
+    for (const b of bad)
+      error(b.message, located(b.path.split(".").map((p) => (/^\d+$/.test(p) ? Number(p) : p))));
+    if (bad.length > 0) continue;
+    mocks.set(name, result.data);
+    files.set(name, file);
+  }
+  return { mocks, files, diagnostics };
+}
+
+/** Names of the MCP servers a vendor would start from the repository (not the user layer). */
+export function mcpServersOf(ir: HarnessIR, vendor: string): string[] {
+  return [
+    ...new Set(
+      ir.nodes
+        .filter(
+          (n) =>
+            n.kind === "mcpServer" &&
+            n.vendor === vendor &&
+            n.layer !== "user" &&
+            n.load !== "never",
+        )
+        .map((n) => n.name),
+    ),
+  ].sort();
 }
 
 function lineField(loaded: LoadedScenario, path: (string | number)[]): { line?: number } {
@@ -310,6 +400,22 @@ export async function checkScenario(
       out.push(at("error", ["fixture"], "fixture must be a path inside the repository"));
     } else if (!(await isDir(join(context.root, scenario.fixture)))) {
       out.push(at("error", ["fixture"], `fixture directory ${scenario.fixture} does not exist`));
+    }
+  }
+
+  for (const [server, mock] of Object.entries(scenario.mocks)) {
+    for (const b of badPatterns(mock)) {
+      const path = b.path.split(".").map((p) => (/^\d+$/.test(p) ? Number(p) : p));
+      out.push(at("error", ["mocks", server, ...path], b.message));
+    }
+    if (context.ir && !context.ir.nodes.some((n) => n.kind === "mcpServer" && n.name === server)) {
+      out.push(
+        at(
+          "warn",
+          ["mocks", server],
+          `no MCP server named ${server} in the harness; the mock is not used`,
+        ),
+      );
     }
   }
 
@@ -467,6 +573,17 @@ export async function validateDataset(context: CheckContext): Promise<Dataset> {
   const dataset = await loadDataset(context.root);
   for (const loaded of dataset.scenarios) {
     dataset.diagnostics.push(...(await checkScenario(loaded, context)));
+  }
+  const ir = context.ir;
+  if (ir) {
+    for (const name of dataset.mocks.keys()) {
+      if (ir.nodes.some((n) => n.kind === "mcpServer" && n.name === name)) continue;
+      dataset.diagnostics.push({
+        level: "warn",
+        file: dataset.mockFiles.get(name) ?? MOCKS_DIR,
+        message: `no MCP server named ${name} in the harness; the mock is not used`,
+      });
+    }
   }
   dataset.diagnostics.sort(
     (a, b) => a.file.localeCompare(b.file, "en") || (a.line ?? 0) - (b.line ?? 0),

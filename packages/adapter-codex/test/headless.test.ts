@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HeadlessExit, RunRequest } from "@daedalyze/adapter-kit";
@@ -85,15 +85,48 @@ describe("Codex headless run", () => {
     const inv = headless.invocation(request({ model: "gpt-5.1-codex" }), {
       home: "/home/dz",
       workdir: "/work",
+      mcp: [],
     });
     expect(inv.argv.slice(0, 3)).toEqual(["codex", "exec", "--json"]);
     expect(inv.argv.slice(-2)).toEqual(["--", "-v fix it"]);
     expect(inv.argv[inv.argv.indexOf("-m") + 1]).toBe("gpt-5.1-codex");
     expect(inv.argv[inv.argv.indexOf("-C") + 1]).toBe("/work");
-    expect(inv.argv).toContain("mcp_servers={}");
+    expect(inv.argv[inv.argv.indexOf("-c") + 1]).toBe("mcp_servers={}");
     expect(inv.homeFiles[".codex/config.toml"]).toContain('[projects."/work"]');
     expect(inv.secrets).toEqual({ CODEX_API_KEY: ["CODEX_API_KEY", "OPENAI_API_KEY"] });
     expect(inv.egress).toEqual(["api.openai.com"]);
+  });
+
+  it("declares only the mock MCP servers and drops the project's servers from the copy", async () => {
+    const inv = headless.invocation(request(), {
+      home: "/home/dz",
+      workdir: "/work",
+      mcp: [
+        {
+          name: "issue-tracker",
+          command: "node",
+          args: ["/opt/m.mjs", "/opt/dz-mocks/mock-0.json"],
+        },
+        { name: "db", command: "node", args: ["/opt/m.mjs", 'a "b"'] },
+      ],
+    });
+    expect(inv.argv[inv.argv.indexOf("-c") + 1]).toBe(
+      'mcp_servers={"issue-tracker"={command="node",args=["/opt/m.mjs","/opt/dz-mocks/mock-0.json"]},"db"={command="node",args=["/opt/m.mjs","a \\"b\\""]}}',
+    );
+
+    const work = mkdtempSync(join(tmpdir(), "dz-test-copy-"));
+    temp.push(work);
+    mkdirSync(join(work, ".codex"));
+    writeFileSync(
+      join(work, ".codex", "config.toml"),
+      'model = "gpt-5.1-codex"\n\n[mcp_servers.remote]\nurl = "https://example.invalid/mcp"\n\n[mcp_servers.db]\ncommand = "npx"\n',
+    );
+    await headless.prepare?.(work);
+    const text = readFileSync(join(work, ".codex", "config.toml"), "utf8");
+    expect(text).toContain('model = "gpt-5.1-codex"');
+    expect(text).not.toContain("mcp_servers");
+    // No config, or none with servers: nothing to do.
+    await expect(headless.prepare?.(join(work, "missing"))).resolves.toBeUndefined();
   });
 
   it("reads status, reply, events and shell commands back", async () => {

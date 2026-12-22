@@ -506,7 +506,7 @@ describe("daedalyze dataset validate", () => {
     );
     expect(stdout).toContain("default: 1 scenario");
     expect(stdout).toMatch(/review {2}×3 {2}agent_spawned code-reviewer; .*; \+1/);
-    expect(stdout).toContain("1 file, 1 valid: 0 errors, 1 warnings");
+    expect(stdout).toContain("1 scenario file, 1 valid: 0 errors, 1 warnings");
     expect((await daedalyze("dataset", "validate", dir, "--strict")).code).toBe(EXIT.findings);
   });
 
@@ -610,6 +610,7 @@ describe("daedalyze run", () => {
     expect(dry.code).toBe(EXIT.ok);
     expect(dry.stderr).toContain("2 runs: 1 scenarios on claude-code");
     expect(dry.stderr).toContain("expected cost: unknown for 2 runs without history");
+    expect(dry.stderr).toContain("MCP servers on claude-code: off (no mock) tracker");
 
     // Not a terminal and no --yes: nothing starts.
     const refused = await withDrivers(["run", dir, "--run-store", store]);
@@ -675,6 +676,8 @@ describe("daedalyze run", () => {
       join(dir, ".daedalyze/scenarios/review.yaml"),
       scenario.replace("vendors: [claude-code]", "vendors: [codex]\nallowed_tools: [Read]"),
     );
+    mkdirSync(join(dir, ".daedalyze/mocks"), { recursive: true });
+    writeFileSync(join(dir, ".daedalyze/mocks/tracker.yaml"), "tools: { create_issue: Issue 7 }\n");
     const store = join(tmp, "runs3.sqlite");
     const calls: string[][] = [];
     const sandboxRun = async (argv: string[], dockerUp: boolean, hostEnv: NodeJS.ProcessEnv) => {
@@ -707,12 +710,14 @@ describe("daedalyze run", () => {
     expect(dry.stderr).toContain("no credentials for codex: set CODEX_API_KEY or OPENAI_API_KEY");
     expect(dry.stderr).toContain("codex cannot restrict tools");
     expect(dry.stderr).toContain("codex does not report cost");
+    expect(dry.stderr).toContain("MCP servers on codex: mocked tracker");
 
     const json = await sandboxRun(
       ["run", dir, "--dry-run", "--format", "json", "--run-store", store],
       true,
       { OPENAI_API_KEY: "x" },
     );
+    expect(JSON.parse(json.stdout).mcp).toEqual({ codex: { mocked: ["tracker"], off: [] } });
     expect(JSON.parse(json.stdout).sandbox).toMatchObject({
       docker: "27.0.1",
       imageReady: false,

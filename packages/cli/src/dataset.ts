@@ -47,15 +47,20 @@ function validateText(dataset: Dataset): string {
   }
   const errors = dataset.diagnostics.filter((d) => d.level === "error").length;
   const warnings = dataset.diagnostics.length - errors;
+  const isScenario = (file: string) => file.startsWith(`${SCENARIOS_DIR}/`);
   const files = new Set([
     ...dataset.scenarios.map((s) => s.file),
-    ...dataset.diagnostics.map((d) => d.file),
+    ...dataset.diagnostics.map((d) => d.file).filter(isScenario),
   ]).size;
   if (files === 0) out.push(`no scenarios in ${SCENARIOS_DIR}`);
   else
     out.push(
-      `${files} file${files === 1 ? "" : "s"}, ${dataset.scenarios.length} valid: ${errors} errors, ${warnings} warnings`,
+      `${files} scenario file${files === 1 ? "" : "s"}, ${dataset.scenarios.length} valid: ${errors} errors, ${warnings} warnings`,
     );
+  if (dataset.mocks.size > 0) {
+    const names = [...dataset.mocks.keys()].sort();
+    out.push(`MCP mocks: ${names.join(", ")}`);
+  }
   return `${out.join("\n")}\n`;
 }
 

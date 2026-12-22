@@ -3,7 +3,14 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { HeadlessCli, HeadlessExit, RunOutcome, RunRequest } from "@daedalyze/adapter-kit";
+import type {
+  HeadlessCli,
+  HeadlessExit,
+  RunOutcome,
+  RunRequest,
+  SandboxMcpServer,
+} from "@daedalyze/adapter-kit";
+import { MCP_MOCK_SCRIPT } from "./mocks.ts";
 import type { Driver } from "./run.ts";
 
 /**
@@ -15,11 +22,15 @@ import type { Driver } from "./run.ts";
  *   that tunnels HTTPS (CONNECT, port 443) to the hosts the CLI names and
  *   refuses everything else;
  * - credentials through the environment of the `docker` process (`-e NAME`
- *   without a value), never on a command line.
+ *   without a value), never on a command line;
+ * - MCP mocks as JSON in a read-only mount, served by the mock server of the
+ *   image; the harness's real MCP servers never start.
  */
 
 export const SANDBOX_HOME = "/home/dz";
 export const SANDBOX_WORKDIR = "/work";
+export const SANDBOX_MOCKS = "/opt/dz-mocks";
+const MOCK_SERVER = "/opt/daedalyze/mcp-mock.mjs";
 const PROXY_PORT = 3128;
 const OUTPUT_LIMIT = 64 * 1024 * 1024;
 
@@ -127,15 +138,17 @@ export function imageSpec(clis: readonly HeadlessCli[]): ImageSpec {
     ...(packages.length > 0
       ? [`RUN npm install -g ${packages.join(" ")} && npm cache clean --force`]
       : []),
-    "COPY proxy.mjs /opt/daedalyze/proxy.mjs",
+    "COPY proxy.mjs mcp-mock.mjs /opt/daedalyze/",
     `RUN mkdir -p ${SANDBOX_HOME} ${SANDBOX_WORKDIR} && chown node:node ${SANDBOX_HOME} ${SANDBOX_WORKDIR}`,
     "USER node",
     `ENV HOME=${SANDBOX_HOME}`,
     `WORKDIR ${SANDBOX_WORKDIR}`,
     "",
   ].join("\n");
-  const files = { "proxy.mjs": PROXY_SCRIPT };
-  const digest = createHash("sha256").update(dockerfile).update(PROXY_SCRIPT).digest("hex");
+  const files = { "proxy.mjs": PROXY_SCRIPT, "mcp-mock.mjs": MCP_MOCK_SCRIPT };
+  const hash = createHash("sha256").update(dockerfile);
+  for (const [name, text] of Object.entries(files)) hash.update(name).update(text);
+  const digest = hash.digest("hex");
   return { tag: `daedalyze-sandbox:${digest.slice(0, 12)}`, dockerfile, files, packages };
 }
 
@@ -233,9 +246,17 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
   const user = options.user ?? hostUser();
 
   return async (request: RunRequest): Promise<RunOutcome> => {
+    const mocks = Object.entries(request.mcpMocks ?? {});
+    // File names by position: server names stay out of paths.
+    const mcp: SandboxMcpServer[] = mocks.map(([name], i) => ({
+      name,
+      command: "node",
+      args: [MOCK_SERVER, `${SANDBOX_MOCKS}/mock-${i}.json`, name],
+    }));
     const invocation = cli.invocation(request, {
       home: SANDBOX_HOME,
       workdir: SANDBOX_WORKDIR,
+      mcp,
     });
     const secrets = resolveSecrets(invocation.secrets, hostEnv);
     if (Object.keys(secrets).length === 0)
@@ -245,15 +266,24 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
     const network = `dz-net-${id}`;
     const proxy = `dz-proxy-${id}`;
     const agent = `dz-run-${id}`;
-    const home = await mkdtemp(join(options.tempBase ?? tmpdir(), "dz-home-"));
+    const base = await mkdtemp(join(options.tempBase ?? tmpdir(), "dz-sandbox-"));
+    const home = join(base, "home");
+    const mockDir = join(base, "mocks");
     let networkUp = false;
     let proxyUp = false;
     try {
+      await mkdir(home);
       for (const [rel, text] of Object.entries(invocation.homeFiles)) {
         const path = join(home, rel);
         await mkdir(dirname(path), { recursive: true });
         await writeFile(path, text);
       }
+      if (mocks.length > 0) {
+        await mkdir(mockDir);
+        for (const [i, [, mock]] of mocks.entries())
+          await writeFile(join(mockDir, `mock-${i}.json`), JSON.stringify(mock));
+      }
+      await cli.prepare?.(request.workdir);
 
       const must = async (args: string[], what: string) => {
         const result = await exec(args);
@@ -314,6 +344,9 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
         `type=bind,source=${request.workdir},target=${SANDBOX_WORKDIR}`,
         "--mount",
         `type=bind,source=${home},target=${SANDBOX_HOME}`,
+        ...(mocks.length > 0
+          ? ["--mount", `type=bind,source=${mockDir},target=${SANDBOX_MOCKS},readonly`]
+          : []),
         "-w",
         SANDBOX_WORKDIR,
         ...Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]),
@@ -352,7 +385,7 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
     } finally {
       if (proxyUp) await exec(["rm", "-f", proxy]).catch(() => undefined);
       if (networkUp) await exec(["network", "rm", network]).catch(() => undefined);
-      await rm(home, { recursive: true, force: true });
+      await rm(base, { recursive: true, force: true });
     }
   };
 }

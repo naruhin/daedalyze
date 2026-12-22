@@ -16,6 +16,8 @@ import {
   type ImageSpec,
   imageExists,
   imageSpec,
+  type MockSet,
+  mcpPlan,
   missingCredentials,
   type Plan,
   planRuns,
@@ -72,7 +74,8 @@ async function prepareSandbox(plan: Plan, hooks: SandboxHooks): Promise<Sandbox 
     else if (adapter?.headless) clis.set(vendor, adapter.headless);
   }
   if (clis.size === 0) return null;
-  const image = imageSpec([...clis.values()]);
+  // One image with every headless CLI, whatever the plan runs: it is built once.
+  const image = imageSpec(ADAPTERS.flatMap((a) => (a.headless ? [a.headless] : [])));
   const docker = await dockerVersion(exec);
   const imageReady = docker !== null && (await imageExists(image.tag, exec));
   const missing: Record<string, readonly string[]> = {};
@@ -103,6 +106,38 @@ async function prepareSandbox(plan: Plan, hooks: SandboxHooks): Promise<Sandbox 
       );
   }
   return { docker, image, imageReady, missingCredentials: missing, warnings, drivers };
+}
+
+/** Per vendor: MCP servers mocked in the plan's runs, and servers off in some run for want of a mock. */
+function mcpSummary(
+  plan: Plan,
+  mocks: MockSet,
+  ir: Parameters<typeof mcpPlan>[3],
+): Record<string, { mocked: string[]; off: string[] }> {
+  const out: Record<string, { mocked: Set<string>; off: Set<string> }> = {};
+  for (const run of plan.runs) {
+    const entry = out[run.vendor] ?? { mocked: new Set<string>(), off: new Set<string>() };
+    out[run.vendor] = entry;
+    const { mocked, off } = mcpPlan(run.scenario.scenario, run.vendor, mocks, ir);
+    for (const name of Object.keys(mocked)) entry.mocked.add(name);
+    for (const name of off) entry.off.add(name);
+  }
+  return Object.fromEntries(
+    Object.entries(out)
+      .filter(([, v]) => v.mocked.size + v.off.size > 0)
+      .map(([vendor, v]) => [vendor, { mocked: [...v.mocked].sort(), off: [...v.off].sort() }]),
+  );
+}
+
+function mcpText(summary: ReturnType<typeof mcpSummary>): string {
+  const out: string[] = [];
+  for (const [vendor, { mocked, off }] of Object.entries(summary)) {
+    const parts = [];
+    if (mocked.length > 0) parts.push(`mocked ${mocked.join(", ")}`);
+    if (off.length > 0) parts.push(`off (no mock) ${off.join(", ")}`);
+    out.push(`MCP servers on ${vendor}: ${parts.join("; ")}`);
+  }
+  return out.length > 0 ? `${out.join("\n")}\n` : "";
 }
 
 function sandboxText(sandbox: Sandbox): string {
@@ -275,8 +310,10 @@ export function registerRunCommand(
             vendorAverage: (vendor) => store.averageCost(vendor),
           });
           const missing = [...new Set(plan.runs.map((r) => r.vendor))].filter((v) => !available[v]);
+          const mcp = mcpSummary(plan, dataset.mocks, harness.ir);
           if (options.dryRun || options.format === "text") {
             io.stderr(planText(plan, estimate, maxCost !== undefined ? { maxCost } : {}));
+            io.stderr(mcpText(mcp));
             if (sandbox) io.stderr(sandboxText(sandbox));
           }
           if (options.dryRun) {
@@ -292,6 +329,7 @@ export function registerRunCommand(
                   skipped: plan.skipped,
                   estimate,
                   missingDrivers: missing,
+                  mcp,
                   ...(sandbox
                     ? {
                         sandbox: {
@@ -350,6 +388,7 @@ export function registerRunCommand(
               root,
               drivers: available,
               ir: harness.ir,
+              mocks: dataset.mocks,
               bind: (events, workdir) =>
                 bindEvents(harness.ir, events, { root: workdir, builtins }).events,
               ...(maxCost !== undefined ? { maxCostUsd: maxCost } : {}),

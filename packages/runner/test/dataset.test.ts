@@ -225,7 +225,12 @@ describe("datasets", () => {
   });
 
   it("gives an empty dataset when the directory is missing", async () => {
-    expect(await loadDataset(repo({}))).toEqual({ scenarios: [], diagnostics: [] });
+    expect(await loadDataset(repo({}))).toEqual({
+      scenarios: [],
+      diagnostics: [],
+      mocks: new Map(),
+      mockFiles: new Map(),
+    });
   });
 });
 

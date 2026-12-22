@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +11,7 @@ import {
   type ExecOptions,
   ensureImage,
   imageSpec,
+  MCP_MOCK_SCRIPT,
   missingCredentials,
   PROXY_SCRIPT,
   resolveSecrets,
@@ -113,6 +114,7 @@ describe("sandbox image", () => {
         context = args[3] ?? "";
         expect(readFileSync(join(context, "Dockerfile"), "utf8")).toBe(spec.dockerfile);
         expect(readFileSync(join(context, "proxy.mjs"), "utf8")).toBe(PROXY_SCRIPT);
+        expect(readFileSync(join(context, "mcp-mock.mjs"), "utf8")).toBe(MCP_MOCK_SCRIPT);
       }
       return { code: args[0] === "image" ? 1 : 0, stdout: "", stderr: "" };
     };
@@ -170,6 +172,8 @@ describe("docker driver", () => {
     expect(a).toContain("type=bind,source=/host/copy,target=/work");
     expect(a[a.indexOf("--user") + 1]).toBe("1000:1000");
     expect(a.slice(-6)).toEqual(["img:1", "stub", "--prompt", "do it", "--cwd", "/work"]);
+    // No mocks, no mock mount.
+    expect(a.join(" ")).not.toContain("/opt/dz-mocks");
     // The key reaches docker through its environment, never the command line.
     expect(a[a.indexOf("STUB_KEY") - 1]).toBe("-e");
     expect(calls.flatMap((c) => c.args).join(" ")).not.toContain(SECRET);
@@ -179,6 +183,47 @@ describe("docker driver", () => {
     expect(seen.exit).toMatchObject({ stdout: "out", sandboxHome: "/home/dz", timedOut: false });
     // The home holds the transcript; it is gone after the outcome is read.
     expect(existsSync(seen.exit?.home ?? "")).toBe(false);
+  });
+
+  it("serves MCP mocks from a read-only mount and prepares the copy before the run", async () => {
+    const order: string[] = [];
+    const base = stubCli({});
+    let mcp: unknown;
+    let mockText = "";
+    const cli: HeadlessCli = {
+      ...base,
+      prepare: async (workdir) => {
+        order.push(`prepare ${workdir}`);
+      },
+      invocation: (request, sandbox) => {
+        mcp = sandbox.mcp;
+        return base.invocation(request, sandbox);
+      },
+    };
+    const { exec, calls } = fakeDocker(async (call) => {
+      order.push("docker run");
+      const mount = call.args.find((a) => a.endsWith("target=/opt/dz-mocks,readonly")) ?? "";
+      const source = /source=(.*),target=/.exec(mount)?.[1] ?? "";
+      mockText = readFileSync(join(source, "mock-0.json"), "utf8");
+      return { code: 0 };
+    });
+    const tempBase = dir();
+    const mock = { tools: [{ name: "create_issue", responses: [{ result: "ok" }] }] };
+    await dockerDriver(cli, { image: "img:1", exec, hostEnv: { STUB_KEY: "k" }, tempBase })(
+      request({ mcpMocks: { "issue-tracker": mock } }),
+    );
+    expect(mcp).toEqual([
+      {
+        name: "issue-tracker",
+        command: "node",
+        args: ["/opt/daedalyze/mcp-mock.mjs", "/opt/dz-mocks/mock-0.json", "issue-tracker"],
+      },
+    ]);
+    expect(JSON.parse(mockText)).toEqual(mock);
+    expect(order).toEqual(["prepare /host/copy", "docker run"]);
+    expect(calls.some((c) => c.args.includes("--mount"))).toBe(true);
+    // Home and mocks are gone after the run.
+    expect(readdirSync(tempBase)).toEqual([]);
   });
 
   it("refuses to start without credentials", async () => {

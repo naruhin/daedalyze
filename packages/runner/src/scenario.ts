@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MOCK_NAME, MockServer, normalizeMock } from "./mocks.ts";
 
 /**
  * Scenario format. Grader types and their options follow the native evals of
@@ -199,6 +200,8 @@ export const Scenario = z.strictObject({
       "env keys must match EVAL_[A-Z0-9_]*",
     )
     .default({}),
+  /** MCP mocks of this scenario by server name; they replace the repository's mocks. */
+  mocks: z.record(z.string().regex(MOCK_NAME, "an MCP server name"), MockServer).default({}),
   graders: z
     .array(Grader, {
       error: (issue) =>
@@ -267,7 +270,7 @@ export function normalizeGrader(entry: unknown): unknown {
  */
 export function normalizeScenario(data: unknown, fallbackName: string): unknown {
   if (!isObj(data)) return data;
-  const { expect, graders, limits, allow_tools, deny_tools, ...rest } = data;
+  const { expect, graders, limits, allow_tools, deny_tools, mocks, ...rest } = data;
   const list = graders ?? expect;
   // The spec's first draft grouped limits and named the tool lists differently.
   const fromLimits = isObj(limits)
@@ -283,6 +286,13 @@ export function normalizeScenario(data: unknown, fallbackName: string): unknown 
     ...(allow_tools !== undefined ? { allowed_tools: allow_tools } : {}),
     ...(deny_tools !== undefined ? { disallowed_tools: deny_tools } : {}),
     ...rest,
+    ...(mocks !== undefined
+      ? {
+          mocks: isObj(mocks)
+            ? Object.fromEntries(Object.entries(mocks).map(([k, v]) => [k, normalizeMock(v)]))
+            : mocks,
+        }
+      : {}),
     ...(list !== undefined
       ? { graders: Array.isArray(list) ? list.map(normalizeGrader) : list }
       : {}),

@@ -9,9 +9,13 @@ import { join, posix, relative, resolve, sep } from "node:path";
  * written to.
  */
 
-/** Never copied: version control, dependencies, and Daedalyze's own scratch files. */
+/**
+ * Never copied: version control, dependencies, and `.daedalyze/` (scenarios,
+ * graders and mock answers must not be readable by the agent under test;
+ * fixtures are read from the original).
+ */
 const SKIP_DIRS = new Set([".git", ".hg", ".svn", "node_modules", ".venv", "__pycache__"]);
-const SKIP_PATHS = new Set([".daedalyze/proposals"]);
+const SKIP_PATHS = new Set([".daedalyze"]);
 
 const toPosix = (path: string) => (sep === "/" ? path : path.split(sep).join("/"));
 

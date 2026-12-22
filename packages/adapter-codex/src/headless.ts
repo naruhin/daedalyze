@@ -1,3 +1,4 @@
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   HeadlessCli,
@@ -5,8 +6,10 @@ import type {
   HeadlessInvocation,
   RunOutcome,
   RunRequest,
+  SandboxInfo,
 } from "@daedalyze/adapter-kit";
 import type { TraceEvent } from "@daedalyze/ir";
+import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 import { importTrace, runDetails, traceSources } from "./trace.ts";
 
 /**
@@ -14,6 +17,11 @@ import { importTrace, runDetails, traceSources } from "./trace.ts";
  * config that trusts the working copy, so the project's AGENTS.md, skills and
  * hooks load and the user's do not. Approvals and Codex's own sandbox are off:
  * the container is the boundary, and nobody answers an approval in exec mode.
+ *
+ * MCP: Codex merges config layers table by table, so `-c` can neither remove
+ * a project server nor turn an HTTP server into a stdio mock. `prepare`
+ * therefore drops `mcp_servers` from the working copy's `.codex/config.toml`,
+ * and `-c mcp_servers={...}` declares the runner's mocks, nothing else.
  *
  * Codex has no turn limit, no cost limit, no tool lists, and reports tokens
  * rather than cost; `supports` says so and the runner warns.
@@ -27,7 +35,34 @@ const CONFIG = `# Written by daedalyze for one sandboxed run.
 trust_level = "trusted"
 `;
 
-function invocation(request: RunRequest, sandbox: { workdir: string }): HeadlessInvocation {
+/** `-c` value: the mock servers as a TOML inline table (JSON strings are valid TOML strings). */
+function mcpOverride(sandbox: SandboxInfo): string {
+  const entries = sandbox.mcp.map(
+    (s) =>
+      `${JSON.stringify(s.name)}={command=${JSON.stringify(s.command)},args=[${s.args
+        .map((a) => JSON.stringify(a))
+        .join(",")}]}`,
+  );
+  return `mcp_servers={${entries.join(",")}}`;
+}
+
+/** Drops the MCP servers of the working copy's project config; mocks come with `-c`. */
+async function prepare(workdir: string): Promise<void> {
+  const file = join(workdir, ".codex", "config.toml");
+  const text = await readFile(file, "utf8").catch(() => null);
+  if (text === null) return;
+  let config: Record<string, unknown>;
+  try {
+    config = parseToml(text) as Record<string, unknown>;
+  } catch {
+    return; // Codex refuses it as well; the run reports that error.
+  }
+  if (!("mcp_servers" in config)) return;
+  delete config.mcp_servers;
+  await writeFile(file, `${stringifyToml(config)}\n`);
+}
+
+function invocation(request: RunRequest, sandbox: SandboxInfo): HeadlessInvocation {
   const argv = [
     "codex",
     "exec",
@@ -35,9 +70,8 @@ function invocation(request: RunRequest, sandbox: { workdir: string }): Headless
     "--skip-git-repo-check",
     "--dangerously-bypass-approvals-and-sandbox",
     "--dangerously-bypass-hook-trust",
-    // MCP servers stay off until mocks replace them, as for Claude Code.
     "-c",
-    "mcp_servers={}",
+    mcpOverride(sandbox),
     "-C",
     sandbox.workdir,
   ];
@@ -135,6 +169,7 @@ export const headless: HeadlessCli = {
   install: { npm: "@openai/codex", version: CODEX_VERSION },
   credentials: ["CODEX_API_KEY", "OPENAI_API_KEY"],
   supports: { maxTurns: false, maxCost: false, toolLists: false, reportsCost: false },
+  prepare,
   invocation,
   collect,
 };

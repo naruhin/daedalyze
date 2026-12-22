@@ -17,7 +17,7 @@ const request = (over: Partial<RunRequest> = {}): RunRequest => ({
   env: { EVAL_MODE: "1" },
   ...over,
 });
-const sandbox = { home: "/home/dz", workdir: "/work" };
+const sandbox = { home: "/home/dz", workdir: "/work", mcp: [] };
 
 const temp: string[] = [];
 afterAll(() => {
@@ -124,6 +124,28 @@ describe("Claude Code headless run", () => {
       "ANTHROPIC_API_KEY",
       "CLAUDE_CODE_OAUTH_TOKEN",
     ]);
+  });
+
+  it("starts only the runner's mock MCP servers, under the replaced servers' names", () => {
+    const inv = headless.invocation(request(), {
+      ...sandbox,
+      mcp: [
+        { name: "tracker", command: "node", args: ["/opt/m.mjs", "/opt/dz-mocks/mock-0.json"] },
+      ],
+    });
+    expect(inv.argv).toContain("--strict-mcp-config");
+    const config = JSON.parse(inv.argv[inv.argv.indexOf("--mcp-config") + 1] ?? "");
+    expect(config).toEqual({
+      mcpServers: {
+        tracker: {
+          type: "stdio",
+          command: "node",
+          args: ["/opt/m.mjs", "/opt/dz-mocks/mock-0.json"],
+        },
+      },
+    });
+    const none = headless.invocation(request(), sandbox);
+    expect(none.argv[none.argv.indexOf("--mcp-config") + 1]).toBe('{"mcpServers":{}}');
   });
 
   it("puts tool lists last and refuses unlisted tools", () => {

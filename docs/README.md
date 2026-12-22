@@ -28,6 +28,7 @@ Read `SPEC.md` before changing the IR or the adapter contract.
 | Trace store, run store            | `packages/store`                                                                    |
 | Scenarios, graders, datasets      | `packages/runner/src/{scenario,grade,dataset,import,mine}.ts`                       |
 | Runner and Docker sandbox         | `packages/runner/src/{run,workspace,docker}.ts`                                     |
+| MCP mocks                         | `packages/runner/src/mocks.ts`                                                      |
 | Server protocol                   | `packages/server`                                                                   |
 | CLI                               | `packages/cli`                                                                      |
 | UI and IDE shells                 | `packages/ui`, `shells/vscode`                                                      |

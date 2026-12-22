@@ -278,6 +278,27 @@ describe("execution", () => {
     ]);
   });
 
+  it("scores a run that ends on an API error 0 and keeps its verdicts", async () => {
+    const root = repo({
+      ".daedalyze/scenarios/s.yaml":
+        "prompt: p\nruns: 1\nexpect: [{ not: { tool_used: Edit } }, { skill_invoked: x }]\n",
+    });
+    const inner = fakeDriver("a", () => ({ actions: [{ reply: "partial" }] }));
+    const quota: Driver = async (request) => ({
+      ...(await inner(request)),
+      status: "error",
+      error: "Quota exceeded",
+    });
+    const batch = await executePlan(planRuns(await scenarios(root), { vendors: ["a"] }), {
+      root,
+      drivers: { a: quota },
+      workBase: tmp("dz-work-"),
+    });
+    const [run] = batch.records;
+    expect(run).toMatchObject({ status: "error", score: 0, error: "Quota exceeded" });
+    expect(run?.results.map((r) => r.verdict)).toEqual(["pass", "fail"]);
+  });
+
   it("stops on abort: the run in flight is cut off, the rest never start", async () => {
     const root = repo(files);
     const controller = new AbortController();

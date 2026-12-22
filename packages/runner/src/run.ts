@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { RunOutcome, RunRequest } from "@daedalyze/adapter-kit";
 import type { HarnessIR, TraceEvent } from "@daedalyze/ir";
-import type { LoadedScenario } from "./dataset.ts";
+import { type LoadedScenario, mcpServersOf } from "./dataset.ts";
 import { type GraderResult, gradeRun, type RunEvidence, type Verdict } from "./grade.ts";
-import type { Grader } from "./scenario.ts";
+import type { MockServer, MockSet } from "./mocks.ts";
+import type { Grader, Scenario } from "./scenario.ts";
 import { prepareWorkspace } from "./workspace.ts";
 
 /**
@@ -138,6 +139,8 @@ export interface ExecuteOptions {
   signal?: AbortSignal;
   /** Parent directory of the working copies. */
   workBase?: string;
+  /** MCP mocks of the repository (`.daedalyze/mocks/`); a scenario's own mocks win. */
+  mocks?: MockSet;
   /** Called as each run ends, in completion order. */
   onRun?: (record: RunRecord, done: number, total: number) => void;
 }
@@ -148,6 +151,31 @@ export interface BatchResult {
   stopped?: string;
   costUsd: number;
   records: RunRecord[];
+}
+
+/**
+ * The MCP servers of one run: each server the vendor would start from the
+ * repository is mocked (the scenario's mock, else the repository's) or off.
+ * Without an IR every available mock is used.
+ */
+export function mcpPlan(
+  scenario: Scenario,
+  vendor: string,
+  mocks: MockSet | undefined,
+  ir: HarnessIR | undefined,
+): { mocked: Record<string, MockServer>; off: string[] } {
+  const find = (name: string) => scenario.mocks[name] ?? mocks?.get(name);
+  const names = ir
+    ? mcpServersOf(ir, vendor)
+    : [...new Set([...(mocks?.keys() ?? []), ...Object.keys(scenario.mocks)])].sort();
+  const mocked: Record<string, MockServer> = {};
+  const off: string[] = [];
+  for (const name of names) {
+    const mock = find(name);
+    if (mock) mocked[name] = mock;
+    else off.push(name);
+  }
+  return { mocked, off };
 }
 
 /** `{ source: file, path }` targets of graders, read from the workspace before grading. */
@@ -212,6 +240,7 @@ async function executeOne(
         allowedTools: scenario.allowed_tools,
         disallowedTools: scenario.disallowed_tools,
         env: scenario.env,
+        mcpMocks: mcpPlan(scenario, run.vendor, options.mocks, options.ir).mocked,
         signal,
       });
     } catch (error) {
@@ -240,11 +269,13 @@ async function executeOne(
       ...(outcome.costUsd !== undefined ? { costUsd: outcome.costUsd } : {}),
       ...(options.ruleCheck ? { ruleCheck: options.ruleCheck } : {}),
     };
-    // A run that failed to produce anything scores 0, like the native evals.
-    const score =
-      outcome.status === "error" && outcome.events.length === 0
+    // A run that ends on an error scores 0, like the native evals; the verdicts it
+    // got that far are kept for the report.
+    const graded =
+      outcome.events.length === 0
         ? { score: 0, passed: 0, failed: 0, unknown: 0, results: [] }
         : gradeRun(scenario.graders, evidence);
+    const score = outcome.status === "error" ? { ...graded, score: 0 } : graded;
     return {
       runId,
       scenario: scenario.name,

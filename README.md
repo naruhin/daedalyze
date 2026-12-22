@@ -121,7 +121,11 @@ not graded yet.
   `--max-cost` (per batch) and `max_cost_usd` (per scenario) stop new runs once reached.
 - Starts the vendor CLI in Docker. Each run gets an empty home directory, an internal network
   whose only way out is a proxy that allows HTTPS to the vendor API, and its credentials through
-  the environment, never on a command line. MCP servers are off until mocks exist.
+  the environment, never on a command line.
+- Replaces every MCP server of the harness with a mock of the same name, or switches it off when
+  there is no mock. Mocks are `.daedalyze/mocks/<server>.yaml` (tools and canned responses, picked
+  by a regex over the call's arguments) or a scenario's `mocks`; the plan lists both groups.
+- Keeps `.daedalyze/` out of the working copy, so the agent cannot read scenarios or mock answers.
 - Credentials come from the environment: `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` for
   Claude Code, `CODEX_API_KEY` or `OPENAI_API_KEY` for Codex. Codex enforces no turn limit and no
   tool lists and reports no cost; the plan says so.
@@ -130,8 +134,9 @@ not graded yet.
 
 ## Privacy and safety
 
-- Adapters only read files. Hooks, plugins and MCP servers of the analysed repository never run,
-  except inside the Docker sandbox of `daedalyze run`, which is what that command tests.
+- Adapters only read files. Hooks and plugins of the analysed repository run only inside the
+  Docker sandbox of `daedalyze run`, which is what that command tests. Its MCP servers never run:
+  mocks replace them.
 - Trace import keeps sizes, digests, names and paths, never the text of prompts or tool results.
   `~/.claude.json` is read only for MCP server entries, with values redacted.
 - `dataset mine` reads prompt text from the vendor logs, redacts keys, tokens, credentials and

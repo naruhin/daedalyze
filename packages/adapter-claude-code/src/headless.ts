@@ -5,21 +5,25 @@ import type {
   HeadlessInvocation,
   RunOutcome,
   RunRequest,
+  SandboxInfo,
 } from "@daedalyze/adapter-kit";
 import type { TraceEvent } from "@daedalyze/ir";
 import { encodeProjectDir, importTrace, runDetails, traceSources } from "./trace.ts";
 
 /**
  * `claude -p` in a sandbox. The home directory is empty, so only the
- * project's harness loads (no user layer). MCP servers are switched off
- * until mocks replace them: a real server would run code of the repository
- * and reach the network.
+ * project's harness loads (no user layer). `--strict-mcp-config` ignores
+ * `.mcp.json` and the settings: the only MCP servers are the runner's mocks,
+ * under the names of the servers they replace.
  */
 
 /** Version the sandbox image installs; verified against this adapter. */
 export const CLAUDE_CODE_VERSION = "2.1.288";
 
-function invocation(request: RunRequest): HeadlessInvocation {
+function invocation(request: RunRequest, sandbox: SandboxInfo): HeadlessInvocation {
+  const mcpServers = Object.fromEntries(
+    sandbox.mcp.map((s) => [s.name, { type: "stdio", command: s.command, args: s.args }]),
+  );
   const argv = [
     "claude",
     "-p",
@@ -33,7 +37,7 @@ function invocation(request: RunRequest): HeadlessInvocation {
     String(request.maxTurns),
     "--strict-mcp-config",
     "--mcp-config",
-    '{"mcpServers":{}}',
+    JSON.stringify({ mcpServers }),
   ];
   if (request.model) argv.push("--model", request.model);
   if (request.maxCostUsd !== undefined) argv.push("--max-budget-usd", String(request.maxCostUsd));

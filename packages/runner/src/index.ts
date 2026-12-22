@@ -5,6 +5,7 @@ export * from "./files.ts";
 export * from "./grade.ts";
 export * from "./import.ts";
 export * from "./mine.ts";
+export * from "./mocks.ts";
 export * from "./run.ts";
 export * from "./scenario.ts";
 export * from "./workspace.ts";

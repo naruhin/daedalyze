@@ -207,7 +207,28 @@ export interface RunRequest {
   disallowedTools: readonly string[];
   /** Extra environment of the run (`EVAL_*` keys only). */
   env: Readonly<Record<string, string>>;
+  /**
+   * MCP servers replaced by mocks: server name → mock definition (the
+   * runner's format, handed to the mock server as it is). Every other MCP
+   * server of the harness is off during the run.
+   */
+  mcpMocks?: Readonly<Record<string, unknown>>;
   signal?: AbortSignal;
+}
+
+/** A mock MCP server as the CLI starts it inside the sandbox (stdio). */
+export interface SandboxMcpServer {
+  name: string;
+  command: string;
+  args: string[];
+}
+
+/** Paths and MCP servers of the sandbox, as the CLI sees them. */
+export interface SandboxInfo {
+  home: string;
+  workdir: string;
+  /** The only MCP servers the run may start; every server of the harness is replaced or off. */
+  mcp: readonly SandboxMcpServer[];
 }
 
 /**
@@ -275,7 +296,12 @@ export interface HeadlessCli {
   credentials: readonly string[];
   /** Request fields the CLI enforces; the runner warns about the others before a batch. */
   supports: { maxTurns: boolean; maxCost: boolean; toolLists: boolean; reportsCost: boolean };
-  invocation(request: RunRequest, sandbox: { home: string; workdir: string }): HeadlessInvocation;
+  /**
+   * Adjusts the working copy (a host path) before the run, when flags alone
+   * cannot express the sandbox's rules. It may only change the copy.
+   */
+  prepare?(workdir: string): Promise<void>;
+  invocation(request: RunRequest, sandbox: SandboxInfo): HeadlessInvocation;
   collect(exit: HeadlessExit, request: RunRequest): Promise<RunOutcome>;
 }
 
