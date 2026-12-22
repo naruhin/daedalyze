@@ -10,3 +10,4 @@ export * from "./normalize.ts";
 export * from "./references.ts";
 export * from "./rules.ts";
 export * from "./workspace.ts";
+export * from "./write.ts";

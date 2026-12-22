@@ -49,6 +49,8 @@ export interface RunEvidence {
   ruleCheck?: (rule: string) => BoundCheck | undefined;
   /** Verdicts of the judge on `llm` graders, by `judgeKey`; see `judgeRun`. */
   judgements?: ReadonlyMap<string, GraderOutcome>;
+  /** Node ids taken out of the run's copy of the repository, for ablation. */
+  removed?: ReadonlySet<string>;
 }
 
 /** A rule check: `check` counts only in runs where `applies` (if given) passes. */
@@ -364,6 +366,7 @@ export function nodeLoaded(
   n: IRNode,
   ev: RunEvidence,
 ): { loaded: boolean; detail: string; computed?: boolean } {
+  if (ev.removed?.has(n.id)) return { loaded: false, detail: "removed for ablation" };
   const file = n.source.file;
   const logged = ev.events.some(
     (e) =>

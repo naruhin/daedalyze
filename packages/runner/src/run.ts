@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RunOutcome, RunRequest } from "@daedalyze/adapter-kit";
 import type { HarnessIR, TraceEvent } from "@daedalyze/ir";
+import { type Ablation, applyAblation } from "./ablation.ts";
 import { type LoadedScenario, mcpServersOf } from "./dataset.ts";
 import { type GraderResult, gradeRun, type RunEvidence, type Verdict } from "./grade.ts";
 import { type Judge, judgeRun, llmGraders } from "./judge.ts";
@@ -29,6 +30,8 @@ export interface PlannedRun {
   vendor: string;
   /** 1-based number of the run among the scenario's runs on this vendor. */
   index: number;
+  /** Ablation arm: id of the component taken out; absent for the harness as it is. */
+  ablate?: string;
 }
 
 export interface PlanOptions {
@@ -38,6 +41,8 @@ export interface PlanOptions {
   only?: readonly string[];
   /** Overrides `runs` of every scenario. */
   runs?: number;
+  /** Components to take out, one arm each; an arm runs on its component's vendor only. */
+  ablate?: readonly { id: string; vendor: string }[];
 }
 
 export interface Plan {
@@ -63,6 +68,12 @@ export function planRuns(scenarios: readonly LoadedScenario[], options: PlanOpti
       }
       const n = options.runs ?? loaded.scenario.runs;
       for (let index = 1; index <= n; index++) runs.push({ scenario: loaded, vendor, index });
+      // Arms right after their baseline, so a batch cut short by a cost limit keeps pairs.
+      for (const arm of options.ablate ?? []) {
+        if (arm.vendor !== vendor) continue;
+        for (let index = 1; index <= n; index++)
+          runs.push({ scenario: loaded, vendor, index, ablate: arm.id });
+      }
     }
   }
   return { runs, skipped };
@@ -102,7 +113,8 @@ export function estimateCost(plan: Plan, history?: CostHistory): Estimate {
       fromVendorAverage += 1;
     } else unknown += 1;
     const cap = run.scenario.scenario.max_cost_usd;
-    const key = `${run.vendor}\0${run.scenario.file}`;
+    // An ablation arm is a scenario of its own for `max_cost_usd`.
+    const key = `${run.vendor}\0${run.scenario.file}\0${run.ablate ?? ""}`;
     if (cap === undefined) ceiling = null;
     else perScenario.set(key, cap);
   }
@@ -119,6 +131,8 @@ export interface RunRecord {
   file: string;
   vendor: string;
   index: number;
+  /** Ablation arm: id of the component taken out. */
+  ablated?: string;
   /** `skipped`: not started, because a cost limit was reached or the batch was stopped. */
   status: RunOutcome["status"] | "skipped";
   error?: string;
@@ -154,6 +168,8 @@ export interface ExecuteOptions {
   workBase?: string;
   /** MCP mocks of the repository (`.daedalyze/mocks/`); a scenario's own mocks win. */
   mocks?: MockSet;
+  /** Arms by component id; every `ablate` of the plan must have one. */
+  ablations?: ReadonlyMap<string, Ablation>;
   /** Judges `llm` graders; without one they stay unknown. */
   judge?: Judge;
   /** Called as each run ends, in completion order. */
@@ -178,6 +194,8 @@ export function mcpPlan(
   vendor: string,
   mocks: MockSet | undefined,
   ir: HarnessIR | undefined,
+  /** Servers taken out for ablation: off whatever mocks exist. */
+  removed: readonly string[] = [],
 ): { mocked: Record<string, MockServer>; off: string[] } {
   const find = (name: string) => scenario.mocks[name] ?? mocks?.get(name);
   const names = ir
@@ -186,7 +204,7 @@ export function mcpPlan(
   const mocked: Record<string, MockServer> = {};
   const off: string[] = [];
   for (const name of names) {
-    const mock = find(name);
+    const mock = removed.includes(name) ? undefined : find(name);
     if (mock) mocked[name] = mock;
     else off.push(name);
   }
@@ -212,6 +230,7 @@ function skippedRecord(run: PlannedRun, reason: string): RunRecord {
     file: run.scenario.file,
     vendor: run.vendor,
     index: run.index,
+    ...(run.ablate ? { ablated: run.ablate } : {}),
     status: "skipped",
     error: reason,
     startedAt: new Date().toISOString(),
@@ -233,6 +252,8 @@ async function executeOne(
   const { scenario } = run.scenario;
   const driver = options.drivers[run.vendor];
   if (!driver) return skippedRecord(run, `no driver for ${run.vendor}`);
+  const ablation = run.ablate ? options.ablations?.get(run.ablate) : undefined;
+  if (run.ablate && !ablation) return skippedRecord(run, `no ablation prepared for ${run.ablate}`);
   const runId = randomUUID();
   const startedAt = new Date();
   const ws = await prepareWorkspace(options.root, {
@@ -240,6 +261,7 @@ async function executeOne(
     ...(options.workBase ? { base: options.workBase } : {}),
   });
   try {
+    if (ablation) await applyAblation(ws.dir, ablation);
     const timeout = AbortSignal.timeout(scenario.timeout_seconds * 1000);
     const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
     let outcome: RunOutcome;
@@ -255,7 +277,7 @@ async function executeOne(
         allowedTools: scenario.allowed_tools,
         disallowedTools: scenario.disallowed_tools,
         env: scenario.env,
-        mcpMocks: mcpPlan(scenario, run.vendor, options.mocks, options.ir).mocked,
+        mcpMocks: mcpPlan(scenario, run.vendor, options.mocks, options.ir, ablation?.mcpOff).mocked,
         signal,
       });
     } catch (error) {
@@ -283,6 +305,7 @@ async function executeOne(
       ...(outcome.transcript !== undefined ? { transcript: outcome.transcript } : {}),
       ...(outcome.costUsd !== undefined ? { costUsd: outcome.costUsd } : {}),
       ...(options.rules ? { ruleCheck: ruleCheckLookup(options.ir, options.rules) } : {}),
+      ...(ablation ? { removed: ablation.removed } : {}),
     };
     // A run that ended on an error scores 0 whatever the judge says: no votes for it.
     let judgeCostUsd: number | undefined;
@@ -323,6 +346,7 @@ async function executeOne(
       file: run.scenario.file,
       vendor: run.vendor,
       index: run.index,
+      ...(run.ablate ? { ablated: run.ablate } : {}),
       status: outcome.status,
       ...(outcome.error ? { error: outcome.error } : {}),
       startedAt: startedAt.toISOString(),
@@ -358,7 +382,8 @@ export async function executePlan(plan: Plan, options: ExecuteOptions): Promise<
     while (next < plan.runs.length) {
       const i = next++;
       const run = plan.runs[i] as PlannedRun;
-      const key = `${run.vendor}\0${run.scenario.file}`;
+      // An ablation arm is a scenario of its own for `max_cost_usd`.
+      const key = `${run.vendor}\0${run.scenario.file}\0${run.ablate ?? ""}`;
       const cap = run.scenario.scenario.max_cost_usd;
       let record: RunRecord;
       if (options.signal?.aborted) {
@@ -410,6 +435,8 @@ export interface ScenarioSummary {
   dataset: string;
   file: string;
   vendor: string;
+  /** Ablation arm: id of the component taken out. */
+  ablated?: string;
   runs: number;
   /** Runs that ran (not skipped). */
   ran: number;
@@ -420,11 +447,14 @@ export interface ScenarioSummary {
   graders: GraderSummary[];
 }
 
-/** Per scenario and vendor: mean score against the threshold, and how each grader fared. */
+/**
+ * Per scenario, vendor and ablation arm: mean score against the threshold,
+ * and how each grader fared.
+ */
 export function summarize(records: readonly RunRecord[], threshold = 1): ScenarioSummary[] {
   const groups = new Map<string, RunRecord[]>();
   for (const r of records) {
-    const key = `${r.dataset}\0${r.scenario}\0${r.vendor}`;
+    const key = `${r.dataset}\0${r.scenario}\0${r.vendor}\0${r.ablated ?? ""}`;
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
   return [...groups.values()].map((runs) => {
@@ -452,6 +482,7 @@ export function summarize(records: readonly RunRecord[], threshold = 1): Scenari
       dataset: first.dataset,
       file: first.file,
       vendor: first.vendor,
+      ...(first.ablated ? { ablated: first.ablated } : {}),
       runs: runs.length,
       ran: ran.length,
       score,
@@ -461,4 +492,56 @@ export function summarize(records: readonly RunRecord[], threshold = 1): Scenari
       graders: [...graders.values()],
     };
   });
+}
+
+export interface ArmComparison {
+  /** Id of the component taken out. */
+  component: string;
+  vendor: string;
+  scenarios: { dataset: string; scenario: string; with: number | null; without: number | null }[];
+  /** Mean scores over the scenarios scored both with and without it; null when none were. */
+  with: number | null;
+  without: number | null;
+  /** `without - with`: negative when the harness does worse without the component. */
+  delta: number | null;
+}
+
+/** Per ablation arm: each scenario's mean score with the component and without it. */
+export function compareArms(summaries: readonly ScenarioSummary[]): ArmComparison[] {
+  const base = new Map<string, ScenarioSummary>();
+  for (const s of summaries)
+    if (!s.ablated) base.set(`${s.dataset}\0${s.scenario}\0${s.vendor}`, s);
+  const arms = new Map<string, ArmComparison>();
+  for (const s of summaries) {
+    if (!s.ablated) continue;
+    const key = `${s.vendor}\0${s.ablated}`;
+    const arm = arms.get(key) ?? {
+      component: s.ablated,
+      vendor: s.vendor,
+      scenarios: [],
+      with: null,
+      without: null,
+      delta: null,
+    };
+    arms.set(key, arm);
+    const baseline = base.get(`${s.dataset}\0${s.scenario}\0${s.vendor}`);
+    arm.scenarios.push({
+      dataset: s.dataset,
+      scenario: s.scenario,
+      with: baseline?.score ?? null,
+      without: s.score,
+    });
+  }
+  for (const arm of arms.values()) {
+    const both = arm.scenarios.filter(
+      (s): s is typeof s & { with: number; without: number } =>
+        s.with !== null && s.without !== null,
+    );
+    if (both.length === 0) continue;
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    arm.with = mean(both.map((s) => s.with));
+    arm.without = mean(both.map((s) => s.without));
+    arm.delta = arm.without - arm.with;
+  }
+  return [...arms.values()];
 }

@@ -40,6 +40,7 @@ const STATUSES: readonly RuleStatus[] = [
   "not-applied",
   "unchecked",
   "untested",
+  "redundant",
   "holds",
 ];
 
@@ -67,7 +68,11 @@ function statusText(rows: RuleStatusRow[], batches: number): string {
     const counts =
       r.runs === 0
         ? "no runs"
-        : `${r.loaded}/${r.runs} runs loaded${r.pass + r.fail > 0 ? `, ${r.pass}/${r.pass + r.fail} passed` : ""}`;
+        : `${r.loaded}/${r.runs} runs loaded${r.pass + r.fail > 0 ? `, ${r.pass}/${r.pass + r.fail} passed` : ""}${
+            r.without
+              ? `; without it ${r.without.pass + r.without.fail > 0 ? `${r.without.pass}/${r.without.pass + r.without.fail} passed` : `${r.without.runs} runs, checks never applied`}`
+              : ""
+          }`;
     out.push(
       `${pad(r.status, 12)} ${pad(r.vendor, 12)} ${pad(where.length > wWhere ? `…${where.slice(-(wWhere - 1))}` : where, wWhere)}  ${oneLine(r.text, 60)}`,
     );
@@ -76,11 +81,9 @@ function statusText(rows: RuleStatusRow[], batches: number): string {
   }
   const by = (s: RuleStatus) => rows.filter((r) => r.status === s).length;
   const summary = STATUSES.filter((s) => by(s) > 0).map((s) => `${by(s)} ${s}`);
-  out.push(
-    "",
-    `${rows.length} rules: ${summary.join(", ")} (runs of the last ${batches} batches)`,
-    "redundant rules (they hold without the rule too) need ablation, not decided here",
-  );
+  out.push("", `${rows.length} rules: ${summary.join(", ")} (runs of the last ${batches} batches)`);
+  if (!rows.some((r) => r.without))
+    out.push("whether a rule is redundant needs ablation: daedalyze run --ablate <rule>");
   return `${out.join("\n")}\n`;
 }
 
@@ -138,10 +141,11 @@ export function registerRulesCommands(
           io.stderr(`daedalyze: ${d.file}${d.line ? `:${d.line}` : ""}: ${d.message}\n`);
         }
         const store = await RunStore.open(options.runStore ?? defaultRunStoreFile());
-        let runs: { vendor: string; rules: RuleRunResult[] }[];
+        let runs: { vendor: string; ablated?: string; rules: RuleRunResult[] }[];
         try {
           runs = store.ruleRuns(root, batches).map((r) => ({
             vendor: r.vendor,
+            ...(r.ablated ? { ablated: r.ablated } : {}),
             rules: r.rules as RuleRunResult[],
           }));
         } finally {

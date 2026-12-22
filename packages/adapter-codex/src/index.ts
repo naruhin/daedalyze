@@ -32,6 +32,7 @@ import { parse as parseToml } from "smol-toml";
 import { resolveContext } from "./context.ts";
 import { headless } from "./headless.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
+import { write } from "./write.ts";
 
 export { resolveContext } from "./context.ts";
 export { CODEX_VERSION, headless } from "./headless.ts";
@@ -88,6 +89,7 @@ export const adapter: HarnessAdapter = {
   importTrace,
   minePrompts,
   headless,
+  write,
   // As named in tool.call events of Codex 0.166-0.175; older sessions also have shell and local_shell.
   builtins: {
     tools: [

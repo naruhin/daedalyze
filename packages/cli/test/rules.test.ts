@@ -104,6 +104,72 @@ describe("daedalyze rules", () => {
     ]);
   });
 
+  it("ablates a rule and a skill: plan, arms, comparison, redundant status", async () => {
+    const dir = mkdtempSync(join(tmp, "repo-"));
+    cpSync(join(fixtures, "basic/repo"), dir, { recursive: true });
+    mkdirSync(join(dir, ".daedalyze/scenarios"), { recursive: true });
+    mkdirSync(join(dir, ".daedalyze/rules"), { recursive: true });
+    writeFileSync(
+      join(dir, ".daedalyze/scenarios/fix.yaml"),
+      "prompt: Fix it and commit\nruns: 1\nexpect:\n  - tool_used: Bash\n",
+    );
+    writeFileSync(
+      join(dir, ".daedalyze/rules/tests-before-commit.yaml"),
+      [
+        "rule: run npm test before every commit",
+        'applies: { tool_used: "Bash(git commit *)" }',
+        'check: { tool_order: { before: "Bash(npm test *)", after: "Bash(git commit *)" } }',
+        "",
+      ].join("\n"),
+    );
+    const store = join(tmp, "ablate.sqlite");
+    const argv = [
+      "run",
+      dir,
+      "--vendor",
+      "claude-code",
+      "--ablate",
+      "run npm test before every commit",
+      "security-checklist",
+      "--run-store",
+      store,
+    ];
+    const dry = await daedalyze([...argv, "--dry-run"], { tests: true });
+    expect(dry.code).toBe(EXIT.ok);
+    expect(dry.stderr).toContain(
+      "3 runs: 1 scenarios on claude-code (2 of them without a component, for ablation)",
+    );
+    expect(dry.stderr).toMatch(
+      /without rule "Run `npm test` before every commit\." on claude-code: 1 runs; cut line 7 of CLAUDE\.md/,
+    );
+    expect(dry.stderr).toContain(
+      "without skill security-checklist on claude-code: 1 runs; delete .claude/skills/security-checklist/SKILL.md",
+    );
+    const missing = await daedalyze(
+      [...argv.slice(0, 4), "--ablate", "nothing like this", "--dry-run"],
+      {
+        tests: true,
+      },
+    );
+    expect(missing.code).toBe(EXIT.config);
+    expect(missing.stderr).toContain('no component "nothing like this"');
+
+    const ran = await daedalyze([...argv, "--yes"], { tests: true });
+    expect(ran.code).toBe(EXIT.ok);
+    expect(ran.stdout).toContain("ablation: mean score with the component and without it");
+    expect(ran.stdout).toMatch(
+      /rule "Run `npm test` before every commit\." \(claude-code\): 1\.00 -> 1\.00 \(0\.00\)\s+no difference/,
+    );
+    // The original keeps its files.
+    expect(existsSync(join(dir, ".claude/skills/security-checklist/SKILL.md"))).toBe(true);
+
+    const rules = await daedalyze(["rules", dir, "--run-store", store, "--vendor", "claude-code"], {
+      tests: true,
+    });
+    expect(rules.stdout).toMatch(/redundant\s+claude-code\s+CLAUDE\.md:7/);
+    expect(rules.stdout).toContain("1/1 runs loaded, 1/1 passed; without it 1/1 passed");
+  });
+
   it("has a model suggest checks, then accepts them into .daedalyze/rules", async () => {
     const dir = mkdtempSync(join(tmp, "repo-"));
     cpSync(join(fixtures, "basic/repo"), dir, { recursive: true });

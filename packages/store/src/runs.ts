@@ -34,6 +34,8 @@ export interface RunInput {
   file: string;
   vendor: string;
   index: number;
+  /** Ablation arm: id of the component taken out of the run's copy. */
+  ablated?: string;
   status: string;
   error?: string;
   startedAt: string;
@@ -55,13 +57,14 @@ export interface RunInput {
 export type BatchSummary = BatchInput & { runs: number };
 export type RunSummary = Omit<RunInput, "events">;
 
-/** 2: `judge_cost_usd` and `rules` columns. */
-const RUNS_VERSION = 2;
+/** 2: `judge_cost_usd` and `rules` columns. 3: `ablated`. */
+const RUNS_VERSION = 3;
 
 /** Columns added after version 1, with their types; added in place to an older database. */
 const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["runs", "judge_cost_usd", "REAL"],
   ["runs", "rules", "TEXT"],
+  ["runs", "ablated", "TEXT"],
 ];
 
 const SCHEMA = `
@@ -165,8 +168,9 @@ export class RunStore {
       const run = this.db.prepare(
         `INSERT OR REPLACE INTO runs
          (run_id, batch_id, scenario, dataset, file, vendor, idx, status, error, started_at,
-          duration_ms, cost_usd, score, passed, failed, unknown, results, judge_cost_usd, rules)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          duration_ms, cost_usd, score, passed, failed, unknown, results, judge_cost_usd, rules,
+          ablated)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       const event = this.db.prepare(
         "INSERT OR REPLACE INTO run_events (run_id, seq, data) VALUES (?, ?, ?)",
@@ -192,6 +196,7 @@ export class RunStore {
           JSON.stringify(r.results),
           r.judgeCostUsd ?? null,
           r.rules ? JSON.stringify(r.rules) : null,
+          r.ablated ?? null,
         );
         r.events.forEach((e, seq) => {
           event.run(r.runId, seq, JSON.stringify(e));
@@ -238,6 +243,7 @@ export class RunStore {
       file: String(row.file),
       vendor: String(row.vendor),
       index: Number(row.idx),
+      ...(typeof row.ablated === "string" ? { ablated: row.ablated } : {}),
       status: String(row.status),
       ...(row.error ? { error: String(row.error) } : {}),
       startedAt: String(row.started_at),
@@ -259,10 +265,13 @@ export class RunStore {
    * Rule results of the runs of a repository's last `batches` batches, newest
    * first; runs without them (skipped, failed early, older versions) left out.
    */
-  ruleRuns(root: string, batches = 20): { vendor: string; startedAt: string; rules: unknown[] }[] {
+  ruleRuns(
+    root: string,
+    batches = 20,
+  ): { vendor: string; startedAt: string; ablated?: string; rules: unknown[] }[] {
     const rows = this.db
       .prepare(
-        `SELECT r.vendor, r.started_at, r.rules FROM runs r JOIN batches b USING (batch_id)
+        `SELECT r.vendor, r.started_at, r.ablated, r.rules FROM runs r JOIN batches b USING (batch_id)
          WHERE r.rules IS NOT NULL AND r.batch_id IN (
            SELECT batch_id FROM batches WHERE root = ? ORDER BY started_at DESC LIMIT ?)
          ORDER BY b.started_at DESC, r.started_at DESC`,
@@ -271,6 +280,7 @@ export class RunStore {
     return rows.map((row) => ({
       vendor: String(row.vendor),
       startedAt: String(row.started_at),
+      ...(typeof row.ablated === "string" ? { ablated: row.ablated } : {}),
       rules: JSON.parse(String(row.rules)) as unknown[],
     }));
   }

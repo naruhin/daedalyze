@@ -76,6 +76,7 @@ pnpm dz rules suggest [path]              # a model proposes a check per rule wi
 pnpm dz rules accept <proposals.yaml>     # move accepted checks into .daedalyze/rules
 pnpm dz run [path] --dry-run              # plan, cost estimate and sandbox check; runs nothing
 pnpm dz run [path] --runs 1 --max-cost 1  # run scenarios in Docker and grade them
+pnpm dz run [path] --ablate <component>   # also run them without a skill, rule, agent, hook...
 
 # Serve and report
 pnpm dz serve [path]              # local server: HTTP and WebSocket on 127.0.0.1, or --stdio
@@ -122,6 +123,11 @@ id), optional `vendors` and `applies` (the check counts only in runs where this 
 context and how its checks fared; `daedalyze rules` turns that into a status per rule: holds,
 violated, not loaded, unchecked, not applied or untested. A scenario can name a check with
 `rule: <name>`.
+
+`run --ablate <component>` runs every planned scenario a second time in a copy of the repository
+without that component (a node id, a name, or a fragment of a rule's text), and reports the mean
+score with and without it. A rule whose checks also pass without it is reported as redundant.
+Each component doubles the cost of the runs, so pick them one at a time.
 
 ```yaml
 # .daedalyze/rules/tests-before-commit.yaml

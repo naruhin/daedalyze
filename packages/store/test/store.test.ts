@@ -183,7 +183,7 @@ describe("run store", () => {
     }
   });
 
-  it("adds the version 2 columns to an older database and keeps rule results", async () => {
+  it("adds the newer columns to an older database and keeps rule results and arms", async () => {
     const dir = mkdtempSync(join(tmpdir(), "dz-runs-"));
     try {
       const file = join(dir, "runs.sqlite");
@@ -214,11 +214,17 @@ describe("run store", () => {
           { ...run("r2", "a"), batchId: "b1" },
         ]);
         store.putBatch(batch("b2", "2026-01-02T00:00:00Z"), [
-          { ...run("r3", "a"), batchId: "b2", rules: [] },
+          { ...run("r3", "a"), batchId: "b2", rules: [], ablated: "cc:skill:deploy" },
         ]);
         expect(store.runs("b1")[0]).toMatchObject({ judgeCostUsd: 0.004, rules });
         expect(store.runs("b1")[1]).not.toHaveProperty("rules");
         expect(store.ruleRuns("/w/repo").map((r) => r.rules)).toEqual([[], rules]);
+        expect(store.ruleRuns("/w/repo").map((r) => r.ablated)).toEqual([
+          "cc:skill:deploy",
+          undefined,
+        ]);
+        expect(store.runs("b2")[0]).toMatchObject({ ablated: "cc:skill:deploy" });
+        expect(store.runs("b1")[0]).not.toHaveProperty("ablated");
         expect(store.ruleRuns("/w/repo", 1).map((r) => r.rules)).toEqual([[]]);
       } finally {
         store.close();

@@ -31,6 +31,7 @@ Read `SPEC.md` before changing the IR or the adapter contract.
 | MCP mocks                         | `packages/runner/src/mocks.ts`                                                      |
 | Judge, model calls, generation    | `packages/runner/src/{judge,model,generate}.ts`, `adapter-claude-code/src/model.ts` |
 | Rule checks and statuses          | `packages/runner/src/{rules,suggest}.ts`, `packages/cli/src/rules.ts`               |
+| Ablation, removal through `write` | `packages/runner/src/ablation.ts`, `adapter-kit/src/write.ts`, adapters' `write.ts` |
 | Server protocol                   | `packages/server`                                                                   |
 | CLI                               | `packages/cli`                                                                      |
 | UI and IDE shells                 | `packages/ui`, `shells/vscode`                                                      |

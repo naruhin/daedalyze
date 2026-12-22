@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
-import type { HeadlessCli } from "@daedalyze/adapter-kit";
+import { describeEdit, type HeadlessCli } from "@daedalyze/adapter-kit";
 import { bindEvents } from "@daedalyze/engine";
 import {
+  type Ablation,
+  type ArmComparison,
   type BatchResult,
   bindRuleChecks,
+  compareArms,
   type DockerExec,
   type Driver,
   dockerDriver,
@@ -23,7 +26,9 @@ import {
   missingCredentials,
   type Plan,
   planRuns,
+  prepareAblation,
   type RuleCheck,
+  resolveComponents,
   ruleNodes,
   type ScenarioSummary,
   summarize,
@@ -160,14 +165,33 @@ function sandboxText(sandbox: Sandbox): string {
   return `${out.join("\n")}\n`;
 }
 
-function planText(plan: Plan, estimate: Estimate, options: { maxCost?: number }): string {
+function planText(
+  plan: Plan,
+  estimate: Estimate,
+  options: { maxCost?: number; ablations?: readonly Ablation[] },
+): string {
   const scenarios = new Set(
     plan.runs.map((r) => `${r.scenario.dataset}/${r.scenario.scenario.name}`),
   );
   const vendors = [...new Set(plan.runs.map((r) => r.vendor))];
+  const arms = plan.runs.filter((r) => r.ablate).length;
   const out = [
-    `${plan.runs.length} runs: ${scenarios.size} scenarios on ${vendors.join(", ") || "no vendor"}`,
+    `${plan.runs.length} runs: ${scenarios.size} scenarios on ${vendors.join(", ") || "no vendor"}${
+      arms > 0 ? ` (${arms} of them without a component, for ablation)` : ""
+    }`,
   ];
+  for (const a of options.ablations ?? []) {
+    const runs = plan.runs.filter((r) => r.ablate === a.id).length;
+    const what = [
+      ...a.edits.slice(0, 3).map(describeEdit),
+      ...(a.edits.length > 3 ? [`${a.edits.length - 3} more files`] : []),
+      ...(a.mcpOff.length > 0 ? [`no mock for ${a.mcpOff.join(", ")}`] : []),
+    ];
+    const also = a.removed.size > 1 ? `; takes ${a.removed.size - 1} more nodes with it` : "";
+    out.push(
+      `  without ${a.label} on ${a.vendor}: ${runs} runs; ${what.join(", ") || "no edits"}${also}`,
+    );
+  }
   for (const s of plan.skipped) out.push(`  skipped ${s.scenario} on ${s.vendor}: ${s.reason}`);
   const expected =
     estimate.expected === null
@@ -179,7 +203,40 @@ function planText(plan: Plan, estimate: Estimate, options: { maxCost?: number })
   return `${out.join("\n")}\n`;
 }
 
-function resultText(batch: BatchResult, summaries: ScenarioSummary[], threshold: number): string {
+function armText(arms: readonly ArmComparison[], labels: ReadonlyMap<string, string>): string[] {
+  if (arms.length === 0) return [];
+  const score = (n: number | null) => (n === null ? "-" : n.toFixed(2));
+  const out = ["", "ablation: mean score with the component and without it"];
+  for (const a of arms) {
+    const label = labels.get(a.component) ?? a.component;
+    const delta = a.delta === null ? null : Math.round(a.delta * 100) / 100;
+    const verdict =
+      delta === null
+        ? "not comparable: no scenario scored both ways"
+        : delta < 0
+          ? "worse without it"
+          : delta > 0
+            ? "better without it"
+            : "no difference in these runs";
+    out.push(
+      `  ${label} (${a.vendor}): ${score(a.with)} -> ${score(a.without)}${
+        delta === null ? "" : ` (${delta > 0 ? "+" : ""}${delta.toFixed(2)})`
+      }  ${verdict}`,
+    );
+    for (const s of a.scenarios)
+      out.push(`      ${s.dataset}/${s.scenario}: ${score(s.with)} -> ${score(s.without)}`);
+  }
+  out.push("  few runs per arm make small differences noise; raise --runs to trust them");
+  return out;
+}
+
+function resultText(
+  batch: BatchResult,
+  all: ScenarioSummary[],
+  threshold: number,
+  labels: ReadonlyMap<string, string>,
+): string {
+  const summaries = all.filter((s) => !s.ablated);
   const out: string[] = [""];
   const width = Math.min(40, Math.max(8, ...summaries.map((s) => s.scenario.length)));
   for (const s of summaries) {
@@ -195,6 +252,7 @@ function resultText(batch: BatchResult, summaries: ScenarioSummary[], threshold:
       out.push(`           ${g.label}: ${parts.join(", ")}`);
     }
   }
+  out.push(...armText(compareArms(all), labels));
   const failing = summaries.filter((s) => s.passed === false).length;
   out.push(
     "",
@@ -275,6 +333,10 @@ export function registerRunCommand(
     .option("--dataset <name>", "only this dataset")
     .option("--vendor <id>", "only this vendor")
     .option("--runs <n>", "runs per scenario and vendor, instead of each scenario's runs")
+    .option(
+      "--ablate <components...>",
+      "also run every scenario without each component (id, name, or a fragment of a rule's text)",
+    )
     .option("--max-cost <usd>", "stop starting runs once the batch has cost this much")
     .option("--parallel <n>", "runs at once", "1")
     .option("--threshold <score>", "a scenario passes when its mean score is at least this", "1")
@@ -298,6 +360,7 @@ export function registerRunCommand(
           dataset?: string;
           vendor?: string;
           runs?: string;
+          ablate?: string[];
           maxCost?: string;
           parallel: string;
           threshold: string;
@@ -351,10 +414,33 @@ export function registerRunCommand(
         if (scenarios.length === 0) throw new UsageError("no scenarios to run");
 
         const vendors = harness.parts.map((p) => p.adapter.id).filter((id) => id !== "custom");
+        const ablations = new Map<string, Ablation>();
+        for (const query of options.ablate ?? []) {
+          const found = resolveComponents(
+            harness.ir,
+            query,
+            options.vendor ? [options.vendor] : vendors,
+          );
+          if ("error" in found) throw new UsageError(found.error);
+          for (const node of found.nodes) {
+            const part = harness.parts.find((p) => p.adapter.id === node.vendor);
+            if (!part) throw new UsageError(`no adapter for ${node.vendor}`);
+            try {
+              ablations.set(
+                node.id,
+                await prepareAblation(harness.ir, node, part.adapter, harness.repo),
+              );
+            } catch (error) {
+              throw new UsageError(`--ablate ${query}: ${(error as Error).message}`);
+            }
+          }
+        }
+        const labels = new Map([...ablations.values()].map((a) => [a.id, a.label]));
         const plan = planRuns(scenarios, {
           vendors,
           ...(options.vendor ? { only: [options.vendor] } : {}),
           ...(runs !== undefined ? { runs } : {}),
+          ablate: [...ablations.values()].map((a) => ({ id: a.id, vendor: a.vendor })),
         });
         const judged = judgeSummary(plan);
         const judgedRules = ruleSummary(plan, harness.ir, dataset.rules).judged;
@@ -373,7 +459,12 @@ export function registerRunCommand(
           const missing = [...new Set(plan.runs.map((r) => r.vendor))].filter((v) => !available[v]);
           const mcp = mcpSummary(plan, dataset.mocks, harness.ir);
           if (options.dryRun || options.format === "text") {
-            io.stderr(planText(plan, estimate, maxCost !== undefined ? { maxCost } : {}));
+            io.stderr(
+              planText(plan, estimate, {
+                ...(maxCost !== undefined ? { maxCost } : {}),
+                ablations: [...ablations.values()],
+              }),
+            );
             io.stderr(mcpText(mcp));
             io.stderr(judgeText(judged, judge));
             io.stderr(ruleText(ruleSummary(plan, harness.ir, dataset.rules)));
@@ -388,8 +479,17 @@ export function registerRunCommand(
                     dataset: r.scenario.dataset,
                     vendor: r.vendor,
                     index: r.index,
+                    ...(r.ablate ? { ablated: r.ablate } : {}),
                   })),
                   skipped: plan.skipped,
+                  ablation: [...ablations.values()].map((a) => ({
+                    id: a.id,
+                    vendor: a.vendor,
+                    label: a.label,
+                    edits: a.edits.map(describeEdit),
+                    removed: [...a.removed],
+                    mcpOff: a.mcpOff,
+                  })),
                   estimate,
                   missingDrivers: missing,
                   mcp,
@@ -462,6 +562,7 @@ export function registerRunCommand(
               ir: harness.ir,
               mocks: dataset.mocks,
               rules: dataset.rules,
+              ablations,
               ...(judge ? { judge: judge.pinned } : {}),
               bind: (events, workdir) =>
                 bindEvents(harness.ir, events, { root: workdir, builtins }).events,
@@ -475,8 +576,9 @@ export function registerRunCommand(
                   (r.judgeCostUsd !== undefined ? ` + judge ${usd(r.judgeCostUsd)}` : "");
                 const why =
                   r.status === "completed" ? "" : ` ${r.status}${r.error ? `: ${r.error}` : ""}`;
+                const arm = r.ablated ? ` without ${labels.get(r.ablated) ?? r.ablated}` : "";
                 io.stderr(
-                  `[${done}/${total}] ${r.dataset}/${r.scenario} ${r.vendor} #${r.index} score ${score}${cost}${why}\n`,
+                  `[${done}/${total}] ${r.dataset}/${r.scenario} ${r.vendor}${arm} #${r.index} score ${score}${cost}${why}\n`,
                 );
               },
             });
@@ -502,6 +604,7 @@ export function registerRunCommand(
                 ...(options.dataset ? { dataset: options.dataset } : {}),
                 ...(judge ? { judge: judge.pinned.model } : {}),
                 ...(options.scenario ? { scenario: options.scenario } : {}),
+                ...(ablations.size > 0 ? { ablate: [...ablations.keys()] } : {}),
               },
             },
             batch.records.map((r) => ({ ...r, batchId })),
@@ -516,13 +619,15 @@ export function registerRunCommand(
                 costUsd: batch.costUsd,
                 threshold,
                 scenarios: summaries,
+                ...(ablations.size > 0 ? { arms: compareArms(summaries) } : {}),
                 runs: batch.records.map(({ events, ...r }) => ({ ...r, events: events.length })),
               }),
             );
           } else {
-            io.stdout(resultText(batch, summaries, threshold));
+            io.stdout(resultText(batch, summaries, threshold, labels));
           }
-          const failing = summaries.some((s) => s.passed === false);
+          // Arms are expected to do worse; only the harness as it is decides the exit code.
+          const failing = summaries.some((s) => !s.ablated && s.passed === false);
           onExit(failing ? EXIT.findings : batch.status === "partial" ? EXIT.partial : EXIT.ok);
         } finally {
           store.close();

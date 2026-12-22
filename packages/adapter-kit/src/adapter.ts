@@ -352,15 +352,23 @@ export interface HeadlessModel {
   parse(exit: { code: number | null; stdout: string; stderr: string }): ModelReply;
 }
 
+/**
+ * One change to the harness. Only `remove` exists so far: it takes a
+ * component out, as ablation needs; the editor's operations come later.
+ */
+export type IRPatchOp = { op: "remove"; id: string };
+
 export interface IRPatch {
-  ops: unknown[];
+  ops: IRPatchOp[];
 }
 
-export interface FileEdit {
-  file: string;
-  range: [start: number, end: number];
-  newText: string;
-}
+/**
+ * A change to one repo-relative file: lines `range` (1-based, inclusive)
+ * replaced by `newText` (`""` removes them), or the whole file deleted.
+ */
+export type FileEdit =
+  | { file: string; range: [start: number, end: number]; newText: string }
+  | { file: string; delete: true };
 
 /**
  * One vendor = one adapter. The engine holds the entities; everything about
@@ -426,7 +434,11 @@ export interface HarnessAdapter {
   headless?: HeadlessCli;
   /** The vendor CLI as a plain model on the host; see `HeadlessModel`. */
   model?: HeadlessModel;
-  write?(patch: IRPatch): Promise<FileEdit[]>;
+  /**
+   * Turns a patch of the IR into file edits; reads the files, writes none.
+   * Throws when the adapter cannot express an operation.
+   */
+  write?(ir: HarnessIR, patch: IRPatch, repo: RepoRef): Promise<FileEdit[]>;
   /** JSON Schemas the editor builds its forms from. */
   entitySchemas?(): Partial<Record<NodeKind, unknown>>;
 }

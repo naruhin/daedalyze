@@ -116,6 +116,8 @@ export interface RuleRunResult {
   loaded: boolean;
   /** How it was known to be loaded, or why not. */
   how: string;
+  /** Taken out of the run for ablation: its checks tell whether it holds without it. */
+  removed?: true;
   checks: RuleCheckResult[];
 }
 
@@ -154,6 +156,7 @@ export function evaluateRules(
         rule: n.id,
         loaded: load.loaded,
         how: load.detail,
+        ...(ev.removed?.has(n.id) ? { removed: true as const } : {}),
         checks: gradeChecks(bound.get(n.id) ?? [], ev),
       };
     });
@@ -162,7 +165,8 @@ export function evaluateRules(
 /**
  * The checks a judge must see in a run: model graders of the checks of
  * loaded rules whose `applies` passed. Checks of rules that were not in the
- * context are not worth paying for.
+ * context are not worth paying for, unless the rule was taken out for
+ * ablation: then they are the point of the run.
  */
 export function checksToJudge(
   ir: HarnessIR,
@@ -173,7 +177,8 @@ export function checksToJudge(
   const bound = bindRuleChecks(ir, checks);
   const out: Grader[] = [];
   for (const n of ruleNodes(ir)) {
-    if (n.vendor !== vendor || !nodeLoaded(n, ev).loaded) continue;
+    if (n.vendor !== vendor) continue;
+    if (!ev.removed?.has(n.id) && !nodeLoaded(n, ev).loaded) continue;
     for (const c of bound.get(n.id) ?? []) {
       if (!usesModel(c.check)) continue;
       if (c.applies && grade(c.applies, ev).verdict !== "pass") continue;
@@ -186,7 +191,7 @@ export function checksToJudge(
 // ---------- statuses ----------
 
 export type RuleStatus =
-  "not-loaded" | "unchecked" | "untested" | "not-applied" | "holds" | "violated";
+  "not-loaded" | "unchecked" | "untested" | "not-applied" | "holds" | "violated" | "redundant";
 
 export const RULE_ADVICE: Record<RuleStatus, string> = {
   "not-loaded": "never in the context: check its path scope and its layer",
@@ -195,6 +200,7 @@ export const RULE_ADVICE: Record<RuleStatus, string> = {
   "not-applied": "its checks never applied: add a scenario where the rule matters",
   holds: "",
   violated: "rewrite the rule, or enforce it with a hook",
+  redundant: "it holds without the rule too: drop it to save context, or keep it on purpose",
 };
 
 export interface RuleStatusRow {
@@ -211,24 +217,39 @@ export interface RuleStatusRow {
   /** Verdicts of its checks in runs where it was loaded and they applied. */
   pass: number;
   fail: number;
+  /** Ablation: verdicts of its checks in runs it was taken out of. */
+  without?: { runs: number; pass: number; fail: number };
   status: RuleStatus;
   advice: string;
 }
 
 /**
  * Statuses of the rules over stored runs. A rule holds when its checks pass
- * in at least `threshold` of the decided cases. "Redundant" (it holds
- * without the rule too) needs ablation and is not decided here.
+ * in at least `threshold` of the decided cases, and is redundant when it
+ * also holds in the ablation runs it was taken out of. Ablation runs do not
+ * count toward the other statuses: their harness is not the one under test.
  */
 export function ruleStatuses(
   ir: HarnessIR,
   checks: ReadonlyMap<string, RuleCheck>,
-  runs: readonly { vendor: string; rules: readonly RuleRunResult[] }[],
+  runs: readonly { vendor: string; ablated?: string; rules: readonly RuleRunResult[] }[],
   threshold = 1,
 ): RuleStatusRow[] {
   const bound = bindRuleChecks(ir, checks);
+  const meets = (pass: number, fail: number) =>
+    // 1e-9: a share of thirds must still meet a threshold of 1.
+    pass + fail > 0 && pass / (pass + fail) + 1e-9 >= threshold;
   return ruleNodes(ir).map((n) => {
-    const own = runs.filter((r) => r.vendor === n.vendor);
+    const removed = runs
+      .filter((r) => r.vendor === n.vendor && r.ablated !== undefined)
+      .flatMap((r) => r.rules.filter((x) => x.rule === n.id && x.removed));
+    const off = removed.flatMap((x) => x.checks.filter((c) => c.applies));
+    const without = {
+      runs: removed.length,
+      pass: off.filter((c) => c.verdict === "pass").length,
+      fail: off.filter((c) => c.verdict === "fail").length,
+    };
+    const own = runs.filter((r) => r.vendor === n.vendor && r.ablated === undefined);
     const results = own.flatMap((r) => r.rules.filter((x) => x.rule === n.id));
     const loaded = results.filter((x) => x.loaded);
     const verdicts = loaded.flatMap((x) => x.checks.filter((c) => c.applies));
@@ -240,8 +261,8 @@ export function ruleStatuses(
     else if (names.length === 0) status = "unchecked";
     else if (results.length === 0) status = "untested";
     else if (pass + fail === 0) status = "not-applied";
-    // 1e-9: a share of thirds must still meet a threshold of 1.
-    else status = pass / (pass + fail) + 1e-9 >= threshold ? "holds" : "violated";
+    else if (!meets(pass, fail)) status = "violated";
+    else status = meets(without.pass, without.fail) ? "redundant" : "holds";
     return {
       rule: n.id,
       vendor: n.vendor,
@@ -253,6 +274,7 @@ export function ruleStatuses(
       loaded: loaded.length,
       pass,
       fail,
+      ...(without.runs > 0 ? { without } : {}),
       status,
       advice: RULE_ADVICE[status],
     };
