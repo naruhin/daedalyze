@@ -22,13 +22,13 @@ It answers three questions about a harness:
 
 ## Status
 
-| Phase                    | State                                                                                                    |
-| ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| 0. Foundation            | Done except publishing: IR, adapter contract, Claude Code and Codex adapters, `scan`, `lint`, `budget`   |
-| 1. Observability         | Done except publishing: trace import, store, coverage, drift, server, web UI, VS Code, CI                |
-| 2. Testing               | In progress: scenarios, graders, datasets and the runner work; Docker drivers await their first real run |
-| 3. Editing and library   | Not started                                                                                              |
-| 4. Builder and JetBrains | Not started                                                                                              |
+| Phase                    | State                                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| 0. Foundation            | Done except publishing: IR, adapter contract, Claude Code and Codex adapters, `scan`, `lint`, `budget`     |
+| 1. Observability         | Done except publishing: trace import, store, coverage, drift, server, web UI, VS Code, CI                  |
+| 2. Testing               | In progress: scenarios, graders, judge, datasets and the runner work; first real run passed on Claude Code |
+| 3. Editing and library   | Not started                                                                                                |
+| 4. Builder and JetBrains | Not started                                                                                                |
 
 Nothing is published to npm or to the extension marketplaces yet; run everything from the
 sources. Progress, open checks and decisions are logged in [`docs/PROGRESS.md`](docs/PROGRESS.md);
@@ -69,6 +69,7 @@ pnpm dz dataset validate [path]           # check scenario files against the for
 pnpm dz dataset grade <scenario> --session <id> [--turn N]   # grade a past session, no agent run
 pnpm dz dataset import <file.jsonl|csv>   # add scenarios from a file
 pnpm dz dataset mine [path]               # propose scenarios from prompts of past sessions
+pnpm dz dataset generate [path]           # a model writes positive and negative cases per component
 pnpm dz dataset accept <proposals.yaml>   # move accepted proposals into the dataset
 pnpm dz run [path] --dry-run              # plan, cost estimate and sandbox check; runs nothing
 pnpm dz run [path] --runs 1 --max-cost 1  # run scenarios in Docker and grade them
@@ -110,8 +111,18 @@ Deterministic graders: `tool_used`, `tool_order`, `skill_invoked`, `agent_spawne
 `instruction_loaded`, `regex`, `file_exists`, `budget`, `not`. Each gives pass, fail or unknown;
 unknown means the evidence is missing (an imported log has no tool inputs or reply text) and is
 left out of the score. The run score is the weighted share of graders passed; a scenario passes
-when its mean score reaches `--threshold` (default 1). `llm`/`judge` and `rule` are parsed but
-not graded yet.
+when its mean score reaches `--threshold` (default 1). `rule` is parsed but not graded yet.
+
+`judge` (`llm`) asks a pinned model (`claude-opus-5-5`) whether the reply, a file or the list of
+created files meets a PASS/FAIL criterion: two votes, a third when they disagree, the majority
+decides. Texts over 8000 characters are not judged. The judge runs the `claude` CLI on your
+machine with your own login, in an empty directory with tools off; its cost counts toward the
+limits. `--no-judge` leaves these graders unknown.
+
+`dataset generate` asks the same model, one call per skill, agent or rule of the project layer,
+for cases that should and should not use it. It sends names and descriptions of skills and
+agents, the text of the rules asked for and up to 200 file paths (no contents; `--no-paths`),
+shows that before it starts, and writes proposals for `dataset accept`.
 
 `daedalyze run`:
 
@@ -143,7 +154,8 @@ not graded yet.
   e-mail addresses, and writes proposals to `.daedalyze/proposals/` with a `.gitignore` next to
   them. Nothing enters a dataset until you accept it.
 - No telemetry. Network use is opt-in: `--tokens api` (sends the counted files to the Anthropic
-  count-tokens endpoint) and the model calls of `daedalyze run`.
+  count-tokens endpoint), the agent runs and judge votes of `daedalyze run`, and
+  `dataset generate`. Each says what it sends and asks first.
 - The local server listens on loopback only and requires a one-time session token.
 
 Token counts are local by default (`o200k_base`, an approximation that runs low for Claude).

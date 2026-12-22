@@ -41,10 +41,12 @@ import {
 import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser";
 import { resolveContext } from "./context.ts";
 import { headless } from "./headless.ts";
+import { model } from "./model.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
 
 export { CLAUDE_CODE_LIMITS, resolveContext } from "./context.ts";
 export { CLAUDE_CODE_VERSION, headless } from "./headless.ts";
+export { CLAUDE_MODEL, model } from "./model.ts";
 export {
   encodeProjectDir,
   importTrace,
@@ -184,6 +186,7 @@ export const adapter: HarnessAdapter = {
   importTrace,
   minePrompts,
   headless,
+  model,
   // Bump when a fix changes the events of unchanged logs.
   traceVersion: 4,
   // Checked against the bundled code of the npm releases (see SPEC, "Логи сессий Claude Code").

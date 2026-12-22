@@ -4,6 +4,7 @@ import {
   gradeRun,
   graderLabel,
   loadDataset,
+  type ModelFn,
   promptTurns,
   type RunScore,
   SCENARIOS_DIR,
@@ -23,6 +24,7 @@ import {
   withCommon,
 } from "./common.ts";
 import { registerDatasetFileCommands } from "./dataset-files.ts";
+import { registerDatasetGenerateCommand } from "./dataset-generate.ts";
 import { loadHarness, UsageError } from "./harness.ts";
 
 function validateText(dataset: Dataset): string {
@@ -68,9 +70,11 @@ export function registerDatasetCommands(
   root: Command,
   io: IO,
   onExit: (code: number) => void,
+  modelCall?: ModelFn,
 ): void {
   const dataset = root.command("dataset").description(`scenario datasets in ${SCENARIOS_DIR}`);
   registerDatasetFileCommands(dataset, io, onExit);
+  registerDatasetGenerateCommand(dataset, io, onExit, modelCall);
 
   withCommon(
     dataset

@@ -171,6 +171,10 @@ export const GRADER_TYPES = [
   "not",
 ] as const;
 
+/** Identifies what an `llm` grader asks, to judge it once per run however often it appears. */
+export const judgeKey = (g: { criteria: string; focus: Target }): string =>
+  JSON.stringify([g.criteria, g.focus]);
+
 /** Graders that call a model. */
 export const MODEL_GRADERS: ReadonlySet<string> = new Set(["llm"]);
 

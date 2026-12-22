@@ -177,9 +177,7 @@ describe("daedalyze dataset grade", () => {
     expect(stdout).toMatch(
       /pass {5}instruction_loaded CLAUDE.md\s+loaded at session start \(by load rules\)/,
     );
-    expect(stdout).toMatch(
-      /unknown {2}llm PASS if the answer gives a verdict\s+needs a judge model/,
-    );
+    expect(stdout).toMatch(/unknown {2}llm PASS if the answer gives a verdict\s+no reply text/);
     expect(stdout).toContain("score 1.00: 5 of 5 passed, 2 unknown");
   });
 

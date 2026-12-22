@@ -305,6 +305,48 @@ export interface HeadlessCli {
   collect(exit: HeadlessExit, request: RunRequest): Promise<RunOutcome>;
 }
 
+/**
+ * One model call without tools, for judge votes and dataset generation. The
+ * reply format is stated in the prompt and checked by the caller.
+ */
+export interface ModelCall {
+  system: string;
+  prompt: string;
+  model: string;
+  /** Reasoning effort, where the CLI takes one. */
+  effort?: "low" | "medium" | "high";
+  /** Spending cap of the call, where the CLI enforces one. */
+  maxCostUsd?: number;
+}
+
+export interface ModelReply {
+  /** The model's final text. */
+  text: string;
+  costUsd?: number;
+}
+
+/** A command the runner starts on the host, in an empty temporary directory. */
+export interface HostCommand {
+  command: string;
+  args: string[];
+  /** Written to the command's standard input; carries the prompt. */
+  stdin: string;
+  env?: Record<string, string>;
+}
+
+/**
+ * The vendor CLI as a plain model, with the user's own login: no tools, no
+ * MCP servers, no session saved, no project settings (it starts in an empty
+ * directory). Used for the `llm` grader and `dataset generate`.
+ */
+export interface HeadlessModel {
+  /** Model used when the user names none; pinned so judge verdicts stay comparable. */
+  defaultModel: string;
+  command(call: ModelCall, hostEnv: Readonly<Record<string, string | undefined>>): HostCommand;
+  /** Reads the reply from the command's output; throws when the call failed. */
+  parse(exit: { code: number | null; stdout: string; stderr: string }): ModelReply;
+}
+
 export interface IRPatch {
   ops: unknown[];
 }
@@ -377,6 +419,8 @@ export interface HarnessAdapter {
   run?(request: RunRequest): Promise<RunOutcome>;
   /** The vendor CLI's non-interactive mode, run by the runner in a sandbox. */
   headless?: HeadlessCli;
+  /** The vendor CLI as a plain model on the host; see `HeadlessModel`. */
+  model?: HeadlessModel;
   write?(patch: IRPatch): Promise<FileEdit[]>;
   /** JSON Schemas the editor builds its forms from. */
   entitySchemas?(): Partial<Record<NodeKind, unknown>>;

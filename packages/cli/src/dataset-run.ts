@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { createInterface } from "node:readline/promises";
 import type { HeadlessCli } from "@daedalyze/adapter-kit";
 import { bindEvents } from "@daedalyze/engine";
 import {
@@ -16,7 +15,9 @@ import {
   type ImageSpec,
   imageExists,
   imageSpec,
+  llmGraders,
   type MockSet,
+  type ModelFn,
   mcpPlan,
   missingCredentials,
   type Plan,
@@ -38,8 +39,7 @@ import {
   withCommon,
 } from "./common.ts";
 import { loadHarness, UsageError } from "./harness.ts";
-
-const usd = (n: number) => `$${n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2)}`;
+import { confirm, type ResolvedModel, resolveModel, usd } from "./model.ts";
 
 /** Where `run` starts the vendor CLIs; replaceable in tests. */
 export interface SandboxHooks {
@@ -201,14 +201,27 @@ function resultText(batch: BatchResult, summaries: ScenarioSummary[], threshold:
   return `${out.join("\n")}\n`;
 }
 
-async function confirm(question: string): Promise<boolean> {
-  if (!process.stdin.isTTY) return false;
-  const rl = createInterface({ input: process.stdin, output: process.stderr });
-  try {
-    return /^y(es)?$/i.test((await rl.question(question)).trim());
-  } finally {
-    rl.close();
+/** `llm` graders the plan's runs will have judged. */
+function judgeSummary(plan: Plan): { graders: number; runs: number } {
+  const perScenario = new Map<string, number>();
+  let runs = 0;
+  for (const run of plan.runs) {
+    const n = llmGraders(run.scenario.scenario.graders).length;
+    if (n === 0) continue;
+    runs += 1;
+    perScenario.set(run.scenario.file, n);
   }
+  return { graders: [...perScenario.values()].reduce((a, b) => a + b, 0), runs };
+}
+
+function judgeText(
+  summary: { graders: number; runs: number },
+  judge: ResolvedModel | undefined,
+): string {
+  if (summary.graders === 0) return "";
+  const graders = `${summary.graders} llm grader${summary.graders === 1 ? "" : "s"}`;
+  if (!judge) return `judge: off (--no-judge); ${graders} stay unknown\n`;
+  return `judge: ${graders} in ${summary.runs} run${summary.runs === 1 ? "" : "s"}, 2-3 votes each on ${judge.pinned.model} through the ${judge.command} CLI with your login; counted toward the cost limits\n`;
 }
 
 export function registerRunCommand(
@@ -217,6 +230,7 @@ export function registerRunCommand(
   onExit: (code: number) => void,
   drivers: Readonly<Record<string, Driver>> | undefined,
   sandboxHooks: SandboxHooks = {},
+  modelCall?: ModelFn,
 ): void {
   withCommon(
     root
@@ -233,6 +247,13 @@ export function registerRunCommand(
     .option("--max-cost <usd>", "stop starting runs once the batch has cost this much")
     .option("--parallel <n>", "runs at once", "1")
     .option("--threshold <score>", "a scenario passes when its mean score is at least this", "1")
+    .option("--judge-model <id>", "model of the judge for llm graders (default: the pinned one)")
+    .option(
+      "--judge-via <vendor>",
+      "vendor CLI on this machine that answers the judge",
+      "claude-code",
+    )
+    .option("--no-judge", "leave llm graders unknown; no judge calls")
     .option("--dry-run", "show the plan and the cost estimate, run nothing")
     .option("--yes", "start without asking for confirmation")
     .addOption(
@@ -249,6 +270,9 @@ export function registerRunCommand(
           maxCost?: string;
           parallel: string;
           threshold: string;
+          judge: boolean;
+          judgeModel?: string;
+          judgeVia: string;
           dryRun?: boolean;
           yes?: boolean;
           runStore?: string;
@@ -301,6 +325,11 @@ export function registerRunCommand(
           ...(options.vendor ? { only: [options.vendor] } : {}),
           ...(runs !== undefined ? { runs } : {}),
         });
+        const judged = judgeSummary(plan);
+        const judge =
+          options.judge && judged.graders > 0
+            ? resolveModel(options.judgeVia, options.judgeModel, modelCall)
+            : undefined;
         const sandbox = drivers ? null : await prepareSandbox(plan, sandboxHooks);
         const available = drivers ?? sandbox?.drivers ?? {};
         const store = await RunStore.open(options.runStore ?? defaultRunStoreFile());
@@ -314,6 +343,7 @@ export function registerRunCommand(
           if (options.dryRun || options.format === "text") {
             io.stderr(planText(plan, estimate, maxCost !== undefined ? { maxCost } : {}));
             io.stderr(mcpText(mcp));
+            io.stderr(judgeText(judged, judge));
             if (sandbox) io.stderr(sandboxText(sandbox));
           }
           if (options.dryRun) {
@@ -330,6 +360,15 @@ export function registerRunCommand(
                   estimate,
                   missingDrivers: missing,
                   mcp,
+                  judge:
+                    judged.graders === 0
+                      ? null
+                      : {
+                          ...judged,
+                          ...(judge
+                            ? { model: judge.pinned.model, via: judge.via }
+                            : { off: true }),
+                        },
                   ...(sandbox
                     ? {
                         sandbox: {
@@ -389,6 +428,7 @@ export function registerRunCommand(
               drivers: available,
               ir: harness.ir,
               mocks: dataset.mocks,
+              ...(judge ? { judge: judge.pinned } : {}),
               bind: (events, workdir) =>
                 bindEvents(harness.ir, events, { root: workdir, builtins }).events,
               ...(maxCost !== undefined ? { maxCostUsd: maxCost } : {}),
@@ -396,7 +436,9 @@ export function registerRunCommand(
               signal: controller.signal,
               onRun: (r, done, total) => {
                 const score = r.score === null ? "-" : r.score.toFixed(2);
-                const cost = r.costUsd !== undefined ? ` ${usd(r.costUsd)}` : "";
+                const cost =
+                  (r.costUsd !== undefined ? ` ${usd(r.costUsd)}` : "") +
+                  (r.judgeCostUsd !== undefined ? ` + judge ${usd(r.judgeCostUsd)}` : "");
                 const why =
                   r.status === "completed" ? "" : ` ${r.status}${r.error ? `: ${r.error}` : ""}`;
                 io.stderr(
@@ -424,6 +466,7 @@ export function registerRunCommand(
                 ...(runs !== undefined ? { runs } : {}),
                 ...(options.vendor ? { vendor: options.vendor } : {}),
                 ...(options.dataset ? { dataset: options.dataset } : {}),
+                ...(judge ? { judge: judge.pinned.model } : {}),
                 ...(options.scenario ? { scenario: options.scenario } : {}),
               },
             },

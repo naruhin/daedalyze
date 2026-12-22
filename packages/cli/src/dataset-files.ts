@@ -9,6 +9,7 @@ import {
   importScenarios,
   loadDataset,
   type PromptCandidate,
+  type ProposalsFile,
   proposalsYaml,
   propose,
   scenarioPath,
@@ -28,7 +29,7 @@ export const PROPOSALS_DIR = ".daedalyze/proposals";
 const diagnosticLine = (d: Diagnostic) =>
   `${d.level.padEnd(5)} ${d.file}${d.line !== undefined ? `:${d.line}` : ""}  ${d.path ? `${d.path}: ` : ""}${d.message}`;
 
-function checkDataset(name: string): string {
+export function checkDataset(name: string): string {
   if (!validDatasetName(name)) {
     throw new UsageError(`dataset name ${name} is not a plain directory name`);
   }
@@ -36,12 +37,38 @@ function checkDataset(name: string): string {
 }
 
 /** Names of the scenarios already in a dataset, and their prompts. */
-async function datasetState(root: string, dataset: string) {
+export async function datasetState(root: string, dataset: string) {
   const { scenarios } = await loadDataset(root);
   return {
     taken: new Set(scenarios.filter((s) => s.dataset === dataset).map((s) => s.scenario.name)),
     prompts: scenarios.map((s) => s.scenario.prompt),
   };
+}
+
+/**
+ * Writes a proposals file: `--out`, else `.daedalyze/proposals/<prefix>-<time>.yaml`.
+ * The proposals directory keeps itself out of git. Returns the absolute path.
+ */
+export async function writeProposalsFile(
+  root: string,
+  prefix: string,
+  out: string | undefined,
+  file: ProposalsFile,
+): Promise<string> {
+  const stamp = file.created.replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+  const target = out ? resolve(out) : join(root, PROPOSALS_DIR, `${prefix}-${stamp}.yaml`);
+  const text = proposalsYaml(file);
+  const rel = toPosix(relative(root, target));
+  if (rel.startsWith("..")) {
+    await writeFile(target, text);
+  } else if ((await writeNew(root, rel, text)) === "exists") {
+    throw new UsageError(`${rel} exists; pass another --out`);
+  }
+  if (rel.startsWith(`${PROPOSALS_DIR}/`)) {
+    // Drafts, and mined ones hold prompt text of past sessions: out of git unless someone decides otherwise.
+    await writeNew(root, `${PROPOSALS_DIR}/.gitignore`, "*\n");
+  }
+  return target;
 }
 
 export function registerDatasetFileCommands(
@@ -185,25 +212,11 @@ export function registerDatasetFileCommands(
         const now = new Date();
         let file: string | undefined;
         if (summary.proposals.length > 0) {
-          const stamp = now.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
-          file = options.out
-            ? resolve(options.out)
-            : join(root, PROPOSALS_DIR, `mined-${stamp}.yaml`);
-          const text = proposalsYaml({
+          file = await writeProposalsFile(root, "mined", options.out, {
             dataset: name,
             created: now.toISOString(),
             proposals: summary.proposals,
           });
-          const rel = toPosix(relative(root, file));
-          if (rel.startsWith("..")) {
-            await writeFile(file, text);
-          } else if ((await writeNew(root, rel, text)) === "exists") {
-            throw new UsageError(`${rel} exists; pass another --out`);
-          }
-          if (rel.startsWith(`${PROPOSALS_DIR}/`)) {
-            // Prompt text of past sessions: kept out of git unless someone decides otherwise.
-            await writeNew(root, `${PROPOSALS_DIR}/.gitignore`, "*\n");
-          }
         }
         const shownFile = file ? toPosix(relative(process.cwd(), file)) : null;
         if (options.format === "json") {
@@ -251,7 +264,7 @@ export function registerDatasetFileCommands(
   dataset
     .command("accept")
     .description("move accepted proposals into the dataset as scenario files")
-    .argument("<file>", "proposals file written by dataset mine")
+    .argument("<file>", "proposals file written by dataset mine or dataset generate")
     .argument("[path]", "repository", ".")
     .option("--all", "accept every proposal in the file")
     .addOption(

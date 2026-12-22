@@ -1,6 +1,6 @@
 import type { HarnessIR, IRNode, TraceEvent } from "@daedalyze/ir";
 import picomatch from "picomatch";
-import { type Grader, graderLabel, type Target, type ToolRef } from "./scenario.ts";
+import { type Grader, graderLabel, judgeKey, type Target, type ToolRef } from "./scenario.ts";
 
 /**
  * Deterministic graders over the evidence of one run. The semantics of
@@ -47,6 +47,8 @@ export interface RunEvidence {
   costUsd?: number;
   /** The check bound to a rule, from `.daedalyze/rules/`. */
   ruleCheck?: (rule: string) => Grader | undefined;
+  /** Verdicts of the judge on `llm` graders, by `judgeKey`; see `judgeRun`. */
+  judgements?: ReadonlyMap<string, GraderOutcome>;
 }
 
 // ---------- tools ----------
@@ -135,7 +137,9 @@ function nodesById(ir: HarnessIR | undefined): Map<string, IRNode> {
 
 // ---------- graders ----------
 
-type Outcome = Omit<GraderResult, "label" | "type" | "weight">;
+/** A verdict before the grader's label and weight are added. */
+export type GraderOutcome = Omit<GraderResult, "label" | "type" | "weight">;
+type Outcome = GraderOutcome;
 
 function countVerdict(low: number, high: number, min: number, max: number | undefined): Verdict {
   const ok = (n: number) => n >= min && (max === undefined || n <= max);
@@ -196,7 +200,8 @@ function toolOrder(g: Extract<Grader, { type: "tool_order" }>, ev: RunEvidence):
   return { verdict: "unknown", detail: "tool inputs are not known" };
 }
 
-function textOf(target: Target, ev: RunEvidence): { text?: string; missing: string } {
+/** The text a `regex` or `llm` grader looks at, or why there is none. */
+export function textOf(target: Target, ev: RunEvidence): { text?: string; missing: string } {
   if (target === "last_message") return { text: ev.lastMessage, missing: "no reply text" };
   if (target === "trace") return { text: ev.transcript, missing: "no transcript" };
   if (target === "files") {
@@ -405,8 +410,12 @@ function outcome(g: Grader, ev: RunEvidence, depth: number): Outcome {
       const inner = outcome(check, ev, depth + 1);
       return { ...inner, detail: `${graderLabel(check)}: ${inner.detail}` };
     }
-    case "llm":
-      return { verdict: "unknown", detail: "needs a judge model" };
+    case "llm": {
+      const judged = ev.judgements?.get(judgeKey(g));
+      if (judged) return judged;
+      const { text, missing } = textOf(g.focus, ev);
+      return { verdict: "unknown", detail: text === undefined ? missing : "not judged" };
+    }
   }
 }
 

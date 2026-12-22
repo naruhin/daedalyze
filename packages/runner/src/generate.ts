@@ -1,0 +1,318 @@
+import type { HarnessIR, IRNode } from "@daedalyze/ir";
+import { z } from "zod";
+import { slugOf, uniqueName } from "./files.ts";
+import type { GeneratedProposal } from "./mine.ts";
+import { errorCost, jsonReply, type PinnedModel } from "./model.ts";
+
+/**
+ * `daedalyze dataset generate`: a model reads one component of the harness
+ * at a time and writes cases for it. A positive case should make the agent
+ * use the component, a negative one should not. Skills and agents are
+ * graded by whether they ran; rules, which no event shows, by the judge.
+ * The cases become proposals; a person accepts them (`dataset accept`).
+ *
+ * What the model gets: names and descriptions of the skills and agents of
+ * the project, the text of each rule tested, and (unless turned off) paths
+ * of the repository's files, so the cases ask about code that exists. Never
+ * file contents beyond that, never session logs.
+ */
+
+export type GenerateKind = "skill" | "agent" | "rule";
+export const GENERATE_KINDS: readonly GenerateKind[] = ["skill", "agent", "rule"];
+
+/**
+ * One component to write cases for. A skill, agent or rule that several
+ * vendors share (same name; for a rule, same text) is one target: the cases
+ * are the same prompts, run on each vendor.
+ */
+export interface GenerateTarget {
+  /** IR id of the first vendor's node. */
+  id: string;
+  kind: GenerateKind;
+  vendors: string[];
+  name: string;
+  description?: string;
+  triggers?: string[];
+  /** Text of a rule. */
+  text?: string;
+}
+
+const DESCRIPTION_CHARS = 600;
+/** Paths sent with each call, at most. */
+export const GENERATE_PATHS = 200;
+const RULE_CHARS = 2000;
+const SIBLINGS = 40;
+
+const clip = (text: string, max: number) =>
+  text.length > max ? `${text.slice(0, max - 1)}…` : text;
+
+function targetOf(n: IRNode): GenerateTarget | undefined {
+  // The user layer does not load in a sandbox run: its components cannot be tested there.
+  if (n.layer === "user" || n.layer === "managed" || n.load === "never") return undefined;
+  const common = { id: n.id, vendors: [n.vendor], name: n.name };
+  if (n.kind === "skill") {
+    return {
+      ...common,
+      kind: "skill",
+      ...(n.description ? { description: clip(n.description, DESCRIPTION_CHARS) } : {}),
+      ...(n.triggers?.length ? { triggers: n.triggers.slice(0, 10) } : {}),
+    };
+  }
+  if (n.kind === "agent" && n.status !== "deprecated") {
+    return {
+      ...common,
+      kind: "agent",
+      ...(n.description ? { description: clip(n.description, DESCRIPTION_CHARS) } : {}),
+    };
+  }
+  if (n.kind === "rule" && n.text.trim() !== "") {
+    return { ...common, kind: "rule", text: clip(n.text.trim(), RULE_CHARS) };
+  }
+  return undefined;
+}
+
+/** Components of the harness a model can write cases for, by kind and name. */
+export function generationTargets(
+  ir: HarnessIR,
+  options: { kinds?: readonly GenerateKind[]; vendor?: string; names?: readonly string[] } = {},
+): GenerateTarget[] {
+  const kinds = new Set(options.kinds ?? GENERATE_KINDS);
+  const merged = new Map<string, GenerateTarget>();
+  for (const n of ir.nodes) {
+    const t = targetOf(n);
+    if (!t || !kinds.has(t.kind)) continue;
+    if (options.vendor !== undefined && n.vendor !== options.vendor) continue;
+    if (options.names && !options.names.some((name) => name === n.name || name === n.id)) continue;
+    const key = `${t.kind}\0${t.kind === "rule" ? t.text : t.name}`;
+    const twin = merged.get(key);
+    if (!twin) merged.set(key, t);
+    else if (!twin.vendors.includes(n.vendor)) twin.vendors.push(n.vendor);
+  }
+  return [...merged.values()].sort(
+    (a, b) =>
+      GENERATE_KINDS.indexOf(a.kind) - GENERATE_KINDS.indexOf(b.kind) ||
+      (a.kind === "rule" ? a.id.localeCompare(b.id, "en") : a.name.localeCompare(b.name, "en")),
+  );
+}
+
+/**
+ * The paths a model gets to ground its cases: the shallowest first, so a
+ * large tree is shown by its outline; then in name order.
+ */
+export function pickPaths(files: readonly string[], limit = GENERATE_PATHS): string[] {
+  const depth = (p: string) => p.split("/").length;
+  return [...files]
+    .sort((a, b) => depth(a) - depth(b) || a.localeCompare(b, "en"))
+    .slice(0, limit)
+    .sort((a, b) => a.localeCompare(b, "en"));
+}
+
+/** Words a proposal name starts with: the component's name, or a rule's first words. */
+export const targetSlug = (t: GenerateTarget): string =>
+  (t.kind === "rule" ? `rule-${slugOf(t.text ?? "", 4)}` : slugOf(t.name, 6)) || t.kind;
+
+export const GENERATE_SYSTEM = `You write test cases for the harness of an AI coding agent: its skills, subagents and rules.
+A case is a prompt a developer would type to the agent in this repository, as one self-contained request.
+A positive case is a request where the agent should use the component (or where the rule applies).
+A negative case is a close request where it should not: a neighbouring task, or one another component covers.
+Write prompts the way developers write them. Do not name the component or say which one to use: the test is whether the agent picks it on its own.
+The agent runs on a clean copy of the repository: there is no diff, branch, pull request or uncommitted change. Ask for work on code that is there, never for a review of changes "I just made".
+When a list of the repository's files is given, refer only to paths in it; do not invent files.
+Prompts must be safe to run in a disposable copy of the repository: no deploys, no messages to people, no deleting outside the repository.
+Answer with one JSON object and nothing else.`;
+
+/** The prompt for one component; `siblings` are the other skills and agents of its vendor. */
+export function generatePrompt(
+  target: GenerateTarget,
+  siblings: readonly GenerateTarget[],
+  counts: { positive: number; negative: number },
+  files: readonly string[] = [],
+): string {
+  const out: string[] = [];
+  if (files.length > 0) {
+    out.push("<repository-files>", ...files, "</repository-files>", "");
+  }
+  const label = target.kind === "agent" ? "subagent" : target.kind;
+  out.push(
+    target.kind === "rule"
+      ? `<component kind="rule">`
+      : `<component kind="${label}" name="${target.name}">`,
+  );
+  if (target.description) out.push(`description: ${target.description}`);
+  if (target.triggers) out.push(`trigger phrases: ${target.triggers.join("; ")}`);
+  if (target.text) out.push(target.text);
+  out.push("</component>");
+  const others = siblings
+    .filter(
+      (s) =>
+        s.id !== target.id &&
+        s.kind !== "rule" &&
+        s.vendors.some((v) => target.vendors.includes(v)),
+    )
+    .slice(0, SIBLINGS);
+  if (others.length > 0) {
+    out.push("", "<other-components>");
+    for (const s of others) {
+      out.push(
+        `- ${s.kind === "agent" ? "subagent" : s.kind} ${s.name}${s.description ? `: ${clip(s.description, 200)}` : ""}`,
+      );
+    }
+    out.push("</other-components>");
+  }
+  out.push(
+    "",
+    `Write ${counts.positive} positive and ${counts.negative} negative cases for this ${label}.`,
+  );
+  if (target.kind === "rule") {
+    out.push(
+      "For each case also write a criterion: one PASS/FAIL statement a judge can check from the agent's final reply alone.",
+      "In a positive case the criterion says the reply follows the rule; in a negative one, that the reply does not apply the rule where it does not belong.",
+    );
+    out.push(
+      'Format: {"cases": [{"polarity": "positive" | "negative", "prompt": "...", "criterion": "..."}]}',
+    );
+  } else {
+    out.push('Format: {"cases": [{"polarity": "positive" | "negative", "prompt": "..."}]}');
+  }
+  return out.join("\n");
+}
+
+const Case = z.object({
+  polarity: z.enum(["positive", "negative"]),
+  prompt: z.string().trim().min(10),
+  criterion: z.string().trim().min(5).optional(),
+});
+const Cases = z.object({ cases: z.array(Case).min(1) });
+export type GeneratedCase = z.infer<typeof Case>;
+
+export interface TargetResult {
+  target: GenerateTarget;
+  cases: GeneratedCase[];
+  error?: string;
+  costUsd: number;
+}
+
+export interface GenerateOptions {
+  positive?: number;
+  negative?: number;
+  /** Paths of the repository's files, from `pickPaths`; none: the model is not told. */
+  files?: readonly string[];
+  /** Calls at once; default 2. */
+  parallel?: number;
+  /** Stops starting calls once they have cost this much. */
+  maxCostUsd?: number;
+  signal?: AbortSignal;
+  onTarget?: (result: TargetResult, done: number, total: number) => void;
+}
+
+export interface GenerateResult {
+  results: TargetResult[];
+  costUsd: number;
+  /** Components not asked for, because the cost limit was reached or the user stopped. */
+  skipped: GenerateTarget[];
+  stopped?: string;
+}
+
+/** One model call per component. */
+export async function generateCases(
+  targets: readonly GenerateTarget[],
+  siblings: readonly GenerateTarget[],
+  model: PinnedModel,
+  options: GenerateOptions = {},
+): Promise<GenerateResult> {
+  const counts = { positive: options.positive ?? 2, negative: options.negative ?? 1 };
+  const results: (TargetResult | undefined)[] = new Array(targets.length);
+  const skipped: GenerateTarget[] = [];
+  let spent = 0;
+  let stopped: string | undefined;
+  let next = 0;
+  let done = 0;
+  const worker = async () => {
+    while (next < targets.length) {
+      const index = next++;
+      const target = targets[index] as GenerateTarget;
+      if (options.signal?.aborted) {
+        stopped ??= "stopped";
+        skipped.push(target);
+        continue;
+      }
+      if (options.maxCostUsd !== undefined && spent >= options.maxCostUsd) {
+        stopped ??= `reached --max-cost $${options.maxCostUsd}`;
+        skipped.push(target);
+        continue;
+      }
+      let result: TargetResult;
+      try {
+        const reply = await model.call(
+          {
+            system: GENERATE_SYSTEM,
+            prompt: generatePrompt(target, siblings, counts, options.files),
+            model: model.model,
+            effort: "medium",
+          },
+          options.signal,
+        );
+        const costUsd = reply.costUsd ?? 0;
+        try {
+          const { cases } = jsonReply(reply.text, Cases);
+          result = { target, cases, costUsd };
+        } catch (error) {
+          result = { target, cases: [], error: (error as Error).message, costUsd };
+        }
+      } catch (error) {
+        result = { target, cases: [], error: (error as Error).message, costUsd: errorCost(error) };
+      }
+      spent += result.costUsd;
+      results[index] = result;
+      done += 1;
+      options.onTarget?.(result, done, targets.length);
+    }
+  };
+  const parallel = Math.max(1, Math.min(options.parallel ?? 2, targets.length));
+  await Promise.all(Array.from({ length: parallel }, worker));
+  return {
+    results: results.filter((r): r is TargetResult => r !== undefined),
+    costUsd: spent,
+    skipped,
+    ...(stopped ? { stopped } : {}),
+  };
+}
+
+/** The graders a case gets: whether the component ran, or the judge for a rule. */
+function expectOf(target: GenerateTarget, c: GeneratedCase): unknown[] | undefined {
+  const positive = c.polarity === "positive";
+  if (target.kind === "rule") return c.criterion ? [{ judge: c.criterion }] : undefined;
+  const check =
+    target.kind === "skill" ? { skill_invoked: target.name } : { agent_spawned: target.name };
+  return [positive ? check : { not: check }];
+}
+
+/** Proposals from the cases, named `<component>-pos`/`-neg` and unique among `taken`. */
+export function generatedProposals(
+  results: readonly TargetResult[],
+  options: { model: string; taken?: ReadonlySet<string> },
+): { proposals: GeneratedProposal[]; dropped: number } {
+  const names = new Set(options.taken ?? []);
+  const proposals: GeneratedProposal[] = [];
+  let dropped = 0;
+  for (const { target, cases } of results) {
+    for (const c of cases) {
+      const expect = expectOf(target, c);
+      if (!expect) {
+        dropped += 1;
+        continue;
+      }
+      const base = targetSlug(target);
+      proposals.push({
+        accept: false,
+        name: uniqueName(`${base}-${c.polarity === "positive" ? "pos" : "neg"}`, names),
+        prompt: c.prompt,
+        vendors: [...target.vendors],
+        tags: ["generated", target.kind, c.polarity],
+        expect,
+        generated: { model: options.model, component: target.id, polarity: c.polarity },
+      });
+    }
+  }
+  return { proposals, dropped };
+}

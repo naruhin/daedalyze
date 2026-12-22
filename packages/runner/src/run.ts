@@ -3,6 +3,7 @@ import type { RunOutcome, RunRequest } from "@daedalyze/adapter-kit";
 import type { HarnessIR, TraceEvent } from "@daedalyze/ir";
 import { type LoadedScenario, mcpServersOf } from "./dataset.ts";
 import { type GraderResult, gradeRun, type RunEvidence, type Verdict } from "./grade.ts";
+import { type Judge, judgeRun } from "./judge.ts";
 import type { MockServer, MockSet } from "./mocks.ts";
 import type { Grader, Scenario } from "./scenario.ts";
 import { prepareWorkspace } from "./workspace.ts";
@@ -117,6 +118,8 @@ export interface RunRecord {
   startedAt: string;
   durationMs: number;
   costUsd?: number;
+  /** What the judge's votes on the `llm` graders cost; counted toward the cost limits. */
+  judgeCostUsd?: number;
   score: number | null;
   passed: number;
   failed: number;
@@ -141,6 +144,8 @@ export interface ExecuteOptions {
   workBase?: string;
   /** MCP mocks of the repository (`.daedalyze/mocks/`); a scenario's own mocks win. */
   mocks?: MockSet;
+  /** Judges `llm` graders; without one they stay unknown. */
+  judge?: Judge;
   /** Called as each run ends, in completion order. */
   onRun?: (record: RunRecord, done: number, total: number) => void;
 }
@@ -269,6 +274,13 @@ async function executeOne(
       ...(outcome.costUsd !== undefined ? { costUsd: outcome.costUsd } : {}),
       ...(options.ruleCheck ? { ruleCheck: options.ruleCheck } : {}),
     };
+    // A run that ended on an error scores 0 whatever the judge says: no votes for it.
+    let judgeCostUsd: number | undefined;
+    if (options.judge && outcome.events.length > 0 && outcome.status !== "error") {
+      const judged = await judgeRun(scenario.graders, evidence, options.judge, options.signal);
+      evidence.judgements = judged.judgements;
+      if (judged.calls > 0) judgeCostUsd = judged.costUsd;
+    }
     // A run that ends on an error scores 0, like the native evals; the verdicts it
     // got that far are kept for the report.
     const graded =
@@ -288,6 +300,7 @@ async function executeOne(
       startedAt: startedAt.toISOString(),
       durationMs: Date.now() - startedAt.getTime(),
       ...(outcome.costUsd !== undefined ? { costUsd: outcome.costUsd } : {}),
+      ...(judgeCostUsd !== undefined ? { judgeCostUsd } : {}),
       ...score,
       events,
     };
@@ -335,8 +348,9 @@ export async function executePlan(plan: Plan, options: ExecuteOptions): Promise<
           cap !== undefined ? cap - (perScenario.get(key) ?? 0) : undefined,
         ].filter((n): n is number => n !== undefined);
         record = await executeOne(run, options, left.length > 0 ? Math.min(...left) : undefined);
-        spent += record.costUsd ?? 0;
-        perScenario.set(key, (perScenario.get(key) ?? 0) + (record.costUsd ?? 0));
+        const cost = (record.costUsd ?? 0) + (record.judgeCostUsd ?? 0);
+        spent += cost;
+        perScenario.set(key, (perScenario.get(key) ?? 0) + cost);
       }
       records[i] = record;
       done += 1;
@@ -414,7 +428,7 @@ export function summarize(records: readonly RunRecord[], threshold = 1): Scenari
       score,
       // 1e-9: a mean of thirds must still meet a threshold of 1.
       passed: score === null ? null : score + 1e-9 >= threshold,
-      costUsd: ran.reduce((sum, r) => sum + (r.costUsd ?? 0), 0),
+      costUsd: ran.reduce((sum, r) => sum + (r.costUsd ?? 0) + (r.judgeCostUsd ?? 0), 0),
       graders: [...graders.values()],
     };
   });

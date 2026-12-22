@@ -17,7 +17,7 @@ import {
   withTokens,
 } from "@daedalyze/engine";
 import type { HarnessIR } from "@daedalyze/ir";
-import type { Driver } from "@daedalyze/runner";
+import type { Driver, ModelFn } from "@daedalyze/runner";
 import { budgetReports } from "@daedalyze/server";
 import { cacheDir } from "@daedalyze/store";
 import { Command, CommanderError, Option } from "commander";
@@ -190,6 +190,8 @@ export interface ProgramHooks {
   drivers?: Readonly<Record<string, Driver>>;
   /** The `docker` command and the host environment the Docker drivers use. */
   sandbox?: SandboxHooks;
+  /** Answers judge and generation calls instead of a vendor CLI on the host. */
+  model?: ModelFn;
 }
 
 export function program(
@@ -347,8 +349,8 @@ export function program(
   registerTraceCommands(root, io, onExit);
   registerServeCommand(root, io, onExit, { counter: counterFor, saveCounter, ...serve });
   registerDriftCommand(root, io, onExit);
-  registerDatasetCommands(root, io, onExit);
-  registerRunCommand(root, io, onExit, hooks.drivers, hooks.sandbox);
+  registerDatasetCommands(root, io, onExit, hooks.model);
+  registerRunCommand(root, io, onExit, hooks.drivers, hooks.sandbox, hooks.model);
   registerReportCommand(
     root,
     io,
