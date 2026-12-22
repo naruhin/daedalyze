@@ -1,0 +1,510 @@
+/**
+ * Tests (`route: "tests"`): the dataset and what the stored runs say about
+ * it. Scenarios with their mean score per vendor; the coverage matrix
+ * "scenario × component" with its four outcomes; the components no scenario
+ * expects (a gap in the dataset); the newest ablation; the last batches.
+ * Read only: runs cost money, so they start from the terminal, where the
+ * plan and its cost are confirmed. The screen shows the commands to copy.
+ */
+import type { ResultOf } from "@daedalyze/server/protocol";
+import { useMemo, useState } from "react";
+import { useRpc } from "../../api.ts";
+import { formatNumber, plural } from "../../format.ts";
+import { kindLabel, shortDateTime, vendorLabel } from "../../labels.ts";
+import { useUi } from "../../store.ts";
+import {
+  EmptyState,
+  ErrorView,
+  KindDot,
+  LevelTag,
+  Loading,
+  OriginTag,
+  PageHeader,
+  Panel,
+  SectionHeader,
+  Segmented,
+  SourceLink,
+} from "../../ui/index.ts";
+import { CommandLine, Problems } from "./parts.tsx";
+import "./tests.css";
+
+type Tests = ResultOf<"tests/get">;
+type Component = Tests["coverage"]["components"][number];
+type Outcome = Component["outcome"];
+
+const OUTCOME: Record<Outcome, { level: "ok" | "warn" | "info"; word: string; hint: string }> = {
+  "expected-fired": {
+    level: "ok",
+    word: "works",
+    hint: "Expected by a scenario and fired in every run of it",
+  },
+  "expected-missed": {
+    level: "warn",
+    word: "missed",
+    hint: "Expected by a scenario, but some runs of it did not fire it",
+  },
+  unexpected: {
+    level: "info",
+    word: "unexpected",
+    hint: "No scenario expects it, but runs fired it",
+  },
+  untested: { level: "info", word: "untested", hint: "No scenario expects it and no run fired it" },
+};
+
+const ORDER: Outcome[] = ["expected-missed", "expected-fired", "unexpected", "untested"];
+
+const score = (n: number | null | undefined) =>
+  n === null || n === undefined ? "–" : n.toFixed(2);
+
+export function TestsScreen() {
+  const tests = useRpc("tests/get");
+  if (tests.error)
+    return (
+      <Page>
+        <ErrorView error={tests.error} retry={() => void tests.refetch()} />
+      </Page>
+    );
+  if (tests.isPending)
+    return (
+      <Page>
+        <Loading what="the scenarios and runs" />
+      </Page>
+    );
+  return <Body data={tests.data} />;
+}
+
+function Page({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="dz-page">
+      <div className="dz-stage tx-stage">{children}</div>
+    </div>
+  );
+}
+
+function Body({ data }: { data: Tests }) {
+  const { coverage } = data;
+  const expected = coverage.components.filter((c) => c.expectedBy.length > 0);
+  const works = expected.filter((c) => c.outcome === "expected-fired").length;
+  const last = data.batches[0];
+  const meta = [
+    plural(data.scenarios.length, "scenario"),
+    `${plural(coverage.runs, "run")} in the newest batch of each`,
+    ...(last ? [`last batch ${shortDateTime(last.startedAt)}`] : []),
+  ].join(" · ");
+
+  return (
+    <Page>
+      <PageHeader
+        eyebrow={
+          <span className="tx-eyebrow">
+            Dataset <OriginTag origin="runs" />
+          </span>
+        }
+        title="Tests"
+        meta={meta}
+        aside={
+          expected.length > 0 ? (
+            <div className="tx-score" title="Components a scenario expects that fired in every run">
+              <span className="tx-score-n">
+                {works}/{expected.length}
+              </span>
+              <span className="tx-score-c">expected components work</span>
+            </div>
+          ) : undefined
+        }
+      />
+      <Problems problems={data.diagnostics} command={data.commands.validate} />
+      {data.scenarios.length === 0 ? (
+        <EmptyState
+          icon="screen"
+          title="No scenarios yet"
+          hint={
+            <>
+              Scenarios live in <code>.daedalyze/scenarios/</code>. Draft them from the prompts of
+              your sessions, then review and accept them:
+              <CommandLine command={data.commands.mine} />
+            </>
+          }
+        />
+      ) : (
+        <>
+          <Scenarios data={data} />
+          <Coverage data={data} />
+          {data.ablation && <Ablation ablation={data.ablation} />}
+          <Batches data={data} />
+        </>
+      )}
+      <Panel className="tx-run">
+        <SectionHeader title="Run" level={3} aside="runs cost money: start them from a terminal" />
+        <p className="tx-note">
+          The plan shows the runs, the cost estimate and the sandbox before anything starts.
+        </p>
+        <CommandLine command={data.commands.dryRun} />
+        <CommandLine command={data.commands.run} />
+      </Panel>
+    </Page>
+  );
+}
+
+function Scenarios({ data }: { data: Tests }) {
+  const vendors = data.coverage.vendors;
+  const results = new Map(
+    data.coverage.scenarios.map((s) => [`${s.dataset}/${s.scenario}`, s.results]),
+  );
+  return (
+    <section aria-labelledby="tx-scenarios" className="tx-section">
+      <SectionHeader
+        id="tx-scenarios"
+        title="Scenarios"
+        aside={
+          vendors.length > 1
+            ? "mean score per vendor: the same dataset on each"
+            : "mean score of the newest batch"
+        }
+      />
+      <div className="dz-wtable-wrap">
+        <table className="dz-wtable tx-table">
+          <caption className="sr-only">Scenarios and their mean score per vendor</caption>
+          <thead>
+            <tr>
+              <th scope="col">Scenario</th>
+              <th scope="col">Graders</th>
+              {(vendors.length > 0 ? vendors : ["score"]).map((v) => (
+                <th scope="col" key={v} className="tx-num">
+                  {v === "score" ? "Score" : vendorLabel(v)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.scenarios.map((s) => {
+              const key = `${s.dataset}/${s.name}`;
+              const rs = results.get(key) ?? [];
+              return (
+                <tr key={key}>
+                  <th scope="row">
+                    <div className="tx-name">{s.dataset === "default" ? s.name : key}</div>
+                    <SourceLink location={{ file: s.file }} />
+                    {s.description && <div className="tx-sub">{s.description}</div>}
+                  </th>
+                  <td>
+                    <div className="tx-chips">
+                      {s.graders.map((g, i) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: graders of one scenario, in file order; two may share a label
+                        <span className="tx-grader" key={i}>
+                          {g}
+                        </span>
+                      ))}
+                    </div>
+                  </td>
+                  {(vendors.length > 0 ? vendors : ["score"]).map((v) => {
+                    const r = rs.find((x) => x.vendor === v);
+                    const limited = s.vendors && !s.vendors.includes(v);
+                    return (
+                      <td key={v} className="tx-num">
+                        {r ? (
+                          <span
+                            className="tx-sc"
+                            data-tone={r.score === null ? "none" : r.score >= 1 ? "ok" : "bad"}
+                            title={`${plural(r.runs, "run")}, batch of ${shortDateTime(r.startedAt)}`}
+                          >
+                            {score(r.score)}
+                          </span>
+                        ) : (
+                          <span className="tx-muted">
+                            {limited ? "not for this vendor" : "not run"}
+                          </span>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function Coverage({ data }: { data: Tests }) {
+  const { coverage } = data;
+  const [vendor, setVendor] = useState<string>("all");
+  const vendors = useMemo(
+    () => [...new Set(coverage.components.map((c) => c.vendor))].sort(),
+    [coverage.components],
+  );
+  const shown = coverage.components.filter((c) => vendor === "all" || c.vendor === vendor);
+  const expected = shown
+    .filter((c) => c.expectedBy.length > 0)
+    .sort(
+      (a, b) =>
+        ORDER.indexOf(a.outcome) - ORDER.indexOf(b.outcome) || a.name.localeCompare(b.name, "en"),
+    );
+  const gap = shown
+    .filter((c) => c.expectedBy.length === 0)
+    .sort(
+      (a, b) =>
+        ORDER.indexOf(a.outcome) - ORDER.indexOf(b.outcome) || a.name.localeCompare(b.name, "en"),
+    );
+  const scenarios = useMemo(
+    () => [...new Set(expected.flatMap((c) => c.cells.map((x) => x.scenario)))].sort(),
+    [expected],
+  );
+  const show = useUi.getState;
+
+  return (
+    <section aria-labelledby="tx-coverage" className="tx-section">
+      <SectionHeader
+        id="tx-coverage"
+        title="Coverage"
+        aside="scenario × component: runs that fired it"
+        actions={
+          vendors.length > 1 ? (
+            <Segmented<string>
+              label="Vendor"
+              size="sm"
+              value={vendor}
+              onChange={setVendor}
+              options={[
+                { value: "all", label: "All" },
+                ...vendors.map((v) => ({ value: v, label: vendorLabel(v) })),
+              ]}
+            />
+          ) : undefined
+        }
+      />
+      {expected.length === 0 ? (
+        <EmptyState
+          title="No scenario expects a component"
+          hint="Add graders such as skill_invoked, agent_spawned, hook_fired or instruction_loaded: the matrix shows whether each one fires."
+        />
+      ) : (
+        <div className="dz-wtable-wrap">
+          <table className="dz-wtable tx-table tx-matrix">
+            <caption className="sr-only">
+              Components expected by scenarios, and in how many runs of each scenario they fired
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Component</th>
+                <th scope="col">Outcome</th>
+                {scenarios.map((s) => (
+                  <th scope="col" key={s} className="tx-num" title={s}>
+                    {s.replace(/^default\//, "")}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {expected.map((c) => (
+                <tr key={c.nodeId}>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      className="dz-link dz-textbtn tx-comp"
+                      onClick={() => show().showNode(c.nodeId)}
+                    >
+                      <KindDot kind={c.kind} /> {c.name}
+                    </button>
+                    <div className="tx-sub">
+                      {kindLabel(c.kind)} · {vendorLabel(c.vendor)}
+                    </div>
+                  </th>
+                  <td>
+                    <span title={OUTCOME[c.outcome].hint}>
+                      <LevelTag level={OUTCOME[c.outcome].level} word={OUTCOME[c.outcome].word} />
+                    </span>
+                    {c.expectedRuns > 0 && (
+                      <div className="tx-sub">
+                        {c.expectedFired}/{c.expectedRuns} expected runs
+                      </div>
+                    )}
+                  </td>
+                  {scenarios.map((s) => {
+                    const cell = c.cells.find((x) => x.scenario === s);
+                    return (
+                      <td key={s} className="tx-num">
+                        <Cell cell={cell} />
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {gap.length > 0 && (
+        <Panel className="tx-gap">
+          <SectionHeader
+            title={`No scenario expects ${plural(gap.length, "component")}`}
+            level={3}
+            aside="a gap in the dataset, not in the harness"
+          />
+          <ul className="tx-gaplist">
+            {gap.map((c) => (
+              <li key={c.nodeId}>
+                <button
+                  type="button"
+                  className="dz-link dz-textbtn tx-comp"
+                  onClick={() => show().showNode(c.nodeId)}
+                >
+                  <KindDot kind={c.kind} /> {c.name}
+                </button>
+                <span className="tx-muted">
+                  {kindLabel(c.kind)} · {vendorLabel(c.vendor)} ·{" "}
+                  {c.outcome === "unexpected"
+                    ? `fired in ${plural(c.unexpectedFired, "run")}`
+                    : "never fired"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+      {coverage.notRun.length > 0 && (
+        <p className="tx-note">Not run yet: {coverage.notRun.join(", ")}</p>
+      )}
+    </section>
+  );
+}
+
+function Cell({ cell }: { cell: Component["cells"][number] | undefined }) {
+  if (!cell) return <span className="tx-muted">·</span>;
+  if (cell.runs === 0)
+    return (
+      <span className="tx-muted" title="Expected, but the scenario did not run on this vendor">
+        not run
+      </span>
+    );
+  const tone = cell.expected
+    ? cell.fired === cell.runs
+      ? "ok"
+      : "bad"
+    : cell.fired > 0
+      ? "info"
+      : "none";
+  const what = cell.expected ? "expected" : "not expected";
+  return (
+    <span
+      className="tx-cell"
+      data-tone={tone}
+      title={`${what}; fired in ${cell.fired} of ${plural(cell.runs, "run")}`}
+    >
+      {cell.expected ? (cell.fired === cell.runs ? "✓ " : "▲ ") : ""}
+      {cell.fired}/{cell.runs}
+    </span>
+  );
+}
+
+function Ablation({ ablation }: { ablation: NonNullable<Tests["ablation"]> }) {
+  return (
+    <section aria-labelledby="tx-ablation" className="tx-section">
+      <SectionHeader
+        id="tx-ablation"
+        title="Ablation"
+        aside={`batch of ${shortDateTime(ablation.startedAt)}: mean score with and without`}
+      />
+      <div className="dz-wtable-wrap">
+        <table className="dz-wtable tx-table">
+          <caption className="sr-only">Mean score with each component and without it</caption>
+          <thead>
+            <tr>
+              <th scope="col">Without</th>
+              <th scope="col" className="tx-num">
+                With
+              </th>
+              <th scope="col" className="tx-num">
+                Without
+              </th>
+              <th scope="col" className="tx-num">
+                Change
+              </th>
+              <th scope="col">Scenarios</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ablation.arms.map((a) => {
+              const delta = a.delta === null ? null : Math.round(a.delta * 100) / 100;
+              return (
+                <tr key={`${a.vendor} ${a.component}`}>
+                  <th scope="row">
+                    <div className="tx-name">{a.label}</div>
+                    <div className="tx-sub">{vendorLabel(a.vendor)}</div>
+                  </th>
+                  <td className="tx-num">{score(a.with)}</td>
+                  <td className="tx-num">{score(a.without)}</td>
+                  <td className="tx-num">
+                    {delta === null ? (
+                      <span className="tx-muted">not comparable</span>
+                    ) : (
+                      <span
+                        className="tx-sc"
+                        data-tone={delta < 0 ? "ok" : delta > 0 ? "bad" : "none"}
+                        title={
+                          delta < 0
+                            ? "Worse without it: the component helps"
+                            : delta > 0
+                              ? "Better without it"
+                              : "No difference in these runs"
+                        }
+                      >
+                        {delta > 0 ? "+" : ""}
+                        {delta.toFixed(2)}{" "}
+                        {delta < 0 ? "needed" : delta > 0 ? "hurts" : "no effect"}
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    {a.scenarios.map((s) => (
+                      <div key={`${s.dataset}/${s.scenario}`} className="tx-sub">
+                        {s.scenario}: {score(s.with)} → {score(s.without)}
+                      </div>
+                    ))}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="tx-note">
+        With few runs per arm a small change is noise; raise <code>--runs</code> to trust it.
+      </p>
+    </section>
+  );
+}
+
+function Batches({ data }: { data: Tests }) {
+  if (data.batches.length === 0)
+    return (
+      <EmptyState
+        title="No runs yet"
+        hint="Run the scenarios from a terminal; their results appear here."
+      />
+    );
+  return (
+    <section aria-labelledby="tx-batches" className="tx-section">
+      <SectionHeader id="tx-batches" title="Batches" aside="newest first" />
+      <ul className="tx-batches">
+        {data.batches.map((b) => (
+          <li key={b.batchId}>
+            <span className="tx-when">{shortDateTime(b.startedAt)}</span>
+            <span>{plural(b.runs, "run")}</span>
+            <span>${formatNumber(Math.round(b.costUsd * 100) / 100)}</span>
+            {b.status === "partial" && (
+              <span title={b.stopped}>
+                <LevelTag level="warn" word="partial" />
+              </span>
+            )}
+            {b.ablated && (
+              <span className="tx-muted">ablation of {plural(b.ablated.length, "component")}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

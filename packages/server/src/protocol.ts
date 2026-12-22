@@ -23,6 +23,7 @@ import type {
   TraceEvent,
   TraceEventType,
 } from "@daedalyze/ir";
+import type { ArmComparison, RuleStatusRow, RunCoverageReport } from "@daedalyze/runner";
 import type { SessionSummary } from "@daedalyze/store";
 
 export const PROTOCOL_VERSION = 1;
@@ -528,6 +529,93 @@ export interface ImportProgressNotification {
   total: number;
 }
 
+// ---------- tests, rules ----------
+
+export interface TestsParams {
+  /** Runs of the last n batches; default 20. */
+  batches?: number;
+}
+
+export interface Problem {
+  level: "error" | "warn";
+  file: string;
+  line?: number;
+  message: string;
+}
+
+export interface ScenarioInfo {
+  dataset: string;
+  name: string;
+  /** Repo-relative scenario file. */
+  file: string;
+  description?: string;
+  /** Vendors it is limited to; absent: every vendor of the harness. */
+  vendors?: string[];
+  /** Runs per vendor. */
+  runs: number;
+  /** Labels of its graders. */
+  graders: string[];
+}
+
+export interface BatchInfo {
+  batchId: string;
+  startedAt: string;
+  status: "completed" | "partial";
+  stopped?: string;
+  costUsd: number;
+  runs: number;
+  /** Components it ran without, for ablation. */
+  ablated?: string[];
+}
+
+/**
+ * The Tests screen. Read only: runs cost money and start from the CLI,
+ * where the plan and its cost are confirmed; `commands` are those to copy.
+ */
+export interface TestsResult {
+  scenarios: ScenarioInfo[];
+  /** Problems of the scenario, mock and rule check files. */
+  diagnostics: Problem[];
+  /** Newest first. */
+  batches: BatchInfo[];
+  /** Scenario × component over the baseline runs; see `daedalyze coverage --source runs`. */
+  coverage: RunCoverageReport;
+  /** The newest batch with ablation arms. */
+  ablation?: {
+    batchId: string;
+    startedAt: string;
+    arms: (ArmComparison & { label: string })[];
+  };
+  commands: { dryRun: string; run: string; mine: string; validate: string };
+}
+
+export interface RulesParams {
+  batches?: number;
+  /** Share of passed checks a rule needs to hold; default 1. */
+  threshold?: number;
+}
+
+export interface RuleCheckInfo {
+  name: string;
+  /** Text fragment or id it binds to. */
+  rule: string;
+  file: string;
+  check: string;
+  applies?: string;
+}
+
+/** The Rules screen: `daedalyze rules --format json` plus the check files. */
+export interface RulesResult {
+  threshold: number;
+  batches: number;
+  /** Baseline runs the statuses come from. */
+  runs: number;
+  rules: RuleStatusRow[];
+  checks: RuleCheckInfo[];
+  diagnostics: Problem[];
+  commands: { suggest: string; ablate: string };
+}
+
 // ---------- method table ----------
 
 /** Requests: method → [params, result]. */
@@ -548,6 +636,8 @@ export interface Methods {
   "component/get": [ComponentParams, ComponentResult];
   "usage/map": [UsageMapParams | undefined, UsageMapResult];
   "trace/import": [ImportParams | undefined, ImportResultMessage];
+  "tests/get": [TestsParams | undefined, TestsResult];
+  "rules/get": [RulesParams | undefined, RulesResult];
 }
 
 export type Method = keyof Methods;

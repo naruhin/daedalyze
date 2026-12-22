@@ -285,6 +285,53 @@ export class RunStore {
     }));
   }
 
+  /**
+   * Runs of a repository's last `batches` batches that ran the harness as it
+   * is (no ablation arm), newest batch first; for coverage and comparisons.
+   */
+  baselineRuns(
+    root: string,
+    batches = 20,
+  ): {
+    runId: string;
+    batchId: string;
+    batchStartedAt: string;
+    dataset: string;
+    scenario: string;
+    vendor: string;
+    status: string;
+    score: number | null;
+    costUsd?: number;
+  }[] {
+    const rows = this.db
+      .prepare(
+        `SELECT r.run_id, r.batch_id, b.started_at AS batch_started_at, r.dataset, r.scenario,
+                r.vendor, r.status, r.score, r.cost_usd, r.judge_cost_usd
+         FROM runs r JOIN batches b USING (batch_id)
+         WHERE r.ablated IS NULL AND r.batch_id IN (
+           SELECT batch_id FROM batches WHERE root = ? ORDER BY started_at DESC LIMIT ?)
+         ORDER BY b.started_at DESC, r.dataset, r.scenario, r.vendor, r.idx`,
+      )
+      .all(rootKey(root), Math.trunc(batches)) as Record<string, unknown>[];
+    return rows.map((row) => {
+      const cost =
+        row.cost_usd === null && row.judge_cost_usd === null
+          ? undefined
+          : Number(row.cost_usd ?? 0) + Number(row.judge_cost_usd ?? 0);
+      return {
+        runId: String(row.run_id),
+        batchId: String(row.batch_id),
+        batchStartedAt: String(row.batch_started_at),
+        dataset: String(row.dataset),
+        scenario: String(row.scenario),
+        vendor: String(row.vendor),
+        status: String(row.status),
+        score: row.score === null ? null : Number(row.score),
+        ...(cost !== undefined ? { costUsd: cost } : {}),
+      };
+    });
+  }
+
   runEvents(runId: string): TraceEvent[] {
     const rows = this.db
       .prepare("SELECT data FROM run_events WHERE run_id = ? ORDER BY seq")

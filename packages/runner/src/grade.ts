@@ -126,7 +126,8 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // ---------- components ----------
 
-const sameName = (a: string, b: string): boolean =>
+/** Names match exactly or as the last part of a qualified name (`dir:name`). */
+export const sameName = (a: string, b: string): boolean =>
   a === b || a.endsWith(`:${b}`) || b.endsWith(`:${a}`);
 
 const slashes = (path: string) => path.replace(/\\/g, "/");

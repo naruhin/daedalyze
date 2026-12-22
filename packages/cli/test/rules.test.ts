@@ -163,6 +163,16 @@ describe("daedalyze rules", () => {
     // The original keeps its files.
     expect(existsSync(join(dir, ".claude/skills/security-checklist/SKILL.md"))).toBe(true);
 
+    // Coverage over runs leaves the ablation arms out.
+    const coverage = await daedalyze(["coverage", dir, "--source", "runs", "--run-store", store], {
+      tests: true,
+    });
+    expect(coverage.code).toBe(EXIT.ok);
+    expect(coverage.stdout).toContain("coverage over 1 runs of 1 scenarios on claude-code");
+    expect(coverage.stdout).toMatch(
+      /components no scenario expects[\s\S]*skill\s+security-checklist\s+claude-code\s+never fired/,
+    );
+
     const rules = await daedalyze(["rules", dir, "--run-store", store, "--vendor", "claude-code"], {
       tests: true,
     });

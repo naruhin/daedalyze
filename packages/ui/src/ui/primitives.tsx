@@ -232,15 +232,16 @@ export function StatTile({
 
 /**
  * Origin of a number: `logs` (seen in imported session logs), `config` (read
- * from the config files), `est` (counted locally, an estimate), `derived`
+ * from the config files), `runs` (from stored scenario runs), `est` (counted locally, an estimate), `derived`
  * (computed from other numbers), `check` (a warning about the number),
  * `unknown` (assumed).
  */
-export type OriginTagKind = "logs" | "config" | "est" | "derived" | "check" | "unknown";
+export type OriginTagKind = "logs" | "config" | "runs" | "est" | "derived" | "check" | "unknown";
 
 const ORIGIN: Record<OriginTagKind, [label: string, title: string]> = {
   logs: ["● logs", "Observed in imported session logs"],
   config: ["◆ config", "Read from the config files"],
+  runs: ["▶ runs", "From stored scenario runs (daedalyze run)"],
   est: ["≈ est", "Estimate: counted locally (o200k_base), not by the provider"],
   derived: ["Δ derived", "Derived from other numbers"],
   check: ["▲ check", "Check this number"],

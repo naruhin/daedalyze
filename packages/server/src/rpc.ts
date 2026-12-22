@@ -69,6 +69,17 @@ const PARAMS: Record<Method, z.ZodType> = {
   "component/get": z.object({ nodeId: z.string().min(1).max(1000) }).strict(),
   "usage/map": z.object({ vendor: vendor.optional() }).strict().optional(),
   "trace/import": z.object({ vendor: vendor.optional() }).strict().optional(),
+  "tests/get": z
+    .object({ batches: z.number().int().positive().max(1000).optional() })
+    .strict()
+    .optional(),
+  "rules/get": z
+    .object({
+      batches: z.number().int().positive().max(1000).optional(),
+      threshold: z.number().min(0).max(1).optional(),
+    })
+    .strict()
+    .optional(),
 };
 
 type Handler = (service: HarnessService, params: never, context: CallContext) => Promise<unknown>;
@@ -89,6 +100,8 @@ const HANDLERS: Record<Method, Handler> = {
   "sessions/marks": (s, p) => s.marks(p),
   "component/get": (s, p) => s.component(p),
   "usage/map": (s, p) => s.usageMap(p),
+  "tests/get": (s, p) => s.tests(p),
+  "rules/get": (s, p) => s.rules(p),
   "trace/import": (s, p, c) =>
     s.importTraces(p, {
       signal: c.signal,

@@ -16,7 +16,13 @@ import {
   type NodeKind,
   type TraceEvent,
 } from "@daedalyze/ir";
-import { defaultStoreFile, type SessionSummary, TraceStore } from "@daedalyze/store";
+import {
+  defaultRunStoreFile,
+  defaultStoreFile,
+  RunStore,
+  type SessionSummary,
+  TraceStore,
+} from "@daedalyze/store";
 import {
   ADAPTERS,
   agentOf,
@@ -64,18 +70,23 @@ import {
   type MarksResult,
   type Overview,
   PROTOCOL_VERSION,
+  type RulesParams,
+  type RulesResult,
   type SessionDetail,
   type SessionMark,
   type SessionRef,
   type SessionStats,
   type SessionsParams,
   type SessionsResult,
+  type TestsParams,
+  type TestsResult,
   type TwinStatus,
   type UsageMapEdge,
   type UsageMapItem,
   type UsageMapParams,
   type UsageMapResult,
 } from "./protocol.ts";
+import { rulesResult, testsResult } from "./tests.ts";
 
 export const SERVER_VERSION = "0.0.0";
 
@@ -97,6 +108,8 @@ export interface ServiceOptions extends HarnessOptions {
   counter?: TokenCounter;
   /** Home directory with vendor session logs, for `trace/import`. Default: the user's home. */
   logsHome?: string;
+  /** Run results file. Default: the user cache. */
+  runStore?: string;
 }
 
 type Listener = (notification: ChangedNotification) => void;
@@ -410,6 +423,33 @@ export class HarnessService {
       making.catch(() => this.coverageCache.delete(key, making));
     }
     return report;
+  }
+
+  /** Scenarios and stored runs: read on each call, since runs start from the CLI. */
+  async tests(params: TestsParams = {}): Promise<TestsResult> {
+    const harness = await this.load();
+    const store = await RunStore.open(this.options.runStore ?? defaultRunStoreFile());
+    try {
+      return await testsResult(harness.repo.root, harness.ir, store, params.batches ?? 20);
+    } finally {
+      store.close();
+    }
+  }
+
+  async rules(params: RulesParams = {}): Promise<RulesResult> {
+    const harness = await this.load();
+    const store = await RunStore.open(this.options.runStore ?? defaultRunStoreFile());
+    try {
+      return await rulesResult(
+        harness.repo.root,
+        harness.ir,
+        store,
+        params.batches ?? 20,
+        params.threshold ?? 1,
+      );
+    } finally {
+      store.close();
+    }
   }
 
   drift(): Promise<DriftResult> {

@@ -20,6 +20,8 @@ export const METHODS = [
   "component/get",
   "usage/map",
   "trace/import",
+  "tests/get",
+  "rules/get",
 ] as const satisfies readonly Method[];
 
 // Fails to compile when the protocol gains a method that is missing above.

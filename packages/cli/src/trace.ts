@@ -9,7 +9,13 @@ import {
   importTraces,
   repositorySessions,
 } from "@daedalyze/server";
-import { defaultStoreFile, type SessionSummary, TraceStore } from "@daedalyze/store";
+import {
+  defaultRunStoreFile,
+  defaultStoreFile,
+  RunStore,
+  type SessionSummary,
+  TraceStore,
+} from "@daedalyze/store";
 import { type Command, Option } from "commander";
 import {
   type CommonOptions,
@@ -23,6 +29,7 @@ import {
   withCommon,
 } from "./common.ts";
 import { loadHarness, UsageError } from "./harness.ts";
+import { runCoverageReport, runCoverageText } from "./run-coverage.ts";
 
 interface StoreOptions {
   store?: string;
@@ -299,18 +306,61 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
   withCommon(
     root
       .command("coverage")
-      .description("which components past sessions used, from the imported logs"),
+      .description(
+        "which components past sessions used (imported logs), or which the scenarios exercised (stored runs)",
+      ),
     ["text", "json"],
   )
     .addOption(storeOption())
+    .addOption(
+      new Option("--source <source>", "imported session logs, or stored scenario runs")
+        .choices(["sessions", "runs"])
+        .default("sessions"),
+    )
     .option(
       "--min-sessions <n>",
       "sessions needed before a component is reported as never used",
       "5",
     )
+    .option("--batches <n>", "with --source runs: runs of the last n batches", "20")
+    .addOption(
+      new Option("--run-store <file>", "run results database (default: in the user cache)"),
+    )
     .action(
-      async (path: string, options: CommonOptions & StoreOptions & { minSessions: string }) => {
+      async (
+        path: string,
+        options: CommonOptions &
+          StoreOptions & {
+            minSessions: string;
+            source: "sessions" | "runs";
+            batches: string;
+            runStore?: string;
+          },
+      ) => {
         const harness = await loadHarness(harnessOptions(path, options));
+        if (options.source === "runs") {
+          const batches = Number(options.batches);
+          if (!Number.isInteger(batches) || batches < 1)
+            throw new UsageError("--batches must be a whole number from 1");
+          const runStore = await RunStore.open(options.runStore ?? defaultRunStoreFile());
+          try {
+            const report = await runCoverageReport(
+              harness.repo.root,
+              harness.ir,
+              runStore,
+              batches,
+            );
+            io.stdout(
+              options.format === "json"
+                ? json({ batches, ...report })
+                : runCoverageText(report, batches),
+            );
+          } finally {
+            runStore.close();
+          }
+          onExit(EXIT.ok);
+          return;
+        }
         const store = await openStore(options);
         let report: CoverageReport;
         try {

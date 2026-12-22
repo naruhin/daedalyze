@@ -36,10 +36,10 @@ afterEach(() => {
 const nav = (name: string) => screen.getByRole("link", { name });
 
 describe("App shell", () => {
-  it("shows the repository and the four screens with their counts", async () => {
+  it("shows the repository and the six screens with their counts", async () => {
     renderWith(<App />);
     expect(await screen.findByText("/w/basic")).toBeTruthy();
-    for (const name of ["Context", "Sessions", "Vendors", "Usage map"])
+    for (const name of ["Context", "Sessions", "Vendors", "Usage map", "Tests", "Rules"])
       expect(nav(name)).toBeTruthy();
     const describedBy = (el: HTMLElement) =>
       document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent;
@@ -51,7 +51,7 @@ describe("App shell", () => {
     expect(screen.getAllByText("≈ est").length).toBeGreaterThan(0);
   });
 
-  it("moves between screens with the nav, Alt+1…4, Back and Alt+Left", async () => {
+  it("moves between screens with the nav, Alt+1…6, Back and Alt+Left", async () => {
     renderWith(<App />);
     await screen.findByText("/w/basic");
     fireEvent.click(nav("Sessions"));
@@ -61,13 +61,20 @@ describe("App shell", () => {
       fireEvent.keyDown(window, { key: "4", code: "Digit4", altKey: true });
     });
     expect(useUi.getState().route).toBe("map");
+    act(() => {
+      fireEvent.keyDown(window, { key: "6", code: "Digit6", altKey: true });
+    });
+    expect(useUi.getState().route).toBe("rules");
+    act(() => {
+      fireEvent.keyDown(window, { key: "4", code: "Digit4", altKey: true });
+    });
     act(() => useUi.getState().showNode("claude-code:agent:project:code-reviewer"));
     // A component is under no nav entry.
     expect(screen.queryByRole("link", { current: "page" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back to Usage map" }));
     expect(useUi.getState().route).toBe("map");
     fireEvent.keyDown(window, { key: "ArrowLeft", code: "ArrowLeft", altKey: true });
-    expect(useUi.getState().route).toBe("sessions");
+    expect(useUi.getState().route).toBe("rules");
   });
 
   it("keeps the agent of Context across screens", async () => {
@@ -443,7 +450,7 @@ describe("narrow panel", () => {
     expect(await toggleOf(/^Switch agent: reviewer, Codex \(4 of 4\)$/)).toBeTruthy();
   });
 
-  it("folds the four screens into one menu named after the current screen", async () => {
+  it("folds the six screens into one menu named after the current screen", async () => {
     renderWith(<App />);
     const trigger = await screen.findByRole("button", { name: /^Screens: Context/ });
     await waitFor(() =>
@@ -456,6 +463,8 @@ describe("narrow panel", () => {
       "Alt+2",
       "Alt+3",
       "Alt+4",
+      "Alt+5",
+      "Alt+6",
     ]);
     expect(items[0]?.getAttribute("aria-checked")).toBe("true");
     expect(items[1]?.textContent).toContain("3 sessions imported");

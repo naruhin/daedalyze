@@ -4,8 +4,10 @@ import { FirstRunScreen } from "../screens/firstrun/index.tsx";
 import { ItemScreen } from "../screens/item/index.tsx";
 import { MapScreen } from "../screens/map/index.tsx";
 import { NotFoundScreen } from "../screens/notfound/index.tsx";
+import { RulesScreen } from "../screens/rules/index.tsx";
 import { SessionScreen } from "../screens/session/index.tsx";
 import { SessionsScreen } from "../screens/sessions/index.tsx";
+import { TestsScreen } from "../screens/tests/index.tsx";
 import { VendorsScreen } from "../screens/vendors/index.tsx";
 import type { Route } from "../store.ts";
 
@@ -17,6 +19,8 @@ export const SCREENS: Record<Route, ComponentType> = {
   session: SessionScreen,
   vendors: VendorsScreen,
   map: MapScreen,
+  tests: TestsScreen,
+  rules: RulesScreen,
   firstrun: FirstRunScreen,
   notfound: NotFoundScreen,
 };

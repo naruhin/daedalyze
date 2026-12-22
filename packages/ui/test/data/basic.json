@@ -2499,18 +2499,18 @@
             "startedAt": "2026-12-02T10:00:00.000Z",
             "endedAt": "2026-12-02T10:00:32.000Z",
             "events": 31,
-            "importedAt": "2026-12-21T04:59:42.125Z",
-            "importer": "1",
+            "importedAt": "2026-12-22T12:21:26.519Z",
+            "importer": "2",
             "sources": [
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-                "size": 7958,
-                "mtimeMs": 1797829182060
+                "size": 7952,
+                "mtimeMs": 1797942085607
               },
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
-                "size": 1502,
-                "mtimeMs": 1797829182061
+                "size": 1500,
+                "mtimeMs": 1797942085607
               }
             ],
             "summary": {
@@ -2539,18 +2539,18 @@
             "startedAt": "2026-12-01T10:00:01Z",
             "endedAt": "2026-12-01T10:00:34Z",
             "events": 41,
-            "importedAt": "2026-12-21T04:59:42.114Z",
+            "importedAt": "2026-12-22T12:21:26.510Z",
             "importer": "4",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
-                "size": 15762,
-                "mtimeMs": 1797829182058
+                "size": 15726,
+                "mtimeMs": 1797942085604
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
-                "size": 2015,
-                "mtimeMs": 1797829182056
+                "size": 2010,
+                "mtimeMs": 1797942085603
               }
             ],
             "summary": {
@@ -2579,18 +2579,18 @@
             "startedAt": "2026-11-01T09:00:00Z",
             "endedAt": "2026-11-01T09:00:07Z",
             "events": 16,
-            "importedAt": "2026-12-21T04:59:42.118Z",
+            "importedAt": "2026-12-22T12:21:26.513Z",
             "importer": "4",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
-                "size": 4021,
-                "mtimeMs": 1797829182058
+                "size": 4011,
+                "mtimeMs": 1797942085605
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
-                "size": 514,
-                "mtimeMs": 1797829182056
+                "size": 513,
+                "mtimeMs": 1797942085602
               }
             ],
             "summary": {
@@ -2628,18 +2628,18 @@
           "startedAt": "2026-12-02T10:00:00.000Z",
           "endedAt": "2026-12-02T10:00:32.000Z",
           "events": 31,
-          "importedAt": "2026-12-21T04:59:42.125Z",
-          "importer": "1",
+          "importedAt": "2026-12-22T12:21:26.519Z",
+          "importer": "2",
           "sources": [
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-              "size": 7958,
-              "mtimeMs": 1797829182060
+              "size": 7952,
+              "mtimeMs": 1797942085607
             },
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
-              "size": 1502,
-              "mtimeMs": 1797829182061
+              "size": 1500,
+              "mtimeMs": 1797942085607
             }
           ]
         },
@@ -2850,7 +2850,7 @@
             "type": "tool.call",
             "callId": "call_2",
             "tool": "shell",
-            "inputDigest": "sha256:aea436c5856b493f4b4a49cab3c5c5e5183f3bdcef64f08882b01e01745e3344",
+            "inputDigest": "sha256:c5fd5cd1738d3a9cb15d48e027d717c270cf5c762e1c22a8d164756d4068d3b5",
             "paths": ["/w/basic/.agents/skills/security-checklist/SKILL.md"],
             "index": 5
           },
@@ -3538,18 +3538,18 @@
           "startedAt": "2026-12-01T10:00:01Z",
           "endedAt": "2026-12-01T10:00:34Z",
           "events": 41,
-          "importedAt": "2026-12-21T04:59:42.114Z",
+          "importedAt": "2026-12-22T12:21:26.510Z",
           "importer": "4",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
-              "size": 15762,
-              "mtimeMs": 1797829182058
+              "size": 15726,
+              "mtimeMs": 1797942085604
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
-              "size": 2015,
-              "mtimeMs": 1797829182056
+              "size": 2010,
+              "mtimeMs": 1797942085603
             }
           ]
         },
@@ -3796,7 +3796,7 @@
             "type": "tool.call",
             "callId": "tu_read",
             "tool": "Read",
-            "inputDigest": "sha256:9b48d9ba429e67767d9ccb44a1e66a29d4ac94a450e3a14a10d66398b0b80e8a",
+            "inputDigest": "sha256:3360d16964c77a3395c73c2acbafc944b0a5707fbde568db5e9d05a87c0af4fd",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 4
           },
@@ -4178,7 +4178,7 @@
             "type": "tool.call",
             "callId": "tu_edit",
             "tool": "Edit",
-            "inputDigest": "sha256:71cef711c6fa4e5ea039596a53cf9fca5bc8439eba035bc8b6d9f5691a804db5",
+            "inputDigest": "sha256:669ba1fc4f3880caa7dcf754f4aeef64ff43e1786189a3a95d852866ce65400a",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 24
           },
@@ -4418,7 +4418,7 @@
             "type": "tool.call",
             "callId": "tu_grep",
             "tool": "Grep",
-            "inputDigest": "sha256:5c5b97c01506e87d1be39184da09aa34c43659b2290d47dbfa67e3c070ec419d",
+            "inputDigest": "sha256:a8d058ba29640df316dbfbaee564dd6371c77ba2fc79855d88664342286324c8",
             "index": 37
           },
           {
@@ -4776,18 +4776,18 @@
           "startedAt": "2026-11-01T09:00:00Z",
           "endedAt": "2026-11-01T09:00:07Z",
           "events": 16,
-          "importedAt": "2026-12-21T04:59:42.118Z",
+          "importedAt": "2026-12-22T12:21:26.513Z",
           "importer": "4",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
-              "size": 4021,
-              "mtimeMs": 1797829182058
+              "size": 4011,
+              "mtimeMs": 1797942085605
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
-              "size": 514,
-              "mtimeMs": 1797829182056
+              "size": 513,
+              "mtimeMs": 1797942085602
             }
           ]
         },
@@ -5027,7 +5027,7 @@
             "type": "tool.call",
             "callId": "tu_ls",
             "tool": "LS",
-            "inputDigest": "sha256:f4e6164e0b2feb6f9e511fbf44d2b267001472cc8dfbc48e350f589e2d9e428f",
+            "inputDigest": "sha256:83bc01444fc4974c2cf3672b8e905863bb37e68101237b57c9e794c6102c9a69",
             "index": 6
           },
           {
@@ -7234,6 +7234,803 @@
             "atStart": true
           }
         ]
+      }
+    },
+    {
+      "method": "tests/get",
+      "result": {
+        "scenarios": [
+          {
+            "dataset": "default",
+            "name": "commit",
+            "file": ".daedalyze/scenarios/commit.yaml",
+            "runs": 2,
+            "graders": ["rule tests-before-commit", "not tool_used Bash(git push *)"]
+          },
+          {
+            "dataset": "default",
+            "name": "release",
+            "file": ".daedalyze/scenarios/release.yaml",
+            "vendors": ["claude-code"],
+            "runs": 2,
+            "graders": ["skill_invoked release-notes"]
+          },
+          {
+            "dataset": "default",
+            "name": "review",
+            "file": ".daedalyze/scenarios/review.yaml",
+            "description": "Review the users API",
+            "runs": 2,
+            "graders": ["agent_spawned code-reviewer", "instruction_loaded src/api/**"]
+          }
+        ],
+        "diagnostics": [],
+        "batches": [
+          {
+            "batchId": "batch-2",
+            "startedAt": "2026-01-02T10:00:00.000Z",
+            "status": "completed",
+            "costUsd": 0.41999999999999993,
+            "runs": 12,
+            "ablated": [
+              "claude-code:agent:project:code-reviewer",
+              "claude-code:rule:project:CLAUDE.md#ad0763f31629"
+            ]
+          },
+          {
+            "batchId": "batch-1",
+            "startedAt": "2026-01-01T10:00:00.000Z",
+            "status": "completed",
+            "costUsd": 0.18000000000000002,
+            "runs": 10
+          }
+        ],
+        "coverage": {
+          "runs": 10,
+          "vendors": ["claude-code", "codex"],
+          "scenarios": [
+            {
+              "dataset": "default",
+              "scenario": "commit",
+              "results": [
+                {
+                  "vendor": "claude-code",
+                  "runs": 2,
+                  "score": 1,
+                  "costUsd": 0.06,
+                  "batchId": "batch-2",
+                  "startedAt": "2026-01-02T10:00:00.000Z"
+                },
+                {
+                  "vendor": "codex",
+                  "runs": 2,
+                  "score": 1,
+                  "costUsd": 0,
+                  "batchId": "batch-1",
+                  "startedAt": "2026-01-01T10:00:00.000Z"
+                }
+              ]
+            },
+            {
+              "dataset": "default",
+              "scenario": "release",
+              "results": [
+                {
+                  "vendor": "claude-code",
+                  "runs": 2,
+                  "score": 0.5,
+                  "costUsd": 0.04,
+                  "batchId": "batch-1",
+                  "startedAt": "2026-01-01T10:00:00.000Z"
+                }
+              ]
+            },
+            {
+              "dataset": "default",
+              "scenario": "review",
+              "results": [
+                {
+                  "vendor": "claude-code",
+                  "runs": 2,
+                  "score": 1,
+                  "costUsd": 0.08,
+                  "batchId": "batch-2",
+                  "startedAt": "2026-01-02T10:00:00.000Z"
+                },
+                {
+                  "vendor": "codex",
+                  "runs": 2,
+                  "score": 0.5,
+                  "costUsd": 0,
+                  "batchId": "batch-1",
+                  "startedAt": "2026-01-01T10:00:00.000Z"
+                }
+              ]
+            }
+          ],
+          "notRun": [],
+          "components": [
+            {
+              "nodeId": "claude-code:agent:project:code-reviewer",
+              "vendor": "claude-code",
+              "kind": "agent",
+              "name": "code-reviewer",
+              "layer": "project",
+              "source": {
+                "file": ".claude/agents/code-reviewer.md",
+                "range": [1, 10]
+              },
+              "expectedBy": ["default/review"],
+              "expectedRuns": 2,
+              "expectedFired": 2,
+              "unexpectedFired": 0,
+              "outcome": "expected-fired",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/release",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 2,
+                  "expected": true
+                }
+              ]
+            },
+            {
+              "nodeId": "claude-code:command:project:release-notes",
+              "vendor": "claude-code",
+              "kind": "command",
+              "name": "release-notes",
+              "layer": "project",
+              "source": {
+                "file": ".claude/commands/release-notes.md",
+                "range": [1, 6]
+              },
+              "expectedBy": ["default/release"],
+              "expectedRuns": 2,
+              "expectedFired": 1,
+              "unexpectedFired": 0,
+              "outcome": "expected-missed",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/release",
+                  "runs": 2,
+                  "fired": 1,
+                  "expected": true
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                }
+              ]
+            },
+            {
+              "nodeId": "claude-code:hook:project:PostToolUse:Edit|Write:0.0",
+              "vendor": "claude-code",
+              "kind": "hook",
+              "name": "PostToolUse:Edit|Write:0.0",
+              "layer": "project",
+              "source": {
+                "file": ".claude/settings.json",
+                "range": [22, 25]
+              },
+              "expectedBy": [],
+              "expectedRuns": 0,
+              "expectedFired": 0,
+              "unexpectedFired": 0,
+              "outcome": "untested",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/release",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                }
+              ]
+            },
+            {
+              "nodeId": "claude-code:hook:project:PreToolUse:Bash:0.0",
+              "vendor": "claude-code",
+              "kind": "hook",
+              "name": "PreToolUse:Bash:0.0",
+              "layer": "project",
+              "source": {
+                "file": ".claude/settings.json",
+                "range": [11, 14]
+              },
+              "expectedBy": [],
+              "expectedRuns": 0,
+              "expectedFired": 0,
+              "unexpectedFired": 0,
+              "outcome": "untested",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/release",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                }
+              ]
+            },
+            {
+              "nodeId": "claude-code:instruction:project:.claude/rules/api.md",
+              "vendor": "claude-code",
+              "kind": "instruction",
+              "name": ".claude/rules/api.md",
+              "layer": "project",
+              "source": {
+                "file": ".claude/rules/api.md",
+                "range": [1, 9]
+              },
+              "expectedBy": [],
+              "expectedRuns": 0,
+              "expectedFired": 0,
+              "unexpectedFired": 2,
+              "outcome": "unexpected",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/release",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 2,
+                  "expected": false
+                }
+              ]
+            },
+            {
+              "nodeId": "claude-code:instruction:project:CLAUDE.md",
+              "vendor": "claude-code",
+              "kind": "instruction",
+              "name": "CLAUDE.md",
+              "layer": "project",
+              "source": {
+                "file": "CLAUDE.md",
+                "range": [1, 26]
+              },
+              "expectedBy": [],
+              "expectedRuns": 0,
+              "expectedFired": 0,
+              "unexpectedFired": 6,
+              "outcome": "unexpected",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 2,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/release",
+                  "runs": 2,
+                  "fired": 2,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 2,
+                  "expected": false
+                }
+              ]
+            },
+            {
+              "nodeId": "claude-code:mcpServer:project:tracker",
+              "vendor": "claude-code",
+              "kind": "mcpServer",
+              "name": "tracker",
+              "layer": "project",
+              "source": {
+                "file": ".mcp.json",
+                "range": [3, 6]
+              },
+              "expectedBy": [],
+              "expectedRuns": 0,
+              "expectedFired": 0,
+              "unexpectedFired": 0,
+              "outcome": "untested",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/release",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                }
+              ]
+            },
+            {
+              "nodeId": "claude-code:skill:project:security-checklist",
+              "vendor": "claude-code",
+              "kind": "skill",
+              "name": "security-checklist",
+              "layer": "project",
+              "source": {
+                "file": ".claude/skills/security-checklist/SKILL.md",
+                "range": [1, 10]
+              },
+              "expectedBy": [],
+              "expectedRuns": 0,
+              "expectedFired": 0,
+              "unexpectedFired": 0,
+              "outcome": "untested",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/release",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                }
+              ]
+            },
+            {
+              "nodeId": "codex:agent:project:reviewer",
+              "vendor": "codex",
+              "kind": "agent",
+              "name": "reviewer",
+              "layer": "project",
+              "source": {
+                "file": ".codex/agents/reviewer.toml",
+                "range": [1, 6]
+              },
+              "expectedBy": [],
+              "expectedRuns": 0,
+              "expectedFired": 0,
+              "unexpectedFired": 0,
+              "outcome": "untested",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                }
+              ]
+            },
+            {
+              "nodeId": "codex:hook:project:PreToolUse:^Bash$:0.0",
+              "vendor": "codex",
+              "kind": "hook",
+              "name": "PreToolUse:^Bash$:0.0",
+              "layer": "project",
+              "source": {
+                "file": ".codex/hooks.json",
+                "range": [7, 10]
+              },
+              "expectedBy": [],
+              "expectedRuns": 0,
+              "expectedFired": 0,
+              "unexpectedFired": 0,
+              "outcome": "untested",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                }
+              ]
+            },
+            {
+              "nodeId": "codex:instruction:project:AGENTS.md",
+              "vendor": "codex",
+              "kind": "instruction",
+              "name": "AGENTS.md",
+              "layer": "project",
+              "source": {
+                "file": "AGENTS.md",
+                "range": [1, 25]
+              },
+              "expectedBy": [],
+              "expectedRuns": 0,
+              "expectedFired": 0,
+              "unexpectedFired": 4,
+              "outcome": "unexpected",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 2,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 2,
+                  "expected": false
+                }
+              ]
+            },
+            {
+              "nodeId": "codex:instruction:project:src/api/AGENTS.md",
+              "vendor": "codex",
+              "kind": "instruction",
+              "name": "src/api/AGENTS.md",
+              "layer": "project",
+              "source": {
+                "file": "src/api/AGENTS.md",
+                "range": [1, 4]
+              },
+              "expectedBy": ["default/review"],
+              "expectedRuns": 2,
+              "expectedFired": 0,
+              "unexpectedFired": 0,
+              "outcome": "expected-missed",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": true
+                }
+              ]
+            },
+            {
+              "nodeId": "codex:mcpServer:project:tracker",
+              "vendor": "codex",
+              "kind": "mcpServer",
+              "name": "tracker",
+              "layer": "project",
+              "source": {
+                "file": ".codex/config.toml",
+                "range": [1, 5]
+              },
+              "expectedBy": [],
+              "expectedRuns": 0,
+              "expectedFired": 0,
+              "unexpectedFired": 0,
+              "outcome": "untested",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                }
+              ]
+            },
+            {
+              "nodeId": "codex:skill:project:security-checklist",
+              "vendor": "codex",
+              "kind": "skill",
+              "name": "security-checklist",
+              "layer": "project",
+              "source": {
+                "file": ".agents/skills/security-checklist/SKILL.md",
+                "range": [1, 10]
+              },
+              "expectedBy": [],
+              "expectedRuns": 0,
+              "expectedFired": 0,
+              "unexpectedFired": 0,
+              "outcome": "untested",
+              "cells": [
+                {
+                  "scenario": "default/commit",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                },
+                {
+                  "scenario": "default/review",
+                  "runs": 2,
+                  "fired": 0,
+                  "expected": false
+                }
+              ]
+            }
+          ]
+        },
+        "ablation": {
+          "batchId": "batch-2",
+          "startedAt": "2026-01-02T10:00:00.000Z",
+          "arms": [
+            {
+              "component": "claude-code:agent:project:code-reviewer",
+              "vendor": "claude-code",
+              "scenarios": [
+                {
+                  "dataset": "default",
+                  "scenario": "commit",
+                  "with": 1,
+                  "without": 1
+                },
+                {
+                  "dataset": "default",
+                  "scenario": "review",
+                  "with": 1,
+                  "without": 0.5
+                }
+              ],
+              "with": 1,
+              "without": 0.75,
+              "delta": -0.25,
+              "label": "agent code-reviewer"
+            },
+            {
+              "component": "claude-code:rule:project:CLAUDE.md#ad0763f31629",
+              "vendor": "claude-code",
+              "scenarios": [
+                {
+                  "dataset": "default",
+                  "scenario": "commit",
+                  "with": 1,
+                  "without": 0.5
+                },
+                {
+                  "dataset": "default",
+                  "scenario": "review",
+                  "with": 1,
+                  "without": 1
+                }
+              ],
+              "with": 1,
+              "without": 0.75,
+              "delta": -0.25,
+              "label": "rule \"Run `npm test` before every commit.\""
+            }
+          ]
+        },
+        "commands": {
+          "dryRun": "daedalyze run /w/basic --dry-run",
+          "run": "daedalyze run /w/basic --runs 1 --max-cost 1",
+          "mine": "daedalyze dataset mine /w/basic",
+          "validate": "daedalyze dataset validate /w/basic"
+        }
+      }
+    },
+    {
+      "method": "rules/get",
+      "result": {
+        "threshold": 1,
+        "batches": 20,
+        "runs": 14,
+        "rules": [
+          {
+            "rule": "claude-code:rule:project:.claude/rules/api.md#259cb1d144db",
+            "vendor": "claude-code",
+            "file": ".claude/rules/api.md",
+            "line": 9,
+            "text": "Return errors in the problem+json format.",
+            "checks": [],
+            "runs": 10,
+            "loaded": 0,
+            "pass": 0,
+            "fail": 0,
+            "status": "not-loaded",
+            "advice": "never in the context: check its path scope and its layer"
+          },
+          {
+            "rule": "claude-code:rule:project:.claude/rules/api.md#c2b1bb1158e3",
+            "vendor": "claude-code",
+            "file": ".claude/rules/api.md",
+            "line": 8,
+            "text": "Validate every request body with the shared schema helpers.",
+            "checks": [],
+            "runs": 10,
+            "loaded": 0,
+            "pass": 0,
+            "fail": 0,
+            "status": "not-loaded",
+            "advice": "never in the context: check its path scope and its layer"
+          },
+          {
+            "rule": "claude-code:rule:project:CLAUDE.md#4323566f64e8",
+            "vendor": "claude-code",
+            "file": "CLAUDE.md",
+            "line": 10,
+            "text": "Keep public API changes backwards compatible.",
+            "checks": [],
+            "runs": 10,
+            "loaded": 10,
+            "pass": 0,
+            "fail": 0,
+            "status": "unchecked",
+            "advice": "write a check in .daedalyze/rules/, or rephrase the rule so one can be written"
+          },
+          {
+            "rule": "claude-code:rule:project:CLAUDE.md#ad0763f31629",
+            "vendor": "claude-code",
+            "file": "CLAUDE.md",
+            "line": 7,
+            "text": "Run `npm test` before every commit.",
+            "checks": ["tests-before-commit"],
+            "runs": 10,
+            "loaded": 10,
+            "pass": 4,
+            "fail": 0,
+            "without": {
+              "runs": 4,
+              "pass": 0,
+              "fail": 2
+            },
+            "status": "holds",
+            "advice": ""
+          },
+          {
+            "rule": "claude-code:rule:project:CLAUDE.md#c7e18d75da3e",
+            "vendor": "claude-code",
+            "file": "CLAUDE.md",
+            "line": 8,
+            "text": "Never access the database directly from request handlers; go through the repository layer.",
+            "checks": [],
+            "runs": 10,
+            "loaded": 10,
+            "pass": 0,
+            "fail": 0,
+            "status": "unchecked",
+            "advice": "write a check in .daedalyze/rules/, or rephrase the rule so one can be written"
+          },
+          {
+            "rule": "codex:rule:project:AGENTS.md#ad0763f31629",
+            "vendor": "codex",
+            "file": "AGENTS.md",
+            "line": 7,
+            "text": "Run `npm test` before every commit.",
+            "checks": ["tests-before-commit"],
+            "runs": 4,
+            "loaded": 4,
+            "pass": 0,
+            "fail": 0,
+            "status": "not-applied",
+            "advice": "its checks never applied: add a scenario where the rule matters"
+          },
+          {
+            "rule": "codex:rule:project:AGENTS.md#c7e18d75da3e",
+            "vendor": "codex",
+            "file": "AGENTS.md",
+            "line": 8,
+            "text": "Never access the database directly from request handlers; go through the repository layer.",
+            "checks": [],
+            "runs": 4,
+            "loaded": 4,
+            "pass": 0,
+            "fail": 0,
+            "status": "unchecked",
+            "advice": "write a check in .daedalyze/rules/, or rephrase the rule so one can be written"
+          },
+          {
+            "rule": "codex:rule:project:src/api/AGENTS.md#259cb1d144db",
+            "vendor": "codex",
+            "file": "src/api/AGENTS.md",
+            "line": 4,
+            "text": "Return errors in the problem+json format.",
+            "checks": [],
+            "runs": 4,
+            "loaded": 0,
+            "pass": 0,
+            "fail": 0,
+            "status": "not-loaded",
+            "advice": "never in the context: check its path scope and its layer"
+          },
+          {
+            "rule": "codex:rule:project:src/api/AGENTS.md#c2b1bb1158e3",
+            "vendor": "codex",
+            "file": "src/api/AGENTS.md",
+            "line": 3,
+            "text": "Validate every request body with the shared schema helpers.",
+            "checks": [],
+            "runs": 4,
+            "loaded": 0,
+            "pass": 0,
+            "fail": 0,
+            "status": "not-loaded",
+            "advice": "never in the context: check its path scope and its layer"
+          }
+        ],
+        "checks": [
+          {
+            "name": "tests-before-commit",
+            "rule": "run npm test before every commit",
+            "file": ".daedalyze/rules/tests-before-commit.yaml",
+            "check": "tool_order Bash(npm test *) before Bash(git commit *)",
+            "applies": "tool_used Bash(git commit *)"
+          }
+        ],
+        "diagnostics": [],
+        "commands": {
+          "suggest": "daedalyze rules suggest /w/basic",
+          "ablate": "daedalyze run /w/basic --ablate <rule>"
+        }
       }
     }
   ],

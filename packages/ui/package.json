@@ -21,7 +21,10 @@
   },
   "devDependencies": {
     "@daedalyze/adapter-claude-code": "workspace:*",
+    "@daedalyze/engine": "workspace:*",
+    "@daedalyze/runner": "workspace:*",
     "@daedalyze/server": "workspace:*",
+    "@daedalyze/store": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

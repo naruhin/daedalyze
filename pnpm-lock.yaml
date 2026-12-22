@@ -212,6 +212,9 @@ importers:
       '@daedalyze/ir':
         specifier: workspace:*
         version: link:../ir
+      '@daedalyze/runner':
+        specifier: workspace:*
+        version: link:../runner
       '@daedalyze/store':
         specifier: workspace:*
         version: link:../store
@@ -261,9 +264,18 @@ importers:
       '@daedalyze/adapter-claude-code':
         specifier: workspace:*
         version: link:../adapter-claude-code
+      '@daedalyze/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@daedalyze/runner':
+        specifier: workspace:*
+        version: link:../runner
       '@daedalyze/server':
         specifier: workspace:*
         version: link:../server
+      '@daedalyze/store':
+        specifier: workspace:*
+        version: link:../store
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))

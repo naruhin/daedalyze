@@ -32,7 +32,8 @@ Read `SPEC.md` before changing the IR or the adapter contract.
 | Judge, model calls, generation    | `packages/runner/src/{judge,model,generate}.ts`, `adapter-claude-code/src/model.ts` |
 | Rule checks and statuses          | `packages/runner/src/{rules,suggest}.ts`, `packages/cli/src/rules.ts`               |
 | Ablation, removal through `write` | `packages/runner/src/ablation.ts`, `adapter-kit/src/write.ts`, adapters' `write.ts` |
-| Server protocol                   | `packages/server`                                                                   |
+| Coverage over runs                | `packages/runner/src/coverage.ts`, `packages/cli/src/run-coverage.ts`               |
+| Server protocol                   | `packages/server`; Tests and Rules data in `server/src/tests.ts`                    |
 | CLI                               | `packages/cli`                                                                      |
-| UI and IDE shells                 | `packages/ui`, `shells/vscode`                                                      |
+| UI and IDE shells                 | `packages/ui` (screens in `src/screens/`), `shells/vscode`                          |
 | CI                                | `action/`                                                                           |

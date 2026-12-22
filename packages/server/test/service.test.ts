@@ -165,3 +165,123 @@ describe("transports under failure", () => {
     await svc.close();
   });
 });
+
+describe("tests and rules", () => {
+  it("serve scenarios, coverage, ablation and rule statuses from the run store", async () => {
+    const repo = basic();
+    mkdirSync(join(repo, ".daedalyze/scenarios"), { recursive: true });
+    mkdirSync(join(repo, ".daedalyze/rules"), { recursive: true });
+    writeFileSync(
+      join(repo, ".daedalyze/scenarios/review.yaml"),
+      "prompt: Review it\nexpect:\n  - agent_spawned: code-reviewer\n",
+    );
+    writeFileSync(
+      join(repo, ".daedalyze/rules/tests.yaml"),
+      'rule: run npm test before every commit\ncheck: { tool_used: "Bash(npm test *)" }\n',
+    );
+    const runStore = join(tmp, `runs-${copies}.sqlite`);
+    const { RunStore } = await import("@daedalyze/store");
+    const store = await RunStore.open(runStore);
+    const rule = "claude-code:rule:project:CLAUDE.md#";
+    const svcIr = await new HarnessService({ path: repo, store: ":memory:" }).ir({ rules: true });
+    const ruleId = svcIr.nodes.find(
+      (n) => n.id.startsWith(rule) && n.kind === "rule" && n.text.includes("npm test"),
+    )?.id as string;
+    const run = (runId: string, extra: Record<string, unknown>) => ({
+      runId,
+      batchId: "b1",
+      scenario: "review",
+      dataset: "default",
+      file: ".daedalyze/scenarios/review.yaml",
+      vendor: "claude-code",
+      index: 1,
+      status: "completed",
+      startedAt: "2026-01-01T00:00:00Z",
+      durationMs: 1,
+      costUsd: 0.02,
+      score: 1 as number | null,
+      passed: 1,
+      failed: 0,
+      unknown: 0,
+      results: [
+        {
+          label: "agent_spawned code-reviewer",
+          type: "agent_spawned",
+          weight: 1,
+          verdict: "pass",
+          detail: "",
+        },
+      ],
+      events: [
+        {
+          type: "agent.spawned",
+          vendor: "claude-code",
+          sessionId: "s",
+          ts: "2026-01-01T00:00:01Z",
+          agentPath: [],
+          agent: "code-reviewer",
+          origin: "observed",
+          refs: ["claude-code:agent:project:code-reviewer"],
+        } as unknown as TraceEvent,
+      ],
+      ...extra,
+    });
+    const verdict = (pass: boolean) => [
+      {
+        rule: ruleId,
+        loaded: true,
+        how: "x",
+        checks: [{ name: "tests", applies: true, verdict: pass ? "pass" : "fail", detail: "" }],
+      },
+    ];
+    store.putBatch(
+      {
+        batchId: "b1",
+        root: repo,
+        startedAt: "2026-01-01T00:00:00Z",
+        endedAt: "2026-01-01T00:01:00Z",
+        status: "completed",
+        costUsd: 0.04,
+        options: { ablate: ["claude-code:agent:project:code-reviewer"] },
+      },
+      [
+        run("r1", { score: 1, rules: verdict(true) }),
+        run("r2", {
+          score: 0,
+          ablated: "claude-code:agent:project:code-reviewer",
+          events: [],
+          rules: verdict(false),
+        }),
+      ],
+    );
+    store.close();
+
+    const svc = new HarnessService({ path: repo, store: ":memory:", runStore });
+    const tests = await svc.tests();
+    expect(tests.scenarios).toEqual([
+      expect.objectContaining({ name: "review", graders: ["agent_spawned code-reviewer"] }),
+    ]);
+    expect(tests.coverage.runs).toBe(1);
+    expect(
+      tests.coverage.components.find((c) => c.nodeId === "claude-code:agent:project:code-reviewer"),
+    ).toMatchObject({ outcome: "expected-fired", expectedRuns: 1, expectedFired: 1 });
+    expect(tests.batches).toEqual([
+      expect.objectContaining({
+        batchId: "b1",
+        runs: 2,
+        ablated: ["claude-code:agent:project:code-reviewer"],
+      }),
+    ]);
+    expect(tests.ablation?.arms).toEqual([
+      expect.objectContaining({ label: "agent code-reviewer", with: 1, without: 0, delta: -1 }),
+    ]);
+    expect(tests.commands.dryRun).toContain("--dry-run");
+
+    const rules = await svc.rules();
+    expect(rules.runs).toBe(1);
+    expect(rules.rules.find((r) => r.rule === ruleId)).toMatchObject({ status: "holds", pass: 1 });
+    expect(rules.checks).toEqual([
+      expect.objectContaining({ name: "tests", check: "tool_used Bash(npm test *)" }),
+    ]);
+  });
+});

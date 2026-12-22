@@ -31,6 +31,7 @@
     "@daedalyze/adapter-kit": "workspace:*",
     "@daedalyze/engine": "workspace:*",
     "@daedalyze/ir": "workspace:*",
+    "@daedalyze/runner": "workspace:*",
     "@daedalyze/store": "workspace:*",
     "@hono/node-server": "^2.1.13",
     "@hono/node-ws": "^1.3.2",

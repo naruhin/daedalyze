@@ -22,13 +22,13 @@ It answers three questions about a harness:
 
 ## Status
 
-| Phase                    | State                                                                                                      |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| 0. Foundation            | Done except publishing: IR, adapter contract, Claude Code and Codex adapters, `scan`, `lint`, `budget`     |
-| 1. Observability         | Done except publishing: trace import, store, coverage, drift, server, web UI, VS Code, CI                  |
-| 2. Testing               | In progress: scenarios, graders, judge, datasets and the runner work; first real run passed on Claude Code |
-| 3. Editing and library   | Not started                                                                                                |
-| 4. Builder and JetBrains | Not started                                                                                                |
+| Phase                    | State                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ |
+| 0. Foundation            | Done except publishing: IR, adapter contract, Claude Code and Codex adapters, `scan`, `lint`, `budget` |
+| 1. Observability         | Done except publishing: trace import, store, coverage, drift, server, web UI, VS Code, CI              |
+| 2. Testing               | All steps built; real runs on Claude Code; Codex runs and the repeat-run criterion pending             |
+| 3. Editing and library   | Not started                                                                                            |
+| 4. Builder and JetBrains | Not started                                                                                            |
 
 Nothing is published to npm or to the extension marketplaces yet; run everything from the
 sources. Progress, open checks and decisions are logged in [`docs/PROGRESS.md`](docs/PROGRESS.md);
@@ -77,6 +77,7 @@ pnpm dz rules accept <proposals.yaml>     # move accepted checks into .daedalyze
 pnpm dz run [path] --dry-run              # plan, cost estimate and sandbox check; runs nothing
 pnpm dz run [path] --runs 1 --max-cost 1  # run scenarios in Docker and grade them
 pnpm dz run [path] --ablate <component>   # also run them without a skill, rule, agent, hook...
+pnpm dz coverage [path] --source runs     # scenario × component over stored runs; vendor scores
 
 # Serve and report
 pnpm dz serve [path]              # local server: HTTP and WebSocket on 127.0.0.1, or --stdio
@@ -128,6 +129,13 @@ violated, not loaded, unchecked, not applied or untested. A scenario can name a 
 without that component (a node id, a name, or a fragment of a rule's text), and reports the mean
 score with and without it. A rule whose checks also pass without it is reported as redundant.
 Each component doubles the cost of the runs, so pick them one at a time.
+
+`coverage --source runs` reads the newest batch of baseline runs per scenario and vendor. A
+component is expected when a grader names it (`skill_invoked`, `agent_spawned`, `hook_fired`,
+`instruction_loaded`, `tool_used` of an MCP server's tool); the report says, for each, whether it
+fired in those runs, lists the components no scenario expects (a gap in the dataset, not in the
+harness) and compares the vendors' scores. The **Tests** and **Rules** screens of the UI show the
+same data with the commands to copy; runs start from the CLI.
 
 ```yaml
 # .daedalyze/rules/tests-before-commit.yaml

@@ -1,0 +1,88 @@
+// @vitest-environment happy-dom
+import type { RulesResult, TestsResult } from "@daedalyze/server/protocol";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { RulesScreen } from "../src/screens/rules/index.tsx";
+import { TestsScreen } from "../src/screens/tests/index.tsx";
+import { useUi } from "../src/store.ts";
+import { fakeTransport, recorded, renderWith, resetUi } from "./fake.tsx";
+
+beforeEach(() => resetUi());
+afterEach(() => cleanup());
+
+describe("Tests screen", () => {
+  it("shows scenarios per vendor, the coverage matrix, the dataset gap and the ablation", async () => {
+    renderWith(<TestsScreen />);
+    expect(await screen.findByRole("heading", { name: "Tests", level: 1 })).toBeTruthy();
+    const scenarios = screen.getByRole("table", { name: /Scenarios and their mean score/ });
+    const review = within(scenarios).getByRole("row", { name: /review/ });
+    const cells = within(review)
+      .getAllByRole("cell")
+      .map((c) => c.textContent ?? "");
+    expect(cells.slice(-2)).toEqual(["1.00", "0.50"]);
+    expect(review.textContent).toContain("agent_spawned code-reviewer");
+    expect(review.textContent).toContain("instruction_loaded src/api/**");
+    const release = within(scenarios).getByRole("row", { name: /release/ });
+    expect(release.textContent).toContain("not for this vendor");
+
+    const matrix = screen.getByRole("table", { name: /Components expected by scenarios/ });
+    const reviewer = within(matrix).getByRole("row", { name: /code-reviewer/ });
+    expect(reviewer.textContent).toContain("works");
+    expect(reviewer.textContent).toContain("✓ 2/2");
+    expect(within(matrix).getByRole("row", { name: /release-notes/ }).textContent).toContain(
+      "▲ 1/2",
+    );
+    expect(screen.getByText(/No scenario expects \d+ components/)).toBeTruthy();
+
+    const ablation = screen.getByRole("table", { name: /with each component and without it/ });
+    expect(
+      within(ablation).getByRole("row", { name: /agent code-reviewer/ }).textContent,
+    ).toContain("-0.25 needed");
+    expect(screen.getByText(/daedalyze run \/w\/basic --dry-run/)).toBeTruthy();
+
+    fireEvent.click(within(reviewer).getByRole("button", { name: /code-reviewer/ }));
+    expect(useUi.getState()).toMatchObject({
+      route: "item",
+      nodeId: "claude-code:agent:project:code-reviewer",
+    });
+  });
+
+  it("says how to start when there are no scenarios", async () => {
+    const empty = recorded<TestsResult>("tests/get");
+    renderWith(
+      <TestsScreen />,
+      fakeTransport({
+        "tests/get": () => ({
+          ...empty,
+          scenarios: [],
+          batches: [],
+          coverage: { ...empty.coverage, runs: 0, scenarios: [], components: [] },
+        }),
+      }),
+    );
+    expect(await screen.findByText("No scenarios yet")).toBeTruthy();
+    expect(screen.getByText(/daedalyze dataset mine/)).toBeTruthy();
+  });
+});
+
+describe("Rules screen", () => {
+  it("lists rules by status with their facts and advice, and filters them", async () => {
+    renderWith(<RulesScreen />);
+    expect(await screen.findByRole("heading", { name: "Rules", level: 1 })).toBeTruthy();
+    const list = screen.getByRole("list", { name: /^Rules, \d+ shown/ });
+    const items = within(list).getAllByRole("listitem");
+    const data = recorded<RulesResult>("rules/get");
+    expect(items).toHaveLength(data.rules.length);
+    const npm = items.find(
+      (i) => i.textContent?.includes("npm test") && i.textContent.includes("holds"),
+    );
+    expect(npm?.textContent).toContain("without it 0/2");
+    fireEvent.click(screen.getByRole("radio", { name: /not loaded/ }));
+    expect(
+      within(screen.getByRole("list", { name: /^Rules, \d+ shown/ }))
+        .getAllByRole("listitem")
+        .every((i) => i.textContent?.includes("not loaded")),
+    ).toBe(true);
+    expect(screen.getByText(/tests-before-commit/)).toBeTruthy();
+  });
+});

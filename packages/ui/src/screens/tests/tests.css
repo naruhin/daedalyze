@@ -1,0 +1,200 @@
+/*
+ * Tests and Rules: tables and lists over the stored runs. Colours come from
+ * the theme tokens only; a tone is always told by a glyph or a word too.
+ */
+.tx-stage {
+  max-width: 1320px;
+}
+.tx-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tx-section {
+  margin-top: 26px;
+}
+.tx-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.tx-score-n {
+  font-family: var(--dz-font-display);
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1;
+}
+.tx-score-c,
+.tx-sub,
+.tx-note,
+.tx-muted {
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.tx-sub {
+  margin-top: 2px;
+}
+.tx-note {
+  margin: 10px 0 0;
+}
+.tx-name {
+  font-weight: 600;
+}
+.tx-table .tx-num,
+.tx-table th.tx-num {
+  text-align: right;
+  white-space: nowrap;
+}
+.tx-table th[scope="row"] {
+  min-width: 200px;
+}
+.tx-matrix thead th.tx-num {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tx-comp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.tx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tx-grader {
+  display: inline-block;
+  padding: 0 6px;
+  font-family: var(--dz-font-mono, monospace);
+  font-size: 11.5px;
+  line-height: 18px;
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius);
+  color: var(--dz-fg);
+}
+.tx-sc,
+.tx-cell {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.tx-sc[data-tone="ok"],
+.tx-cell[data-tone="ok"] {
+  color: var(--dz-ok);
+}
+.tx-sc[data-tone="bad"],
+.tx-cell[data-tone="bad"] {
+  color: var(--dz-warn);
+}
+.tx-cell[data-tone="info"] {
+  color: var(--dz-info);
+}
+.tx-sc[data-tone="none"],
+.tx-cell[data-tone="none"] {
+  color: var(--dz-muted);
+  font-weight: 400;
+}
+.tx-gap,
+.tx-run,
+.tx-problems {
+  margin-top: 16px;
+  padding: 12px 14px 13px;
+}
+.tx-gaplist,
+.tx-batches,
+.tx-checks,
+.tx-problems ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tx-gaplist li,
+.tx-batches li,
+.tx-checks li,
+.tx-problems li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--dz-border);
+  font-size: 13px;
+}
+.tx-when {
+  min-width: 140px;
+  font-variant-numeric: tabular-nums;
+}
+.tx-cmd {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius);
+  background: color-mix(in srgb, var(--dz-panel) 80%, transparent);
+}
+.tx-cmd code {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.tx-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 12px;
+}
+.tx-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tx-rule {
+  --c: var(--dz-border-strong);
+  padding: 10px 14px;
+  margin-bottom: 6px;
+  border: 1px solid var(--dz-border);
+  border-left: 4px solid var(--c);
+  border-radius: var(--dz-radius);
+  background: color-mix(in srgb, var(--dz-panel) 92%, transparent);
+}
+.tx-rule[data-status="violated"] {
+  --c: var(--dz-error);
+}
+.tx-rule[data-status="not-loaded"],
+.tx-rule[data-status="redundant"] {
+  --c: var(--dz-warn);
+}
+.tx-rule[data-status="holds"] {
+  --c: var(--dz-ok);
+}
+:root[data-theme="redline"] .tx-rule {
+  box-shadow: inset 3px 0 10px -6px var(--c);
+}
+.tx-rule-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 12.5px;
+}
+.tx-rule-text {
+  margin-top: 4px;
+  font-size: 14px;
+}
+.tx-advice {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--dz-accent-text);
+}
+:root[data-theme="redline"] .tx-name,
+:root[data-theme="redline"] .tx-score-c {
+  font-family: var(--dz-font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
