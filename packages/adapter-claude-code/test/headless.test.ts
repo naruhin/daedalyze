@@ -148,6 +148,13 @@ describe("Claude Code headless run", () => {
     expect(none.argv[none.argv.indexOf("--mcp-config") + 1]).toBe('{"mcpServers":{}}');
   });
 
+  it("marks the working directory trusted, so the project's permission rules apply", () => {
+    const inv = headless.invocation(request(), sandbox);
+    expect(JSON.parse(inv.homeFiles[".claude.json"] ?? "")).toEqual({
+      projects: { [sandbox.workdir]: { hasTrustDialogAccepted: true } },
+    });
+  });
+
   it("puts tool lists last and refuses unlisted tools", () => {
     const inv = headless.invocation(
       request({ allowedTools: ["Read", "Bash(npm test *)"], disallowedTools: ["WebFetch"] }),

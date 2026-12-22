@@ -162,12 +162,14 @@ Codex. `pnpm check`: 686 тестов,
 
 - Из `settings.json` копии фикстуры убран хук `PostToolUse` с `npx biome format`: в закрытой сети
   `npx` не скачает пакет и тратил бы время каждой правки.
+- Claude Code в песочнице предупреждал: «Ignoring 1 permissions.allow entry … workspace has not
+  been trusted», то есть `permissions.allow` проекта в прогонах не действовал. Решено с
+  сопровождающим: `/work` помечается доверенным в `~/.claude.json` песочницы, как у Codex.
+  Разрешения проекта — часть тестируемого харнесса; они добавляются к `allowed_tools` сценария.
+  Проверено реальным прогоном `file-issue` × 1: 1.00, $0.05.
 
 ### Осталось
 
-- Claude Code в песочнице предупреждает: «Ignoring 1 permissions.allow entry … workspace has not
-  been trusted». Разрешения `permissions.allow` проекта в прогонах не действуют, работают только
-  `allowed_tools` сценария. Решить, помечать ли `/work` доверенным, как у Codex.
 - Прогоны на Codex.
 
 ## 2026-12-22. Фаза 2, шаг 10: отчёт покрытия, экраны «Тесты» и «Правила»

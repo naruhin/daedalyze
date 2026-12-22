@@ -12,9 +12,10 @@ import { encodeProjectDir, importTrace, runDetails, traceSources } from "./trace
 
 /**
  * `claude -p` in a sandbox. The home directory is empty, so only the
- * project's harness loads (no user layer). `--strict-mcp-config` ignores
- * `.mcp.json` and the settings: the only MCP servers are the runner's mocks,
- * under the names of the servers they replace.
+ * project's harness loads (no user layer). The working directory is marked
+ * trusted in `~/.claude.json`, so the project's permission rules apply.
+ * `--strict-mcp-config` ignores `.mcp.json` and the settings: the only MCP
+ * servers are the runner's mocks, under the names of the servers they replace.
  */
 
 /** Version the sandbox image installs; verified against this adapter. */
@@ -59,7 +60,12 @@ function invocation(request: RunRequest, sandbox: SandboxInfo): HeadlessInvocati
       ANTHROPIC_API_KEY: ["ANTHROPIC_API_KEY"],
       CLAUDE_CODE_OAUTH_TOKEN: ["CLAUDE_CODE_OAUTH_TOKEN"],
     },
-    homeFiles: {},
+    // The repository is trusted, as on the user's machine: without it Claude Code
+    // ignores the project's `permissions.allow`. The tool list of the scenario
+    // still applies on top.
+    homeFiles: {
+      ".claude.json": `${JSON.stringify({ projects: { [sandbox.workdir]: { hasTrustDialogAccepted: true } } })}\n`,
+    },
     egress: ["api.anthropic.com"],
   };
 }
