@@ -36,11 +36,25 @@ describe("noticesBetween", () => {
   it("tells of a finished turn and of an end in the middle of the work", () => {
     const other = session({ sessionId: "L2" });
     expect(texts([session(), other], [session({ status: "idle" }), other])).toEqual([
-      "Claude Code session L1 finished its turn and waits for you.",
+      "Claude Code session L1 waits for you.",
     ]);
     expect(texts([session(), other], [other])).toEqual([
       "Claude Code session L1 ended while it was working.",
     ]);
+  });
+
+  it("tells once that a permission or an answer is needed", () => {
+    const asks = (waitingFor: LiveSessionInfo["waitingFor"]) =>
+      session({ status: "waiting", waitingFor });
+    expect(texts([session()], [asks("permission")])).toEqual([
+      "Claude Code session L1 needs your permission.",
+    ]);
+    expect(texts([session({ status: "idle" })], [asks("answer")])).toEqual([
+      "Claude Code session L1 needs your answer.",
+    ]);
+    expect(texts([asks("permission")], [asks("permission")])).toEqual([]);
+    expect(texts([asks("permission")], [session()])).toEqual([]);
+    expect(texts([session()], [asks("other")])).toEqual([]);
   });
 
   it("is quiet about everything else", () => {

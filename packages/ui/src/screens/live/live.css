@@ -12,6 +12,10 @@
   border-color: var(--dz-ok);
   background: var(--dz-ok);
 }
+.lv-dot[data-status="waiting"] {
+  border-color: var(--dz-warn);
+  background: var(--dz-warn);
+}
 .lv-dot[data-status="idle"] {
   border-color: var(--dz-ok);
 }

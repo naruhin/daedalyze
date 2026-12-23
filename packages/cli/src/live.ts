@@ -39,10 +39,13 @@ const clock = (ts: string): string => {
   return Number.isNaN(date.getTime()) ? pad("", 8) : date.toTimeString().slice(0, 8);
 };
 
+const statusText = (s: LiveSessionInfo): string =>
+  s.waitingFor ? `waiting: ${s.waitingFor}` : s.status;
+
 function sessionLine(s: LiveSessionInfo, root: string): string {
   const where = relative(root, s.cwd).replaceAll("\\", "/") || ".";
   const started = s.startedAt ? clock(s.startedAt) : "?";
-  return `${pad(shortId(s.sessionId), 10)} ${pad(s.vendor, 12)} ${pad(s.status, 8)} since ${pad(started, 9)} ${pad(s.entrypoint ?? "", 14)} ${where}${s.name ? `  ${s.name}` : ""}`;
+  return `${pad(shortId(s.sessionId), 10)} ${pad(s.vendor, 12)} ${pad(statusText(s), 20)} since ${pad(started, 9)} ${pad(s.entrypoint ?? "", 14)} ${where}${s.name ? `  ${s.name}` : ""}`;
 }
 
 /** Tokens in the main agent's context and its model, from its last model call. */
@@ -148,8 +151,10 @@ export function registerLiveCommand(
                 `${JSON.stringify({ ...(session ? {} : { formatVersion: FORMAT_VERSION }), session: batch.session })}\n`,
               );
             else if (!session) io.stdout(`${sessionLine(batch.session, repo.root)}\n`);
-            else if (session.status !== batch.session.status && batch.session.running)
-              io.stdout(`${clock(new Date().toISOString())}      -- ${batch.session.status}\n`);
+            else if (statusText(session) !== statusText(batch.session) && batch.session.running)
+              io.stdout(
+                `${clock(new Date().toISOString())}      -- ${statusText(batch.session)}\n`,
+              );
             session = batch.session;
           }
           const events = [...batch.events].sort(

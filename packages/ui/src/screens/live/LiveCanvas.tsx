@@ -671,6 +671,11 @@ export function LiveCanvas(props: Props) {
               ctx.restore();
             });
           });
+        } else if (own.state === "asking") {
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = c.warn;
+          ctx.lineWidth = 2.6 * px;
+          ring(p, r + 14 * px);
         } else if (own.state === "thinking") {
           // Three dots on an orbit.
           ambient = true;
@@ -700,15 +705,17 @@ export function LiveCanvas(props: Props) {
         ctx.lineWidth = 2.2 * px;
         ring(p, r + (n.kind === "agent" ? 11 : 6) * px);
       }
-      // Failures leave a mark: a cross or a bar with a number, for good.
+      // A question to the user is marked while it is open; failures leave a mark for good, a
+      // cross or a bar with a number.
       const marks: [string, string][] = [];
+      if (own.state === "asking") marks.push(["?", c.warn]);
       if (n.errors > 0) marks.push([`✕${n.errors}`, c.error]);
       if (n.denied > 0) marks.push([`⊘${n.denied}`, c.warn]);
       if (own.runs > 1 && !named) marks.push([`×${own.runs}`, c.fg]);
       if (marks.length > 0) {
         labels.push(() => {
           // Beside the dots of parallel runs, not on them.
-          const out = named ? (16 + rings) * px : 0;
+          const out = named ? (16 + rings) * px : own.state === "asking" ? 12 * px : 0;
           let mx = p.x + r * 0.72 + out;
           const my = p.y - r * 0.72 - 2 * px - out;
           ctx.font = `700 ${11 * px}px ${c.font}`;

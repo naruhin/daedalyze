@@ -2337,3 +2337,9 @@ Claude Code writes the logs of agents of the `Workflow` tool to `<session>/subag
 - Correction: that a session waits for a permission can be seen without hooks. Claude Code has the status `waiting` with a reason, documented for `claude agents --json` and present in the registry file Live reads; the adapter turns it into `unknown`. The entry on the notices above says otherwise.
 - Step 4 of Live is split: 4a the status `waiting`, 4b Codex, 4c hooks. The hooks are only a proposal: after 4a they add nothing but the start of a call.
 - Read: the Claude Code pages on hooks and agent view, and the program text of 2.1.288. Not seen: a registry file of a session that waits for a permission. No code was changed.
+
+## 2026-12-23. Live: waiting for a permission or an answer (step 4a)
+
+- The status `waiting` with a reason goes from the registry of Claude Code to the list, the state line, the graph, `daedalyze live` and the notices.
+- The notice of an ended turn now only says "waits for you": in VS Code the same status may stand for an open permission dialog.
+- Checked with registry files made for the tests, by the words in the vendor's documentation, then by hand on a real session in a terminal: works. Not checked: sessions of the VS Code extension, which may write `idle` while a permission dialog is open.
