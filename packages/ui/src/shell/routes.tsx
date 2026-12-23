@@ -3,6 +3,7 @@ import { ContextScreen } from "../screens/context/index.tsx";
 import { FirstRunScreen } from "../screens/firstrun/index.tsx";
 import { GraphScreen } from "../screens/graph/index.tsx";
 import { ItemScreen } from "../screens/item/index.tsx";
+import { LiveScreen } from "../screens/live/index.tsx";
 import { MapScreen } from "../screens/map/index.tsx";
 import { NotFoundScreen } from "../screens/notfound/index.tsx";
 import { RulesScreen } from "../screens/rules/index.tsx";
@@ -23,6 +24,7 @@ export const SCREENS: Record<Route, ComponentType> = {
   structure: GraphScreen,
   tests: TestsScreen,
   rules: RulesScreen,
+  live: LiveScreen,
   firstrun: FirstRunScreen,
   notfound: NotFoundScreen,
 };

@@ -47,6 +47,7 @@ describe("App shell", () => {
       "Usage map",
       "Tests",
       "Rules",
+      "Live",
     ])
       expect(nav(name)).toBeTruthy();
     const describedBy = (el: HTMLElement) =>
@@ -59,7 +60,7 @@ describe("App shell", () => {
     expect(screen.getAllByText("≈ est").length).toBeGreaterThan(0);
   });
 
-  it("moves between screens with the nav, Alt+1…7, Back and Alt+Left", async () => {
+  it("moves between screens with the nav, Alt+1…8, Back and Alt+Left", async () => {
     renderWith(<App />);
     await screen.findByText("/w/basic");
     fireEvent.click(nav("Sessions"));
@@ -475,7 +476,7 @@ describe("narrow panel", () => {
     expect(await toggleOf(/^Switch agent: reviewer, Codex \(4 of 4\)$/)).toBeTruthy();
   });
 
-  it("folds the seven screens into one menu named after the current screen", async () => {
+  it("folds the eight screens into one menu named after the current screen", async () => {
     renderWith(<App />);
     const trigger = await screen.findByRole("button", { name: /^Screens: Context/ });
     await waitFor(() =>
@@ -491,6 +492,7 @@ describe("narrow panel", () => {
       "Alt+5",
       "Alt+6",
       "Alt+7",
+      "Alt+8",
     ]);
     expect(items[0]?.getAttribute("aria-checked")).toBe("true");
     expect(items[2]?.textContent).toContain("3 sessions imported");
@@ -556,6 +558,9 @@ describe("places", () => {
       { route: "vendors" },
       { route: "map" },
       { route: "structure" },
+      { route: "live" },
+      { route: "live", live: "new" },
+      { route: "live", live: { vendor: "claude-code", sessionId: "S1" } },
       { route: "firstrun" },
       { route: "notfound", missing: "item/x" },
     ];

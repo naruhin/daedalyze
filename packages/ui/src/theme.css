@@ -162,6 +162,19 @@
   --dz-kind-command: var(--dz-chart-3);
   --dz-kind-agent: var(--dz-chart-4);
   --dz-kind-hook: var(--dz-chart-2);
+  /*
+   * Subagents at work on the Live screen, in this order. Neighbours differ for
+   * every kind of colour vision (checked with a validator; the last pair needs
+   * its labels). No red, orange or yellow: those say failed and denied.
+   */
+  --dz-agent-1: light-dark(#00b894, #00a888);
+  --dz-agent-2: light-dark(#257de0, #338ced);
+  --dz-agent-3: light-dark(#7d9a00, #8aa51a);
+  --dz-agent-4: light-dark(#ee7fac, #e24d8b);
+  --dz-agent-5: light-dark(#4a57d6, #6d7cf0);
+  --dz-agent-6: light-dark(#008a17, #0aac23);
+  --dz-agent-7: light-dark(#0791b5, #1fa7c9);
+  --dz-agent-8: light-dark(#c2298a, #d6409f);
   /* Not charts.red alone: that is the error hue of most editor themes. */
   --dz-kind-mcpServer: color-mix(in srgb, var(--dz-chart-4) 60%, var(--dz-chart-5));
   --dz-kind-plugin: var(--dz-chart-6);

@@ -19,7 +19,7 @@ export interface ServeHooks {
   uiDir?: string;
 }
 
-const signals = () =>
+export const signals = () =>
   new Promise<void>((done) => {
     process.once("SIGINT", () => done());
     process.once("SIGTERM", () => done());

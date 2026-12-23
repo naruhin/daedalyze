@@ -8,6 +8,26 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - A plugin for JetBrains IDEs, 2025.3.1 and later: the UI in a tool window, findings in the editor.
   Its `.zip` and the `.vsix` are attached to the GitHub release.
 - Releases can publish the VS Code extension to Open VSX, for Cursor, Windsurf and VSCodium.
+- New command `dz live`: lists the Claude Code sessions running in the repository and follows one,
+  with tools, skills, agents, hooks and tokens as they are logged. Nothing is stored.
+- Web UI: a new **Live** screen (Alt+8). It lists the sessions running in the repository, follows
+  one or waits for the next, and shows it on the graph of its harness: calls fly to their tool,
+  skill, MCP server or subagent and back, nodes grow with the tokens they added, failures, denials
+  and compactions have effects of their own. Next to it: what the context is made of, a feed with
+  the tokens of every call, and the components by tokens.
+- Live gives every group of subagents a node and a colour of its own, with the name of each run
+  around it; the phases of a workflow are groups.
+- Live can show the command, search pattern or URL of each call: **Show commands**, off by default.
+  Known kinds of secrets and home paths are cut out, and the text is never stored.
+- Sessions can be replayed on the Live graph: **Replay** on the page of a session, or one of the recent
+  sessions on the Live screen. Pause, drag to any moment, step between prompts, failures and
+  compactions, and choose the speed. A running session can be paused, wound back and brought to the
+  present again.
+- Live gives hints: files read again without a change, calls that keep failing or being denied, hooks
+  that block, results that fill the context. Each one leads to its moment in the session.
+- Fixed: agents started by a Claude Code workflow were missing from imported sessions, with all their
+  calls and tokens. Sessions already imported are read again on the next import.
+- Server: new methods `live/list` and `live/events`.
 
 ## 0.1.1 (2026-12-23)
 

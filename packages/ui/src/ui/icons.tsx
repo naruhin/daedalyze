@@ -34,6 +34,7 @@ const PATHS: Record<string, string[]> = {
   settings: ["M4 7h9M17 7h3M4 17h3M11 17h9", "M15 5v4M9 15v4"],
   map: ["M4 6h4v4H4zM16 4h4v4h-4zM16 16h4v4h-4z", "M8 8l8-2M8 8l8 10"],
   structure: ["M3 4h6v5H3z", "M15 3h6v5h-6zM15 16h6v5h-6z", "M9 6.5h6M12 6.5v12h3"],
+  live: ["M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "M6 6a8.5 8.5 0 0 0 0 12M18 6a8.5 8.5 0 0 1 0 12"],
   vendors: ["M4 5h7v14H4zM13 5h7v14h-7z"],
 };
 

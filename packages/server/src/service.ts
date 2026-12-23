@@ -39,6 +39,7 @@ import {
   UsageError,
   type VendorReport,
 } from "./host.ts";
+import { LiveSessions } from "./live.ts";
 import {
   type AgentRun,
   type ChangedNotification,
@@ -66,6 +67,9 @@ import {
   type InitializeResult,
   type IrParams,
   type LineUsage,
+  type LiveEventsParams,
+  type LiveEventsResult,
+  type LiveListResult,
   type MarksParams,
   type MarksResult,
   type Overview,
@@ -222,10 +226,23 @@ export class HarnessService {
   private usageIndex?: Promise<UsageIndex>;
   private readonly listeners = new Set<Listener>();
   private importing = false;
+  private readonly live: LiveSessions;
   readonly counter: TokenCounter;
 
   constructor(private readonly options: ServiceOptions) {
     this.counter = options.counter ?? localCounter();
+    this.live = new LiveSessions(
+      () => this.load(),
+      options.logsHome,
+      async (ref) => {
+        try {
+          return (await this.bound(ref)).events.map(({ index: _, ...event }) => event);
+        } catch (error) {
+          if (error instanceof RpcError && error.code === ErrorCodes.NotFound) return undefined;
+          throw error;
+        }
+      },
+    );
   }
 
   /** Subscribes to `workspace/changed`; returns the unsubscribe function. */
@@ -332,6 +349,7 @@ export class HarnessService {
 
   async reload(): Promise<InitializeResult> {
     this.harness = undefined;
+    this.live.clear();
     this.changed("reload");
     return this.initialize();
   }
@@ -1065,6 +1083,22 @@ export class HarnessService {
         ),
       ].sort(),
     };
+  }
+
+  /** Sessions of the vendor CLIs running now in the repository. */
+  liveList(): Promise<LiveListResult> {
+    return this.live.list();
+  }
+
+  /** Events of a running session (with `past` also of an ended one) after the cursor; see `LiveEventsParams.waitMs`. */
+  async liveEvents(params: LiveEventsParams, signal?: AbortSignal): Promise<LiveEventsResult> {
+    const result = await this.live.events(params, signal);
+    if (!result)
+      throw new RpcError(
+        ErrorCodes.NotFound,
+        `no running session ${params.vendor} ${params.sessionId}`,
+      );
+    return result;
   }
 
   async importTraces(

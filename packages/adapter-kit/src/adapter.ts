@@ -182,6 +182,76 @@ export interface TraceSourceOptions {
   from?: string;
 }
 
+/** A session of the vendor CLI that is running now. */
+export interface LiveSession {
+  sessionId: string;
+  /** Directory the session works in. */
+  cwd: string;
+  /**
+   * `busy`: the model or a tool is working; `idle`: waiting for the user;
+   * `unknown`: the vendor does not say.
+   */
+  status: "busy" | "idle" | "unknown";
+  /** Title the vendor shows for it. May quote the prompt: show it, never store it. */
+  name?: string;
+  /** ISO 8601. */
+  startedAt?: string;
+  vendorVersion?: string;
+  /** Where it runs, in the vendor's words: `cli`, `claude-vscode`. */
+  entrypoint?: string;
+  /** `registry`: the vendor lists it as running; `log`: guessed from a log written just now. */
+  via: "registry" | "log";
+  /** Its log; absent until the vendor has created the file. */
+  source?: TraceSource;
+}
+
+/**
+ * What a session calls one of its subagent runs. Written by the model, like the
+ * title of a session: show it, never store it.
+ */
+export interface RunName {
+  /** What the run was started for, in a few words. */
+  name?: string;
+  /** Runs started together for one purpose: a phase of a workflow. */
+  group?: { id: string; name: string };
+}
+
+/** An event of a followed session. The same `seq` again replaces the event sent before. */
+export interface FollowedEvent {
+  seq: number;
+  event: TraceEvent;
+  /**
+   * Only with `FollowOptions.texts`, on calls that have one: what the call was
+   * asked to do, as logged. Not part of the event, so it cannot get into a store.
+   */
+  text?: string;
+  /** On `agent.spawned`, when the log names the run. Not part of the event either. */
+  run?: RunName;
+}
+
+export interface FollowOptions {
+  /**
+   * Also give the text of calls: a shell command, a search pattern, a URL. It
+   * may hold secrets; the caller cuts them out, shows it and stores nothing.
+   */
+  texts?: boolean;
+  /** The session has ended: nothing more is written, so wait for nothing. */
+  ended?: boolean;
+}
+
+export interface FollowBatch {
+  /** The log was rewritten: forget every earlier event, `events` start over. */
+  reset: boolean;
+  /** New and changed events, by `seq`. */
+  events: FollowedEvent[];
+}
+
+/** Reads a session log while it is being written. */
+export interface TraceFollower {
+  /** What was appended since the last call; the first call reads the log from its start. */
+  poll(): Promise<FollowBatch>;
+}
+
 /**
  * A prompt the user typed in a session, with its text. Only `minePrompts`
  * returns text; the caller shows it for confirmation before anything is
@@ -421,6 +491,17 @@ export interface HarnessAdapter {
    * reduced to sizes and digests; their text never leaves this method.
    */
   importTrace?(source: TraceSource): AsyncIterable<TraceEvent>;
+  /**
+   * Sessions running now in the repository or below it. Reads the vendor's own
+   * list of running sessions where there is one; starts and signals nothing.
+   */
+  liveSessions?(repo: RepoRef): Promise<LiveSession[]>;
+  /**
+   * Follows a session log. The events are those of `importTrace` with the same
+   * reductions, in the order they become known and without `session.end`.
+   * The text of calls comes next to them, and only when it is asked for.
+   */
+  followTrace?(source: TraceSource, options?: FollowOptions): TraceFollower;
   /**
    * Prompts the user typed in the main agent of one session, numbered by turn
    * as `importTrace` numbers them. Injected context, tool results, subagent

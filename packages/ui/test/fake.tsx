@@ -89,6 +89,7 @@ export function resetUi(): void {
     nodeId: undefined,
     context: undefined,
     session: undefined,
+    live: undefined,
     event: undefined,
     missing: undefined,
     history: [],
@@ -97,6 +98,7 @@ export function resetUi(): void {
     queueOpen: false,
     railOpen: false,
     shortcuts: true,
+    liveCommands: false,
     placed: false,
   });
 }

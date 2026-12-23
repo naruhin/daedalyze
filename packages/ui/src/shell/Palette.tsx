@@ -151,11 +151,9 @@ function useEntries(open: boolean): PaletteEntry[] {
         title: ROUTE_TITLES[route],
         right: "screen",
         icon:
-          route === "map" || route === "structure"
+          route === "map" || route === "structure" || route === "live" || route === "vendors"
             ? route
-            : route === "vendors"
-              ? "vendors"
-              : "screen",
+            : "screen",
         color: "var(--dz-fg-2)",
         run: () => ui().showScreen(route),
       });

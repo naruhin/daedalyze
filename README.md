@@ -80,6 +80,11 @@ dz trace list [path]         # imported sessions, newest first
 dz trace show <id> [path]    # timeline of one session
 dz coverage [path]           # which components the sessions used; unknown components
 
+# Running sessions (Claude Code)
+dz live [path] --list        # sessions running now in the repository
+dz live [path]               # follow one: tools, skills, agents, hooks and tokens as they come
+dz live [path] --new         # wait for the next session; --session <id> picks a running one
+
 # Test
 dz dataset validate [path]           # check scenario files against the format and the harness
 dz dataset grade <scenario> --session <id> [--turn N]   # grade a past session, no agent run
@@ -116,7 +121,10 @@ were used in the sessions, blue ones are set by the config, dashed grey ones are
 **Usage map** (agents, components in the same groups, sessions; wires and rows coloured from blue to red by the
 tokens they put into contexts or by uses, so the hot spots of the harness stand out; dashed wires
 are dead weight), **Sessions** and one session, **Vendors**,
-**Tests** and **Rules**.
+**Tests**, **Rules** and **Live** (a session running now on the graph of its harness: every call as
+it is logged, nodes that grow with the tokens they add, failures and denials, a feed and what the
+context is made of; it only reads the log and stores nothing; an ended session can be replayed with
+pause, rewind and speed).
 
 ## Testing a harness
 

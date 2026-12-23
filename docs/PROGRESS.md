@@ -1996,3 +1996,146 @@ A new package `packages/engine` (it depends only on `ir` and `adapter-kit` and d
 - Every command from the README was run on a temporary copy of `fixtures/basic` with a separate store; `run` and the commands that call a model were run only with `--dry-run`. The YAML examples from the README pass `dataset validate`.
 - Fixed: when two processes opened a new store at the same time, it failed with `database is locked` or `duplicate column name`. The database setup is in `packages/store/src/open.ts`.
 - Documentation: `dataset generate` and `rules suggest` also call a model; the Codex user layer is not read; run results are in the data directory, not in the cache.
+
+## 2026-12-23. Live, step 1: running sessions and the event stream
+
+Described in the specification: "Live: watching a session" and "Running Claude Code sessions".
+
+### What was done
+
+- `adapter-kit`: `liveSessions` and `followTrace` in the contract; `JsonlTail` reads appended JSONL lines; the conformance suite compares following a growing log with the import.
+- Claude Code: `SessionReader` is split into `LogReader` (one file, reading can go on later) and `SessionLinks` (subagents and the calls that started them). Import and following share the code. The list of running sessions comes from `~/.claude/sessions/<pid>.json`, the fallback is recently changed logs.
+- Server: `live/list` and `live/events` (a cursor and a wait for news), the same methods in the relay of the VS Code extension.
+- CLI: `daedalyze live` with `--list`, `--session`, `--new`, `--all`, `--format json`.
+
+### How it was checked
+
+- `importTrace` before and after the refactoring gives byte-identical output on 7 closed sessions of this repository (9,468 events), so `traceVersion` was not raised. `followTrace` gives the same events on them.
+- `daedalyze live` followed a real running session and showed its calls.
+- The tests found a bug: after the last session closed, an empty registry counted as missing, and the session was listed as running for 2 more minutes. Fixed.
+
+### Decisions
+
+- A request that waits instead of a subscription: it works over HTTP too, and there is nothing to clean up after a client leaves.
+- When following, `agentId` of `agent.spawned` is known earlier than on import (from `.meta.json`, not from the agent's result).
+
+### What is left
+
+- The registry was checked only on Windows, not on macOS and Linux. Sessions of `claude -p` were not checked in it.
+
+## 2026-12-23. Live, step 2: the screen
+
+### What was done
+
+- `packages/ui/src/screens/live/`: the list of running sessions, the wait for a new one, the screen of one session. Addresses: `#/live`, `#/live/new`, `#/live/<vendor>/<id>`; the last navigation entry, Alt+8.
+- `model.ts` (events → nodes, links, calls, context parts, feed), `feed.ts` (the waiting request, retry after a failure), `stage.ts` (schedule of animations), `LiveCanvas.tsx` (the canvas). The first three have no DOM and are covered by tests.
+- Drawing shared by the canvases moved from `GraphCanvas.tsx` to `graph/draw.ts`; the layout is the same `Simulation`.
+- The demo plays a made-up session (`demoLive.ts`); `scripts/shot.ts` got `--motion` and `--after`.
+
+### Decisions
+
+- The price of a call comes from the growth of the context between model replies, not only from bytes. On 7 real sessions (276 cases with one result between replies) the growth was never negative, and the median is 2–3 bytes per token, so the usual "4 bytes per token" would understate the price by about half.
+- Reading the file of a component goes to the node of the component, not to `Read`.
+- The ring around an agent shows the shares of its context. How full it is, is not shown: the log does not have the window size.
+- Up to 10 unused components of each kind are drawn, the rest are counted in the caption.
+
+### How it was checked
+
+- The screen followed a real running session. It showed that images have no size in the log and that long paths on nodes cannot be told apart; both fixed.
+- The canvas draws about 20 frames per second while the model thinks or a call runs, and none for an idle session.
+- Screenshots in the themes `light`, `dark`, `daedalyze` at 420, 800 and 1400 px; nothing extends past the edge at 420 and 800 px.
+
+## 2026-12-23. Live: text of commands on request
+
+### What was done
+
+- `followTrace(source, { texts: true })` gives the text of a call next to its event; `live/events` got `texts`, the answer `events[].text`.
+- `server/src/call-text.ts` removes secrets, e-mail addresses and the user's paths (also as Git Bash writes them, `/c/Users/…`), one line of up to 300 characters. It builds on `redact` from `dataset mine` and adds forms of the command line: `X_TOKEN=`, `--password`, `curl -u`, `Authorization:`, URL parameters.
+- The "Show commands" button on the Live screen: the command on a line of its own under the call. Off by default.
+
+### Decisions
+
+- The text travels next to the event, not inside: the IR schema did not change, and there is nothing that could write it to the store.
+- The server follows a session with and without texts separately, so texts are in memory only while somebody asks for them.
+- When switched off, the text disappears from the screen at once, without waiting for the server.
+
+### How it was checked
+
+- 6 running sessions of this repository: no text without `texts`, 365 with it, and no home directory paths in them.
+- A test: a hostile text of 100,000 characters and more is processed without hanging.
+
+### What is left
+
+- `daedalyze live` in the terminal has no text of commands.
+
+## 2026-12-23. Workflow agents in Claude Code sessions
+
+Found on the Live screen: 16 agents worked in a session, and none of them was on the graph.
+
+### Cause
+
+Claude Code writes the logs of agents of the `Workflow` tool to `<session>/subagents/workflows/<run id>/`, and the adapter read only `subagents/`. Neither following nor the import saw them. In one session of this repository 3.4 of 5.8 million written tokens were lost this way.
+
+### What was done
+
+- The logs are found and placed under the agent that called `Workflow`: `runId` from the result of the call is the directory name.
+- Such an agent has no call of its own, so `agent.spawned` is taken from the start of its log, without `callId`; `agent.returned` when its result appears in `journal.jsonl`. Only agent ids are read from the journal.
+- `traceVersion` 5: old sessions are read again on the next import. New fixture S5; the earlier events of the golden file did not change.
+- Live: every group of subagents has its own node, color and names of the runs around it; a phase of a workflow is a group. Name and group travel next to `agent.spawned` (`run`), not inside the event.
+- The palette `--dz-agent-1…8` was chosen with a validator: neighboring colors can be told apart with color blindness too, the last pair only together with its label.
+
+### How it was checked
+
+- A copy of a real session with 40 workflow agents at two moments: both phases, all names and colors are visible.
+
+### What is left
+
+- Imported sessions have no names: the agents are called `workflow-subagent` there.
+
+## 2026-12-23. Live, step 3: replay of sessions
+
+### What was done
+
+- `live/events` got `past`: it also gives a session that has ended, from the log or, without one, from the import. `followTrace` got `ended`.
+- `ui/src/screens/live/player.ts`: `Player` stands between the feed and the screen. At the edge it hands on the events of the feed as they are; otherwise it keeps its own model up to the chosen moment and its own clock.
+- The bar under the canvas: play and pause, steps through prompts, failures, denials and compactions, a slider with marks, the time of the log, speed 1–100×, "Live".
+- Entry points: "Replay" on the session page and the five latest imported sessions on the Live screen.
+- Commands can now be switched on for an ended session too.
+- Layout of large sessions: the force of a spring is divided by the number of links of the node, links of agents at rest are paler, overlapping labels give way to more important ones.
+
+### Decisions
+
+- Waits longer than 3 seconds are cut short on the bar, the time next to it is real.
+- Rewinding builds the model again, without snapshots: at most 34 ms on the largest session.
+
+### How it was checked
+
+- A session of this repository, 18,669 events, a log of 118 MB: loaded in 1.4 s, seeking to any place takes up to 34 ms, at 100× the browser draws about 165 frames per second without a task longer than 50 ms.
+- Tests of the player: shortened waits, playing to the end, seeking, leaving the edge of a running session and coming back, keeping the place when commands are switched on.
+
+### What is left
+
+- Not checked by hand in the VS Code panel.
+- Codex: running sessions are step 4. Past Codex sessions are played from the import, without the text of commands.
+
+## 2026-12-23. Live: hints
+
+### What was done
+
+- `ui/src/screens/live/hints.ts`: seven rules over calls, hooks and compactions, described in the specification under "Live: watching a session". The model feeds them while it folds events, so the hints always belong to the moment shown, also after rewinding.
+- The "Hints" tab next to the feed, marks on the playback bar, a jump from a hint to its moment.
+- `main` with the JetBrains plugin and the English documentation is merged; the Live sections are translated.
+
+### Decisions
+
+- The thresholds were set on the Claude Code sessions of this repository. The first version gave 60 hints for the largest session, most of them wrong: 10,000 tokens are a third of the context of any fresh subagent, and screenshots that a script had written again counted as read twice. Now a heavy result needs 20,000 tokens, and a repeated read needs a result of the same size.
+
+### How it was checked
+
+- 15 sessions of this repository: 12 have no hints, the others 1, 7 and 8 (the last one has 6,337 calls). All but one are reads of large files, each 22–56% of the context; the other is a tool denied 7 times.
+- The rules that did not fire on real sessions (read again, same failure, stuck, hook blocks, context full again) are covered only by tests.
+
+### What is left
+
+- The thresholds are constants; `.daedalyze/config.yaml` cannot change them.
+- Hints are not shown in `daedalyze live` or on the session page.

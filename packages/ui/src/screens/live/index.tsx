@@ -1,0 +1,1010 @@
+/**
+ * Live (`route: "live"`): a session that runs now, on the graph of its
+ * harness. Without a session the running ones are listed, with a wait for the
+ * next one; with it the canvas shows every call as it is logged, next to it
+ * the context, the feed and the components by tokens. It only watches: the
+ * session cannot be controlled from here, and nothing of it is stored. A
+ * session that has ended is played from its start on the same screen; one that
+ * runs can be paused, wound back and brought to the present again.
+ */
+import type { LiveSessionInfo, SessionRef } from "@daedalyze/server/protocol";
+import { useQuery } from "@tanstack/react-query";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { useRpc, useTransport } from "../../api.ts";
+import { formatNumber, plural, shortId, shortTokens } from "../../format.ts";
+import { kindLabel, sessionTitle, shortDateTime, vendorLabel } from "../../labels.ts";
+import { useUi } from "../../store.ts";
+import {
+  Button,
+  EmptyState,
+  ErrorView,
+  KindIcon,
+  Loading,
+  OriginTag,
+  Segmented,
+} from "../../ui/index.ts";
+import { durationOf, formatDuration } from "../sessions/list.ts";
+import { useLiveFeed } from "./feed.ts";
+import { LiveCanvas, PART_TOKEN } from "./LiveCanvas.tsx";
+import {
+  agentState,
+  contextParts,
+  isActive,
+  type LiveNode,
+  type NodeKey,
+  openCalls,
+  type Row,
+  runsAround,
+  shownNodes,
+  shownRun,
+} from "./model.ts";
+import { PlayerBar } from "./PlayerBar.tsx";
+import { usePlayer, type View } from "./player.ts";
+import {
+  callLine,
+  callText,
+  callTokens,
+  clock,
+  duration,
+  hintText,
+  repoPath,
+  rowText,
+  STATE_TEXT,
+  shortPath,
+  tintOf,
+} from "./text.ts";
+import "../graph/graph.css";
+import "./live.css";
+
+/** How often the list of running sessions is read while it is on screen. */
+const LIST_MS = 2000;
+/** Lines of the feed on screen; the rest is on the session page after an import. */
+const FEED_ROWS = 200;
+
+const keyOf = (s: SessionRef) => `${s.vendor}/${s.sessionId}`;
+
+function useLiveList(enabled = true) {
+  const transport = useTransport();
+  return useQuery({
+    queryKey: ["live/list"],
+    queryFn: ({ signal }) => transport.request("live/list", undefined, signal),
+    enabled,
+    staleTime: 0,
+    refetchInterval: LIST_MS,
+  });
+}
+
+/** The time, a step a second while `on`. */
+function useNow(on: boolean): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!on) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [on]);
+  return now;
+}
+
+export function LiveScreen() {
+  const live = useUi((s) => s.live);
+  if (live === "new") return <Waiting />;
+  if (live) return <Followed key={keyOf(live)} target={live} />;
+  return <Picker />;
+}
+
+function Page({ children }: { children: ReactNode }) {
+  return (
+    <div className="dz-page">
+      <div className="dz-stage">{children}</div>
+    </div>
+  );
+}
+
+function Hero({
+  title,
+  meta,
+  actions,
+  replay,
+}: {
+  title: string;
+  meta: ReactNode;
+  actions?: ReactNode;
+  /** A session that has ended. */
+  replay?: boolean;
+}) {
+  return (
+    <header className="dz-hero">
+      <div className="min-w-0">
+        <div className="dz-eyebrow">sessions · {replay ? "replay" : "live"}</div>
+        <h1 tabIndex={-1}>{title}</h1>
+        <div className="dz-meta max-w-[110ch]">{meta}</div>
+      </div>
+      {actions && <div className="dz-gswitches">{actions}</div>}
+    </header>
+  );
+}
+
+// ---------- the list ----------
+
+const STATUS_TEXT: Record<LiveSessionInfo["status"], string> = {
+  busy: "working",
+  idle: "waiting for you",
+  unknown: "running",
+};
+
+const titleOf = (s: LiveSessionInfo): string =>
+  s.name || `${vendorLabel(s.vendor)} ${shortId(s.sessionId)}`;
+
+function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
+  const showLive = useUi((u) => u.showLive);
+  const root = useRpc("initialize").data?.root;
+  const where = repoPath(s.cwd, root);
+  const facts = [
+    vendorLabel(s.vendor),
+    s.name ? shortId(s.sessionId) : undefined,
+    s.entrypoint,
+    where !== root?.replaceAll("\\", "/") && where !== s.cwd ? where : undefined,
+  ].filter(Boolean);
+  return (
+    <li>
+      <button
+        type="button"
+        className="lv-session"
+        onClick={() => showLive({ vendor: s.vendor, sessionId: s.sessionId })}
+      >
+        <i className="lv-dot" data-status={s.status} aria-hidden="true" />
+        <span className="lv-session-main">
+          <b>{titleOf(s)}</b>
+          <small>{facts.join(" · ")}</small>
+        </span>
+        <span className="lv-session-side">
+          <span>{s.started ? STATUS_TEXT[s.status] : "not started yet"}</span>
+          {s.startedAt && <small>open for {duration(now - Date.parse(s.startedAt))}</small>}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function Picker() {
+  const list = useLiveList();
+  const showLive = useUi((s) => s.showLive);
+  const now = useNow(true);
+  const wait = (
+    <Button kind="secondary" onClick={() => showLive("new")}>
+      Wait for a new session
+    </Button>
+  );
+  const sessions = list.data?.sessions ?? [];
+  return (
+    <Page>
+      <Hero
+        title="Live"
+        meta="Sessions running in this repository. Open one to watch its calls on the graph of the harness, or wait for a new one. Daedalyze only reads the log: the session is not touched, and nothing of it is stored."
+        actions={sessions.length > 0 ? wait : undefined}
+      />
+      {list.error && !list.data ? (
+        <ErrorView error={list.error} retry={() => void list.refetch()} />
+      ) : list.isPending ? (
+        <Loading what="the running sessions" />
+      ) : sessions.length === 0 ? (
+        <EmptyState
+          icon="live"
+          title="No session is running here"
+          hint={`Start ${(list.data?.vendors ?? []).map(vendorLabel).join(" or ") || "a session"} in this repository and it appears in this list.`}
+          actions={wait}
+        />
+      ) : (
+        <ul className="lv-sessions" aria-label="Running sessions">
+          {sessions.map((s) => (
+            <SessionRow key={keyOf(s)} s={s} now={now} />
+          ))}
+        </ul>
+      )}
+      <Recent running={sessions} />
+    </Page>
+  );
+}
+
+/** Imported sessions to play again. */
+const RECENT = 5;
+
+function Recent({ running }: { running: readonly LiveSessionInfo[] }) {
+  const showLive = useUi((s) => s.showLive);
+  const showScreen = useUi((s) => s.showScreen);
+  const recent = useRpc("sessions/list", { limit: RECENT + running.length });
+  const live = new Set(running.map(keyOf));
+  const sessions = (recent.data?.sessions ?? []).filter((s) => !live.has(keyOf(s)));
+  if (sessions.length === 0) return null;
+  return (
+    <section className="lv-recent" aria-label="Replay a session">
+      <h2>Replay a session</h2>
+      <p>Played from its start on the same graph.</p>
+      <ul className="lv-sessions">
+        {sessions.slice(0, RECENT).map((s) => (
+          <li key={keyOf(s)}>
+            <button
+              type="button"
+              className="lv-session"
+              onClick={() => showLive({ vendor: s.vendor, sessionId: s.sessionId })}
+            >
+              <i className="lv-dot" aria-hidden="true" />
+              <span className="lv-session-main">
+                <b>{sessionTitle(s)}</b>
+                <small>
+                  {vendorLabel(s.vendor)} · {shortId(s.sessionId)}
+                </small>
+              </span>
+              <span className="lv-session-side">
+                <small>{formatDuration(durationOf(s))}</small>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Button kind="text" size="sm" onClick={() => showScreen("sessions")}>
+        All sessions
+      </Button>
+    </section>
+  );
+}
+
+/** Waits for a session that was not running when the wait began, and follows it. */
+function Waiting() {
+  const list = useLiveList();
+  const attach = useUi((s) => s.attachLive);
+  const showLive = useUi((s) => s.showLive);
+  const known = useRef<Set<string> | undefined>(undefined);
+  const sessions = list.data?.sessions;
+  // A list read before this screen opened is no start line.
+  const fresh = list.isFetchedAfterMount;
+  useEffect(() => {
+    if (!sessions || !fresh) return;
+    if (!known.current) {
+      known.current = new Set(sessions.map(keyOf));
+      return;
+    }
+    const next = sessions.find((s) => !known.current?.has(keyOf(s)));
+    if (next) attach({ vendor: next.vendor, sessionId: next.sessionId });
+  }, [sessions, fresh, attach]);
+  const vendors = (list.data?.vendors ?? []).map(vendorLabel).join(" or ");
+  return (
+    <Page>
+      <Hero
+        title="Waiting for a new session"
+        meta="The next session started in this repository opens here by itself."
+        actions={
+          <Button kind="secondary" onClick={() => showLive()}>
+            Running sessions
+          </Button>
+        }
+      />
+      {list.error && !list.data ? (
+        <ErrorView error={list.error} retry={() => void list.refetch()} />
+      ) : (
+        <div className="lv-wait" role="status">
+          <span className="lv-radar" aria-hidden="true" />
+          <span>
+            Start {vendors || "a session"} in this repository. In a session that already runs,{" "}
+            <code>/clear</code> starts a new one too.
+          </span>
+        </div>
+      )}
+    </Page>
+  );
+}
+
+// ---------- one session ----------
+
+function Followed({ target }: { target: SessionRef }) {
+  const structure = useRpc("structure/get");
+  if (structure.error) {
+    return (
+      <Page>
+        <Hero title="Live" meta="The harness of this repository could not be read." />
+        <ErrorView error={structure.error} retry={() => void structure.refetch()} />
+      </Page>
+    );
+  }
+  if (!structure.data) {
+    return (
+      <Page>
+        <Hero title="Live" meta={vendorLabel(target.vendor)} />
+        <Loading what="the harness" />
+      </Page>
+    );
+  }
+  return <Session target={target} structure={structure.data} />;
+}
+
+type Side = "feed" | "nodes" | "hints";
+
+function Session({
+  target,
+  structure,
+}: {
+  target: SessionRef;
+  structure: Parameters<typeof useLiveFeed>[1];
+}) {
+  const commands = useUi((s) => s.liveCommands);
+  const feed = useLiveFeed(target, structure, commands);
+  const player = usePlayer(feed);
+  const { model, session, phase } = player;
+  const { past } = feed;
+  // The seconds of a wait; while it is played the player renders.
+  useNow(player.edge && (phase === "following" || phase === "loading"));
+  const now = player.clock();
+  const [selected, setSelected] = useState<NodeKey>();
+  const [side, setSide] = useState<Side>("feed");
+  const [quiet, setQuiet] = useState(true);
+  const [fit, setFit] = useState(0);
+  const ui = useUi.getState;
+
+  if (phase === "gone") {
+    return (
+      <Page>
+        <Hero title="Live" meta={`${vendorLabel(target.vendor)} session ${target.sessionId}`} />
+        <EmptyState
+          icon="live"
+          title="This session was not found"
+          hint="It does not run in this repository, and neither its log nor an import of it is here."
+          actions={
+            <>
+              <Button onClick={() => ui().showLive()}>Running sessions</Button>{" "}
+              <Button kind="secondary" onClick={() => ui().showScreen("sessions")}>
+                Sessions
+              </Button>
+            </>
+          }
+        />
+      </Page>
+    );
+  }
+
+  const node = selected ? model.nodes.get(selected) : undefined;
+  const { hidden } = shownNodes(model, quiet);
+  const unused = [...model.nodes.values()].filter((n) => !n.main && !n.loaded && n.uses === 0);
+  const openPage = (key: NodeKey) => {
+    const n = model.nodes.get(key);
+    if (n?.nodeId) ui().showNode(n.nodeId);
+    else if (n?.main) ui().showContext({ vendor: target.vendor, agent: null });
+  };
+  const start = session?.startedAt ?? model.startedAt;
+  const until = player.edge && phase === "ended" && model.lastAt ? Date.parse(model.lastAt) : now;
+  return (
+    <Page>
+      <Hero
+        replay={past}
+        title={session ? titleOf(session) : `Session ${shortId(target.sessionId)}`}
+        meta={
+          <>
+            <StateLine feed={player} now={now} />
+            <span className="lv-facts">
+              {[
+                vendorLabel(target.vendor),
+                past && start ? shortDateTime(start) : undefined,
+                model.model,
+                start ? duration(until - Date.parse(start)) : undefined,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </>
+        }
+        actions={
+          <>
+            {past && (
+              <Button kind="secondary" onClick={() => ui().showSession(target)}>
+                Session page
+              </Button>
+            )}
+            <Button kind="secondary" onClick={() => ui().showLive()}>
+              Running sessions
+            </Button>
+          </>
+        }
+      />
+      {phase === "ended" && !past && <Ended target={target} startedAt={start} />}
+      {feed.error && (
+        <p className="lv-note" role="status">
+          <span className="dz-glyph" data-level="warn" aria-hidden="true" /> No answer from the
+          server, trying again: {feed.error.message}
+        </p>
+      )}
+      <Totals feed={player} now={now} />
+      <div className="lv-body">
+        <div className="lv-graph">
+          <div className="lv-tools">
+            <span className="dz-gactions">
+              <Button kind="secondary" size="sm" onClick={() => setFit((f) => f + 1)}>
+                Fit
+              </Button>
+              {unused.length > 0 && (
+                <Button
+                  kind="secondary"
+                  size="sm"
+                  aria-pressed={quiet}
+                  onClick={() => setQuiet((q) => !q)}
+                >
+                  {quiet ? "Hide unused" : "Show unused"}
+                </Button>
+              )}
+            </span>
+            {unused.length > 0 && (
+              <span className="dz-mcount">
+                {plural(unused.length, "component")} not used yet
+                {quiet && hidden > 0 ? `, ${hidden} of them not drawn` : ""}
+              </span>
+            )}
+          </div>
+          {phase === "loading" ? (
+            <Loading what="the session" />
+          ) : (
+            <LiveCanvas
+              feed={player}
+              selected={node?.key}
+              onSelect={setSelected}
+              onOpen={openPage}
+              quiet={quiet}
+              fit={fit}
+            />
+          )}
+          {phase !== "loading" && <PlayerBar player={player} />}
+          <Legend />
+        </div>
+        <aside className="lv-side" aria-label="Session details">
+          {node ? (
+            <NodeDetails
+              feed={player}
+              node={node}
+              now={now}
+              onOpen={() => openPage(node.key)}
+              onClose={() => setSelected(undefined)}
+            />
+          ) : (
+            <ContextPanel feed={player} nodeKey={model.mainKey} now={now} />
+          )}
+          <div className="lv-side-head">
+            <Segmented<Side>
+              label="Details"
+              size="sm"
+              value={side}
+              options={[
+                { value: "feed", label: "Feed" },
+                { value: "nodes", label: "By tokens" },
+                {
+                  value: "hints",
+                  label: model.hints.list.length ? `Hints ${model.hints.list.length}` : "Hints",
+                },
+              ]}
+              onChange={setSide}
+            />
+            {side === "feed" && (
+              <Button
+                kind="secondary"
+                size="sm"
+                title="Commands, search patterns and URLs of the calls. Known secrets are cut out; nothing is stored."
+                onClick={() => ui().setLiveCommands(!commands)}
+              >
+                {commands ? "Hide commands" : "Show commands"}
+              </Button>
+            )}
+          </div>
+          {side === "feed" ? (
+            <FeedList feed={player} node={node?.key} now={now} onSelect={setSelected} />
+          ) : side === "hints" ? (
+            <HintList feed={player} onSelect={setSelected} onTime={(ts) => player.seekTime(ts)} />
+          ) : (
+            <NodeList feed={player} selected={node?.key} onSelect={setSelected} />
+          )}
+        </aside>
+      </div>
+    </Page>
+  );
+}
+
+/** What the session does now, in words: the same the canvas shows around the main agent. */
+function StateLine({ feed, now }: { feed: View; now: number }) {
+  const { model, session } = feed;
+  const root = useRpc("initialize").data?.root;
+  let status: string = "busy";
+  let text = "Connecting";
+  if (session && !session.running) {
+    status = "off";
+    text = "Ended";
+  } else if (session) {
+    const { state } = agentState(model, model.mainKey, session, now);
+    const call = openCalls(model, session, now).at(0);
+    status = state === "idle" ? "idle" : "busy";
+    text =
+      state === "calling" && call
+        ? `Running ${callLine(model, call, root)}`
+        : state === "idle"
+          ? model.totals.replies === 0
+            ? "Work has not started yet"
+            : "Waiting for you"
+          : "Thinking";
+  }
+  return (
+    <span className="lv-state" role="status">
+      <i className="lv-dot" data-status={status} aria-hidden="true" />
+      {text}
+    </span>
+  );
+}
+
+/** After the end: newer sessions, which `/clear` may have started, or a wait for the next. */
+function Ended({ target, startedAt }: { target: SessionRef; startedAt: string | undefined }) {
+  const list = useLiveList();
+  const showLive = useUi((s) => s.showLive);
+  const newer = (list.data?.sessions ?? []).filter(
+    (s) => keyOf(s) !== keyOf(target) && (!startedAt || (s.startedAt ?? "") > startedAt),
+  );
+  return (
+    <div className="lv-note">
+      <span>The session ended; everything it logged is below.</span>
+      {newer.slice(0, 2).map((s) => (
+        <Button key={keyOf(s)} size="sm" onClick={() => showLive(s)}>
+          Follow {titleOf(s).slice(0, 40)}
+        </Button>
+      ))}
+      <Button kind="secondary" size="sm" onClick={() => showLive("new")}>
+        Wait for a new session
+      </Button>
+    </div>
+  );
+}
+
+function Totals({ feed, now }: { feed: View; now: number }) {
+  const { model, session } = feed;
+  const t = model.totals;
+  const main = shownRun(model, model.mainKey, session, now);
+  const subs = [...model.runs.values()].filter((r) => r.parent !== undefined);
+  const active = subs.filter((r) => isActive(r, session, now)).length;
+  const facts: [string, string, string?][] = [
+    ["Context", main?.context === undefined ? "—" : formatNumber(main.context)],
+    ["Written", formatNumber(t.output)],
+    ["Replies", formatNumber(t.replies)],
+    ["Calls", formatNumber(t.calls)],
+    ["Failed", formatNumber(t.errors), t.errors > 0 ? "error" : undefined],
+    ["Denied", formatNumber(t.denied), t.denied > 0 ? "warn" : undefined],
+    ["Subagents", active > 0 ? `${subs.length} (${active} running)` : formatNumber(subs.length)],
+    ["Compactions", formatNumber(t.compactions)],
+  ];
+  return (
+    <dl className="lv-totals">
+      {facts.map(([name, value, tone]) => (
+        <div key={name} data-tone={tone}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function ContextPanel({ feed, nodeKey, now }: { feed: View; nodeKey: NodeKey; now: number }) {
+  const { model, session } = feed;
+  const run = shownRun(model, nodeKey, session, now);
+  const node = model.nodes.get(nodeKey);
+  const parts = contextParts(run);
+  return (
+    <section className="lv-context" aria-label={`Context of ${node?.label ?? "the agent"}`}>
+      <h2>
+        Context of {node?.main ? "the main agent" : node?.label} <OriginTag origin="logs" />
+      </h2>
+      <div className="lv-big">
+        {run?.context === undefined ? (
+          <span className="text-muted">No reply yet</span>
+        ) : (
+          <>
+            {formatNumber(run.context)} <small>tokens in the last request</small>
+          </>
+        )}
+      </div>
+      {parts.length > 0 && (
+        <>
+          <div className="lv-bar" aria-hidden="true">
+            {parts.map((p) => (
+              <i
+                key={p.key}
+                style={{ flexGrow: p.tokens, background: `var(${PART_TOKEN[p.key]})` }}
+              />
+            ))}
+          </div>
+          <ul className="lv-parts">
+            {parts.map((p) => (
+              <li key={p.key}>
+                <i aria-hidden="true" style={{ background: `var(${PART_TOKEN[p.key]})` }} />
+                {p.label}
+                <b>
+                  {p.exact ? "" : "≈"}
+                  {shortTokens(p.tokens)}
+                </b>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {node && node.peak > (run?.context ?? 0) && (
+        <p className="lv-hint">Largest request so far: {formatNumber(node.peak)} tokens.</p>
+      )}
+    </section>
+  );
+}
+
+function NodeDetails({
+  feed,
+  node,
+  now,
+  onOpen,
+  onClose,
+}: {
+  feed: View;
+  node: LiveNode;
+  now: number;
+  onOpen: () => void;
+  onClose: () => void;
+}) {
+  const { model, session } = feed;
+  const isAgent = node.kind === "agent";
+  const { state, runs } = agentState(model, node.key, session, now);
+  const est = node.estimated > 0;
+  return (
+    <section className="lv-context" aria-label={`Details of ${node.label}`}>
+      <div className="dz-sd-head">
+        <div className="min-w-0">
+          <div className="dz-sd-kind">
+            {node.tint === undefined ? (
+              <KindIcon kind={node.kind} size={15} />
+            ) : (
+              <i className="lv-tint" style={{ "--tint": tintOf(node.tint) } as CSSProperties} />
+            )}
+            {node.main ? "Main agent" : isAgent ? "Subagent" : kindLabel(node.kind)}
+          </div>
+          <h2>{node.label}</h2>
+        </div>
+        <Button kind="text" size="sm" onClick={onClose}>
+          Close
+        </Button>
+      </div>
+      <dl className="dz-sd-facts">
+        {isAgent && (
+          <>
+            <dt>Now</dt>
+            <dd>
+              {STATE_TEXT[state]}
+              {runs > 1 ? `, ${runs} runs at once` : ""}
+            </dd>
+            <dt>Wrote</dt>
+            <dd>{formatNumber(node.output)} tokens</dd>
+          </>
+        )}
+        {!node.main && (
+          <>
+            <dt>{isAgent ? "Started" : "Used"}</dt>
+            <dd>
+              {node.uses > 0
+                ? plural(node.uses, "time")
+                : node.loaded
+                  ? "in context from the start"
+                  : "not in this session"}
+            </dd>
+          </>
+        )}
+        {node.errors > 0 && (
+          <>
+            <dt>Failed</dt>
+            <dd className="text-error">{node.errors}</dd>
+          </>
+        )}
+        {node.denied > 0 && (
+          <>
+            <dt>Denied</dt>
+            <dd className="text-warn">{node.denied}</dd>
+          </>
+        )}
+        {node.tokens > 0 && (
+          <>
+            <dt>
+              {isAgent ? "Results" : "Tokens"} <OriginTag origin={est ? "est" : "derived"} />
+            </dt>
+            <dd>{formatNumber(node.tokens)} added to the context</dd>
+          </>
+        )}
+        {node.sent > 0 && (
+          <>
+            <dt>
+              Sent <OriginTag origin="est" />
+            </dt>
+            <dd title="Every request sends the whole context again, most of it from the prompt cache">
+              {formatNumber(node.sent)} over all requests that held it
+            </dd>
+          </>
+        )}
+      </dl>
+      {isAgent && <ContextPanel feed={feed} nodeKey={node.key} now={now} />}
+      {isAgent && <RunList feed={feed} node={node} now={now} />}
+      {(node.nodeId || node.main) && (
+        <div className="dz-sd-actions">
+          <Button size="sm" onClick={onOpen}>
+            {node.main ? "Open its context" : "Open component page"}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The runs of a subagent by name, those that go on first: the dots around its node. */
+function RunList({ feed, node, now }: { feed: View; node: LiveNode; now: number }) {
+  const { model, session } = feed;
+  const runs = runsAround(model, node.key, session, now);
+  if (runs.length === 0) return null;
+  const rows = runs.map((run) => ({ run, going: isActive(run, session, now) }));
+  rows.sort((a, b) => Number(b.going) - Number(a.going));
+  return (
+    <ul className="lv-runs" aria-label={`Runs of ${node.label}`}>
+      {rows.map(({ run, going }) => {
+        const call = [...run.pending].map((id) => model.calls.get(id)).find(Boolean);
+        return (
+          <li key={run.key} data-going={going ? "" : undefined}>
+            <i
+              className="lv-tint"
+              data-calls={going && call ? "" : undefined}
+              style={{ "--tint": tintOf(node.tint ?? 0) } as CSSProperties}
+            />
+            <span>{run.name ?? shortId(run.key.slice(run.key.lastIndexOf("#") + 1))}</span>
+            <small>
+              {!going ? "done" : call ? callText(model, call, undefined)[0] : "thinking"}
+            </small>
+            <b>{shortTokens(run.context)}</b>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const running = (ms: number) => (ms < 1000 ? "running" : `running ${Math.floor(ms / 1000)}s`);
+
+const ROW_ICON: Partial<Record<Row["kind"], string>> = {
+  prompt: "command",
+  reply: "agent",
+  loaded: "instruction",
+  compacted: "import",
+  denied: "permission",
+  error: "finding",
+  start: "live",
+  end: "live",
+};
+
+function FeedList({
+  feed,
+  node,
+  now,
+  onSelect,
+}: {
+  feed: View;
+  /** Only the lines of this node. */
+  node: NodeKey | undefined;
+  now: number;
+  onSelect: (key: NodeKey) => void;
+}) {
+  const { model, session } = feed;
+  const root = useRpc("initialize").data?.root;
+  const rows = node
+    ? model.rows.filter((r) => !r.absorbed && (r.node === node || r.agent === node))
+    : model.rows.filter((r) => !r.absorbed);
+  const shown = rows.slice(-FEED_ROWS).reverse();
+  const open = new Set(openCalls(model, session, now));
+  if (shown.length === 0) {
+    return (
+      <p className="lv-hint">
+        {node
+          ? "Nothing in this session."
+          : "Nothing logged yet: the feed fills with the first prompt."}
+      </p>
+    );
+  }
+  return (
+    <ol className="lv-feed" aria-label="Feed, newest first">
+      <li className="lv-feed-head" aria-hidden="true">
+        <span className="lv-row-text">Newest first</span>
+        <span className="lv-row-num">
+          <i>wrote</i>
+          <span className="lv-added">added</span>
+          <small>took</small>
+        </span>
+      </li>
+      {shown.map((row) => {
+        const [name, text] = rowText(model, row, root);
+        const { call } = row;
+        const target = row.node ? model.nodes.get(row.node) : undefined;
+        const agent = model.nodes.get(row.agent);
+        // The name of the run where it has one: twenty of a kind are told apart by it.
+        const who = (row.run && model.runs.get(row.run)?.name) || agent?.label || "";
+        const tone =
+          call?.status === "error" ? "error" : call?.status === "denied" ? "warn" : row.tone;
+        const status = !call
+          ? ""
+          : call.status === "error"
+            ? "failed"
+            : call.status === "denied"
+              ? "denied"
+              : call.status === "lost"
+                ? "no result"
+                : call.status
+                  ? duration(Date.parse(call.endTs ?? call.ts) - Date.parse(call.ts))
+                  : open.has(call)
+                    ? running(now - Date.parse(call.ts))
+                    : "";
+        return (
+          <li key={row.id} data-kind={row.kind} data-tone={tone}>
+            <button
+              type="button"
+              onClick={() => onSelect(row.node ?? row.agent)}
+              title={[
+                clock(row.ts),
+                agent?.label,
+                who === agent?.label ? "" : who,
+                name,
+                text,
+                call?.text,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            >
+              <KindIcon kind={ROW_ICON[row.kind] ?? target?.kind ?? "tool"} size={14} />
+              <span className="lv-row-text">
+                {agent && !agent.main && (
+                  <em>
+                    <i
+                      className="lv-tint"
+                      style={{ "--tint": tintOf(agent.tint ?? 0) } as CSSProperties}
+                    />
+                    {who}
+                  </em>
+                )}
+                <b>{name}</b>{" "}
+                {row.call?.path
+                  ? shortPath(text, agent && !agent.main ? Math.max(28 - who.length, 14) : 30)
+                  : text}
+              </span>
+              <span className="lv-row-num">
+                {call?.wrote !== undefined && (
+                  <i title="Tokens the model wrote to make the call">{shortTokens(call.wrote)}</i>
+                )}
+                {call && (
+                  <span className="lv-added" title="Tokens the result added to the context">
+                    {callTokens(call)}
+                  </span>
+                )}
+                <small>{status}</small>
+              </span>
+              {call?.text && <code>{call.text}</code>}
+            </button>
+          </li>
+        );
+      })}
+      {rows.length > shown.length && (
+        <li className="lv-hint">{formatNumber(rows.length - shown.length)} earlier lines</li>
+      )}
+    </ol>
+  );
+}
+
+/** What is worth a second look up to the moment shown, newest first. */
+function HintList({
+  feed,
+  onSelect,
+  onTime,
+}: {
+  feed: View;
+  onSelect: (key: NodeKey) => void;
+  /** Shows the session as it was then. */
+  onTime: (ts: string) => void;
+}) {
+  const { model } = feed;
+  const root = useRpc("initialize").data?.root;
+  if (model.hints.list.length === 0) {
+    return (
+      <p className="lv-hint">
+        Nothing so far. Here appear files read twice, calls that keep failing or being denied, hooks
+        that block, and results that fill the context.
+      </p>
+    );
+  }
+  return (
+    <ul className="lv-hints" aria-label="Hints, newest first">
+      {[...model.hints.list].reverse().map((h) => {
+        const [title, advice] = hintText(model, h, root);
+        const agent = model.nodes.get(h.agent);
+        return (
+          <li key={h.id}>
+            <button type="button" onClick={() => onSelect(h.node ?? h.agent)}>
+              <b>{title}</b>
+              <span>{advice}</span>
+            </button>
+            <small>
+              <button type="button" title="Show this moment" onClick={() => onTime(h.ts)}>
+                {clock(h.ts)}
+              </button>
+              {agent && !agent.main && (
+                <>
+                  <i
+                    className="lv-tint"
+                    style={{ "--tint": tintOf(agent.tint ?? 0) } as CSSProperties}
+                  />
+                  {model.runs.get(h.run)?.name ?? agent.label}
+                </>
+              )}
+            </small>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The nodes by what they put into the context: the canvas as a table. */
+function NodeList({
+  feed,
+  selected,
+  onSelect,
+}: {
+  feed: View;
+  selected: NodeKey | undefined;
+  onSelect: (key: NodeKey) => void;
+}) {
+  const nodes = [...feed.model.nodes.values()]
+    .filter((n) => !n.main && (n.uses > 0 || n.loaded))
+    .sort((a, b) => b.tokens - a.tokens || b.uses - a.uses || a.label.localeCompare(b.label));
+  if (nodes.length === 0) return <p className="lv-hint">Nothing used yet.</p>;
+  return (
+    <table className="lv-nodes">
+      <caption className="sr-only">Tools and components of the session by tokens</caption>
+      <thead>
+        <tr>
+          <th scope="col">Node</th>
+          <th scope="col">Uses</th>
+          <th scope="col">Added</th>
+          <th scope="col" title="Summed over every request that held it">
+            Sent
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {nodes.map((n) => (
+          <tr key={n.key} data-selected={n.key === selected ? "" : undefined}>
+            <th scope="row">
+              <button type="button" onClick={() => onSelect(n.key)}>
+                <KindIcon kind={n.kind} size={14} />
+                <span>{n.label}</span>
+                {n.errors > 0 && <small className="text-error">{n.errors} failed</small>}
+                {n.denied > 0 && <small className="text-warn">{n.denied} denied</small>}
+              </button>
+            </th>
+            <td>{n.uses || "—"}</td>
+            <td>{n.tokens > 0 ? `${n.estimated > 0 ? "≈" : ""}${shortTokens(n.tokens)}` : "—"}</td>
+            <td>{n.sent > 0 ? `≈${shortTokens(n.sent)}` : "—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Legend() {
+  return (
+    <div className="dz-mlegend">
+      <span>size = tokens added to the context; an agent: its context</span>
+      <span>✕ failed</span>
+      <span>⊘ denied</span>
+      <span>dots around an agent = its runs, hollow while a call runs</span>
+      <span>dashed = not used yet</span>
+      <span>≈ = estimate until the next reply shows the growth</span>
+    </div>
+  );
+}
