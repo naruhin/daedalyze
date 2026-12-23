@@ -1,0 +1,52 @@
+<idea-plugin url="https://github.com/naruhin/daedalyze">
+  <id>io.github.naruhin.daedalyze</id>
+  <name>Daedalyze</name>
+  <vendor url="https://github.com/naruhin/daedalyze">Daedalyze</vendor>
+
+  <description><![CDATA[
+    <p>See what your coding agents load, what they actually use, and what is broken in their setup.</p>
+    <p>Daedalyze analyses the agent harness of the open project (<code>CLAUDE.md</code>, <code>AGENTS.md</code>,
+    <code>.claude/</code>, <code>.codex/</code>, <code>.mcp.json</code>): the instructions, rules, skills, agents,
+    hooks and MCP servers of <b>Claude Code</b> and <b>Codex</b>. It connects them with the session logs on your machine.</p>
+    <ul>
+      <li>What each agent loads at session start, in tokens, and whether past sessions used it</li>
+      <li>Findings ranked by the tokens they cost, also as an inspection in the editor</li>
+      <li>Component pages, sessions with a context chart, a graph of the harness, a comparison of vendors</li>
+      <li>Import of local Claude Code and Codex session logs (sizes and digests, not the text)</li>
+    </ul>
+    <p>Everything runs locally and there is no telemetry. Daedalyze only reads files: it never runs the hooks,
+    plugins or MCP servers of the project.</p>
+    <p>The analysis runs on Node.js 22.13 or newer. If there is none on the PATH, the plugin offers to download
+    a copy from nodejs.org.</p>
+    <p><a href="https://github.com/naruhin/daedalyze">Source code</a> ·
+    <a href="https://github.com/naruhin/daedalyze/issues">Issues</a></p>
+  ]]></description>
+
+  <depends>com.intellij.modules.platform</depends>
+  <depends>com.intellij.modules.jcef</depends>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <postStartupActivity implementation="io.github.naruhin.daedalyze.HarnessStartup"/>
+    <toolWindow id="Daedalyze" anchor="right" secondary="false" icon="/icons/daedalyze.svg"
+                factoryClass="io.github.naruhin.daedalyze.HarnessToolWindowFactory"/>
+    <applicationConfigurable id="io.github.naruhin.daedalyze.settings" parentId="tools" displayName="Daedalyze"
+                             instance="io.github.naruhin.daedalyze.DaedalyzeConfigurable"/>
+    <notificationGroup id="Daedalyze" displayType="BALLOON"/>
+    <localInspection implementationClass="io.github.naruhin.daedalyze.HarnessInspection" shortName="DaedalyzeHarness"
+                     displayName="Agent harness findings" groupName="Daedalyze" enabledByDefault="true" level="WARNING"/>
+  </extensions>
+
+  <actions>
+    <group id="Daedalyze.Menu" text="Daedalyze" popup="true" icon="/icons/daedalyze.svg">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+      <action id="Daedalyze.Open" class="io.github.naruhin.daedalyze.OpenAction" text="Open Daedalyze"/>
+      <action id="Daedalyze.Import" class="io.github.naruhin.daedalyze.ImportAction" text="Import Session Logs"/>
+      <action id="Daedalyze.Reload" class="io.github.naruhin.daedalyze.ReloadAction" text="Reload Harness"
+              description="Read the harness of the project again" icon="AllIcons.Actions.Refresh"/>
+    </group>
+    <group id="Daedalyze.Gear">
+      <reference ref="Daedalyze.Import"/>
+      <action id="Daedalyze.Settings" class="io.github.naruhin.daedalyze.SettingsAction" text="Daedalyze Settings"/>
+    </group>
+  </actions>
+</idea-plugin>

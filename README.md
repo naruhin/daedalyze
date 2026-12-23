@@ -39,7 +39,11 @@ dz ui                           # the web UI in your browser, on 127.0.0.1
 
 Or without installing: `npx @daedalyze/cli scan`. The GitHub Action that reports lint findings
 and the budget change of a pull request is described in [`action/README.md`](action/README.md).
-The VS Code extension is `daedalyze.daedalyze-vscode` on the VS Code Marketplace, from 0.1.1 on.
+The VS Code extension is `daedalyze.daedalyze-vscode` on the VS Code Marketplace, from 0.1.1 on. For
+Cursor, Windsurf and VSCodium take its `.vsix` from the
+[GitHub releases](https://github.com/naruhin/daedalyze/releases). The
+[JetBrains plugin](shells/jetbrains/README.md) is in review at the JetBrains Marketplace; until then
+it is built from the sources.
 
 ## Status
 
@@ -53,7 +57,7 @@ The VS Code extension is `daedalyze.daedalyze-vscode` on the VS Code Marketplace
 | 1. Observability         | Done: trace import, store, coverage, drift, server, web UI, GitHub Action, VS Code   |
 | 2. Testing               | All steps built; real runs on Claude Code; Codex runs pending                        |
 | 3. Editing and library   | Not started                                                                          |
-| 4. Builder and JetBrains | Not started                                                                          |
+| 4. Builder and JetBrains | JetBrains plugin built, in review at the Marketplace; no builder yet                 |
 
 Progress, open checks and decisions are logged in [`docs/PROGRESS.md`](docs/PROGRESS.md); the
 specification is [`docs/SPEC.md`](docs/SPEC.md) (both in Russian). To build from the sources or
@@ -104,7 +108,7 @@ Common options: `--launch <dir>` (the directory the vendor CLI starts in), `--us
 0 ok, 1 findings or failing scenarios, 2 a partial run (a cost limit or Ctrl+C stopped it),
 3 configuration or usage error.
 
-The web UI (`dz ui`, and the VS Code extension) has these screens: **Context** (what each agent
+The web UI (`dz ui`, the VS Code extension and the JetBrains plugin) has these screens: **Context** (what each agent
 carries at session start and what of it is used), **Structure** (the whole harness as a
 graph folded into groups: vendor, kind, folders; open a group to see what is inside. It draws
 what each agent loads, may invoke and may delegate to, plugins and file references: orange links
@@ -239,8 +243,9 @@ cost money and cannot be rebuilt, so `runs.sqlite` lives in the user data direct
 | `@daedalyze/runner`              | Scenario format, datasets, graders, mining, the runner and its Docker sandbox                  |
 | `@daedalyze/server`              | JSON-RPC over stdio, HTTP and WebSocket for the UI and the IDE shells                          |
 | `@daedalyze/cli`                 | The `daedalyze` command                                                                        |
-| `@daedalyze/ui`                  | The web UI: one React bundle for the browser and VS Code                                       |
+| `@daedalyze/ui`                  | The web UI: one React bundle for the browser, VS Code and JetBrains IDEs                       |
 | `daedalyze-vscode`               | The VS Code extension (`shells/vscode`)                                                        |
+| `daedalyze-jetbrains`            | The JetBrains plugin (`shells/jetbrains`, Kotlin)                                              |
 | `@daedalyze/action`              | The GitHub Action (`action/`): lint, budget change and drift of a pull request                 |
 
 Fixtures, each with `repo/` and golden output in `expected/`:
@@ -316,7 +321,7 @@ pnpm schema         # regenerate packages/ir/schema/*.json after an IR change
 pnpm format         # Biome formatting and safe fixes
 pnpm build          # web UI, VS Code extension, GitHub Action bundle
 pnpm build:packages # compile the published packages into dist/ (after pnpm build)
-pnpm release:version X.Y.Z   # one version in every package, the extension and the action
+pnpm release:version X.Y.Z   # one version in every package, the IDE shells and the action
 pnpm tsx scripts/scan.ts <repo> [--launch <dir>] [--user]   # debug dump of the merged IR
 pnpm tsx scripts/log-shape.ts <session id | file.jsonl>     # structure of a session log, no content
 ```

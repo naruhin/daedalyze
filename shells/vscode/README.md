@@ -40,6 +40,8 @@ without them you see the configuration, with them also what was used.
 
 ## Requirements
 
+VS Code 1.96 or later, or an editor built on it (Cursor, Windsurf, VSCodium).
+
 Node.js 22.13 or newer on the `PATH`, or set `daedalyze.nodePath`.
 
 ## Settings

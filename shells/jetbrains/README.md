@@ -1,0 +1,60 @@
+# Daedalyze for JetBrains IDEs
+
+See what your coding agents load, what they actually use, and what is broken in their setup.
+
+The plugin shows the Daedalyze UI in a tool window and the findings as an inspection in the editor.
+It analyses the open project (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.codex/`, `.mcp.json`) and the
+session logs of Claude Code and Codex on your machine.
+
+## Requirements
+
+- An IntelliJ-based IDE, 2025.3.1 or later, with the embedded browser (JCEF), which JetBrains ships
+  by default.
+- Node.js 22.13 or newer on the `PATH`. Without it the plugin offers to download a pinned copy from
+  nodejs.org, checks its SHA-256 and keeps it in the system directory of the IDE.
+
+## Use
+
+- **Tools → Daedalyze → Open Daedalyze**, or the Daedalyze icon on the right.
+- **Import Session Logs** brings in local Claude Code and Codex sessions: with them you also see what
+  was used.
+- `Ctrl+K` (`⌘K`) in the tool window opens its command palette.
+- **Settings → Tools → Daedalyze**: theme, user layer (`~/.claude`), path of Node.js.
+- **Settings → Editor → Inspections → Daedalyze** turns the findings in the editor off.
+
+Changes of harness files are picked up when the IDE sees them: at once for its own edits, on
+returning to the IDE window for edits made elsewhere. **Reload Harness** reads them again right away.
+
+## Privacy
+
+Everything runs locally, in a Node.js process the plugin starts; there is no telemetry. Daedalyze only
+reads files and never runs the hooks, plugins or MCP servers of the project. Of session logs it stores
+sizes, digests, names and paths, not the text of prompts or results. The only download is Node.js,
+after you agree to it.
+
+## Building from source
+
+JDK 21. The server and the UI are the bundles of the VS Code extension:
+
+```sh
+pnpm --filter daedalyze-vscode build   # dist/daedalyze.mjs and media/ui of shells/vscode
+cd shells/jetbrains
+./gradlew test buildPlugin             # build/distributions/daedalyze-jetbrains-X.Y.Z.zip
+./gradlew runIde -PideProject=<directory>   # an IDE with the plugin; the page is on localhost:9229
+./gradlew verifyPlugin -PverifyAlso=2026.3.2   # binary compatibility
+```
+
+The first build downloads IntelliJ IDEA (about 1.5 GB). Install the `.zip` with
+**Settings → Plugins → ⚙ → Install Plugin from Disk**.
+
+| File                 | What it holds                                                               |
+| -------------------- | --------------------------------------------------------------------------- |
+| `RpcConnection.kt`   | JSON-RPC over the stdio of `daedalyze serve --stdio`                        |
+| `ServerClient.kt`    | The server process: lazy start, restart with backoff, launch failures       |
+| `NodeRuntime.kt`     | Finding Node.js, the pinned download                                        |
+| `HarnessFiles.kt`    | Which files belong to the harness, which reported files may be opened       |
+| `HarnessService.kt`  | The project service: state, notifications, reload, import                   |
+| `HarnessPanel.kt`    | The JCEF panel: messages of `packages/ui/src/transport.ts`, files of the UI |
+| `Page.kt`            | The page: content security policy, the bridge script                        |
+| `IdeColors.kt`       | IDE colours under the `--vscode-*` names the UI reads                       |
+| `Ide.kt`             | Tool window, inspection, actions, start-up                                  |

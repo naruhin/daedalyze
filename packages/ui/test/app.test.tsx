@@ -147,6 +147,19 @@ describe("App shell", () => {
     expect(useUi.getState().theme).toBe("daedalyze");
   });
 
+  it("asks the JetBrains plugin to open its settings", async () => {
+    let opened = 0;
+    renderWith(<App />, {
+      ...fakeTransport(),
+      host: "jetbrains",
+      openSettings: () => opened++,
+    });
+    await openSettings();
+    expect(screen.getByRole("menuitemradio", { name: "Follow editor" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: /Keep it in settings/ }));
+    expect(opened).toBe(1);
+  });
+
   it("opens First run at start when no session is imported, unless a place was chosen", async () => {
     const empty = { "sessions/list": () => ({ total: 0, sessions: [] }) };
     renderWith(<App />, fakeTransport(empty));

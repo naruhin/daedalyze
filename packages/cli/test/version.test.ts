@@ -9,12 +9,14 @@ const version = (file: string) =>
   (JSON.parse(readFileSync(join(root, file), "utf8")) as { version: string }).version;
 
 describe("version", () => {
-  it("is one for the CLI, every package, the extension and the action", () => {
+  it("is one for the CLI, every package, the IDE shells and the action", () => {
     const manifests = [
       ...readdirSync(join(root, "packages")).map((name) => `packages/${name}/package.json`),
       "shells/vscode/package.json",
       "action/package.json",
     ];
     for (const file of manifests) expect(version(file), file).toBe(VERSION);
+    const gradle = readFileSync(join(root, "shells/jetbrains/gradle.properties"), "utf8");
+    expect(/^version = (.*)$/m.exec(gradle)?.[1]).toBe(VERSION);
   });
 });

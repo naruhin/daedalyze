@@ -1,6 +1,6 @@
 /**
  * Sets one version everywhere a release carries it: every package of the
- * workspace, the VS Code extension, the action and `VERSION` of the CLI.
+ * workspace, the IDE shells, the action and `VERSION` of the CLI.
  *
  *   pnpm release:version 0.2.0
  */
@@ -40,4 +40,11 @@ replaceOnce(
   /export const VERSION = "[^"]*";/,
   `export const VERSION = "${version}";`,
 );
-console.log(`version ${version} in ${manifests.length} manifests and the CLI`);
+replaceOnce(
+  join(root, "shells", "jetbrains", "gradle.properties"),
+  /^version = .*$/m,
+  `version = ${version}`,
+);
+console.log(
+  `version ${version} in ${manifests.length} manifests, the JetBrains plugin and the CLI`,
+);
