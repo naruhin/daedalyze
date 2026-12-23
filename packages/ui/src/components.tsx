@@ -1,8 +1,9 @@
 import { ToggleGroup } from "radix-ui";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { useReload, useTransport } from "./api.ts";
+import { useOpener, useReload } from "./api.ts";
 import { formatLocation, formatTokens } from "./format.ts";
+import { useUi } from "./store.ts";
 import { type FileLocation, RpcError } from "./transport.ts";
 
 /**
@@ -332,6 +333,7 @@ export function Segmented<T extends string>({
 /** Copies a path where no editor can open it (the browser): the path stays usable. */
 function CopyPath({ text, path }: { text: string; path: string }) {
   const [copied, setCopied] = useState(false);
+  const editor = useUi((s) => s.editor);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 1500);
@@ -344,7 +346,7 @@ function CopyPath({ text, path }: { text: string; path: string }) {
       <button
         type="button"
         className="dz-motion inline-flex cursor-pointer items-baseline gap-1.5 border-0 bg-transparent p-0 text-left font-mono text-fg-2 hover:text-fg"
-        title={`Copy ${path} (this browser cannot open files)`}
+        title={`Copy ${path} (${editor === "none" ? "to open files, choose an editor in Settings" : "it is outside the repository"})`}
         onClick={() =>
           void clipboard.writeText(path).then(
             () => setCopied(true),
@@ -363,21 +365,23 @@ function CopyPath({ text, path }: { text: string; path: string }) {
 }
 
 /**
- * A file and line. Opens it in the editor where the shell has one (underlined,
- * link colour); in the browser it copies the path instead.
+ * A file and line. Opens it in the editor: the IDE around the panel, or in the
+ * browser the one chosen in the settings (underlined, link colour). Without one
+ * it copies the path instead.
  */
 export function SourceLink({ location, label }: { location: FileLocation; label?: string }) {
-  const transport = useTransport();
+  const opener = useOpener();
   const path = formatLocation(location.file, location.line);
   const text = label ?? path;
   if (!location.file) return <span className="font-mono text-muted">{text}</span>;
-  if (!transport.open) return <CopyPath text={text} path={path} />;
+  const open = opener(location);
+  if (!open) return <CopyPath text={text} path={path} />;
   return (
     <button
       type="button"
       className="dz-link dz-file dz-textbtn dz-motion"
       title={`Open ${path}`}
-      onClick={() => transport.open?.(location)}
+      onClick={open}
     >
       {text}
     </button>

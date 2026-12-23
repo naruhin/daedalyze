@@ -149,7 +149,7 @@ function instructionKey(node: IRNode): string {
   const dir = file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : ".";
   // `.claude/rules/x.md` without paths and `~/.claude/CLAUDE.md` apply like the root file.
   if (dir === ".claude/rules" || dir.startsWith(".claude/rules/")) return ".";
-  return node.layer === "user" ? "~" : dir;
+  return node.layer === "user" ? "~" : node.layer === "managed" ? "managed" : dir;
 }
 
 /** Name-like key of a node within its family; `undefined` when names say nothing (rules). */

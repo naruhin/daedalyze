@@ -31,6 +31,7 @@ describe("resolveInside (POSIX)", () => {
       "..",
       "/etc/passwd",
       "~/.claude/settings.json",
+      "managed:claude-code/CLAUDE.md",
       "~",
       "",
       ".",

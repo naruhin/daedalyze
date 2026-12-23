@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useTransport } from "../api.ts";
+import { useOpener } from "../api.ts";
 import { Button, ErrorView, Segmented, SourceLink } from "../components.tsx";
 import { formatLocation, shortId } from "../format.ts";
 import { agentLabel, vendorLabel } from "../labels.ts";
@@ -38,9 +38,14 @@ const LEVEL_COLOR: Record<string, string> = {
 /** Above this many rows the queue renders only the rows in view. */
 const VIRTUAL_FROM = 80;
 
+/** Opens an example session of a row, at the event the finding is about when it is known. */
+function showExample({ vendor, sessionId, eventIndex }: QueueRow["sessions"][number]): void {
+  useUi.getState().showSession({ vendor, sessionId }, eventIndex);
+}
+
 /** Where C (inspect) and the row title lead: the component, the agent, a session or the file. */
 export function useInspectRow(): (row: QueueRow) => void {
-  const transport = useTransport();
+  const opener = useOpener();
   return useCallback(
     (row: QueueRow) => {
       const ui = useUi.getState();
@@ -48,10 +53,10 @@ export function useInspectRow(): (row: QueueRow) => void {
       const vendor = row.vendors[0];
       if (row.nodeId) ui.showNode(row.nodeId);
       else if (row.agent !== undefined && vendor) ui.showContext({ vendor, agent: row.agent });
-      else if (firstSession) ui.showSession(firstSession);
-      else if (row.location) transport.open?.(row.location);
+      else if (firstSession) showExample(firstSession);
+      else if (row.location) opener(row.location)?.();
     },
-    [transport],
+    [opener],
   );
 }
 
@@ -259,7 +264,7 @@ function QueueList({
   tiers: boolean;
   compact: boolean;
 }) {
-  const transport = useTransport();
+  const opener = useOpener();
   const inspect = useInspectRow();
   const dismiss = useQueueState((s) => s.dismiss);
   const undo = useQueueState((s) => s.undo);
@@ -326,10 +331,11 @@ function QueueList({
     else if (key === "Home") focusRow(0);
     else if (key === "End") focusRow(ordered.length - 1);
     else if (row && key === "o") {
+      const open = row.location && opener(row.location);
       if (!row.location) {
         setStatus("This row has no file: it comes from the logs.");
-      } else if (transport.open) {
-        transport.open(row.location);
+      } else if (open) {
+        open();
       } else {
         const path = formatLocation(row.location.file, row.location.line);
         void navigator.clipboard?.writeText(path).then(
@@ -431,7 +437,6 @@ export function QueueItem({
   onFocus?: () => void;
 }) {
   const inspect = useInspectRow();
-  const showSession = useUi((s) => s.showSession);
   const tier = TIERS.find((t) => t.id === row.tier);
   const titleId = useId();
   return (
@@ -475,7 +480,7 @@ export function QueueItem({
               key={`${s.vendor}/${s.sessionId}`}
               type="button"
               className="dz-link dz-textbtn"
-              onClick={() => showSession(s)}
+              onClick={() => showExample(s)}
             >
               {vendorLabel(s.vendor)} {shortId(s.sessionId)}
             </button>

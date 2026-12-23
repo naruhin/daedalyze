@@ -69,7 +69,7 @@ function common(command: Command): Command {
     .argument("[path]", "repository to analyse", ".")
     .option("--port <n>", "HTTP port on 127.0.0.1; 0 picks a free one", "0")
     .option("--launch <dir>", "directory the vendor CLI is started in, relative to the repository")
-    .option("--user", "also read the user layer (~/.claude)")
+    .option("--user", "also read the user layer (~/.claude) and the managed layer of this machine")
     .option("--home <dir>", "home directory for the user layer and the session logs")
     .option("--store <file>", "trace store database (default: in the user cache)")
     .addOption(

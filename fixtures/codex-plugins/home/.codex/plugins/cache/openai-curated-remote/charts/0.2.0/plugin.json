@@ -1,0 +1,12 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "charts",
+  "version": "0.2.0",
+  "extensions": {
+    "com.openai": {
+      "hooks": {
+        "hooks": { "SessionStart": [{ "hooks": [{ "type": "command", "command": "./warm.sh" }] }] }
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@ import type { Edge, HarnessIR, IRNode } from "@daedalyze/ir";
 import type { RepoRef } from "./adapter.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 import { readText } from "./fs.ts";
+import { isOutsideRepo } from "./managed.ts";
 import { sortIR } from "./normalize.ts";
 
 /** Inline code spans and Markdown link targets: the places a file path is written. */
@@ -48,7 +49,7 @@ export async function linkReferences(ir: HarnessIR, repo: RepoRef): Promise<Harn
   // Files that hold exactly one linkable node.
   const byFile = new Map<string, IRNode[]>();
   for (const node of ir.nodes) {
-    if (node.kind === "rule" || node.source.file.startsWith("~/")) continue;
+    if (node.kind === "rule" || isOutsideRepo(node.source.file)) continue;
     const list = byFile.get(node.source.file) ?? [];
     list.push(node);
     byFile.set(node.source.file, list);
@@ -81,7 +82,7 @@ export async function linkReferences(ir: HarnessIR, repo: RepoRef): Promise<Harn
   const texts = new Map<string, string | null>();
 
   for (const node of ir.nodes) {
-    if (node.kind !== "instruction" || node.source.file.startsWith("~/")) continue;
+    if (node.kind !== "instruction" || isOutsideRepo(node.source.file)) continue;
     const file = node.source.file;
     if (!texts.has(file)) texts.set(file, await readText(repo.root, file));
     const text = texts.get(file);

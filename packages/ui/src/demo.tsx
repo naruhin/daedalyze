@@ -17,7 +17,8 @@
  * SAMPLE with dead weight, a crossed budget and findings with impact
  * (demoData.ts), to check the hatching, the limit ticks and the Tokens order.
  */
-import type { SessionsParams, SessionsResult } from "@daedalyze/server/protocol";
+import { matchesSearch, searchWords } from "@daedalyze/server/event-search";
+import type { EventsResult, SessionsParams, SessionsResult } from "@daedalyze/server/protocol";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -50,6 +51,7 @@ interface EventPage {
   limit?: number;
   agentPath?: string[];
   types?: string[];
+  text?: string;
 }
 
 /** sessions/events like the server: the recorded session, filtered and paged. */
@@ -61,10 +63,12 @@ function events(params: EventPage) {
       (c.params as EventPage).sessionId === params.sessionId,
   );
   if (!hit) throw new RpcError(-32002, `demo has no session ${params.sessionId}`);
-  const all = (hit.result as { events: { type: string; agentPath: string[] }[] }).events.filter(
+  const words = searchWords(params.text ?? "");
+  const all = (hit.result as EventsResult).events.filter(
     (e) =>
       (!params.agentPath || e.agentPath.join("/") === params.agentPath.join("/")) &&
-      (!params.types || params.types.includes(e.type)),
+      (!params.types || params.types.includes(e.type)) &&
+      matchesSearch(e, words),
   );
   const offset = params.offset ?? 0;
   return structuredClone({

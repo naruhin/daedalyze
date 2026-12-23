@@ -13,9 +13,10 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useCallback, useContext, useEffect } from "react";
+import { editorUrl, followLink } from "./editor.ts";
 import { useUi } from "./store.ts";
-import type { Transport } from "./transport.ts";
+import type { FileLocation, Transport } from "./transport.ts";
 
 export const TransportContext = createContext<Transport | null>(null);
 
@@ -140,5 +141,24 @@ export function useImporting(): boolean {
       filters: { mutationKey: IMPORT_KEY, status: "pending" },
       select: (m) => m.state.status,
     }).length > 0
+  );
+}
+
+/**
+ * How to open a place here: through the IDE shell, or in the browser through a
+ * link of the chosen editor. `undefined` where it cannot be opened.
+ */
+export function useOpener(): (location: FileLocation) => (() => void) | undefined {
+  const transport = useTransport();
+  const editor = useUi((s) => s.editor);
+  const linked = !transport.open && editor !== "none";
+  const root = useRpc("initialize", undefined, { enabled: linked }).data?.root;
+  return useCallback(
+    (location) => {
+      if (transport.open) return () => transport.open?.(location);
+      const url = linked && root ? editorUrl(editor, root, location) : undefined;
+      return url ? () => followLink(url) : undefined;
+    },
+    [transport, linked, editor, root],
   );
 }

@@ -746,7 +746,7 @@ describe("shared components", () => {
     const transport = { ...fakeTransport(), open: undefined };
     renderWith(<SourceLink location={{ file: "CLAUDE.md", line: 3 }} />, transport);
     const button = screen.getByRole("button", { name: /CLAUDE\.md:3/ });
-    expect(button.title).toBe("Copy CLAUDE.md:3 (this browser cannot open files)");
+    expect(button.title).toBe("Copy CLAUDE.md:3 (to open files, choose an editor in Settings)");
     await act(async () => fireEvent.click(button));
     expect(copied).toEqual(["CLAUDE.md:3"]);
     expect(screen.getByRole("status").textContent).toBe("Copied CLAUDE.md:3");

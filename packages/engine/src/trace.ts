@@ -64,7 +64,13 @@ const sameName = (a: string, b: string): boolean =>
 
 function byName<T extends IRNode>(nodes: T[], name: string): T[] {
   const exact = nodes.filter((n) => n.name === name);
-  return exact.length > 0 ? exact : nodes.filter((n) => sameName(n.name, name));
+  return inUse(exact.length > 0 ? exact : nodes.filter((n) => sameName(n.name, name)));
+}
+
+/** Of several components that fit, the ones that load: an overridden one was not the one used. */
+function inUse<T extends IRNode>(nodes: T[]): T[] {
+  const live = nodes.filter((n) => n.load !== "never");
+  return live.length > 0 ? live : nodes;
 }
 
 function matcherAccepts(matcher: string | undefined, tool: string | undefined): boolean {
@@ -140,7 +146,9 @@ export function bindEvents(
         break;
       }
       case "mcp.call": {
-        refs = ids(index.kind(event.vendor, "mcpServer").filter((n) => n.name === event.server));
+        refs = ids(
+          inUse(index.kind(event.vendor, "mcpServer").filter((n) => n.name === event.server)),
+        );
         if (refs.length === 0) miss("mcpServer", event.server, builtins(event.vendor).mcpServers);
         break;
       }
@@ -180,6 +188,48 @@ export function bindEvents(
     return refs.length > 0 ? { ...event, refs } : event;
   });
   return { events: bound, unbound };
+}
+
+/**
+ * The timeline of one session: subagent logs are read after the main log, so
+ * order by time, stable. The start of the session opens it even when a hook
+ * line before it has an earlier time. An event's position here is its index
+ * in the protocol (`sessions/events`).
+ */
+export function orderEvents<T extends TraceEvent>(events: readonly T[]): T[] {
+  const first = (e: TraceEvent) => (e.type === "session.start" && e.agentPath.length <= 1 ? 0 : 1);
+  return events
+    .map((event, i) => ({ event, i }))
+    .sort(
+      (a, b) =>
+        first(a.event) - first(b.event) || a.event.ts.localeCompare(b.event.ts) || a.i - b.i,
+    )
+    .map(({ event }) => event);
+}
+
+/** The earliest event behind a finding, per session. */
+class Examples {
+  private readonly bySession = new Map<TraceSession, TraceEvent>();
+
+  add(session: TraceSession, event: TraceEvent): this {
+    const known = this.bySession.get(session);
+    if (!known || event.ts < known.ts) this.bySession.set(session, event);
+    return this;
+  }
+
+  /** The first sessions, each with the position of its event in the timeline. */
+  take(count: number): Pick<TraceFinding, "sessions" | "eventIndex"> {
+    const picked = [...this.bySession].slice(0, count);
+    return {
+      sessions: picked.map(([session]) => session.sessionId),
+      eventIndex: Object.fromEntries(
+        picked.map(([session, event]) => [
+          session.sessionId,
+          orderEvents(session.events).indexOf(event),
+        ]),
+      ),
+    };
+  }
 }
 
 // ---------- coverage ----------
@@ -232,6 +282,8 @@ export interface TraceFinding {
   source?: SourceRef;
   /** Example sessions. */
   sessions: string[];
+  /** Per example session, the position in its timeline of the event the finding is about. */
+  eventIndex?: Record<string, number>;
 }
 
 const versionOfSession = (session: TraceSession): string | undefined => {
@@ -283,15 +335,17 @@ export function coverage(
   options: CoverageOptions,
 ): CoverageReport {
   const uses = new Map<string, { sessions: Set<string>; uses: number; last?: string }>();
-  const unbound = new Map<string, UnboundSummary & { ids: Set<string> }>();
+  const unbound = new Map<string, UnboundSummary & { examples: Examples; ids: Set<string> }>();
   const findings: TraceFinding[] = [];
   const returnLimit = options.budgets?.subagent_return_tokens;
-  const hookStats = new Map<string, { fired: number; blocked: number; sessions: Set<string> }>();
+  const hookStats = new Map<string, { fired: number; blocked: number; examples: Examples }>();
   const times: string[] = [];
 
   for (const session of sessions) {
     const { events, unbound: missing } = bindEvents(ir, session.events, options);
-    for (const event of events) {
+    for (const [i, event] of events.entries()) {
+      // The event as logged: `bindEvents` keeps the order and copies what it binds.
+      const logged = session.events[i] ?? event;
       times.push(event.ts);
       for (const ref of new Set(event.refs)) {
         const use = uses.get(ref) ?? { sessions: new Set<string>(), uses: 0 };
@@ -300,11 +354,11 @@ export function coverage(
         if (!use.last || event.ts > use.last) use.last = event.ts;
         uses.set(ref, use);
         if (event.type === "hook.fired") {
-          const stat = hookStats.get(ref) ?? { fired: 0, blocked: 0, sessions: new Set<string>() };
+          const stat = hookStats.get(ref) ?? { fired: 0, blocked: 0, examples: new Examples() };
           stat.fired += 1;
           if (event.decision === "block") {
             stat.blocked += 1;
-            stat.sessions.add(session.sessionId);
+            stat.examples.add(session, logged);
           }
           hookStats.set(ref, stat);
         }
@@ -328,7 +382,7 @@ export function coverage(
             recommendation:
               "Ask the agent for a shorter summary, or write details to a file and return the path.",
             ...(node ? { nodeId: node.id, source: node.source } : {}),
-            sessions: [session.sessionId],
+            ...new Examples().add(session, logged).take(1),
           });
         }
       }
@@ -344,15 +398,17 @@ export function coverage(
           sessions: 0,
           uses: 0,
           ids: new Set<string>(),
+          examples: new Examples(),
           example: {
             sessionId: session.sessionId,
             ...(miss.event.source
               ? { file: miss.event.source.file, line: miss.event.source.line }
               : {}),
           },
-        } satisfies UnboundSummary & { ids: Set<string> });
+        } satisfies UnboundSummary & { examples: Examples; ids: Set<string> });
       entry.uses += 1;
       entry.ids.add(session.sessionId);
+      entry.examples.add(session, miss.event);
       entry.sessions = entry.ids.size;
       unbound.set(key, entry);
     }
@@ -424,7 +480,8 @@ export function coverage(
         ? sessions.length
         : vendorSessions;
     // `never` is the normal load mode of hooks; for other kinds it means switched off.
-    const off = row.load === "never" && !hook;
+    const off =
+      row.load === "never" && (!hook || nodeById.get(row.nodeId)?.ext?.notLoaded !== undefined);
     if (!row.observable || off || row.uses > 0 || pool < minSessions) continue;
     findings.push({
       code: "trace/never-used",
@@ -449,7 +506,7 @@ export function coverage(
       recommendation: options.userLayer
         ? "It was removed or renamed after those sessions, or it comes from a plugin that is no longer installed or enabled."
         : "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
-      sessions: [...entry.ids].slice(0, EXAMPLES),
+      ...entry.examples.take(EXAMPLES),
     });
   }
 
@@ -464,7 +521,7 @@ export function coverage(
         "A hook that blocks most calls costs a model turn each time; tell the agent the rule up front.",
       nodeId,
       ...(node ? { source: node.source } : {}),
-      sessions: [...stat.sessions].slice(0, EXAMPLES),
+      ...stat.examples.take(EXAMPLES),
     });
   }
 
@@ -487,7 +544,7 @@ export function coverage(
     ...(times[0] ? { from: times[0] } : {}),
     ...(times.at(-1) ? { to: times.at(-1) } : {}),
     rows,
-    unbound: [...unbound.values()].map(({ ids: _ids, ...rest }) => rest),
+    unbound: [...unbound.values()].map(({ ids: _ids, examples: _examples, ...rest }) => rest),
     findings,
   };
 }

@@ -55,7 +55,7 @@ export interface QueueRow {
   nodeId?: string;
   related?: string[];
   location?: FileLocation;
-  sessions: SessionRef[];
+  sessions: NonNullable<Finding["sessions"]>;
   /** Vendors the row concerns. */
   vendors: string[];
   /** For budget findings: the agent (`null`: main agent). */

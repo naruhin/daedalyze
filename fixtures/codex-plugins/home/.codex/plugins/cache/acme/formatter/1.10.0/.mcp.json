@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "beta": { "command": "beta-server" },
+    "docs": { "command": "plugin-docs" },
+    "style-db": { "url": "https://style.example.com/mcp", "http_headers": { "X-Key": "DECOY-header" } }
+  }
+}

@@ -2,8 +2,7 @@
  * The session's events as a list: paged by `sessions/events` (server-side
  * filters by type and agent), virtualized, one row per event or, compact,
  * one per action (a tool call with its result, a prompt as a turn divider).
- * A search over names reads the first pages on the client. A row moves the
- * cursor; ↑/↓ in the list step through its rows.
+ * A search is one more filter of the server. A row moves the cursor; ↑/↓ in the list step through its rows.
  */
 import type { EventsResult, SessionRef } from "@daedalyze/server/protocol";
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
@@ -14,16 +13,16 @@ import {
   type Description,
   describe,
   describeMerged,
-  matchesSearch,
   mergeCalls,
   pathKey,
-  searchWords,
   type TimelineEvent,
 } from "../sessions/model.ts";
 import { EVENTS_PAGE, type EventFilter, useEventPages } from "./events.ts";
 
-/** A search reads at most this many pages (on the client; the server has no text filter). */
-export const SEARCH_PAGES = 10;
+/** A search asks the server when the typing pauses this long, ms. */
+const SEARCH_DELAY = 200;
+/** The longest text the server takes. */
+const SEARCH_MAX = 500;
 const ROW = 30;
 
 interface RowLook {
@@ -172,7 +171,7 @@ function PagedList({
   const scrollRef = useRef<HTMLElement>(null);
   const first = useEventPages(session, [0], filter)[0];
   const total = first?.data?.total ?? 0;
-  const filtered = !!filter.agentPath || !!filter.types?.length;
+  const filtered = !!filter.agentPath || !!filter.types?.length || !!filter.text;
 
   // Every page loaded so far, so a call and its result on two pages still merge.
   const seen = useRef(new Map<number, EventsResult>());
@@ -269,7 +268,11 @@ function PagedList({
   if (total === 0) {
     return (
       <div className="ev-empty">
-        {filtered ? "No events match the filter." : "This session has no events."}
+        {filter.text
+          ? "Nothing matches. The search looks at event names, details and linked components; prompts and tool output are not stored."
+          : filtered
+            ? "No events match the filter."
+            : "This session has no events."}
       </div>
     );
   }
@@ -318,108 +321,44 @@ function PagedList({
   );
 }
 
-/** Events whose words, details or components contain every word of the search. */
-function SearchList({
-  session,
-  start,
-  filter,
-  agentOf,
-  selected,
-  onSelect,
-  search,
-}: ListProps & { search: string }) {
-  const scrollRef = useRef<HTMLElement>(null);
-  const first = useEventPages(session, [0], filter)[0];
-  const total = first?.data?.total ?? 0;
-  const count = Math.min(Math.ceil(total / EVENTS_PAGE), SEARCH_PAGES);
-  const pages = useEventPages(
-    session,
-    Array.from({ length: count }, (_, i) => i),
-    filter,
-  );
-  const words = useMemo(() => searchWords(search), [search]);
-  const ready = pages.every((p) => p.isSuccess);
-  const events = pages.flatMap((p) => p.data?.events ?? []);
-  const found = events.filter((e) => matchesSearch(e, words));
-  const rows = useVirtualizer({
-    count: found.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW,
-    overscan: 20,
-  });
-  const failed = pages.find((p) => p.isError) ?? (first?.isError ? first : undefined);
-  if (failed?.error) return <ErrorView error={failed.error} retry={() => void failed.refetch()} />;
-  if (!first || first.isPending || !ready) return <Loading what="events to search" />;
-  const partial = events.length < total;
-  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    const dir = rowsKey(e);
-    if (!dir) return;
-    e.preventDefault();
-    const k = found.findIndex((ev) => ev.index === selected);
-    const next = found[k < 0 ? 0 : Math.max(0, Math.min(found.length - 1, k + dir))];
-    if (next) {
-      onSelect(next.index);
-      rows.scrollToIndex(found.indexOf(next), { align: "auto" });
-    }
-  };
+/** How many events a search found, of those the other filters leave. */
+function SearchStatus({ session, filter }: { session: SessionRef; filter: EventFilter }) {
+  const { text = "", ...rest } = filter;
+  const found = useEventPages(session, [0], filter)[0]?.data?.total;
+  const total = useEventPages(session, [0], rest)[0]?.data?.total;
   return (
-    <>
-      <div role="status" className="ev-status">
-        {plural(found.length, "event")} match “{search.trim()}”
-        {partial
-          ? ` in the first ${formatNumber(events.length)} of ${formatNumber(total)} events`
-          : ` of ${formatNumber(total)}`}
-      </div>
-      {found.length === 0 ? (
-        <div className="ev-empty">
-          Nothing matches. The search looks at event names, details and linked components; prompts
-          and tool output are not stored.
-        </div>
-      ) : (
-        <section
-          ref={scrollRef}
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: the list scrolls and steps with the arrow keys
-          tabIndex={0}
-          className="ev-scroll"
-          aria-label={`Search results, ${formatNumber(found.length)} events`}
-          onKeyDown={onKeyDown}
-        >
-          <ol className="ev-list" style={{ height: rows.getTotalSize() }}>
-            {rows.getVirtualItems().map((item) => {
-              const event = found[item.index];
-              if (!event) return null;
-              return (
-                <li
-                  key={event.index}
-                  aria-setsize={found.length}
-                  aria-posinset={item.index + 1}
-                  className="ev-item"
-                  style={{ height: item.size, transform: `translateY(${item.start}px)` }}
-                >
-                  <Row
-                    event={event}
-                    start={start}
-                    agent={event.agentPath.length > 1 ? agentOf(event.agentPath) : undefined}
-                    look={lookOf(event, false, undefined)}
-                    current={event.index === selected}
-                    onSelect={onSelect}
-                  />
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
-    </>
+    <div role="status" className="ev-status">
+      {found === undefined
+        ? "Searching…"
+        : `${plural(found, "event")} match “${text}”${total === undefined ? "" : ` of ${formatNumber(total)}`}`}
+    </div>
   );
+}
+
+/** The text to search for, once the typing pauses; an emptied field counts at once. */
+function useSearchText(search: string): string {
+  const text = search.trim().slice(0, SEARCH_MAX);
+  const [settled, setSettled] = useState(text);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(text), text ? SEARCH_DELAY : 0);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return text ? settled : "";
 }
 
 export function EventList({
   compact,
   search,
+  filter,
   ...props
 }: ListProps & { compact: boolean; search: string }) {
-  const key = `${props.filter.agentPath ? pathKey(props.filter.agentPath) : ""}|${props.filter.types?.join(",") ?? ""}`;
-  if (searchWords(search).length > 0) return <SearchList key={key} {...props} search={search} />;
-  return <PagedList key={key} {...props} compact={compact} />;
+  const text = useSearchText(search);
+  const asked = useMemo(() => (text ? { ...filter, text } : filter), [filter, text]);
+  const key = `${filter.agentPath ? pathKey(filter.agentPath) : ""}|${filter.types?.join(",") ?? ""}|${text}`;
+  return (
+    <>
+      {text && <SearchStatus session={props.session} filter={asked} />}
+      <PagedList key={key} {...props} filter={asked} compact={compact && !text} />
+    </>
+  );
 }

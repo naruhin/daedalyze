@@ -57,6 +57,8 @@ export interface HarnessOptions {
   launch?: string;
   user?: boolean;
   home?: string;
+  /** System directories of the managed layer by vendor. Default: those of this machine, unless `home` is set. */
+  managedDirs?: Record<string, string>;
 }
 
 export interface LoadedPart {
@@ -75,6 +77,15 @@ export interface Harness {
   ir: HarnessIR;
 }
 
+/** A given home stands for another machine, whose policy is not this one's. */
+function managedDirsOf(options: HarnessOptions): Record<string, string> {
+  if (options.managedDirs) return options.managedDirs;
+  if (options.home) return {};
+  return Object.fromEntries(
+    ADAPTERS.flatMap((a) => (a.managedDir ? [[a.id, a.managedDir(process.platform)]] : [])),
+  );
+}
+
 export async function loadHarness(options: HarnessOptions): Promise<Harness> {
   const root = resolve(options.path ?? process.cwd());
   if (!existsSync(root) || !statSync(root).isDirectory()) {
@@ -84,8 +95,11 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
     root,
     ...(options.launch ? { launchDir: options.launch } : {}),
     ...(options.home ? { homeDir: resolve(options.home) } : {}),
+    ...(options.user ? { managedDirs: managedDirsOf(options) } : {}),
   };
-  const layers: LayerSet = options.user ? ["user", "project", "local"] : ["project", "local"];
+  const layers: LayerSet = options.user
+    ? ["managed", "user", "project", "local"]
+    : ["project", "local"];
   const config = await readConfig(root);
 
   const parts: LoadedPart[] = [];

@@ -13,7 +13,7 @@ function inside(root: string, target: string, api: PathApi): boolean {
  * Resolves a repo-relative `file` (as the server and the UI report it) against
  * the workspace folder `root`. Returns `undefined` for anything that would
  * leave the folder: `..` segments, absolute paths, drive letters, UNC paths,
- * the user layer (`~/…`) and the folder itself. Lexical only; see
+ * the user layer (`~/…`), the managed layer (`managed:…`) and the folder itself. Lexical only; see
  * {@link resolveInsideReal} for symlinks.
  */
 export function resolveInside(
@@ -22,6 +22,8 @@ export function resolveInside(
   api: PathApi = nodePath,
 ): string | undefined {
   if (typeof file !== "string" || file === "" || file.includes("\0")) return undefined;
+  // The managed layer; on Windows a `:` would also name a file stream.
+  if (file.startsWith("managed:")) return undefined;
   if (file === "~" || file.startsWith("~/") || file.startsWith("~\\")) return undefined;
   // Absolute in either convention: `/etc`, `\\server\share`, `C:\x`, `C:x`.
   if (api.isAbsolute(file) || /^[a-zA-Z]:/.test(file) || /^[\\/]/.test(file)) return undefined;

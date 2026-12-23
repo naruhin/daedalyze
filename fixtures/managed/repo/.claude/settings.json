@@ -1,0 +1,6 @@
+{
+  "hooks": {
+    "Stop": [{ "hooks": [{ "type": "command", "command": "./scripts/done.sh" }] }]
+  },
+  "enabledPlugins": { "audit@acme-tools": false }
+}

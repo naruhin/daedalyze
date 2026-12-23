@@ -15,6 +15,8 @@ export const EVENTS_PAGE = 500;
 export interface EventFilter {
   agentPath?: string[];
   types?: EventType[];
+  /** Words the server looks for in names, details and linked components. */
+  text?: string;
 }
 
 export function pageParams(
@@ -30,6 +32,7 @@ export function pageParams(
   };
   if (filter.agentPath) params.agentPath = filter.agentPath;
   if (filter.types && filter.types.length > 0) params.types = filter.types;
+  if (filter.text) params.text = filter.text;
   return params;
 }
 

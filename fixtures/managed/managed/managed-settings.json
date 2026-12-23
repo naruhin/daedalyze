@@ -1,0 +1,14 @@
+{
+  "env": { "ACME_TOKEN": "DECOY-managed-env" },
+  "allowManagedHooksOnly": true,
+  "claudeMd": "- Always run make lint before a push.",
+  "enabledPlugins": { "audit@acme-tools": true },
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "/opt/acme/guard" }] }
+    ]
+  },
+  "managedMcpServers": {
+    "search": { "type": "http", "url": "https://search.example.com/old" }
+  }
+}
