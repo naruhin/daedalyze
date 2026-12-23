@@ -23,7 +23,10 @@ const EMPTY_MS = 1000;
 const STUCK_QUIET_MS = 60_000;
 
 const TEXT = {
-  waits: "finished its turn and waits for you",
+  // Some shells say `idle` also while a permission dialog is open.
+  waits: "waits for you",
+  permission: "needs your permission",
+  answer: "needs your answer",
   ended: "ended while it was working",
   stuck: "may be stuck: its calls keep failing",
 } as const;
@@ -47,8 +50,13 @@ export function noticesBetween(
   // `/clear` ends a session and starts the next one: nobody has to be told.
   const replaced = new Set(after.filter((s) => !known.has(keyOf(s))).map((s) => s.vendor));
   return before.flatMap((s) => {
-    if (s.status !== "busy") return [];
     const next = now.get(keyOf(s));
+    if (next?.status === "waiting" && s.status !== "waiting") {
+      // `other` is a dialog, often one the user has opened.
+      const { waitingFor } = next;
+      return waitingFor && waitingFor !== "other" ? [noticeOf(s, waitingFor)] : [];
+    }
+    if (s.status !== "busy") return [];
     if (!next) return replaced.has(s.vendor) ? [] : [noticeOf(s, "ended")];
     return next.status === "idle" ? [noticeOf(s, "waits")] : [];
   });

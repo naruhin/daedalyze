@@ -216,10 +216,13 @@ export interface LiveSession {
   /** Directory the session works in. */
   cwd: string;
   /**
-   * `busy`: the model or a tool is working; `idle`: waiting for the user;
+   * `busy`: the model or a tool is working; `waiting`: stopped in the middle of
+   * its work until the user answers; `idle`: waiting for the next prompt;
    * `unknown`: the vendor does not say.
    */
-  status: "busy" | "idle" | "unknown";
+  status: "busy" | "waiting" | "idle" | "unknown";
+  /** With `waiting`: `permission` to do something, an `answer` to a question, `other`. */
+  waitingFor?: "permission" | "answer" | "other";
   /** Title the vendor shows for it. May quote the prompt: show it, never store it. */
   name?: string;
   /** ISO 8601. */

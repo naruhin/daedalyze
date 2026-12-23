@@ -20,6 +20,8 @@ const VENDOR = "claude-code";
 const ID = "demo";
 /** The same sample as a session of yesterday that has ended. */
 const PAST = "demo-past";
+/** It is stopped at a call until the user allows it. */
+const ASKS = "demo-asks";
 const SUB = ["main", "code-reviewer#a1"];
 const SKILL = "claude-code:skill:project:security-checklist";
 const COMMAND = "claude-code:command:project:release-notes";
@@ -235,6 +237,19 @@ export function demoLive(now = Date.now()) {
   });
   const demo = () =>
     info(ID, { name: "Fix the session check", status: Date.now() < end ? "busy" : "idle" });
+  const asks = () =>
+    info(ASKS, { name: "Release notes", status: "waiting", waitingFor: "permission" });
+  // Up to a command without its result.
+  const asked = events.slice(
+    0,
+    events.findLastIndex(
+      (e) =>
+        e.event.type === "tool.call" &&
+        e.event.tool === "Bash" &&
+        e.event.agentPath.length === 1 &&
+        e.at < now,
+    ) + 1,
+  );
   return {
     list: (): LiveListResult => ({
       cursor: "demo",
@@ -246,6 +261,7 @@ export function demoLive(now = Date.now()) {
           startedAt: new Date(now - 40_000).toISOString(),
         }),
         demo(),
+        asks(),
       ],
     }),
     limits: (): LiveLimitsResult => ({
@@ -275,14 +291,19 @@ export function demoLive(now = Date.now()) {
           more: false,
         });
       }
-      const own = params.sessionId === ID ? events : [];
+      const own = params.sessionId === ID ? events : params.sessionId === ASKS ? asked : [];
       const deadline = Date.now() + (params.waitMs ?? 0);
       for (;;) {
         signal?.throwIfAborted();
         const news = own.filter((e) => e.seq > after && e.at <= Date.now());
         if (news.length > 0 || Date.now() >= deadline) {
           return structuredClone({
-            session: params.sessionId === ID ? demo() : info(params.sessionId, { started: false }),
+            session:
+              params.sessionId === ID
+                ? demo()
+                : params.sessionId === ASKS
+                  ? asks()
+                  : info(params.sessionId, { started: false }),
             cursor: String(news.at(-1)?.seq ?? after),
             reset: params.cursor === undefined,
             events: news.map((e) => ({

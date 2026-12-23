@@ -84,6 +84,20 @@ async function logOf(
   return undefined;
 }
 
+const WAITS: Record<string, LiveSession["waitingFor"]> = {
+  "permission prompt": "permission",
+  "sandbox request": "permission",
+  "input needed": "answer",
+};
+
+/** The words are those of `claude agents --json`; one that is new here is no guess. */
+function statusOf(entry: Record<string, unknown>): Pick<LiveSession, "status" | "waitingFor"> {
+  const { status } = entry;
+  if (status === "waiting")
+    return { status, waitingFor: WAITS[text(entry.waitingFor) ?? ""] ?? "other" };
+  return { status: status === "busy" || status === "idle" ? status : "unknown" };
+}
+
 /**
  * Sessions of the registry, of any directory. `undefined` when there is no
  * registry or none of its files can be read; an empty one says that nothing runs.
@@ -122,7 +136,7 @@ async function registry(repo: RepoRef): Promise<Omit<LiveSession, "source">[] | 
       session: {
         sessionId,
         cwd,
-        status: entry.status === "busy" || entry.status === "idle" ? entry.status : "unknown",
+        ...statusOf(entry),
         ...(title ? { name: title } : {}),
         ...(startedAt > 0 ? { startedAt: new Date(startedAt).toISOString() } : {}),
         ...(version ? { vendorVersion: version } : {}),

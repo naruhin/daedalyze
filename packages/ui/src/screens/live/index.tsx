@@ -55,6 +55,7 @@ import {
   STATE_TEXT,
   shortPath,
   tintOf,
+  waitText,
 } from "./text.ts";
 import "../graph/graph.css";
 import "./live.css";
@@ -130,7 +131,7 @@ function Hero({
 
 // ---------- the list ----------
 
-const STATUS_TEXT: Record<LiveSessionInfo["status"], string> = {
+const STATUS_TEXT: Record<Exclude<LiveSessionInfo["status"], "waiting">, string> = {
   busy: "working",
   idle: "waiting for you",
   unknown: "running",
@@ -162,7 +163,13 @@ function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
           <small>{facts.join(" · ")}</small>
         </span>
         <span className="lv-session-side">
-          <span>{s.started ? STATUS_TEXT[s.status] : "not started yet"}</span>
+          <span>
+            {s.status === "waiting"
+              ? waitText(s)
+              : s.started
+                ? STATUS_TEXT[s.status]
+                : "not started yet"}
+          </span>
           {s.startedAt && <small>open for {duration(now - Date.parse(s.startedAt))}</small>}
         </span>
       </button>
@@ -190,7 +197,7 @@ function NoticesButton() {
       title={
         refused
           ? "The browser does not let this page show notifications: allow them in its settings for this site"
-          : "While you look elsewhere: a session finished its turn, ended in the middle of its work, or, if it is open here, keeps failing"
+          : "While you look elsewhere: a session waits for you or needs your permission, ended in the middle of its work, or, if it is open here, keeps failing"
       }
       onClick={() => void toggle()}
     >
@@ -554,16 +561,23 @@ function StateLine({ feed, now }: { feed: View; now: number }) {
     text = "Ended";
   } else if (session) {
     const { state } = agentState(model, model.mainKey, session, now);
-    const call = openCalls(model, session, now).at(0);
-    status = state === "idle" ? "idle" : "busy";
+    const calls = openCalls(model, session, now);
+    const call = calls.at(0);
+    status = state === "idle" ? "idle" : state === "asking" ? "waiting" : "busy";
+    const asks = `${waitText(session)[0]?.toUpperCase()}${waitText(session).slice(1)}`;
     text =
-      state === "calling" && call
-        ? `Running ${callLine(model, call, root)}`
-        : state === "idle"
-          ? model.totals.replies === 0
-            ? "Work has not started yet"
-            : "Waiting for you"
-          : "Thinking";
+      state === "asking"
+        ? // With more calls open nothing tells which one it is about.
+          session.waitingFor === "permission" && call && calls.length === 1
+          ? `${asks}: ${callLine(model, call, root)}`
+          : asks
+        : state === "calling" && call
+          ? `Running ${callLine(model, call, root)}`
+          : state === "idle"
+            ? model.totals.replies === 0
+              ? "Work has not started yet"
+              : "Waiting for you"
+            : "Thinking";
   }
   return (
     <span className="lv-state" role="status">

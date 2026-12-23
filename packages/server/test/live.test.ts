@@ -87,9 +87,12 @@ describe("live sessions", () => {
     t.status("idle");
     const next = await waiting;
     expect(next.sessions).toMatchObject([{ ...ref, status: "idle" }]);
+    t.status("waiting");
+    const asks = await t.service.liveList({ cursor: next.cursor, waitMs: 10_000 });
+    expect(asks.sessions).toMatchObject([{ ...ref, status: "waiting", waitingFor: "other" }]);
     expect(next.cursor).not.toBe(cursor);
     const stop = new AbortController();
-    const dropped = t.service.liveList({ cursor: next.cursor, waitMs: 10_000 }, stop.signal);
+    const dropped = t.service.liveList({ cursor: asks.cursor, waitMs: 10_000 }, stop.signal);
     stop.abort();
     await expect(dropped).rejects.toThrow();
     await t.service.close();
