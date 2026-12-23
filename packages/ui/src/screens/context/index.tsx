@@ -322,7 +322,7 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
         </output>
       )}
       <PageHeader
-        eyebrow={`${vendor} · ${agent.agent === null ? "main agent" : "subagent"} · loadout`}
+        eyebrow={`${vendor} · ${agent.agent === null ? "main agent" : "subagent"}`}
         title={name}
         meta={
           <>
@@ -503,8 +503,8 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
               size="sm"
               value={view}
               options={[
-                { value: "cards", label: "Cards" },
-                { value: "list", label: "List · what-if" },
+                { value: "cards", label: "Details" },
+                { value: "list", label: "What-if" },
                 { value: "treemap", label: "Treemap" },
               ]}
               onChange={setView}

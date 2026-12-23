@@ -195,10 +195,10 @@ export function GhostShelf({ ghosts }: { ghosts: CoverageResult["unbound"] }) {
     <section aria-labelledby="ld-ghosts" className="ld-sec">
       <SectionHeader
         id="ld-ghosts"
-        title="Ghosts"
+        title="Used, not in config"
         aside={
           <>
-            used in sessions, missing from the config <OriginTag origin="logs" />
+            seen in sessions <OriginTag origin="logs" />
           </>
         }
       />
@@ -212,7 +212,7 @@ export function GhostShelf({ ghosts }: { ghosts: CoverageResult["unbound"] }) {
               sub={`${kindLabel(g.kind)} · not in config · ${plural(g.sessions, "session")}`}
               right={`${g.uses}×`}
               title="Open the session where it was used"
-              label={`Ghost ${g.kind} ${g.name}, used ${g.uses} times: open the session where it was used`}
+              label={`${g.kind} ${g.name}, not in config, used ${g.uses} times: open the session where it was used`}
               onClick={() => showSession({ vendor: g.vendor, sessionId: g.example.sessionId })}
             />
           </li>

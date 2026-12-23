@@ -327,6 +327,7 @@ function Row({
   return (
     <li
       className="dz-vrow"
+      data-status={row.status}
       aria-label={label}
       style={{ "--c": STATUS_COLOR[row.status] } as CSSProperties}
     >
@@ -358,7 +359,7 @@ function SideCard({
 }) {
   const showNode = useUi((s) => s.showNode);
   return (
-    <Panel cut="sm" className="dz-vcard" style={kindStyle(side.kind)}>
+    <Panel className="dz-vcard" style={kindStyle(side.kind)}>
       <KindIcon kind={side.kind} size={18} title={kindLabel(side.kind)} />
       <button
         type="button"
@@ -401,8 +402,8 @@ function EmptySlot({ row, vendor }: { row: PairRow; vendor: string }) {
     >
       {row.status === "intended" ? (
         <span>
-          Empty slot, on purpose: meant for {other ? vendorLabel(other.vendor) : "one vendor"} only
-          (<code>drift.single</code>).
+          Meant for {other ? vendorLabel(other.vendor) : "one vendor"} only (
+          <code>drift.single</code>).
         </span>
       ) : row.status === "noCounterpart" ? (
         <span>
@@ -411,7 +412,7 @@ function EmptySlot({ row, vendor }: { row: PairRow; vendor: string }) {
           port.
         </span>
       ) : (
-        <span>Empty slot: no counterpart in {name}.</span>
+        <span>No counterpart in {name}.</span>
       )}
     </div>
   );

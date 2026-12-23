@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { ContextScreen } from "../screens/context/index.tsx";
 import { FirstRunScreen } from "../screens/firstrun/index.tsx";
+import { GraphScreen } from "../screens/graph/index.tsx";
 import { ItemScreen } from "../screens/item/index.tsx";
 import { MapScreen } from "../screens/map/index.tsx";
 import { NotFoundScreen } from "../screens/notfound/index.tsx";
@@ -19,6 +20,7 @@ export const SCREENS: Record<Route, ComponentType> = {
   session: SessionScreen,
   vendors: VendorsScreen,
   map: MapScreen,
+  structure: GraphScreen,
   tests: TestsScreen,
   rules: RulesScreen,
   firstrun: FirstRunScreen,

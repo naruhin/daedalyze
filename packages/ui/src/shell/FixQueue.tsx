@@ -189,15 +189,6 @@ export function FixQueue({
               onChange={setOrder}
             />
           </div>
-          <KeyHint
-            className="mb-3"
-            keys={[
-              [["J", "K"], "move"],
-              [["O"], "open file"],
-              [["C"], "inspect"],
-              [["D"], "dismiss"],
-            ]}
-          />
         </>
       )}
       {!q.isPending && rows.length === 0 ? (
@@ -224,6 +215,17 @@ export function FixQueue({
         />
       ) : (
         <QueueList rows={rows} tiers={!preview && q.order === "tiers"} compact={preview} />
+      )}
+      {!preview && rows.length > 0 && (
+        <KeyHint
+          className="mt-4"
+          keys={[
+            [["J", "K"], "move"],
+            [["O"], "open file"],
+            [["C"], "inspect"],
+            [["D"], "dismiss"],
+          ]}
+        />
       )}
       {preview && q.rows.length > rows.length && (
         <Button kind="secondary" size="sm" onClick={openQueue}>
@@ -448,7 +450,10 @@ export function QueueItem({
         <LevelTag level={row.level} />
         <OriginTag origin={row.origin} />
         {showTier && tier && <span className="dz-tiertag">{tier.label}</span>}
-        <span className="dz-imp" title={row.impactTitle}>
+        <span
+          className="dz-imp"
+          title={[row.impactTitle, `Ranked by ${row.reason}`].filter(Boolean).join(". ")}
+        >
           {row.impact}
         </span>
       </div>

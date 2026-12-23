@@ -220,7 +220,7 @@ function ItemPage({ data }: { data: ComponentResult }) {
           >
             <Icon name="back" size={14} /> {canBack ? "Back" : "Context"}
           </button>
-          <Panel cut="lg" className="ld-ihero">
+          <Panel className="ld-ihero">
             <div className="ld-iframe" aria-hidden="true">
               <Icon name={node.kind} size={56} />
             </div>

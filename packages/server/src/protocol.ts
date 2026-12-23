@@ -523,6 +523,99 @@ export interface UsageMapResult {
   edges: UsageMapEdge[];
 }
 
+// ---------- structure ----------
+
+export interface StructureParams {
+  vendor?: string;
+}
+
+/** An agent with its own context at session start: the main agent or a subagent. */
+export interface StructureAgent {
+  /** Same key as `UsageMapAgent.key`: `<vendor>:main` or `<vendor>:agent:<name>`. */
+  key: string;
+  vendor: string;
+  /** `null` for the main agent. */
+  agent: string | null;
+  nodeId?: string;
+  /** File of its node. */
+  file?: string;
+  /** Known tokens at its session start. */
+  total: number;
+  /** Items loaded at its start whose size is unknown. */
+  unknown: number;
+  /** Imported sessions in which it ran. */
+  sessions?: number;
+  /** Ran in the logs under this name, but no agent of the config has it (`total` is 0). */
+  ghost?: true;
+}
+
+/** A component of the config that is not an agent of `agents`; rules count in their file. */
+export interface StructureItem {
+  nodeId: string;
+  kind: NodeKind;
+  name: string;
+  vendor: string;
+  layer: IRNode["layer"];
+  load: IRNode["load"];
+  file: string;
+  /** Tokens of the whole text (estimate); `null` when not countable statically. */
+  tokens: number | null;
+  /** Rules found in it (instructions). */
+  rules?: number;
+  /** Globs that bring a conditional item into context. */
+  scope?: string[];
+  /** Hooks: the vendor's event name and the tool matcher. */
+  event?: string;
+  matcher?: string;
+  /** Its use in the imported sessions; absent when its vendor has none. */
+  usage?: LineUsage;
+}
+
+/** One end of a link: an agent of `agents` or an item of `items`. */
+export type StructureEnd = { agent: string } | { node: string };
+
+/**
+ * `loads`: in the agent's context at session start (the whole text, or only
+ * names for `part: "name"`). `canInvoke`: a skill or command the agent may
+ * pick (listed at start), or an IR `canInvoke` edge. `canDelegate`: a subagent
+ * it may hand work to. `used`: the agent referred to the target in the logs and
+ * no link of the config joins them. The rest are IR edges as they are.
+ */
+export type StructureLinkType =
+  | "loads"
+  | "used"
+  | "canInvoke"
+  | "canDelegate"
+  | "canUse"
+  | "contains"
+  | "references"
+  | "matches"
+  | "overrides"
+  | "scopedTo";
+
+export interface StructureLink {
+  type: StructureLinkType;
+  from: StructureEnd;
+  to: StructureEnd;
+  /** Links from the vendor's context model: what of the target is in context and why. */
+  part?: BudgetLine["part"];
+  reason?: string;
+  origin?: BudgetLine["origin"];
+  /** Tokens the target adds to the agent's start context; `null` unknown. */
+  tokens?: number | null;
+  /** Events of the source agent that referred to the target (logs). */
+  uses?: number;
+}
+
+export interface StructureResult {
+  vendors: string[];
+  agents: StructureAgent[];
+  items: StructureItem[];
+  links: StructureLink[];
+  /** Imported sessions per vendor; a vendor without any is absent. */
+  sessions: Record<string, number>;
+}
+
 // ---------- trace import ----------
 
 export interface ImportParams {
@@ -648,6 +741,7 @@ export interface Methods {
   "sessions/marks": [MarksParams, MarksResult];
   "component/get": [ComponentParams, ComponentResult];
   "usage/map": [UsageMapParams | undefined, UsageMapResult];
+  "structure/get": [StructureParams | undefined, StructureResult];
   "trace/import": [ImportParams | undefined, ImportResultMessage];
   "tests/get": [TestsParams | undefined, TestsResult];
   "rules/get": [RulesParams | undefined, RulesResult];

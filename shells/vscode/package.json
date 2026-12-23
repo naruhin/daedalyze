@@ -2,7 +2,7 @@
   "name": "daedalyze-vscode",
   "displayName": "Daedalyze",
   "description": "Analyse the agentic harness of a repository: components, context budgets, findings and sessions of Claude Code and Codex",
-  "version": "0.1.1-rc.0",
+  "version": "0.1.1",
   "publisher": "daedalyze",
   "private": true,
   "license": "Apache-2.0",
@@ -15,7 +15,7 @@
   "bugs": "https://github.com/naruhin/daedalyze/issues",
   "icon": "media/icon.png",
   "galleryBanner": {
-    "color": "#1f1f1f",
+    "color": "#121216",
     "theme": "dark"
   },
   "preview": true,
@@ -157,7 +157,7 @@
         "daedalyze.userLayer": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Also read the user layer (`~/.claude`, `~/.codex`) of the harness.",
+          "markdownDescription": "Also read the user layer of Claude Code (`~/.claude`).",
           "scope": "window"
         },
         "daedalyze.problems": {
@@ -172,14 +172,14 @@
             "ide",
             "light",
             "dark",
-            "redline"
+            "daedalyze"
           ],
           "default": "ide",
           "enumDescriptions": [
             "Follow the colours of the editor theme",
             "Light grey and white with a blue accent",
             "Dark grey with a blue accent",
-            "Black with a red accent"
+            "The Daedalyze look: graphite with a red accent"
           ],
           "markdownDescription": "Colour theme of the Daedalyze panel. The settings menu in the panel header changes it for the open panel only.",
           "scope": "window"

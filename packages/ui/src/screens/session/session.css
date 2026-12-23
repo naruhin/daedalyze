@@ -1,6 +1,6 @@
 /*
  * The session page: the Workbench session screen in the Loadout look.
- * Colours come from the theme tokens only; glows and display caps only in Redline.
+ * Colours come from the theme tokens only.
  */
 .ss {
   display: grid;
@@ -40,7 +40,6 @@
   color: var(--dz-muted);
   font-weight: 600;
   font-size: 12px;
-  letter-spacing: var(--dz-track);
   cursor: pointer;
 }
 .ss-back:hover {
@@ -56,11 +55,6 @@
   --c: var(--dz-ok);
   --edge: var(--dz-border-strong);
   padding: 18px 22px 16px;
-}
-:root[data-theme="redline"] .ss-board {
-  --fill:
-    radial-gradient(500px 160px at 0 0, rgb(255 31 61 / 0.12), transparent 70%),
-    linear-gradient(180deg, #121217, #0b0b0e);
 }
 .ss-board[data-outcome="failures"] {
   --c: var(--dz-error);
@@ -80,9 +74,6 @@
   font-size: 22px;
   line-height: 1.2;
 }
-:root[data-theme="redline"] .ss-line1 h1 {
-  text-shadow: 0 0 24px rgb(255 31 61 / 0.18);
-}
 .ss-outcome {
   padding: 2px 12px 2px 8px;
   font-weight: 600;
@@ -91,9 +82,8 @@
   color: var(--c);
   border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
   background: color-mix(in srgb, var(--c) 10%, transparent);
-  clip-path: polygon(0 0, 100% 0, calc(100% - var(--dz-cut-scale) * 6px) 100%, 0 100%);
 }
-:root:not([data-theme="redline"]) .ss-outcome {
+.ss-outcome {
   border-radius: var(--dz-radius);
 }
 .ss-chips {
@@ -183,9 +173,6 @@
 .ss-stat[data-tone="accent"] b {
   color: var(--dz-accent-text);
 }
-:root[data-theme="redline"] .ss-stat[data-tone="accent"] b {
-  text-shadow: 0 0 14px rgb(255 31 61 / 0.45);
-}
 
 /* key moments */
 .ss-moments {
@@ -229,7 +216,7 @@
   font-size: 12.5px;
   cursor: pointer;
 }
-/* The kind of moment: a dot in its colour (a thick left edge in Redline). */
+/* The kind of moment: a dot in its colour. */
 .ss-moment::before {
   content: "";
   flex: none;
@@ -245,24 +232,6 @@
 .ss-moment[aria-current="true"] {
   border-color: var(--dz-accent);
   background: var(--dz-selected);
-}
-:root[data-theme="redline"] .ss-moment {
-  border-left: 3px solid var(--m);
-  border-radius: 0;
-  background: var(--dz-panel);
-}
-:root[data-theme="redline"] .ss-moment::before {
-  display: none;
-}
-:root[data-theme="redline"] .ss-moment:hover {
-  border-left-color: var(--m);
-  background: var(--dz-raised);
-}
-:root[data-theme="redline"] .ss-moment[aria-current="true"] {
-  border-left-color: var(--m);
-}
-:root[data-theme="redline"] .ss-moment[aria-current="true"] {
-  box-shadow: 0 0 12px -2px rgb(255 31 61 / 0.6);
 }
 .ss-moment[data-kind="error"],
 .ss-moment[data-kind="failure"] {
@@ -388,12 +357,6 @@
 .tl-line-sub {
   stroke: var(--dz-kind-agent);
 }
-:root[data-theme="redline"] .tl-line {
-  filter: drop-shadow(0 0 4px rgb(255 31 61 / 0.7));
-}
-:root[data-theme="redline"] .tl-line-sub {
-  filter: drop-shadow(0 0 4px rgb(184 151 255 / 0.6));
-}
 .tl-dot {
   fill: var(--dz-input);
   stroke: var(--dz-accent);
@@ -506,9 +469,6 @@
   stroke-width: 1.5;
   stroke-dasharray: 5 4;
 }
-:root[data-theme="redline"] .tl-cut {
-  filter: drop-shadow(0 0 3px rgb(255 31 61 / 0.8));
-}
 .tl-cutlabel rect {
   fill: var(--dz-selected);
 }
@@ -528,14 +488,6 @@
   fill: none;
   stroke: var(--dz-accent);
   stroke-width: 2;
-}
-.tl-cursor-glow {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 8;
-}
-:root[data-theme="redline"] .tl-cursor-glow {
-  stroke: rgb(255 31 61 / 0.18);
 }
 .tl-ring {
   fill: none;
@@ -1061,143 +1013,5 @@
   }
   .ss-search {
     width: 100%;
-  }
-}
-
-/* Redline: chart labels in tracked capitals (SVG text takes text-transform). */
-:root[data-theme="redline"] .tl-title {
-  font-size: 11px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .tl-origin {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .tl-cutlabel text {
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
-
-/*
- * Redline skin: the condensed upper-case display type of this screen
- * (the calm base above sets it in the UI font, sentence case).
- */
-:root[data-theme="redline"] .ss-back {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: var(--dz-track);
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .ss-line1 h1 {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 34px;
-  line-height: 1.05;
-  letter-spacing: 0.04em;
-}
-:root[data-theme="redline"] .ss-outcome {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .ss-card-n {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 16px;
-}
-:root[data-theme="redline"] .ss-stat b {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 28px;
-  line-height: 1.05;
-}
-:root[data-theme="redline"] .ss-stat > span {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .ss-moments-h {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .tl-title {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 11px;
-  letter-spacing: 2px;
-}
-:root[data-theme="redline"] .tl-lname {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 14px;
-}
-:root[data-theme="redline"] .tl-cutlabel text {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 11px;
-  letter-spacing: 1px;
-}
-:root[data-theme="redline"] .tl-ctag text {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 12px;
-}
-:root[data-theme="redline"] .tl-ttag text {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 12px;
-}
-:root[data-theme="redline"] .ss-table th {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 11.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .ev-turn {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .ss-card-r {
-  font-family: var(--dz-font-display);
-  font-size: 14px;
-}
-:root[data-theme="redline"] .ed-title {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 21px;
-  line-height: 1.15;
-}
-:root[data-theme="redline"] .ed-h {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .rl-h {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-
-/* Redline: smaller display titles in narrow panels. */
-@media (max-width: 900px) {
-  :root[data-theme="redline"] .ss-line1 h1 {
-    font-size: 28px;
   }
 }

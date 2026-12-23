@@ -34,12 +34,23 @@ function ThemeKeyProbe() {
 
 describe("initialTheme", () => {
   it("takes ?theme first, then the shell's attribute in VS Code, else the saved choice", () => {
-    expect(initialTheme({ host: "browser" })).toBe("ide");
-    expect(initialTheme({ host: "browser", query: "dark", stored: "redline" })).toBe("dark");
-    expect(initialTheme({ host: "browser", stored: "light", attribute: "redline" })).toBe("light");
-    expect(initialTheme({ host: "vscode", stored: "redline", attribute: "ide" })).toBe("ide");
+    expect(initialTheme({ host: "browser" })).toBe("daedalyze");
+    expect(initialTheme({ host: "browser", stored: "ide" })).toBe("ide");
+    expect(initialTheme({ host: "vscode" })).toBe("ide");
+    expect(initialTheme({ host: "browser", query: "dark", stored: "daedalyze" })).toBe("dark");
+    expect(initialTheme({ host: "browser", stored: "light", attribute: "daedalyze" })).toBe(
+      "light",
+    );
+    expect(initialTheme({ host: "vscode", stored: "daedalyze", attribute: "ide" })).toBe("ide");
     expect(initialTheme({ host: "vscode", attribute: "neon" })).toBe("ide");
-    expect(initialTheme({ host: "test", stored: "bogus", attribute: "redline" })).toBe("redline");
+    expect(initialTheme({ host: "test", stored: "bogus", attribute: "daedalyze" })).toBe(
+      "daedalyze",
+    );
+  });
+
+  it("reads the old name of the brand theme", () => {
+    expect(initialTheme({ host: "browser", stored: "redline" })).toBe("daedalyze");
+    expect(initialTheme({ host: "browser", query: "redline" })).toBe("daedalyze");
   });
 
   it("saves the choice outside VS Code only", () => {
@@ -57,7 +68,7 @@ describe("theme menu", () => {
     const names = screen
       .getAllByRole("menuitemradio")
       .map((item) => item.textContent?.replace("✓", "").trim());
-    expect(names).toEqual(["Follow system", "Light", "Dark", "Redline"]);
+    expect(names).toEqual(["Follow system", "Light", "Dark", "Daedalyze"]);
     expect(
       screen.getByRole("menuitemradio", { name: "Follow system" }).getAttribute("aria-checked"),
     ).toBe("true");
@@ -71,7 +82,7 @@ describe("theme menu", () => {
     render(<ThemeKeyProbe />);
     const before = themeKey;
     await act(async () => {
-      useUi.getState().setTheme("redline");
+      useUi.getState().setTheme("daedalyze");
       await Promise.resolve();
     });
     expect(themeKey).toBeGreaterThan(before);
@@ -95,15 +106,15 @@ describe("history", () => {
     expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull();
   });
 
-  it("opens screens with Alt+1…4", async () => {
+  it("opens screens with Alt+1…7", async () => {
     renderWith(<App />);
     await screen.findByText("/w/basic");
     act(() => {
-      fireEvent.keyDown(window, { key: "3", code: "Digit3", altKey: true });
+      fireEvent.keyDown(window, { key: "4", code: "Digit4", altKey: true });
     });
     expect(useUi.getState().route).toBe("vendors");
     expect(screen.getByRole("link", { name: "Vendors" }).getAttribute("title")).toBe(
-      "Vendors (Alt+3)",
+      "Vendors (Alt+4)",
     );
   });
 
@@ -141,7 +152,7 @@ describe("location", () => {
   it("opens the links of the old four tabs on the new screens", () => {
     expect(parsePlace("?tab=overview")).toEqual({ route: "context" });
     expect(parsePlace("?tab=graph&node=n1")).toEqual({ route: "item", nodeId: "n1" });
-    expect(parsePlace("?tab=graph")).toEqual({ route: "map" });
+    expect(parsePlace("?tab=graph")).toEqual({ route: "structure" });
     expect(parsePlace("?tab=sessions&vendor=codex&session=s")).toEqual({
       route: "session",
       session: { vendor: "codex", sessionId: "s" },

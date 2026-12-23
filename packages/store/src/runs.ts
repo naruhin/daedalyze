@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { TraceEvent } from "@daedalyze/ir";
+import { prepareStore } from "./open.ts";
 
 /**
  * Results of scenario runs. Unlike the trace store, this is not a cache:
@@ -123,23 +124,25 @@ export class RunStore {
     const { DatabaseSync } = await import("node:sqlite");
     if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
     const db = new DatabaseSync(file);
-    const version = (db.prepare("PRAGMA user_version").get() as { user_version: number })
-      .user_version;
-    if (version > RUNS_VERSION) {
+    try {
+      prepareStore(db, RUNS_VERSION, (version) => {
+        if (version > RUNS_VERSION) {
+          throw new Error(
+            `${file} was written by a newer Daedalyze (run store ${version}); update to read it`,
+          );
+        }
+        db.exec(SCHEMA);
+        for (const [table, column, type] of ADDED_COLUMNS) {
+          const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+          if (!columns.some((c) => c.name === column)) {
+            db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+          }
+        }
+      });
+    } catch (error) {
       db.close();
-      throw new Error(
-        `${file} was written by a newer Daedalyze (run store ${version}); update to read it`,
-      );
+      throw error;
     }
-    db.exec("PRAGMA journal_mode = WAL");
-    db.exec(SCHEMA);
-    for (const [table, column, type] of ADDED_COLUMNS) {
-      const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-      if (!columns.some((c) => c.name === column)) {
-        db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
-      }
-    }
-    if (version < RUNS_VERSION) db.exec(`PRAGMA user_version = ${RUNS_VERSION}`);
     return new RunStore(db);
   }
 

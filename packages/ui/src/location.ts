@@ -5,7 +5,7 @@ import { type Place, routeOfTab } from "./store.ts";
  * can be linked. `daedalyze ui` keeps it in the hash as a path:
  *
  *   #/context/<vendor>/<agent|main>   #/item/<nodeId>   #/sessions
- *   #/session/<vendor>/<sessionId>?e=<event>   #/vendors   #/map   #/firstrun
+ *   #/session/<vendor>/<sessionId>?e=<event>   #/vendors   #/map   #/structure   #/firstrun
  *
  * The demo and links may give it as query parameters instead:
  * `?route=item&node=<id>`, `?route=session&vendor=codex&session=<id>&event=3`,

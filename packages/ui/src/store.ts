@@ -16,6 +16,7 @@ export const ROUTES = [
   "session",
   "vendors",
   "map",
+  "structure",
   "tests",
   "rules",
   "firstrun",
@@ -26,9 +27,10 @@ export type Route = (typeof ROUTES)[number];
 export const isRoute = (value: unknown): value is Route =>
   (ROUTES as readonly unknown[]).includes(value);
 
-/** The screens of the top navigation, in the order of Alt+1…6. */
+/** The screens of the top navigation, in the order of Alt+1…7. */
 export const NAV_ROUTES = [
   "context",
+  "structure",
   "sessions",
   "vendors",
   "map",
@@ -44,6 +46,7 @@ export const ROUTE_TITLES: Record<Route, string> = {
   session: "Session",
   vendors: "Vendors",
   map: "Usage map",
+  structure: "Structure",
   tests: "Tests",
   rules: "Rules",
   firstrun: "First run",
@@ -58,6 +61,7 @@ export const NAV_OF: Record<Route, NavRoute | undefined> = {
   session: "sessions",
   vendors: "vendors",
   map: "map",
+  structure: "structure",
   tests: "tests",
   rules: "rules",
   firstrun: undefined,
@@ -72,7 +76,7 @@ export type LegacyTab = (typeof LEGACY_TABS)[number];
 export function routeOfTab(tab: string): Route | undefined {
   if (isRoute(tab)) return tab;
   if (tab === "overview") return "context";
-  if (tab === "graph") return "map";
+  if (tab === "graph") return "structure";
   return undefined;
 }
 
@@ -256,7 +260,7 @@ export const useUi = create<UiState>((set, get) => {
 /**
  * Opens what a `focus` message of the VS Code shell names: a component, a
  * session, or a screen (`route`, or `tab` with the old tab names: overview →
- * Context, graph → Usage map).
+ * Context, graph → Structure).
  */
 export function applyFocus(message: {
   route?: string;

@@ -33,8 +33,12 @@ const PATHS: Record<string, string[]> = {
   menu: ["M4 7h16M4 12h16M4 17h16"],
   settings: ["M4 7h9M17 7h3M4 17h3M11 17h9", "M15 5v4M9 15v4"],
   map: ["M4 6h4v4H4zM16 4h4v4h-4zM16 16h4v4h-4z", "M8 8l8-2M8 8l8 10"],
+  structure: ["M3 4h6v5H3z", "M15 3h6v5h-6zM15 16h6v5h-6z", "M9 6.5h6M12 6.5v12h3"],
   vendors: ["M4 5h7v14H4zM13 5h7v14h-7z"],
 };
+
+/** The strokes of an icon on its 24×24 grid, for drawing on a canvas. */
+export const iconPaths = (name: string): readonly string[] => PATHS[name] ?? PATHS.document ?? [];
 
 export type IconName = keyof typeof PATHS | string;
 
@@ -78,19 +82,15 @@ export function Icon({
   );
 }
 
-/** The Daedalyze mark: two slanted red blades over a hairline. Decorative. */
+/** The Daedalyze mark: two red blades around a core (docs/assets). Decorative. */
 export function Mark({ size = 26 }: { size?: number }) {
   return (
-    <svg
-      className="dz-mark"
-      width={(size * 34) / 26}
-      height={size}
-      viewBox="0 0 34 26"
-      aria-hidden="true"
-    >
-      <path d="M10 0h9L9 26H0z" fill="var(--dz-accent)" />
-      <path d="M23 0h9L22 26h-9z" fill="var(--dz-accent)" opacity=".5" />
-      <path d="M0 26h34" stroke="var(--dz-accent)" strokeWidth="1" />
+    <svg className="dz-mark" width={size} height={size} viewBox="0 0 256 256" aria-hidden="true">
+      <path
+        className="dz-mark-blades"
+        d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z"
+      />
+      <path className="dz-mark-core" d="M128 58L150 128L128 198L106 128Z" />
     </svg>
   );
 }

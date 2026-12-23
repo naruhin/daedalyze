@@ -367,3 +367,97 @@ describe("usage/map", () => {
     expect(codex.items.every((i) => i.usage?.vendorSessions === 0)).toBe(true);
   });
 });
+
+describe("structure/get", () => {
+  it("links each agent to what it loads, may invoke and may delegate to, with the uses", async () => {
+    const s = await svc.structure();
+    expect(s.vendors).toEqual(["claude-code", "codex"]);
+    expect(s.sessions).toEqual({ "claude-code": 6 });
+    const main = { agent: "claude-code:main" };
+    const reviewer = { agent: "claude-code:agent:code-reviewer" };
+    expect(s.agents.find((a) => a.key === reviewer.agent)).toMatchObject({ nodeId: REVIEWER });
+    // A subagent is an agent of the graph, not an item.
+    expect(s.items.some((i) => i.nodeId === REVIEWER)).toBe(false);
+    expect(s.items.some((i) => i.kind === "rule")).toBe(false);
+    expect(s.links).toContainEqual(
+      expect.objectContaining({ type: "canDelegate", from: main, to: reviewer, uses: 2 }),
+    );
+    const listed = s.links.filter(
+      (l) => l.type === "canInvoke" && "node" in l.to && l.to.node === SKILL,
+    );
+    expect(listed.find((l) => "agent" in l.from && l.from.agent === main.agent)).toMatchObject({
+      part: "metadata",
+      origin: "computed",
+    });
+    // Whether a subagent sees the skill listing is not documented.
+    expect(listed.find((l) => "agent" in l.from && l.from.agent === reviewer.agent)).toMatchObject({
+      origin: "unknown",
+    });
+    expect(listed.every((l) => l.uses === undefined)).toBe(true);
+    expect(s.links).toContainEqual(
+      expect.objectContaining({
+        type: "loads",
+        from: main,
+        to: { node: "claude-code:instruction:project:CLAUDE.md" },
+        part: "full",
+      }),
+    );
+    // Every end is an agent or an item of the answer.
+    const agents = new Set(s.agents.map((a) => a.key));
+    const items = new Set(s.items.map((i) => i.nodeId));
+    const known = (e: { agent: string } | { node: string }) =>
+      "agent" in e ? agents.has(e.agent) : items.has(e.node);
+    expect(s.links.every((l) => known(l.from) && known(l.to))).toBe(true);
+  });
+
+  it("describes each item: layer, load, size, rules, scope, hook event and use", async () => {
+    const s = await svc.structure();
+    const item = (id: string) => s.items.find((i) => i.nodeId === id);
+    expect(item("claude-code:instruction:project:CLAUDE.md")).toMatchObject({
+      layer: "project",
+      load: "always",
+      file: "CLAUDE.md",
+      rules: 3,
+    });
+    expect(item("claude-code:instruction:project:.claude/rules/api.md")).toMatchObject({
+      load: "conditional",
+      scope: ["src/api/**"],
+    });
+    expect(item("claude-code:hook:project:PreToolUse:Bash:0.0")).toMatchObject({
+      event: "PreToolUse",
+      matcher: "Bash",
+    });
+    expect(item(SKILL)?.usage).toMatchObject({ uses: 0, observable: true });
+    expect(typeof item(SKILL)?.tokens).toBe("number");
+    // No session of Codex: its items carry no use.
+    expect(s.items.filter((i) => i.vendor === "codex").every((i) => !i.usage)).toBe(true);
+
+    const codex = await svc.structure({ vendor: "codex" });
+    expect(codex.vendors).toEqual(["codex"]);
+    expect([...codex.agents, ...codex.items].every((x) => x.vendor === "codex")).toBe(true);
+    await expect(dispatch(svc, "structure/get", { vendor: 3 }, context)).rejects.toMatchObject({
+      code: ErrorCodes.InvalidParams,
+    });
+  });
+
+  it("adds what only the logs know: agents no config defines and links with uses alone", async () => {
+    const s = await svc.structure();
+    const ghosts = s.agents.filter((a) => a.ghost);
+    expect(ghosts.length).toBeGreaterThan(0);
+    for (const g of ghosts) {
+      expect(g).toMatchObject({ total: 0, unknown: 0 });
+      expect(g.nodeId).toBeUndefined();
+      expect(g.sessions).toBeGreaterThan(0);
+    }
+    expect(s.agents.find((a) => a.key === "claude-code:main")?.sessions).toBeGreaterThan(0);
+    const used = s.links.filter((l) => l.type === "used");
+    expect(used.length).toBeGreaterThan(0);
+    const pair = (l: (typeof s.links)[number]) => JSON.stringify([l.from, l.to]);
+    const config = new Set(s.links.filter((l) => l.type !== "used").map(pair));
+    for (const l of used) {
+      expect(l.uses).toBeGreaterThan(0);
+      // A pair the config links already carries its uses on that link.
+      expect(config.has(pair(l))).toBe(false);
+    }
+  });
+});

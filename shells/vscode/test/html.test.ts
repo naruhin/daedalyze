@@ -79,13 +79,13 @@ describe("webviewHtml", () => {
 describe("theme", () => {
   it("sets data-theme on <html>, replacing the bundle's default", () => {
     const out = webviewHtml(
-      '<!doctype html><html lang="en" data-theme="redline"><head></head></html>',
+      '<!doctype html><html lang="en" data-theme="daedalyze"><head></head></html>',
       { ...options, theme: "ide" },
     );
     expect(out).toContain('<html lang="en" data-theme="ide">');
     expect(out.match(/data-theme=/g)).toHaveLength(1);
-    expect(webviewHtml(BUILT, { ...options, theme: "redline" })).toContain(
-      '<html lang="en" data-theme="redline">',
+    expect(webviewHtml(BUILT, { ...options, theme: "daedalyze" })).toContain(
+      '<html lang="en" data-theme="daedalyze">',
     );
   });
 
@@ -94,11 +94,13 @@ describe("theme", () => {
   });
 
   it("follows the setting, else the editor's colours", () => {
-    for (const theme of ["ide", "light", "dark", "redline"]) {
+    for (const theme of ["ide", "light", "dark", "daedalyze"]) {
       expect(resolveTheme(theme)).toBe(theme);
     }
     expect(resolveTheme(undefined)).toBe("ide");
     expect(resolveTheme("neon")).toBe("ide");
+    // The old name of the brand theme, still in saved settings.
+    expect(resolveTheme("redline")).toBe("daedalyze");
   });
 });
 

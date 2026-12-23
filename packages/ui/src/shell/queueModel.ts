@@ -23,7 +23,7 @@ export type Tier = "tokens" | "broken" | "drift" | "hygiene";
 /** The tiers in queue order; inside a tier every row has the same unit and sort key. */
 export const TIERS: readonly { id: Tier; label: string; unit: string }[] = [
   { id: "tokens", label: "Costs tokens", unit: "tokens × session starts, biggest first" },
-  { id: "broken", label: "Broken / ghost", unit: "severity, then sessions in the logs" },
+  { id: "broken", label: "Broken or not in config", unit: "severity, then sessions in the logs" },
   { id: "drift", label: "Drift", unit: "least alike first" },
   { id: "hygiene", label: "Hygiene", unit: "severity" },
 ];
@@ -88,10 +88,11 @@ const humanize = (code: string) => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-/** A short title: `Ghost skill: deploy-prod`, `Diverged: CLAUDE.md`, else the message. */
+/** A short title: `Not in config: skill deploy-prod`, `Diverged: CLAUDE.md`, else the message. */
 export function titleOf(f: Finding, nameOf: (nodeId: string) => string | undefined): string {
   const ghost = /^(\S+) (.+?) was used in /.exec(f.message);
-  if (f.code === "trace/unknown-component" && ghost) return `Ghost ${ghost[1]}: ${ghost[2]}`;
+  if (f.code === "trace/unknown-component" && ghost)
+    return `Not in config: ${ghost[1]} ${ghost[2]}`;
   if (f.source === "budget") {
     const who = f.agent ? f.agent : "Main agent";
     return `Over the ${f.level === "error" ? "fail" : "warn"} limit: ${who}`;

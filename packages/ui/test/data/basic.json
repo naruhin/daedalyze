@@ -2499,18 +2499,18 @@
             "startedAt": "2026-12-02T10:00:00.000Z",
             "endedAt": "2026-12-02T10:00:32.000Z",
             "events": 31,
-            "importedAt": "2026-12-22T14:28:37.677Z",
+            "importedAt": "2026-12-22T19:31:12.096Z",
             "importer": "2",
             "sources": [
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
                 "size": 7952,
-                "mtimeMs": 1797949715733
+                "mtimeMs": 1797967871104
               },
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
                 "size": 1500,
-                "mtimeMs": 1797949715734
+                "mtimeMs": 1797967871105
               }
             ],
             "summary": {
@@ -2539,18 +2539,18 @@
             "startedAt": "2026-12-01T10:00:01Z",
             "endedAt": "2026-12-01T10:00:34Z",
             "events": 41,
-            "importedAt": "2026-12-22T14:28:37.667Z",
+            "importedAt": "2026-12-22T19:31:12.087Z",
             "importer": "4",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
                 "size": 15726,
-                "mtimeMs": 1797949715729
+                "mtimeMs": 1797967871102
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
                 "size": 2010,
-                "mtimeMs": 1797949715724
+                "mtimeMs": 1797967871100
               }
             ],
             "summary": {
@@ -2579,18 +2579,18 @@
             "startedAt": "2026-11-01T09:00:00Z",
             "endedAt": "2026-11-01T09:00:07Z",
             "events": 16,
-            "importedAt": "2026-12-22T14:28:37.670Z",
+            "importedAt": "2026-12-22T19:31:12.090Z",
             "importer": "4",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
                 "size": 4011,
-                "mtimeMs": 1797949715729
+                "mtimeMs": 1797967871102
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
                 "size": 513,
-                "mtimeMs": 1797949715722
+                "mtimeMs": 1797967871099
               }
             ],
             "summary": {
@@ -2628,18 +2628,18 @@
           "startedAt": "2026-12-02T10:00:00.000Z",
           "endedAt": "2026-12-02T10:00:32.000Z",
           "events": 31,
-          "importedAt": "2026-12-22T14:28:37.677Z",
+          "importedAt": "2026-12-22T19:31:12.096Z",
           "importer": "2",
           "sources": [
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
               "size": 7952,
-              "mtimeMs": 1797949715733
+              "mtimeMs": 1797967871104
             },
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
               "size": 1500,
-              "mtimeMs": 1797949715734
+              "mtimeMs": 1797967871105
             }
           ]
         },
@@ -2850,7 +2850,7 @@
             "type": "tool.call",
             "callId": "call_2",
             "tool": "shell",
-            "inputDigest": "sha256:0d4da20760622e2768fd9d1cfc4841afdbecae3c1094d85d4efdc0bd8cb3a241",
+            "inputDigest": "sha256:90c8d080a7ec778c2125fa906aba6eac16ad844fa37bed79d10d3956246a9dae",
             "paths": ["/w/basic/.agents/skills/security-checklist/SKILL.md"],
             "index": 5
           },
@@ -3538,18 +3538,18 @@
           "startedAt": "2026-12-01T10:00:01Z",
           "endedAt": "2026-12-01T10:00:34Z",
           "events": 41,
-          "importedAt": "2026-12-22T14:28:37.667Z",
+          "importedAt": "2026-12-22T19:31:12.087Z",
           "importer": "4",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
               "size": 15726,
-              "mtimeMs": 1797949715729
+              "mtimeMs": 1797967871102
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
               "size": 2010,
-              "mtimeMs": 1797949715724
+              "mtimeMs": 1797967871100
             }
           ]
         },
@@ -3796,7 +3796,7 @@
             "type": "tool.call",
             "callId": "tu_read",
             "tool": "Read",
-            "inputDigest": "sha256:559a0b4e840c31e8e68bd0aad48ae29250d8de65f3a2fae04f190e8fb48240f2",
+            "inputDigest": "sha256:551f0f873533a46eb98e8b302b9127908daeebed771abe65663240176cd7f78a",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 4
           },
@@ -4178,7 +4178,7 @@
             "type": "tool.call",
             "callId": "tu_edit",
             "tool": "Edit",
-            "inputDigest": "sha256:5289a774a1dd582bcadc94bc46a084eaba5b343fc43a3fb9217432adbb889e74",
+            "inputDigest": "sha256:f7d41a3c22ad57e77cb1803e56e27fa7354547c3f6b47ff946c859dda92c3875",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 24
           },
@@ -4418,7 +4418,7 @@
             "type": "tool.call",
             "callId": "tu_grep",
             "tool": "Grep",
-            "inputDigest": "sha256:d66e3a842cb9ae1c7283409380b3fd6b6a02888f437539d431105f7006fba1f3",
+            "inputDigest": "sha256:f6678505c63ea7b00b9bab3605ec6235cde687c3f3478204f60731f6667aa47a",
             "index": 37
           },
           {
@@ -4776,18 +4776,18 @@
           "startedAt": "2026-11-01T09:00:00Z",
           "endedAt": "2026-11-01T09:00:07Z",
           "events": 16,
-          "importedAt": "2026-12-22T14:28:37.670Z",
+          "importedAt": "2026-12-22T19:31:12.090Z",
           "importer": "4",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
               "size": 4011,
-              "mtimeMs": 1797949715729
+              "mtimeMs": 1797967871102
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
               "size": 513,
-              "mtimeMs": 1797949715722
+              "mtimeMs": 1797967871099
             }
           ]
         },
@@ -5027,7 +5027,7 @@
             "type": "tool.call",
             "callId": "tu_ls",
             "tool": "LS",
-            "inputDigest": "sha256:9b45a294807b6b36fa58480ee40f1870be356dc45979d2e2c1467b7aa64f7a1d",
+            "inputDigest": "sha256:d23c478137a994c9229a4744ff2714e7157191a5d443369ca6c23c8801fd0f9f",
             "index": 6
           },
           {
@@ -7234,6 +7234,496 @@
             "atStart": true
           }
         ]
+      }
+    },
+    {
+      "method": "structure/get",
+      "result": {
+        "vendors": ["claude-code", "codex"],
+        "agents": [
+          {
+            "key": "claude-code:main",
+            "vendor": "claude-code",
+            "agent": null,
+            "total": 195,
+            "unknown": 1,
+            "sessions": 2
+          },
+          {
+            "key": "claude-code:agent:agent",
+            "vendor": "claude-code",
+            "agent": "agent",
+            "total": 0,
+            "unknown": 0,
+            "sessions": 1,
+            "ghost": true
+          },
+          {
+            "key": "claude-code:agent:code-reviewer",
+            "vendor": "claude-code",
+            "agent": "code-reviewer",
+            "nodeId": "claude-code:agent:project:code-reviewer",
+            "file": ".claude/agents/code-reviewer.md",
+            "total": 208,
+            "unknown": 1,
+            "sessions": 1
+          },
+          {
+            "key": "claude-code:agent:sidechain",
+            "vendor": "claude-code",
+            "agent": "sidechain",
+            "total": 0,
+            "unknown": 0,
+            "sessions": 1,
+            "ghost": true
+          },
+          {
+            "key": "codex:main",
+            "vendor": "codex",
+            "agent": null,
+            "total": 176,
+            "unknown": 1,
+            "sessions": 1
+          },
+          {
+            "key": "codex:agent:reviewer",
+            "vendor": "codex",
+            "agent": "reviewer",
+            "nodeId": "codex:agent:project:reviewer",
+            "file": ".codex/agents/reviewer.toml",
+            "total": 209,
+            "unknown": 1,
+            "sessions": 1
+          }
+        ],
+        "items": [
+          {
+            "nodeId": "claude-code:command:project:release-notes",
+            "kind": "command",
+            "name": "release-notes",
+            "vendor": "claude-code",
+            "layer": "project",
+            "load": "on-invoke",
+            "file": ".claude/commands/release-notes.md",
+            "tokens": 18,
+            "usage": {
+              "uses": 2,
+              "sessions": 2,
+              "observable": true,
+              "lastUsed": "2026-12-01T10:00:21Z"
+            }
+          },
+          {
+            "nodeId": "claude-code:hook:project:PostToolUse:Edit|Write:0.0",
+            "kind": "hook",
+            "name": "PostToolUse:Edit|Write:0.0",
+            "vendor": "claude-code",
+            "layer": "project",
+            "load": "never",
+            "file": ".claude/settings.json",
+            "tokens": null,
+            "event": "PostToolUse",
+            "matcher": "Edit|Write",
+            "usage": {
+              "uses": 1,
+              "sessions": 1,
+              "observable": true,
+              "partial": true,
+              "lastUsed": "2026-12-01T10:00:17Z"
+            }
+          },
+          {
+            "nodeId": "claude-code:hook:project:PreToolUse:Bash:0.0",
+            "kind": "hook",
+            "name": "PreToolUse:Bash:0.0",
+            "vendor": "claude-code",
+            "layer": "project",
+            "load": "never",
+            "file": ".claude/settings.json",
+            "tokens": null,
+            "event": "PreToolUse",
+            "matcher": "Bash",
+            "usage": {
+              "uses": 1,
+              "sessions": 1,
+              "observable": true,
+              "partial": true,
+              "lastUsed": "2026-12-01T10:00:10Z"
+            }
+          },
+          {
+            "nodeId": "claude-code:instruction:project:.claude/rules/api.md",
+            "kind": "instruction",
+            "name": ".claude/rules/api.md",
+            "vendor": "claude-code",
+            "layer": "project",
+            "load": "conditional",
+            "file": ".claude/rules/api.md",
+            "tokens": 26,
+            "rules": 2,
+            "scope": ["src/api/**"],
+            "usage": {
+              "uses": null,
+              "sessions": 0,
+              "observable": false
+            }
+          },
+          {
+            "nodeId": "claude-code:instruction:project:CLAUDE.md",
+            "kind": "instruction",
+            "name": "CLAUDE.md",
+            "vendor": "claude-code",
+            "layer": "project",
+            "load": "always",
+            "file": "CLAUDE.md",
+            "tokens": 152,
+            "rules": 3,
+            "usage": {
+              "uses": null,
+              "sessions": 0,
+              "observable": false
+            }
+          },
+          {
+            "nodeId": "claude-code:mcpServer:project:tracker",
+            "kind": "mcpServer",
+            "name": "tracker",
+            "vendor": "claude-code",
+            "layer": "project",
+            "load": "always",
+            "file": ".mcp.json",
+            "tokens": null,
+            "usage": {
+              "uses": 1,
+              "sessions": 1,
+              "observable": true,
+              "lastUsed": "2026-12-01T10:00:14Z"
+            }
+          },
+          {
+            "nodeId": "claude-code:skill:project:security-checklist",
+            "kind": "skill",
+            "name": "security-checklist",
+            "vendor": "claude-code",
+            "layer": "project",
+            "load": "on-invoke",
+            "file": ".claude/skills/security-checklist/SKILL.md",
+            "tokens": 34,
+            "usage": {
+              "uses": 1,
+              "sessions": 1,
+              "observable": true,
+              "lastUsed": "2026-12-01T10:00:06Z"
+            }
+          },
+          {
+            "nodeId": "codex:hook:project:PreToolUse:^Bash$:0.0",
+            "kind": "hook",
+            "name": "PreToolUse:^Bash$:0.0",
+            "vendor": "codex",
+            "layer": "project",
+            "load": "never",
+            "file": ".codex/hooks.json",
+            "tokens": null,
+            "event": "PreToolUse",
+            "matcher": "^Bash$",
+            "usage": {
+              "uses": 0,
+              "sessions": 0,
+              "observable": true
+            }
+          },
+          {
+            "nodeId": "codex:instruction:project:AGENTS.md",
+            "kind": "instruction",
+            "name": "AGENTS.md",
+            "vendor": "codex",
+            "layer": "project",
+            "load": "always",
+            "file": "AGENTS.md",
+            "tokens": 144,
+            "rules": 2,
+            "usage": {
+              "uses": null,
+              "sessions": 1,
+              "observable": false,
+              "lastUsed": "2026-12-02T10:00:23.400Z"
+            }
+          },
+          {
+            "nodeId": "codex:instruction:project:src/api/AGENTS.md",
+            "kind": "instruction",
+            "name": "src/api/AGENTS.md",
+            "vendor": "codex",
+            "layer": "project",
+            "load": "never",
+            "file": "src/api/AGENTS.md",
+            "tokens": 25,
+            "rules": 2,
+            "usage": {
+              "uses": null,
+              "sessions": 0,
+              "observable": false
+            }
+          },
+          {
+            "nodeId": "codex:mcpServer:project:tracker",
+            "kind": "mcpServer",
+            "name": "tracker",
+            "vendor": "codex",
+            "layer": "project",
+            "load": "always",
+            "file": ".codex/config.toml",
+            "tokens": null,
+            "usage": {
+              "uses": 1,
+              "sessions": 1,
+              "observable": true,
+              "lastUsed": "2026-12-02T10:00:16.000Z"
+            }
+          },
+          {
+            "nodeId": "codex:skill:project:security-checklist",
+            "kind": "skill",
+            "name": "security-checklist",
+            "vendor": "codex",
+            "layer": "project",
+            "load": "on-invoke",
+            "file": ".agents/skills/security-checklist/SKILL.md",
+            "tokens": 34,
+            "usage": {
+              "uses": 2,
+              "sessions": 1,
+              "observable": true,
+              "lastUsed": "2026-12-02T10:00:12.000Z"
+            }
+          }
+        ],
+        "links": [
+          {
+            "type": "canDelegate",
+            "from": {
+              "agent": "claude-code:main"
+            },
+            "to": {
+              "agent": "claude-code:agent:code-reviewer"
+            },
+            "part": "metadata",
+            "reason": "description shown to choose a subagent",
+            "origin": "computed",
+            "tokens": 18,
+            "uses": 2
+          },
+          {
+            "type": "canDelegate",
+            "from": {
+              "agent": "codex:main"
+            },
+            "to": {
+              "agent": "codex:agent:reviewer"
+            },
+            "part": "metadata",
+            "reason": "description shown when choosing an agent to spawn",
+            "origin": "computed",
+            "tokens": 17,
+            "uses": 1
+          },
+          {
+            "type": "canInvoke",
+            "from": {
+              "agent": "claude-code:main"
+            },
+            "to": {
+              "node": "claude-code:skill:project:security-checklist"
+            },
+            "part": "metadata",
+            "reason": "listed for selection; description cut at 1,536 characters",
+            "origin": "computed",
+            "tokens": 25,
+            "uses": 1
+          },
+          {
+            "type": "canInvoke",
+            "from": {
+              "agent": "codex:agent:reviewer"
+            },
+            "to": {
+              "node": "codex:skill:project:security-checklist"
+            },
+            "part": "name",
+            "reason": "skill listing has names and locations only (Codex 0.176+)",
+            "origin": "computed",
+            "tokens": 15
+          },
+          {
+            "type": "canInvoke",
+            "from": {
+              "agent": "codex:main"
+            },
+            "to": {
+              "node": "codex:skill:project:security-checklist"
+            },
+            "part": "name",
+            "reason": "skill listing has names and locations only (Codex 0.176+)",
+            "origin": "computed",
+            "tokens": 15,
+            "uses": 2
+          },
+          {
+            "type": "loads",
+            "from": {
+              "agent": "claude-code:agent:code-reviewer"
+            },
+            "to": {
+              "node": "claude-code:instruction:project:CLAUDE.md"
+            },
+            "part": "full",
+            "reason": "loaded at launch",
+            "origin": "computed",
+            "tokens": 152
+          },
+          {
+            "type": "loads",
+            "from": {
+              "agent": "claude-code:agent:code-reviewer"
+            },
+            "to": {
+              "node": "claude-code:mcpServer:project:tracker"
+            },
+            "part": "name",
+            "reason": "tool search defers schemas; only tool names and server instructions at start",
+            "origin": "computed",
+            "tokens": null
+          },
+          {
+            "type": "loads",
+            "from": {
+              "agent": "claude-code:agent:code-reviewer"
+            },
+            "to": {
+              "node": "claude-code:skill:project:security-checklist"
+            },
+            "part": "full",
+            "reason": "preloaded by the agent's skills list",
+            "origin": "computed",
+            "tokens": 34
+          },
+          {
+            "type": "loads",
+            "from": {
+              "agent": "claude-code:main"
+            },
+            "to": {
+              "node": "claude-code:instruction:project:CLAUDE.md"
+            },
+            "part": "full",
+            "reason": "loaded at launch",
+            "origin": "computed",
+            "tokens": 152
+          },
+          {
+            "type": "loads",
+            "from": {
+              "agent": "claude-code:main"
+            },
+            "to": {
+              "node": "claude-code:mcpServer:project:tracker"
+            },
+            "part": "name",
+            "reason": "tool search defers schemas; only tool names and server instructions at start",
+            "origin": "computed",
+            "tokens": null,
+            "uses": 1
+          },
+          {
+            "type": "loads",
+            "from": {
+              "agent": "codex:agent:reviewer"
+            },
+            "to": {
+              "node": "codex:instruction:project:AGENTS.md"
+            },
+            "part": "full",
+            "reason": "AGENTS.md chain from the project root to the launch directory",
+            "origin": "computed",
+            "tokens": 144,
+            "uses": 1
+          },
+          {
+            "type": "loads",
+            "from": {
+              "agent": "codex:agent:reviewer"
+            },
+            "to": {
+              "node": "codex:mcpServer:project:tracker"
+            },
+            "part": "name",
+            "reason": "MCP tools are deferred to tool search on models that support it",
+            "origin": "computed",
+            "tokens": null
+          },
+          {
+            "type": "loads",
+            "from": {
+              "agent": "codex:main"
+            },
+            "to": {
+              "node": "codex:instruction:project:AGENTS.md"
+            },
+            "part": "full",
+            "reason": "AGENTS.md chain from the project root to the launch directory",
+            "origin": "computed",
+            "tokens": 144
+          },
+          {
+            "type": "loads",
+            "from": {
+              "agent": "codex:main"
+            },
+            "to": {
+              "node": "codex:mcpServer:project:tracker"
+            },
+            "part": "name",
+            "reason": "MCP tools are deferred to tool search on models that support it",
+            "origin": "computed",
+            "tokens": null,
+            "uses": 1
+          },
+          {
+            "type": "used",
+            "from": {
+              "agent": "claude-code:main"
+            },
+            "to": {
+              "node": "claude-code:command:project:release-notes"
+            },
+            "uses": 2
+          },
+          {
+            "type": "used",
+            "from": {
+              "agent": "claude-code:main"
+            },
+            "to": {
+              "node": "claude-code:hook:project:PostToolUse:Edit|Write:0.0"
+            },
+            "uses": 1
+          },
+          {
+            "type": "used",
+            "from": {
+              "agent": "claude-code:main"
+            },
+            "to": {
+              "node": "claude-code:hook:project:PreToolUse:Bash:0.0"
+            },
+            "uses": 1
+          }
+        ],
+        "sessions": {
+          "claude-code": 2,
+          "codex": 1
+        }
       }
     },
     {

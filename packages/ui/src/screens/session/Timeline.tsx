@@ -386,11 +386,11 @@ export function TimelineChart({
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(960);
   const short = useMedia(SHORT_QUERY);
-  // Labels are measured by an average glyph: the condensed display face of Redline is narrower.
+  // Labels are measured by an average glyph: the condensed display face of the Daedalyze theme is narrower.
   const themeKey = useThemeKey();
   const charW = useMemo(() => {
     void themeKey;
-    return typeof document !== "undefined" && document.documentElement.dataset.theme === "redline"
+    return typeof document !== "undefined" && document.documentElement.dataset.theme === "daedalyze"
       ? 5.9
       : 6.9;
   }, [themeKey]);
@@ -538,7 +538,6 @@ export function TimelineChart({
     announce = `${tag} · ${laneLabel(lane)} · ${markText(cur, nameOf, events.get(cur.i))}${figText ? ` · ${figText}` : ""}`;
     cursor = (
       <g className="tl-cursorg">
-        <path className="tl-cursor-glow" d={`M${x} ${g.top - 8}V${bottom}`} />
         <path className="tl-cursor" d={`M${x} ${g.top - 8}V${bottom}`} />
         <circle className="tl-ring" cx={x} cy={mid} r={10} />
         {fig && (

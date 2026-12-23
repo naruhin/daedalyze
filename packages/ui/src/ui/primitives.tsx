@@ -1,7 +1,7 @@
 /**
  * Primitives of the Loadout look (the Loadout prototype), used by
  * every screen. Colours come from theme.css only; each primitive also works
- * in the IDE theme (square corners, no glow).
+ * in every theme.
  */
 import type { ComponentPropsWithoutRef, CSSProperties, ElementType, ReactNode } from "react";
 import { kindColor } from "../components.tsx";
@@ -17,16 +17,14 @@ export const kindStyle = (kind: string, style: CSSProperties = {}): CSSPropertie
 export type PanelTone = "default" | "bad" | "accent" | "quiet";
 
 /**
- * A chamfered panel ("blade"): cut corners top-right and bottom-left, a 1 px
- * edge. Props: `as` (element, default `div`; a `button`/`a` gets hover and
- * focus edges), `cut` (`sm` 8 px, `md` 12 px, `lg` 22 px, `none`), `tone`
+ * A panel: a 1 px edge and a fill. Props: `as` (element, default `div`; a
+ * `button`/`a` gets hover and focus edges), `tone`
  * (`bad`: red edge and dark-red fill for dead weight and limits; `accent`:
  * red edge; `quiet`: hairline), `current` (red edge: the selected one), plus
  * any props of the element. Put padding on it with `className`.
  */
 export function Panel<E extends ElementType = "div">({
   as,
-  cut = "md",
   tone = "default",
   current,
   className = "",
@@ -34,7 +32,6 @@ export function Panel<E extends ElementType = "div">({
   ...rest
 }: {
   as?: E;
-  cut?: "sm" | "md" | "lg" | "none";
   tone?: PanelTone;
   current?: boolean;
   className?: string;
@@ -44,7 +41,6 @@ export function Panel<E extends ElementType = "div">({
   return (
     <Tag
       className={`dz-blade ${className}`}
-      data-cut={cut === "md" ? undefined : cut}
       data-tone={tone === "default" ? undefined : tone}
       aria-current={current ? "true" : undefined}
       {...(Tag === "button" ? { type: "button" } : {})}
@@ -126,7 +122,7 @@ export function PageHeader({
 
 /**
  * A big number: `value` in display figures with a `unit` (`TOK`), an
- * `origin` tag and a `caption` under it. `tone="bad"`: red with a glow (over
+ * `origin` tag and a `caption` under it. `tone="bad"`: red (over
  * a limit, dead weight). `size`: `lg` (54 px, page headers) or `md` (36 px).
  * `align`: right (default, page headers) or left.
  */
@@ -170,7 +166,7 @@ export function BigNumber({
 }
 
 /**
- * A stat tile (chamfered): `label` (tracked caps), `value` with a `unit`,
+ * A stat tile: `label` (tracked caps), `value` with a `unit`,
  * a `detail` line, an `origin` tag next to the label (every number shows its
  * origin). `tone`: `bad` (red value and edge), or a level hue for the value.
  * With `onClick` it is a button that says `action` (default `Open ›`) at the
@@ -499,7 +495,7 @@ export function EmptyState({
 // ---------- agents ----------
 
 /**
- * The emblem of an agent: an octagon with the vendor monogram (`CC`, `CX`)
+ * The emblem of an agent: a rounded square with the vendor monogram (`CC`, `CX`)
  * and `SUB` for a subagent. Decorative; name the agent in text next to it.
  */
 export function Emblem({
@@ -513,18 +509,15 @@ export function Emblem({
 }) {
   return (
     <svg className="dz-emblem" viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
-      <path
-        d="M9 1h22l8 8v22l-8 8H9l-8-8V9z"
-        fill="var(--dz-input)"
-        stroke={subagent ? "var(--dz-kind-agent)" : "var(--dz-fg-2)"}
-        strokeWidth="1.4"
-      />
-      <path
-        d="M9 5h22l4 4"
-        fill="none"
-        stroke="var(--dz-accent)"
-        strokeWidth="1.4"
-        opacity={subagent ? 0.4 : 0.9}
+      <rect
+        x="1"
+        y="1"
+        width="38"
+        height="38"
+        rx="7"
+        fill={
+          subagent ? "color-mix(in srgb, var(--dz-kind-agent) 16%, transparent)" : "var(--dz-badge)"
+        }
       />
       <text
         x="20"

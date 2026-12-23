@@ -1,0 +1,317 @@
+/*
+ * ================= Daedalyze: the brand theme =================
+ * Graphite, one red, condensed headings, and the slant of the mark. It is a
+ * palette and a few overrides over theme.css and calm.css; import it last.
+ * Rules (docs/design/daedalyze.md):
+ * - Red says "here" (current screen, selection, focus, the one main action)
+ *   or "dead weight". A level is never red: an error is orange.
+ * - The slant is for marks and bars only, never for a box with text in it.
+ * - Barlow Condensed is for names and numbers, in sentence case. Everything
+ *   that is read as a sentence is in the UI font.
+ * - Depth is a step of graphite. No glow, no texture, no cut corners.
+ */
+
+:root[data-theme="daedalyze"] {
+  color-scheme: dark;
+  /* surfaces */
+  --dz-bg: #141315;
+  --dz-panel: #19181a;
+  --dz-card: #1d1c1f;
+  --dz-input: #1f1e21;
+  --dz-raised: #252427;
+  --dz-badge: #2d2b2f;
+  --dz-hover: #232225;
+  --dz-selected: #43191f;
+  --dz-selected-fg: #ffffff;
+  --dz-focus-fill: #232225;
+  --dz-header: #19181a;
+  /* lines */
+  --dz-border: #2b292d;
+  --dz-border-strong: #3d3a40;
+  --dz-control-border: #6f6a72;
+  /* text */
+  --dz-fg: #f4f1ef;
+  --dz-fg-2: #cfc9c8;
+  --dz-muted: #a39c9d;
+  --dz-badge-fg: #cfc9c8;
+  --dz-link: #f2c6c3;
+  /* the red: a mark, a text on graphite, a fill under white text */
+  --dz-accent: #e8344a;
+  --dz-accent-text: #ff7480;
+  --dz-focus: #ff5a6b;
+  --dz-focus-inner: #ff5a6b;
+  --dz-bad-text: #ff7480;
+  --dz-button: #cc2338;
+  --dz-button-fg: #ffffff;
+  --dz-button-hover: #b81d30;
+  --dz-dead: #e8344a;
+  --dz-selection: rgb(232 52 74 / 0.4);
+  /* levels */
+  --dz-error: #ff9559;
+  --dz-warn: #f5c75c;
+  --dz-info: #7cc0f0;
+  --dz-ok: #5fcf98;
+  /* chart series: the first one is the red line */
+  --dz-chart-1: #f04a5d;
+  --dz-chart-2: #7cc0f0;
+  --dz-chart-3: #5fcf98;
+  --dz-chart-4: #b7a0f0;
+  --dz-chart-5: #ee8fc4;
+  --dz-chart-6: #d6c7a1;
+  --dz-event-model: #cfc9c8;
+  /* kinds: none of them is the red */
+  --dz-kind-instruction: #7da9f2;
+  --dz-kind-rule: #a9c3f5;
+  --dz-kind-document: #d6c7a1;
+  --dz-kind-skill: #4fc9a0;
+  --dz-kind-command: #a5d374;
+  --dz-kind-agent: #b7a0f0;
+  --dz-kind-hook: #5cc8d8;
+  --dz-kind-mcpServer: #ee8fc4;
+  --dz-kind-plugin: #cba888;
+  --dz-kind-base: #6f6a72;
+  /* type */
+  --dz-font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI",
+    system-ui, "Helvetica Neue", sans-serif;
+  --dz-font-display:
+    "Barlow Condensed", "Bahnschrift", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --dz-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+  --dz-size: 13px;
+  /* shape */
+  --dz-slant: 1;
+  --dz-radius: 4px;
+  --dz-radius-lg: 6px;
+  --dz-fill-edge: transparent;
+  --dz-thumb: #454147;
+  --dz-scrollbar: rgb(163 156 157 / 0.35);
+  --dz-scrollbar-hover: rgb(163 156 157 / 0.55);
+  /* the links of Structure: its charts are red and light blue */
+  --dz-link-used: var(--dz-warn);
+  --dz-link-set: var(--dz-kind-instruction);
+}
+@media (prefers-contrast: more) {
+  :root[data-theme="daedalyze"] {
+    --dz-border: #4a464d;
+    --dz-border-strong: #7a757d;
+    --dz-muted: #cfc9c8;
+  }
+}
+:root[data-theme="daedalyze"] ::selection {
+  background: var(--dz-selection);
+}
+
+/* ---------- names and numbers: Barlow Condensed, sentence case ---------- */
+
+:root[data-theme="daedalyze"]
+  :is(
+    .dz-hero h1,
+    .dz-big .dz-val,
+    .dz-tile .dz-tile-v,
+    .dz-brand b,
+    .dz-nav a,
+    .dz-screenmenu,
+    .dz-h,
+    .dz-railhead h2,
+    .dz-qhead h2,
+    .dz-tierh h3,
+    .dz-tierh .dz-tier-n,
+    .dz-empty .dz-empty-t,
+    .dz-stat-value,
+    .dz-char .dz-char-nm,
+    .ld-card .ld-nm,
+    .ld-card .ld-price,
+    .ld-ihero h1,
+    .ld-costlist b,
+    .ld-ucell b,
+    .ld-tm b,
+    .ld-tm span,
+    .ss-line1 h1,
+    .ss-stat b,
+    .tl-lname,
+    .ed-title,
+    .dz-vs-name,
+    .dz-boot-left h1,
+    .dz-boot-title,
+    .dz-step h2,
+    .dz-step-no,
+    .dz-nf h1,
+    .dz-sd-head h2
+  ) {
+  font-family: var(--dz-font-display);
+  letter-spacing: 0.005em;
+}
+:root[data-theme="daedalyze"]
+  :is(.dz-hero h1, .ld-ihero h1, .ss-line1 h1, .dz-boot-left h1, .dz-boot-title, .dz-nf h1) {
+  font-weight: 700;
+  font-size: 36px;
+  line-height: 1.05;
+}
+:root[data-theme="daedalyze"] .dz-big .dz-val {
+  font-weight: 700;
+  font-size: 46px;
+  line-height: 1;
+}
+:root[data-theme="daedalyze"] .dz-big[data-size="md"] .dz-val {
+  font-size: 32px;
+}
+:root[data-theme="daedalyze"] .dz-big .dz-val small {
+  font-family: var(--dz-font);
+}
+:root[data-theme="daedalyze"] :is(.dz-tile .dz-tile-v, .ss-stat b, .ld-costlist b, .ld-ucell b) {
+  font-size: 26px;
+  line-height: 1.15;
+}
+:root[data-theme="daedalyze"] :is(.dz-vs-name, .dz-stat-value) {
+  font-size: 26px;
+}
+:root[data-theme="daedalyze"] :is(.dz-railhead h2, .dz-qhead h2, .ed-title, .dz-sd-head h2) {
+  font-size: 21px;
+  line-height: 1.2;
+}
+:root[data-theme="daedalyze"] :is(.dz-h, .dz-empty .dz-empty-t, .dz-step h2) {
+  font-size: 18px;
+}
+:root[data-theme="daedalyze"] :is(.dz-tierh h3, .dz-tierh .dz-tier-n, .dz-char .dz-char-nm) {
+  font-size: 16px;
+}
+:root[data-theme="daedalyze"] :is(.tl-lname, .ld-tm b) {
+  font-size: 15px;
+}
+/* An aside beside a section title stays in the UI font. */
+:root[data-theme="daedalyze"] .dz-h :is(.dz-aside, .dz-seg, .dz-btn) {
+  font-family: var(--dz-font);
+  letter-spacing: 0;
+}
+
+/* ---------- the slant: section marks, the current screen, bars ---------- */
+
+:root[data-theme="daedalyze"] .dz-h::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 14px;
+  margin-left: 2px;
+  background: var(--dz-accent);
+  transform: skewX(-18deg);
+}
+:root[data-theme="daedalyze"] .dz-brand b {
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+}
+:root[data-theme="daedalyze"] .dz-brand b span {
+  color: var(--dz-accent-text);
+}
+:root[data-theme="daedalyze"] .dz-nav {
+  align-items: stretch;
+}
+:root[data-theme="daedalyze"] .dz-nav a {
+  height: auto;
+  border-radius: 0;
+  font-weight: 600;
+  font-size: 17px;
+}
+:root[data-theme="daedalyze"] .dz-nav a[aria-current="page"] {
+  background: none;
+  box-shadow: none;
+}
+:root[data-theme="daedalyze"] .dz-nav a[aria-current="page"]::after {
+  display: block;
+  height: 3px;
+  border-radius: 0;
+}
+:root[data-theme="daedalyze"] .dz-screenmenu {
+  font-size: 16px;
+}
+:root[data-theme="daedalyze"] .dz-count {
+  font-family: var(--dz-font);
+}
+/* Room for the lean of the first and the last segment. */
+:root[data-theme="daedalyze"] .dz-capbar .dz-segs {
+  inset: 0 7px;
+}
+:root[data-theme="daedalyze"] .dz-seg-k {
+  border-radius: 2px;
+}
+:root[data-theme="daedalyze"] .dz-kchip > i {
+  width: 7px;
+  height: 13px;
+  border-radius: 1px;
+}
+
+/* ---------- pressed and highlighted: a dark red tint, the full red is for one action ---------- */
+
+:root[data-theme="daedalyze"] button.dz-chip[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--dz-selected);
+  color: var(--dz-selected-fg);
+}
+:root[data-theme="daedalyze"] .dz-menu-item[data-highlighted] {
+  background: var(--dz-selected);
+}
+
+/* ---------- the item cards of Context ---------- */
+
+:root[data-theme="daedalyze"] .ld-card.dz-blade {
+  --edge: var(--dz-border);
+  overflow: hidden;
+  min-height: 140px;
+}
+:root[data-theme="daedalyze"] .ld-card.dz-blade:hover {
+  --edge: color-mix(in srgb, var(--k) 55%, var(--dz-border-strong));
+}
+:root[data-theme="daedalyze"] .ld-rar {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 0;
+}
+:root[data-theme="daedalyze"] .ld-card .ld-nm {
+  font-size: 20px;
+  line-height: 1.15;
+}
+:root[data-theme="daedalyze"] .ld-slot[data-big] .ld-nm {
+  font-size: 26px;
+}
+:root[data-theme="daedalyze"] .ld-card .ld-price {
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.05;
+}
+:root[data-theme="daedalyze"] .ld-slot[data-big] .ld-price {
+  font-size: 32px;
+}
+:root[data-theme="daedalyze"] .ld-price small {
+  font-family: var(--dz-font);
+  letter-spacing: 0;
+}
+:root[data-theme="daedalyze"] .ld-flag {
+  padding: 0;
+  color: var(--dz-warn);
+  background: none;
+}
+:root[data-theme="daedalyze"] .ld-flag[data-level="error"] {
+  color: var(--dz-error);
+}
+:root[data-theme="daedalyze"] .ld-flag[data-level="info"] {
+  color: var(--dz-info);
+}
+:root[data-theme="daedalyze"] .ld-use[data-tone="muted"] {
+  font-style: normal;
+}
+
+@media (max-width: 900px) {
+  :root[data-theme="daedalyze"] .dz-nav a {
+    padding: 0 7px;
+    font-size: 15px;
+  }
+  :root[data-theme="daedalyze"]
+    :is(.dz-hero h1, .ld-ihero h1, .ss-line1 h1, .dz-boot-left h1, .dz-boot-title, .dz-nf h1) {
+    font-size: 30px;
+  }
+  :root[data-theme="daedalyze"] .dz-big .dz-val {
+    font-size: 36px;
+  }
+}

@@ -1,0 +1,826 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the flagged pairs style unrelated parts; the file is ordered by screen part for reading. */
+/*
+ * ================= Calm layout =================
+ * How every theme lays out what theme.css and the screens draw: ledgers instead
+ * of cards. Rows share columns and are parted by hairlines; a box is kept for
+ * what floats or holds an input. :root:root lifts these rules over the screens'
+ * own CSS, whatever the order of the files. The item cards of Context are the
+ * exception: the Daedalyze theme keeps them, so their rows are scoped with
+ * :not([data-theme="daedalyze"]). Colours only from the --dz-* tokens
+ * (docs/design/calm.md, docs/design/daedalyze.md).
+ */
+
+/* ---------- quiet tags: the mark and the word, no frame ---------- */
+
+:root:root .dz-o {
+  vertical-align: baseline;
+  padding: 0;
+  border: 0;
+  font-weight: 400;
+  color: var(--dz-muted);
+}
+:root:root .dz-o[data-origin="check"] {
+  color: var(--dz-warn);
+}
+:root:root .dz-h .dz-flavor {
+  display: none;
+}
+:root:root .dz-h {
+  font-size: 14px;
+}
+/* A chip that is not a button is a fact: it must not look like one to press. */
+:root:root span.dz-chip {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* ---------- controls: fills instead of frames ---------- */
+
+:root:root .dz-hero h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+:root:root .dz-big .dz-val {
+  font-size: 34px;
+  letter-spacing: -0.025em;
+}
+:root:root .dz-tile .dz-tile-v,
+:root:root .ss-line1 h1,
+:root:root .dz-vs-name {
+  letter-spacing: -0.015em;
+}
+:root:root .dz-btn:not([data-kind="primary"], [data-kind="text"]),
+:root:root button.dz-chip,
+:root:root .dz-search,
+:root:root .dz-screenmenu {
+  border-color: var(--dz-fill-edge);
+  background: var(--dz-control-fill);
+}
+:root:root .dz-btn:not([data-kind="primary"], [data-kind="text"]):hover:not(:disabled),
+:root:root button.dz-chip:hover,
+:root:root .dz-search:hover,
+:root:root .dz-screenmenu:is(:hover, [data-state="open"]) {
+  border-color: var(--dz-fill-edge);
+  background: var(--dz-control-fill-hover);
+}
+:root:root .dz-btn {
+  border-radius: 8px;
+}
+:root:root button.dz-chip[aria-pressed="true"] {
+  border-color: var(--dz-button);
+  background: var(--dz-button);
+}
+:root:root .dz-btn[aria-pressed="true"]:not([data-kind="primary"]) {
+  border-color: var(--dz-accent);
+  background: var(--dz-selected);
+}
+/* The segmented control of macOS: a grey tray, the chosen option raised on it. */
+:root:root .dz-seg {
+  gap: 0;
+  border-color: var(--dz-fill-edge);
+  border-radius: 8px;
+  background: var(--dz-control-fill);
+}
+:root:root .dz-seg > * {
+  border: 1px solid transparent;
+  color: var(--dz-fg-2);
+}
+:root:root .dz-seg > :hover {
+  background: transparent;
+}
+:root:root .dz-seg > :is([aria-checked="true"], [aria-pressed="true"], [data-state="on"]) {
+  border-color: var(--dz-fill-edge);
+  color: var(--dz-fg);
+  background: var(--dz-thumb);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.16),
+    0 0 0 0.5px rgb(0 0 0 / 0.06);
+}
+/* The current screen: a grey pill instead of a line under it. */
+:root:root .dz-nav {
+  align-items: center;
+}
+:root:root .dz-nav a {
+  height: 30px;
+  border-radius: 8px;
+}
+:root:root .dz-nav a[aria-current="page"] {
+  background: var(--dz-control-fill);
+  box-shadow: inset 0 0 0 1px var(--dz-fill-edge);
+}
+:root:root .dz-nav a[aria-current="page"]::after {
+  display: none;
+}
+:root:root .dz-top {
+  min-height: 52px;
+}
+:root:root .dz-kbd {
+  border-width: 0;
+  border-radius: 5px;
+  background: var(--dz-control-fill);
+}
+
+/* ---------- what floats: a translucent sheet ---------- */
+
+:root:root :is(.dz-menu, .dz-palette) {
+  --edge: color-mix(in srgb, var(--dz-fg) 12%, transparent);
+  --fill: color-mix(in srgb, var(--dz-raised) 82%, transparent);
+  border-radius: 12px;
+  backdrop-filter: blur(30px) saturate(1.8);
+}
+:root:root .dz-menu {
+  padding: 5px;
+}
+:root:root .dz-menu-item[data-highlighted] {
+  color: var(--dz-button-fg);
+  background: var(--dz-button);
+}
+:root:root .dz-menu-item[data-highlighted] :is(small, .dz-menu-key, .dz-menu-check) {
+  color: inherit;
+}
+:root:root .dz-palette-bg {
+  background: rgb(0 0 0 / 0.22);
+}
+:root:root .dz-palette-opt {
+  border-radius: 8px;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root:root :is(.dz-menu, .dz-palette) {
+    --fill: var(--dz-raised);
+    backdrop-filter: none;
+  }
+}
+@media (max-width: 559px) {
+  :root:root .dz-palette {
+    border-radius: 0 0 12px 12px;
+  }
+}
+@media (max-height: 560px) {
+  :root:root .dz-top {
+    min-height: 40px;
+  }
+}
+
+/* ---------- agent rail ---------- */
+
+:root:root .dz-char {
+  --edge: transparent;
+  --fill: transparent;
+  grid-template-columns: 32px minmax(0, 1fr);
+  margin-bottom: 2px;
+  padding: 8px;
+}
+:root:root .dz-char:hover {
+  --edge: transparent;
+  --fill: var(--dz-hover);
+}
+:root:root .dz-char[aria-current="true"] {
+  --edge: transparent;
+  --fill: color-mix(in srgb, var(--dz-accent) 16%, var(--dz-panel));
+}
+:root:root .dz-char .dz-emblem {
+  width: 32px;
+  height: 32px;
+}
+:root:root .dz-char .dz-mini {
+  margin-top: 4px;
+}
+:root:root .dz-rail-group::after {
+  display: none;
+}
+
+/* ---------- fix queue ---------- */
+
+:root:root .dz-qintro,
+:root:root .dz-qi .dz-why {
+  display: none;
+}
+:root:root .dz-tierh {
+  margin: 0;
+  padding: 10px 0 6px;
+}
+:root:root .dz-qi {
+  --edge: transparent;
+  --fill: transparent;
+  margin: 0 -8px;
+  padding: 12px 8px;
+  border-width: 0 0 1px;
+  border-color: var(--dz-border);
+  border-radius: 0;
+}
+:root:root .dz-qi:hover {
+  --fill: var(--dz-hover);
+}
+:root:root .dz-qi::after {
+  display: none;
+}
+:root:root .dz-qi .dz-imp {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+:root:root .dz-qi .dz-fix {
+  color: var(--dz-fg-2);
+}
+:root:root .dz-qi .dz-dsc {
+  color: var(--dz-muted);
+}
+
+:root:root .dz-qfeed + .dz-btn {
+  margin-top: 12px;
+}
+
+/* ---------- facts: figures in one strip ---------- */
+
+:root:root .dz-tiles .dz-tile {
+  --edge: transparent;
+  --fill: transparent;
+  padding: 0;
+  border: 0;
+}
+:root:root .dz-tiles .dz-tile:is(button):hover .dz-tile-go {
+  text-decoration: underline;
+}
+:root:root .dz-tiles .dz-tile-go {
+  margin-left: 0;
+}
+:root:root .dz-tiles.ld-tiles {
+  gap: 16px 28px;
+  margin: 16px 0 26px;
+  padding: 14px 0;
+  border: solid var(--dz-border);
+  border-width: 1px 0;
+}
+
+/* A button centres its content: keep its label on the line of the others. */
+:root:root .dz-tiles .dz-tile {
+  align-self: start;
+}
+
+/* ---------- capacity bar ---------- */
+
+:root:root .dz-capwrap {
+  margin: 16px 0 26px;
+}
+:root:root .dz-capbar {
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+:root:root .dz-capbar[data-size="sm"] {
+  height: 32px;
+}
+:root:root .dz-capbar .dz-segs {
+  inset: 0;
+}
+:root:root .dz-kchip {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+}
+:root:root .dz-callouts {
+  gap: 4px 18px;
+}
+:root:root button.dz-kchip:hover > b {
+  text-decoration: underline;
+}
+
+/* ---------- items loaded at start: one row each ---------- */
+
+:root:not([data-theme="daedalyze"]) .ld-slots {
+  display: block;
+  border-top: 1px solid var(--dz-border);
+}
+:root:not([data-theme="daedalyze"]) .ld-card.dz-blade {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) minmax(0, 210px) 88px;
+  grid-template-areas:
+    "kind name use price"
+    "flag why  use price"
+    ".    body use price";
+  align-items: baseline;
+  column-gap: 14px;
+  min-height: 0;
+  padding: 11px 8px;
+  border-width: 0 0 1px;
+  border-color: var(--dz-border);
+  border-radius: 0;
+  background: transparent;
+}
+:root:not([data-theme="daedalyze"]) .ld-card.dz-blade:hover {
+  background: var(--dz-hover);
+}
+:root:not([data-theme="daedalyze"]) .ld-rar {
+  display: none;
+}
+:root:not([data-theme="daedalyze"]) .ld-ctop {
+  display: contents;
+}
+:root:not([data-theme="daedalyze"]) .ld-card .dz-ktag {
+  grid-area: kind;
+}
+:root:not([data-theme="daedalyze"]) .ld-card .ld-flag {
+  grid-area: flag;
+  justify-self: start;
+  padding: 0;
+  color: var(--dz-warn);
+  background: none;
+}
+:root:not([data-theme="daedalyze"]) .ld-card .ld-flag[data-level="error"] {
+  color: var(--dz-error);
+}
+:root:not([data-theme="daedalyze"]) .ld-card .ld-flag[data-level="info"] {
+  color: var(--dz-info);
+}
+:root:not([data-theme="daedalyze"]) .ld-card .ld-price {
+  grid-area: price;
+  margin: 0;
+  font-size: 16px;
+}
+:root:not([data-theme="daedalyze"]) .ld-card .ld-price small {
+  margin: 0;
+}
+:root:not([data-theme="daedalyze"]) .ld-card .ld-nm {
+  grid-area: name;
+  padding: 0;
+  font-size: 14px;
+}
+:root:not([data-theme="daedalyze"]) .ld-card .ld-why {
+  grid-area: why;
+  padding: 2px 0 0;
+  font-size: 12px;
+}
+:root:not([data-theme="daedalyze"]) .ld-card .ld-body {
+  grid-area: body;
+  padding: 1px 0 0;
+  color: var(--dz-muted);
+}
+:root:not([data-theme="daedalyze"]) .ld-card .ld-use {
+  grid-area: use;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 12px;
+}
+:root:not([data-theme="daedalyze"]) .ld-card .ld-use[data-tone="muted"] {
+  font-style: normal;
+}
+:root:not([data-theme="daedalyze"]) .ld-card .ld-use[data-tone="dead"] {
+  color: var(--dz-bad-text);
+}
+:root:not([data-theme="daedalyze"]) .ld-slot[data-off] .ld-nm {
+  text-decoration: line-through;
+}
+:root:not([data-theme="daedalyze"]) .ld-card .ld-offstamp {
+  position: static;
+  grid-area: body;
+  justify-self: start;
+  padding: 0;
+  font-size: 12px;
+  color: var(--dz-fg-2);
+  background: none;
+  transform: none;
+}
+:root:not([data-theme="daedalyze"]) .ld-slot[data-off] .ld-body {
+  display: none;
+}
+
+/* The same rows for the other lists of the screen. */
+:root:root .ld-ranklist {
+  border-width: 1px 0;
+  background: none;
+}
+:root:root .ld-shelf {
+  gap: 0 28px;
+}
+:root:root .ld-mini.dz-blade {
+  --fill: transparent;
+  padding: 9px 0;
+  border-width: 0 0 1px;
+  border-color: var(--dz-border);
+  border-radius: 0;
+}
+:root:root .ld-mini.dz-blade:is(button):hover {
+  --fill: var(--dz-hover);
+}
+:root:root .ld-mini.dz-blade[data-tone="ghost"] > b {
+  font-style: normal;
+}
+:root:root .ld-mini.dz-blade[data-tone="dead"] .ld-mini-s {
+  color: var(--dz-bad-text);
+}
+
+/* Bad news is never in the accent: here the accent is the colour of links. */
+:root:root .dz-char .text-accent-text,
+:root:root .ld-rank-sub [data-dead],
+:root:root .ld-ucell[data-zero] b {
+  color: var(--dz-bad-text);
+}
+:root:root .ld-whatif.dz-blade {
+  --fill: transparent;
+  padding: 4px 0 8px;
+  border: 0;
+}
+:root:root .ld-keep {
+  border-color: var(--dz-control-border);
+  border-radius: var(--dz-radius);
+  background: transparent;
+  font-weight: 400;
+}
+:root:root .ld-keep i {
+  border-radius: 3px;
+}
+
+/* ---------- item page ---------- */
+
+:root:root .ld-ihero.dz-blade {
+  --fill: transparent;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 16px;
+  padding: 0 0 18px;
+  border: 0;
+}
+:root:root .ld-iframe {
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: var(--dz-radius-lg);
+  background: color-mix(in srgb, var(--k) 14%, transparent);
+}
+:root:root .ld-iframe svg {
+  width: 30px;
+  height: 30px;
+}
+:root:root .ld-istats {
+  gap: 16px 28px;
+  padding: 14px 0;
+  border: solid var(--dz-border);
+  border-width: 1px 0;
+}
+:root:root .ld-istats .dz-tile {
+  --edge: transparent;
+  --fill: transparent;
+  align-self: start;
+  padding: 0;
+  border: 0;
+}
+:root:root .ld-rows {
+  border-width: 1px 0;
+  background: none;
+}
+:root:root .ld-row {
+  padding-inline: 0;
+}
+
+/* ---------- sessions: a table ---------- */
+
+:root:root .sx-row,
+:root:root .sx-head {
+  grid-template-columns:
+    82px minmax(170px, 1.2fr) 128px 196px 144px minmax(110px, 0.7fr)
+    minmax(190px, 1fr);
+  gap: 16px;
+  padding: 9px 8px;
+}
+:root:root .sx-head {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: grid;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--dz-border-strong);
+  font-size: 12px;
+  color: var(--dz-muted);
+  background: var(--dz-bg);
+}
+:root:root .sx-item {
+  padding: 0;
+}
+:root:root .sx-row {
+  --fill: transparent;
+  min-height: 56px;
+  border-width: 0 0 1px;
+  border-color: var(--dz-border);
+  border-radius: 0;
+}
+:root:root .sx-row:hover {
+  --fill: var(--dz-hover);
+}
+:root:root .sx-stripe {
+  display: none;
+}
+:root:root .sx-outcome {
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+:root:root .sx-outcome::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+:root:root .sx-when b {
+  font-size: 13px;
+}
+:root:root .sx-branch {
+  padding: 0;
+  border: 0;
+  color: var(--dz-muted);
+  background: none;
+}
+:root:root .sx-kda {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  text-align: right;
+}
+:root:root .sx-kda > span {
+  display: block;
+}
+:root:root .sx-kda b {
+  font-weight: 400;
+  font-size: 13px;
+}
+:root:root .sx-row .sx-kda small {
+  display: none;
+}
+:root:root .sx-flags {
+  justify-content: flex-start;
+  gap: 2px 12px;
+}
+:root:root .sx-badge {
+  padding: 0;
+  border: 0;
+}
+:root:root .sx-badge[data-tone="accent"] {
+  color: var(--dz-muted);
+}
+
+:root:root :is(.sx-head > :nth-child(6), .sx-skill) {
+  padding-left: 14px;
+}
+
+/* ---------- vendors: one table, two sides ---------- */
+
+:root:root .dz-vs,
+:root:root .dz-vrow {
+  grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
+}
+:root:root .dz-vs-side[data-right] {
+  flex-direction: row;
+  text-align: left;
+}
+:root:root .dz-vs-side[data-right] .dz-vs-name {
+  margin-left: 0;
+}
+:root:root .dz-vs-side .dz-emblem {
+  width: 36px;
+  height: 36px;
+}
+:root:root .dz-vs-mid {
+  visibility: hidden;
+}
+:root:root .dz-vfilters {
+  justify-content: flex-start;
+  gap: 8px 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--dz-border);
+}
+:root:root .dz-vfilters .dz-seg {
+  margin-left: auto;
+}
+:root:root .dz-vrow {
+  min-height: 0;
+  margin: 0;
+  border-bottom: 1px solid var(--dz-border);
+}
+:root:root .dz-vcard {
+  --edge: transparent;
+  --fill: transparent;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+}
+:root:root .dz-vcard-tok b {
+  font-weight: 400;
+}
+:root:root .dz-vconn::before {
+  display: none;
+}
+:root:root .dz-vconn span {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+:root:root .dz-vempty {
+  place-items: center start;
+  min-height: 0;
+  padding: 8px 0;
+  border: 0;
+  text-align: left;
+  background: none;
+}
+
+/* A match needs no action: only the differences keep their hue. */
+:root:root .dz-vrow[data-status="same"] .dz-vconn span {
+  font-weight: 400;
+  color: var(--dz-muted);
+}
+
+/* ---------- one session ---------- */
+
+:root:root .ss-board {
+  --fill: transparent;
+  padding: 0 0 6px;
+  border: 0;
+}
+:root:root .ss-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+:root:root .ss-outcome::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+:root:root .ss-stats {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--dz-border);
+}
+:root:root .ss-stat {
+  padding: 0 12px 0 0;
+  border: 0;
+}
+/* A compaction is a fact, not a link. */
+:root:root :is(.ss-story b, .ss-stat)[data-tone="accent"],
+:root:root .ss-stat[data-tone="accent"] b {
+  color: var(--dz-fg);
+}
+/* The glyph already has the colour of the moment. */
+:root:root .ss-moment:not(.ss-more)::before {
+  display: none;
+}
+:root:root .ss-moment:not([aria-current="true"]) {
+  border-color: transparent;
+}
+:root:root .ss-moment:not([aria-current="true"]):hover {
+  border-color: transparent;
+  background: var(--dz-hover);
+}
+:root:root .ss-carry {
+  gap: 0 28px;
+}
+:root:root .ss-card {
+  --fill: transparent;
+  padding: 9px 0;
+  border-width: 0 0 1px;
+  border-color: var(--dz-border);
+  border-radius: 0;
+}
+:root:root .ss-card:is(button):hover {
+  --fill: var(--dz-hover);
+}
+:root:root .ss-card-r[data-state="unused"] {
+  color: var(--dz-bad-text);
+}
+:root:root :is(.tl-box, .ss-events, .ss-table-wrap) {
+  border-color: var(--dz-border);
+  border-radius: var(--dz-radius-lg);
+}
+:root:root .ss-events {
+  overflow: hidden;
+}
+:root:root .rl-h {
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+  color: var(--dz-fg);
+}
+:root:root .rl-list > li {
+  border-bottom-style: solid;
+}
+/* The chart sits on the field colour, where the plain border does not show. */
+:root:root .tl-grid {
+  stroke: var(--dz-border-strong);
+}
+
+/* ---------- usage map and structure ---------- */
+
+:root:root .dz-wires {
+  border-radius: var(--dz-radius-lg);
+}
+:root:root .dz-wn {
+  border-radius: var(--dz-radius);
+}
+:root:root .dz-wn::before {
+  border-radius: 2px;
+}
+:root:root .dz-wn:not([data-lit], [data-ghost]) {
+  border-color: transparent;
+}
+:root:root .dz-wn-agent:not([data-ghost]) {
+  background: var(--dz-panel);
+}
+/* A group is a heading over its rows: the kind colour stays on the rows. */
+:root:root .dz-wn-group[aria-expanded="true"]::before {
+  display: none;
+}
+:root:root .dz-wn-item:has(b[data-dead]):not([data-lit]) {
+  border-color: color-mix(in srgb, var(--dz-dead) 45%, transparent);
+}
+:root:root .dz-wn-tag:is([data-status="dead"], [data-status="never"]),
+:root:root .dz-wtable-st:is([data-status="dead"], [data-status="never"]),
+:root:root .dz-goname[data-dead] .dz-golabel {
+  color: var(--dz-bad-text);
+}
+:root:root .dz-wtable-wrap {
+  border-width: 1px 0;
+}
+
+/* ---------- narrower panels ---------- */
+
+@media (max-width: 1240px) {
+  :root:root .sx-row,
+  :root:root .sx-head {
+    grid-template-columns: 82px minmax(150px, 1.2fr) 124px 190px 132px minmax(120px, 1fr);
+  }
+  .sx-head > :nth-child(6) {
+    display: none;
+  }
+}
+@media (max-width: 1040px) {
+  :root:root .sx-row,
+  :root:root .sx-head {
+    grid-template-columns: 82px minmax(130px, 1fr) 124px 190px minmax(110px, 1fr);
+  }
+  :root:root :is(.sx-row, .sx-head) .sx-kda {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  :root:root .sx-head {
+    display: none;
+  }
+  :root:root .sx-list {
+    border-top: 1px solid var(--dz-border);
+  }
+  :root:root .sx-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "who when"
+      "outcome ctx"
+      "flags flags";
+    gap: 6px 12px;
+  }
+}
+@media (max-width: 900px) {
+  :root:not([data-theme="daedalyze"]) .ld-card.dz-blade {
+    grid-template-columns: 50px minmax(0, 1fr) 76px;
+    grid-template-areas:
+      "kind name price"
+      "flag why  price"
+      ".    body body"
+      ".    use  use";
+    column-gap: 10px;
+  }
+  :root:root .dz-tiles.ld-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  :root:root .dz-vs,
+  :root:root .dz-vrow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  :root:root .dz-vs {
+    gap: 12px;
+  }
+  :root:root .dz-vs-mid {
+    display: none;
+  }
+  :root:root .dz-vrow {
+    padding: 6px 0;
+  }
+  :root:root .dz-vfilters .dz-seg {
+    margin-left: 0;
+  }
+}
+@media (max-width: 900px) {
+  :root:root .dz-big {
+    text-align: left;
+  }
+}

@@ -150,8 +150,13 @@ function useEntries(open: boolean): PaletteEntry[] {
         group: "Go to",
         title: ROUTE_TITLES[route],
         right: "screen",
-        icon: route === "map" ? "map" : route === "vendors" ? "vendors" : "screen",
-        color: "var(--dz-accent-text)",
+        icon:
+          route === "map" || route === "structure"
+            ? route
+            : route === "vendors"
+              ? "vendors"
+              : "screen",
+        color: "var(--dz-fg-2)",
         run: () => ui().showScreen(route),
       });
     }

@@ -18,6 +18,7 @@ import type {
   Finding,
   FindingsResult,
   Method,
+  StructureResult,
   UsageMapResult,
 } from "@daedalyze/server/protocol";
 
@@ -95,6 +96,13 @@ function empty(method: Method, answer: unknown): unknown {
         })),
         edges,
       };
+    }
+    case "structure/get": {
+      const st = answer as StructureResult;
+      for (const item of st.items) delete item.usage;
+      for (const link of st.links) delete link.uses;
+      st.sessions = {};
+      return st;
     }
     default:
       return answer;
@@ -203,6 +211,18 @@ function dead(method: Method, params: unknown, answer: unknown, lookup: Lookup):
         return { ...item, usage: { ...usage, ...zero } };
       });
       return m;
+    }
+    case "structure/get": {
+      const st = answer as StructureResult;
+      for (const item of st.items) {
+        if (item.nodeId !== DEAD_NODE || !item.usage) continue;
+        const { lastUsed: _, ...usage } = item.usage;
+        item.usage = { ...usage, uses: 0, sessions: 0 };
+      }
+      for (const link of st.links) {
+        if ("node" in link.to && link.to.node === DEAD_NODE) delete link.uses;
+      }
+      return st;
     }
     default:
       return answer;

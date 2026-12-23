@@ -83,7 +83,7 @@ describe("Vendors screen", () => {
     await waitFor(() => expect(screen.getAllByText("152").length).toBeGreaterThan(0));
     expect(screen.getByText("≠ 96%")).toBeTruthy();
     expect(screen.getAllByText("missing").length).toBe(3);
-    expect(screen.getAllByText(/Empty slot: no counterpart in Codex/).length).toBe(3);
+    expect(screen.getAllByText(/No counterpart in Codex/).length).toBe(3);
     // Each row is labelled for screen readers by its name and status.
     expect(
       screen.getByRole("listitem", { name: "CLAUDE.md: out of sync, 96% alike" }),

@@ -360,7 +360,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // The id keeps its old name (keybindings may use it); it opens the component's page.
     vscode.commands.registerCommand("daedalyze.showInGraph", (item?: ComponentItem) => {
       if (item?.type === "component") showPanel({ type: "focus", nodeId: item.id });
-      else showPanel({ type: "focus", route: "map" });
+      else showPanel({ type: "focus", route: "structure" });
     }),
     vscode.commands.registerCommand("daedalyze.openSource", (location?: FileLocation) => {
       if (location) return openLocation(location);

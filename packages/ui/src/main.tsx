@@ -6,9 +6,11 @@ import { createQueryClient, TransportContext } from "./api.ts";
 import { syncBrowserHistory } from "./history.ts";
 import { useQueueState } from "./shell/queueState.ts";
 import { applyFocus, useUi } from "./store.ts";
-import { initialTheme, isTheme, storedTheme } from "./theme.ts";
+import { initialTheme, storedTheme, toTheme } from "./theme.ts";
 import { detectTransport, type WebviewMessage } from "./transport.ts";
 import "./theme.css";
+import "./calm.css";
+import "./brand.css";
 
 const transport = detectTransport();
 
@@ -28,7 +30,8 @@ window.addEventListener("message", (event: MessageEvent<WebviewMessage>) => {
   const message = event.data;
   const ui = useUi.getState();
   if (message?.type === "theme") {
-    if (isTheme(message.theme)) ui.setTheme(message.theme);
+    const theme = toTheme(message.theme);
+    if (theme) ui.setTheme(theme);
     return;
   }
   if (message?.type === "focus") applyFocus(message);

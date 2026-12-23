@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { TraceEvent, type TraceEventType } from "@daedalyze/ir";
+import { prepareStore } from "./open.ts";
 
 /** A vendor log file a session was imported from. Raw logs are never copied. */
 export interface SourceFile {
@@ -98,14 +99,10 @@ export class TraceStore {
     const { DatabaseSync } = await import("node:sqlite");
     if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
     const db = new DatabaseSync(file);
-    const version = (db.prepare("PRAGMA user_version").get() as { user_version: number })
-      .user_version;
-    if (version !== STORE_VERSION) {
+    prepareStore(db, STORE_VERSION, () => {
       db.exec("DROP TABLE IF EXISTS events; DROP TABLE IF EXISTS sessions;");
-      db.exec(`PRAGMA user_version = ${STORE_VERSION}`);
-    }
-    db.exec("PRAGMA journal_mode = WAL");
-    db.exec(SCHEMA);
+      db.exec(SCHEMA);
+    });
     return new TraceStore(db);
   }
 

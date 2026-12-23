@@ -4,6 +4,8 @@
  * Generic building blocks that predate the redesign (Button, Segmented,
  * SourceLink, ErrorView, Loading) are re-exported from components.tsx.
  */
+import "./lists.css";
+
 export {
   Button,
   ErrorView,

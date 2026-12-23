@@ -1,51 +1,16 @@
 /*
  * Usage map (the Loadout prototype, "wiring"): three columns of
  * node buttons over an SVG of wires; a lit node traces its wires in red and
- * dims the rest. Colours only from the --dz-* tokens.
+ * dims the rest. The filter row, legend and table are in ui/lists.css.
+ * Colours from the --dz-* tokens, except the heat scale of the wires
+ * (blue, green, yellow, red), which is data and the same in every theme.
  */
-.dz-mfilters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-bottom: 14px;
-}
-.dz-mkinds {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.dz-mcount {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--dz-muted);
-}
-.dz-mnote {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-bottom: 14px;
-  padding: 10px 14px;
-  font-size: 13px;
-  color: var(--dz-fg-2);
-}
-
 .dz-wires {
   overflow-x: auto;
   padding: 0 20px;
   border: 1px solid var(--dz-border);
   background: color-mix(in srgb, var(--dz-bg) 60%, transparent);
   scrollbar-width: thin;
-}
-:root[data-theme="redline"] .dz-wires {
-  background: rgb(8 8 10 / 0.6);
 }
 .dz-wires-in {
   position: relative;
@@ -64,7 +29,7 @@
   stroke-opacity: 0.55;
   transition: opacity 0.15s;
 }
-/* Carried wires (width = tokens) glow brighter where that agent used the item. */
+/* Carried wires (width = tokens) are brighter where that agent used the item. */
 .dz-wire[data-carry] {
   stroke-opacity: 0.42;
 }
@@ -76,9 +41,6 @@
 }
 .dz-wsvg .dz-wire[data-on] {
   stroke-opacity: 1;
-}
-:root[data-theme="redline"] .dz-wire[data-on] {
-  filter: drop-shadow(0 0 3px rgb(255 31 61 / 0.8));
 }
 [data-hot] .dz-wire:not([data-on]) {
   opacity: 0.07;
@@ -104,7 +66,7 @@
   color: var(--dz-accent-text);
   white-space: nowrap;
 }
-:root:not([data-theme="redline"]) .dz-whead {
+.dz-whead {
   color: var(--dz-muted);
 }
 
@@ -140,10 +102,6 @@
   border-color: var(--dz-accent);
 }
 .dz-wn:focus-visible {
-  outline: none;
-  box-shadow: var(--dz-glow-edge);
-}
-:where(:root:not([data-theme="redline"])) .dz-wn:focus-visible {
   outline: 2px solid var(--dz-focus-ring);
   outline-offset: 1px;
 }
@@ -193,6 +151,9 @@
 .dz-wn-item b[data-dead] {
   color: var(--dz-fg);
 }
+.dz-wn-group b {
+  font-weight: 600;
+}
 .dz-wn-item:has(b[data-dead]) {
   border-color: var(--dz-dead);
   background: var(--dz-dead-fill);
@@ -238,56 +199,6 @@
   color: var(--dz-muted);
 }
 
-/* Legend */
-.dz-mlegend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--dz-fg-2);
-}
-.dz-mlegend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Table */
-.dz-wtable-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--dz-border);
-}
-.dz-wtable {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.dz-wtable th,
-.dz-wtable td {
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--dz-border);
-  text-align: left;
-  vertical-align: top;
-}
-.dz-wtable thead th {
-  font-weight: 600;
-  font-size: 11.5px;
-  color: var(--dz-muted);
-  white-space: nowrap;
-}
-.dz-wtable tbody th {
-  font-weight: 400;
-}
-.dz-wtable-st[data-status="dead"],
-.dz-wtable-st[data-status="never"] {
-  color: var(--dz-accent-text);
-}
-.dz-wtable-st[data-status="hidden"],
-.dz-wtable-st[data-status="nosessions"] {
-  color: var(--dz-muted);
-}
-
 /* An agent that ran in the logs but that no config defines. */
 .dz-wn-agent[data-ghost] {
   border-style: dashed;
@@ -315,31 +226,64 @@
   }
 }
 
-/*
- * Redline skin: the condensed upper-case display type of this screen
- * (the calm base above sets it in the UI font, sentence case).
- */
-:root[data-theme="redline"] .dz-whead {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
+/* Switches, actions, vendor bands */
+.dz-mswitches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-self: end;
 }
-:root[data-theme="redline"] .dz-wn-agent b {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 15px;
-  line-height: 1.15;
+@media (max-width: 900px) {
+  .dz-mswitches {
+    justify-self: start;
+  }
 }
-:root[data-theme="redline"] .dz-wn-tag[data-status="dead"],
-:root[data-theme="redline"] .dz-wn-tag[data-status="never"] {
-  letter-spacing: 0.04em;
+.dz-mactions {
+  display: inline-flex;
+  gap: 6px;
 }
-:root[data-theme="redline"] .dz-wtable thead th {
-  font-family: var(--dz-font-display);
+.dz-mband {
+  font-size: 11px;
   font-weight: 600;
-  font-size: 11.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  fill: var(--dz-muted);
+}
+
+/* A wire with nothing on it is faint. */
+.dz-wire[data-cold] {
+  stroke-opacity: 0.3;
+}
+
+/* Group rows of the components column */
+.dz-wn-group {
+  gap: 6px;
+  padding-left: 8px;
+  background: var(--dz-input);
+}
+.dz-wn-chev {
+  flex: none;
+  width: 10px;
+  font-size: 10px;
+  color: var(--dz-muted);
+}
+.dz-wn-group[aria-expanded="true"] {
+  border-style: dashed;
+  background: transparent;
+}
+
+/* The value of a row in the colour of its heat. */
+.dz-wn-heat {
+  flex: none;
+  padding: 0 5px;
+  border-left: 3px solid var(--heat);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dz-fg-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dz-mheat {
+  display: inline-block;
+  width: 60px;
+  height: 8px;
+  border-radius: 2px;
 }

@@ -159,8 +159,7 @@ export function Button({
 }
 
 /**
- * A titled block of a screen. The title is an `h2` (upper-case micro label in
- * Redline, with a red corner tick on the card). `flush` drops the body padding
+ * A titled block of a screen. The title is an `h2`. `flush` drops the body padding
  * for a table or list that should touch the edges.
  */
 export function Card({
@@ -263,7 +262,7 @@ export function StatTile({
   );
 }
 
-/** A thin rule between blocks: the glowing red line in Redline, a hairline in the IDE theme. */
+/** A hairline between blocks. */
 export function NeonDivider({ className = "" }: { className?: string }) {
   return <div role="presentation" className={`dz-divider ${className}`} />;
 }
@@ -500,7 +499,7 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
- * Changes when the colours change: the Redline/IDE switch (`data-theme`), a
+ * Changes when the colours change: the theme switch (`data-theme`), a
  * VS Code theme change (body class, the variables on `<html>`), the OS scheme
  * or contrast. Canvas charts list it as a dependency and redraw.
  */
@@ -541,8 +540,7 @@ export const CHART_COLORS = [
 
 /**
  * Colours and switches of a canvas chart, resolved now; call it in the effect
- * that depends on `useThemeKey()`. `glow` is the shadowBlur of the first series
- * (8 in Redline, 0 in the IDE theme); `animation` is off for reduced motion.
+ * that depends on `useThemeKey()`. `animation` is off for reduced motion.
  */
 export function chartTheme() {
   return {
@@ -559,7 +557,6 @@ export function chartTheme() {
     warn: cssVar("--dz-warn"),
     font: cssVar("--dz-font", "sans-serif"),
     series: CHART_COLORS.map((c) => cssVar(c)),
-    glow: Number(cssVar("--dz-chart-glow", "0")) || 0,
     animation: !prefersReducedMotion(),
   };
 }
@@ -567,7 +564,7 @@ export type ChartTheme = ReturnType<typeof chartTheme>;
 
 /**
  * Stable colour variable of a node kind across screens. No kind is the accent
- * red in Redline; in the IDE theme they map to the chart colours as before.
+ * red in the Daedalyze theme; in the others they map to the chart colours.
  */
 export const KIND_COLOR: Record<string, string> = {
   instruction: "--dz-kind-instruction",

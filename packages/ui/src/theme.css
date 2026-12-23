@@ -2,23 +2,22 @@
 
 /*
  * Four colour themes, switched by the attribute <html data-theme>
- * (docs/design/calm.md, docs/design/redline.md):
- * - "ide" (the default, or no attribute): the calm look. Colours from the
+ * (docs/design/calm.md, docs/design/daedalyze.md):
+ * - "ide" (the default in an editor, or no attribute): the calm look. Colours from the
  *   --vscode-* variables VS Code injects into webviews; in the browser and
  *   JCEF the fallbacks follow the system light or dark scheme.
  * - "light", "dark": the same calm look with the fixed palette below, the
  *   same in every shell.
- * - "redline": matte black, chamfered blades, a glowing red line, condensed
- *   upper-case display type. Its overrides sit in :root[data-theme="redline"]
- *   blocks, most of them in the "Redline skin" section at the end.
- * The base rules of this file are the calm look; Redline is a skin over it.
+ * - "daedalyze": the brand theme, the default in the browser. Graphite, one red, condensed headings and
+ *   the slant of the mark. Its palette and overrides are in brand.css.
+ * The rules here and in calm.css are shared by every theme.
  * Components use only --dz-* variables (through the Tailwind colours below
  * and the dz-* classes of this file), never a colour of their own.
  */
 
 /*
  * Barlow Condensed 600 and 700 (latin), SIL Open Font License 1.1: headings
- * and numbers of Redline. Bundled with the UI (src/fonts, licence in
+ * and numbers of the Daedalyze theme. Bundled with the UI (src/fonts, licence in
  * src/fonts/OFL-Barlow-Condensed.txt), never loaded from the network.
  */
 @font-face {
@@ -37,43 +36,45 @@
 }
 
 /*
- * The calm palette: neutral greys and one blue accent, close to the default
- * light and dark themes of VS Code and JetBrains. light-dark() picks the
+ * The calm palette: the neutral greys, one blue and the system hues of macOS
+ * (their darker or lighter variants where they are text). light-dark() picks the
  * value by color-scheme: the system's in "ide", fixed in "light" and "dark".
  * Text contrast (WCAG): muted text is at least 4.8:1 on every surface; the
  * level colours used as text are at least 4.5:1 on the page and on cards.
  */
 :root {
   color-scheme: light dark;
-  --pal-bg: light-dark(#ffffff, #1f1f1f);
-  --pal-panel: light-dark(#f7f7f7, #181818);
-  --pal-card: light-dark(#ffffff, #252526);
-  --pal-raised: light-dark(#ffffff, #2b2b2b);
-  --pal-input: light-dark(#ffffff, #2a2a2a);
-  --pal-hover: light-dark(#ededed, #2e2e30);
-  --pal-selected: light-dark(#dcebfb, #0f3a5e);
-  --pal-selected-fg: light-dark(#1f1f1f, #ffffff);
-  --pal-border: light-dark(#e5e5e5, #2b2b2b);
-  --pal-border-strong: light-dark(#d4d4d4, #3c3c3c);
-  --pal-control-border: light-dark(#c8c8c8, #464646);
-  --pal-fg: light-dark(#1f1f1f, #e4e4e4);
-  --pal-fg-2: light-dark(#3b3b3b, #cccccc);
-  --pal-muted: light-dark(#616161, #9d9d9d);
-  --pal-accent: light-dark(#005fb8, #0078d4);
-  --pal-link: light-dark(#005fb8, #4daafc);
-  --pal-button-hover: light-dark(#0258a8, #026ec1);
-  --pal-badge: light-dark(#e6e6e6, #383838);
-  --pal-badge-fg: light-dark(#3b3b3b, #d4d4d4);
-  --pal-error: light-dark(#b42318, #f48771);
-  --pal-warn: light-dark(#8a6100, #cca700);
-  --pal-info: light-dark(#0f6cbd, #4daafc);
-  --pal-ok: light-dark(#2d7a2a, #89d185);
-  --pal-chart-1: light-dark(#1a85ff, #3794ff);
-  --pal-chart-2: light-dark(#c4610b, #d18616);
-  --pal-chart-3: light-dark(#388a34, #6cc164);
-  --pal-chart-4: light-dark(#7a3fb0, #b180d7);
-  --pal-chart-5: light-dark(#d13438, #f14c4c);
-  --pal-chart-6: light-dark(#a07800, #cca700);
+  --pal-bg: light-dark(#ffffff, #1c1c1e);
+  --pal-panel: light-dark(#f5f5f7, #161618);
+  --pal-card: light-dark(#ffffff, #2c2c2e);
+  --pal-raised: light-dark(#ffffff, #2c2c2e);
+  --pal-input: light-dark(#ffffff, #2c2c2e);
+  --pal-hover: light-dark(#f0f0f2, #2c2c2e);
+  --pal-selected: light-dark(#dcebfd, #153a63);
+  --pal-selected-fg: light-dark(#1d1d1f, #ffffff);
+  --pal-border: light-dark(#e5e5ea, #303033);
+  --pal-border-strong: light-dark(#d2d2d7, #424245);
+  --pal-control-border: light-dark(#c7c7cc, #545458);
+  /* The filled button: white text on it is 4.5:1 or more in both schemes. */
+  --pal-button: #0071e3;
+  --pal-fg: light-dark(#1d1d1f, #f5f5f7);
+  --pal-fg-2: light-dark(#3a3a3c, #d1d1d6);
+  --pal-muted: light-dark(#636368, #a1a1a6);
+  --pal-accent: light-dark(#0071e3, #0a84ff);
+  --pal-link: light-dark(#0066cc, #409cff);
+  --pal-button-hover: light-dark(#0066cc, #0066cc);
+  --pal-badge: light-dark(#e8e8ed, #3a3a3c);
+  --pal-badge-fg: light-dark(#3a3a3c, #d1d1d6);
+  --pal-error: light-dark(#c9001a, #ff6961);
+  --pal-warn: light-dark(#8f5200, #ffb340);
+  --pal-info: light-dark(#0066cc, #64b5ff);
+  --pal-ok: light-dark(#1d7a35, #30db5b);
+  --pal-chart-1: light-dark(#007aff, #409cff);
+  --pal-chart-2: light-dark(#d96b00, #ff9f0a);
+  --pal-chart-3: light-dark(#28a745, #30d158);
+  --pal-chart-4: light-dark(#8944ab, #bf5af2);
+  --pal-chart-5: light-dark(#e0245e, #ff375f);
+  --pal-chart-6: light-dark(#a67c00, #ffd60a);
 
   /* "ide": the editor's colours, the calm palette where a variable is missing. */
   --dz-bg: var(--vscode-editor-background, var(--pal-bg));
@@ -95,7 +96,7 @@
   --dz-selected-fg: var(--vscode-list-activeSelectionForeground, var(--pal-selected-fg));
   --dz-focus: var(--vscode-focusBorder, var(--pal-accent));
   --dz-link: var(--vscode-textLink-foreground, var(--pal-link));
-  --dz-button: var(--vscode-button-background, var(--pal-accent));
+  --dz-button: var(--vscode-button-background, var(--pal-button));
   --dz-button-fg: var(--vscode-button-foreground, #ffffff);
   --dz-button-hover: var(--vscode-button-hoverBackground, var(--pal-button-hover));
   --dz-badge: var(--vscode-badge-background, var(--pal-badge));
@@ -114,10 +115,12 @@
   --dz-dead: var(--vscode-charts-red, var(--pal-chart-5));
   --dz-font: var(
     --vscode-font-family,
+    -apple-system,
+    BlinkMacSystemFont,
+    "SF Pro Text",
+    "Segoe UI Variable Text",
     "Segoe UI",
     system-ui,
-    -apple-system,
-    "Inter",
     "Helvetica Neue",
     sans-serif
   );
@@ -134,7 +137,6 @@
   /* Derived: they map to the tokens above. */
   --dz-font-display: var(--dz-font);
   /* Letter spacing of upper-case display labels: none in the calm look. */
-  --dz-track: 0;
   --dz-accent: var(--dz-focus);
   --dz-accent-text: var(--dz-link);
   --dz-focus-ring: var(--dz-focus);
@@ -144,7 +146,6 @@
   /* A figure that is bad news (over a limit, dead weight): the accent is blue here. */
   --dz-bad-text: var(--dz-error);
   --dz-focus-fill: var(--dz-hover);
-  --dz-redline: var(--dz-border);
   --dz-header: var(--dz-bg);
   --dz-rail: var(--dz-panel);
   --dz-queue: var(--dz-panel);
@@ -168,19 +169,20 @@
   --dz-scrollbar: var(--vscode-scrollbarSlider-background, rgb(128 128 128 / 0.4));
   --dz-scrollbar-hover: var(--vscode-scrollbarSlider-hoverBackground, rgb(128 128 128 / 0.6));
   /* Controls (buttons, fields, chips) and panels (cards, menus, the palette). */
-  --dz-radius: 4px;
-  --dz-radius-lg: 6px;
-  /* Chamfers: 1 in Redline, 0 here (square corners). Multiplies every cut size. */
-  --dz-cut-scale: 0;
-  --dz-glow: transparent;
-  --dz-glow-line: none;
-  --dz-glow-edge: none;
-  --dz-glow-focus: none;
+  --dz-radius: 6px;
+  --dz-radius-lg: 10px;
+  /* Filled controls have no frame; a high-contrast editor theme gives them one. */
+  --dz-control-fill: color-mix(in srgb, var(--dz-fg) 7%, transparent);
+  --dz-control-fill-hover: color-mix(in srgb, var(--dz-fg) 12%, transparent);
+  --dz-fill-edge: var(--vscode-contrastBorder, transparent);
+  /* The raised thumb of a segmented switch. */
+  --dz-thumb: light-dark(#ffffff, #5a5a5e);
+  /* The slant of bars and swatches: 1 in the Daedalyze theme, 0 (upright) here. */
+  --dz-slant: 0;
   --dz-shadow-pop:
-    0 8px 28px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.5)),
-    0 1px 3px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.4));
+    0 18px 50px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.55)),
+    0 2px 8px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.35));
   /* Read by the canvas chart as a number: shadowBlur of the first series. */
-  --dz-chart-glow: 0;
 }
 
 /* In VS Code the scheme of native controls (scrollbars, checkboxes) follows the editor theme. */
@@ -218,7 +220,7 @@
   --dz-selected-fg: var(--pal-selected-fg);
   --dz-focus: var(--pal-accent);
   --dz-link: var(--pal-link);
-  --dz-button: var(--pal-accent);
+  --dz-button: var(--pal-button);
   --dz-button-fg: #ffffff;
   --dz-button-hover: var(--pal-button-hover);
   --dz-badge: var(--pal-badge);
@@ -235,119 +237,14 @@
   --dz-chart-5: var(--pal-chart-5);
   --dz-chart-6: var(--pal-chart-6);
   --dz-dead: var(--pal-chart-5);
-  --dz-font: "Segoe UI", system-ui, -apple-system, "Inter", "Helvetica Neue", sans-serif;
-  --dz-mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --dz-fill-edge: transparent;
+  --dz-font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI",
+    system-ui, "Helvetica Neue", sans-serif;
+  --dz-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
   --dz-size: 13px;
   --dz-scrollbar: rgb(128 128 128 / 0.4);
   --dz-scrollbar-hover: rgb(128 128 128 / 0.6);
-}
-
-/*
- * Redline: the Loadout palette. (0,2,0) beats the :root rules above. Every
- * value is fixed: the editor theme does not leak in. All
- * text is #8e8e9a or lighter (5.9:1 on #0f0f13); red text is #ff4d63, and
- * #c8102e is only a fill under white text.
- */
-:root[data-theme="redline"] {
-  color-scheme: dark;
-  /* surfaces, darkest first: bg0 … bg4 of the concept */
-  --dz-bg: #050507;
-  --dz-input: #0a0a0d;
-  --dz-panel: #0f0f13;
-  --dz-card: #0f0f13;
-  --dz-raised: #15151a;
-  --dz-badge: #1c1c22;
-  --dz-hover: #1c1c22;
-  --dz-selected: #2b0a11;
-  --dz-focus-fill: #22080e;
-  /* lines; the control grey is for borders only, never text */
-  --dz-border: #24242b;
-  --dz-border-strong: #33333c;
-  --dz-control-border: #6a6a76;
-  /* text */
-  --dz-fg: #ececf1;
-  --dz-fg-2: #b9b9c3;
-  --dz-muted: #8e8e9a;
-  --dz-selected-fg: #ffffff;
-  --dz-badge-fg: #b9b9c3;
-  --dz-link: #f3c3ca;
-  /* the red line: lines, focus and glow; text in a lighter red; the fill under white text */
-  --dz-accent: #ff1f3d;
-  --dz-accent-text: #ff4d63;
-  --dz-focus: #ff1f3d;
-  --dz-focus-ring: #ff1f3d;
-  --dz-focus-offset: 2px;
-  --dz-focus-inner: #ececf1;
-  --dz-bad-text: var(--dz-accent-text);
-  --dz-button: #c8102e;
-  --dz-button-fg: #ffffff;
-  --dz-button-hover: #dc1435;
-  --dz-redline: linear-gradient(
-    90deg,
-    transparent,
-    #ff1f3d 8%,
-    #ff1f3d 60%,
-    rgb(255 31 61 / 0.2) 85%,
-    transparent
-  );
-  --dz-header: linear-gradient(180deg, #0d0d11, #08080b);
-  --dz-rail: linear-gradient(180deg, rgb(10 10 13 / 0.92), rgb(6 6 8 / 0.92));
-  --dz-queue: linear-gradient(180deg, rgb(12 8 10 / 0.95), rgb(7 7 9 / 0.95));
-  --dz-body-image:
-    radial-gradient(1200px 500px at 12% -10%, rgb(255 31 61 / 0.09), transparent 60%),
-    radial-gradient(900px 600px at 110% 110%, rgb(255 31 61 / 0.05), transparent 60%),
-    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.016) 0 2px, transparent 2px 5px),
-    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.012) 0 2px, transparent 2px 5px);
-  /* levels: other hues than the accent, always with a glyph and a word; an error is orange */
-  --dz-error: #ff8a4c;
-  --dz-warn: #ffd257;
-  --dz-info: #62c6ff;
-  --dz-ok: #46d49a;
-  --dz-dead: #ff1f3d;
-  --dz-dead-fill: #14070a;
-  --dz-off: #b9b9c3;
-  --dz-origin-logs: #8fe3bf;
-  --dz-origin-derived: #cdb9ff;
-  /* chart series: the first one is the red line */
-  --dz-chart-1: #ff3352;
-  --dz-chart-2: #62c6ff;
-  --dz-chart-3: #36d6a0;
-  --dz-chart-4: #b897ff;
-  --dz-chart-5: #ff7fc5;
-  --dz-chart-6: #d8c9a0;
-  --dz-event-model: #b9b9c3;
-  /* kind "rarity": none of them is the accent red, which means "here" */
-  --dz-kind-instruction: #6aa6ff;
-  --dz-kind-rule: #a3c4ff;
-  --dz-kind-document: #d8c9a0;
-  --dz-kind-skill: #36d6a0;
-  --dz-kind-command: #a6e36b;
-  --dz-kind-agent: #b897ff;
-  --dz-kind-hook: #3fd7e8;
-  --dz-kind-mcpServer: #ff7fc5;
-  --dz-kind-plugin: #c9a27a;
-  --dz-kind-base: #5b5b66;
-  /* type */
-  --dz-font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --dz-font-display:
-    "Barlow Condensed", "Bahnschrift", "Roboto Condensed", "Arial Narrow", sans-serif;
-  --dz-mono: "Cascadia Mono", "JetBrains Mono", Consolas, "SFMono-Regular", ui-monospace, monospace;
-  --dz-size: 14px;
-  --dz-track: 0.14em;
-  /* chrome */
-  --dz-scrollbar: #6a6a76;
-  --dz-scrollbar-hover: #8e8e9a;
-  --dz-selection: rgb(255 31 61 / 0.35);
-  --dz-radius: 0px;
-  --dz-radius-lg: 0px;
-  --dz-shadow-pop: none;
-  --dz-cut-scale: 1;
-  --dz-glow: rgb(255 31 61 / 0.55);
-  --dz-glow-line: 0 0 10px 1px rgb(255 31 61 / 0.55);
-  --dz-glow-edge: 0 0 0 1px rgb(255 31 61 / 0.55), 0 0 14px -2px rgb(255 31 61 / 0.45);
-  --dz-glow-focus: 0 0 0 5px rgb(255 31 61 / 0.18);
-  --dz-chart-glow: 8;
-  scrollbar-color: var(--dz-scrollbar) transparent;
 }
 
 @theme inline {
@@ -410,15 +307,10 @@ button {
   color: inherit;
 }
 
-/*
- * Focus: 2 px in every theme. Redline: the red line with a soft halo, as in
- * the concept. Chamfered blades cut the outline off, so they draw an inner
- * ring instead (.dz-blade below).
- */
+/* Focus: 2 px in every theme. */
 :focus-visible {
   outline: 2px solid var(--dz-focus-ring);
   outline-offset: var(--dz-focus-offset);
-  box-shadow: var(--dz-glow-focus);
 }
 
 .sr-only {
@@ -430,42 +322,14 @@ button {
   white-space: nowrap;
 }
 
-/* ---- Redline only: chrome the IDE theme leaves to the IDE ---- */
-
-:root[data-theme="redline"] ::selection {
-  background: var(--dz-selection);
-  color: var(--dz-fg);
-}
-
 /* Older Chromium (JCEF) ignores scrollbar-color; VS Code styles these too, so the selector is specific. */
-:root[data-theme="redline"] ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-:root[data-theme="redline"] ::-webkit-scrollbar-track,
-:root[data-theme="redline"] ::-webkit-scrollbar-corner {
-  background: transparent;
-}
-:root[data-theme="redline"] ::-webkit-scrollbar-thumb {
-  background: var(--dz-scrollbar);
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-:root[data-theme="redline"] ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--dz-scrollbar-hover);
-}
 
 /* Data checkboxes stay neutral: red is kept for focus, selection and the one main action. */
-:root[data-theme="redline"] input[type="checkbox"],
-:root[data-theme="redline"] input[type="radio"] {
-  accent-color: var(--dz-fg-2);
-}
 
 /*
  * ================= Type =================
  * The calm look sets every label in the UI font, sentence case, weight for
- * emphasis. Redline swaps in its condensed upper-case display type (see the
- * "Redline skin" section).
+ * emphasis; the Daedalyze theme sets headings and numbers in Barlow Condensed.
  * .dz-display: headings and numbers. .dz-caps: a short label (nav, tags).
  * .dz-num: tabular figures. .dz-mono: paths and ids.
  */
@@ -492,7 +356,7 @@ button {
 /*
  * ================= Shell =================
  * .dz-app: the page grid (top bar, then the screen).
- * .dz-top: the top bar with the red line under it (.dz-redline).
+ * .dz-top: the top bar.
  */
 .dz-app {
   display: grid;
@@ -522,20 +386,6 @@ button {
   padding: 0 14px;
   background: var(--dz-header);
   border-bottom: 1px solid var(--dz-border);
-}
-:root[data-theme="redline"] .dz-top {
-  border-bottom-color: #1a1a20;
-}
-.dz-redline::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 1px;
-  background: var(--dz-redline);
-  box-shadow: var(--dz-glow-line);
-  pointer-events: none;
 }
 .dz-brand {
   display: flex;
@@ -598,8 +448,7 @@ button {
   height: 2px;
   border-radius: 2px 2px 0 0;
   background: var(--dz-accent);
-  transform: skewX(calc(var(--dz-cut-scale) * -30deg));
-  box-shadow: 0 0 12px var(--dz-glow);
+  transform: skewX(calc(var(--dz-slant) * -30deg));
 }
 /* A count next to a screen name: a small pill. */
 .dz-count {
@@ -693,7 +542,6 @@ button {
 }
 /* The settings menu and the screen menu (Radix DropdownMenu). */
 .dz-menu {
-  --cut: calc(var(--dz-cut-scale) * 10px);
   --edge: var(--dz-border-strong);
   --fill: var(--dz-raised);
   z-index: 60;
@@ -800,7 +648,6 @@ button {
   display: block;
   height: 100%;
   background: var(--dz-accent);
-  box-shadow: 0 0 8px var(--dz-glow);
   transition: width 200ms ease-out;
 }
 .dz-progress[data-indeterminate] > i {
@@ -820,10 +667,16 @@ button {
   color: var(--dz-fg-2);
 }
 
-/* The mark: two slanted red blades. Not taken from any reference. */
+/* The mark: brand colours in every theme, the same as docs/assets/daedalyze-{light,dark}.svg. */
 .dz-mark {
   display: block;
   flex: none;
+}
+.dz-mark-blades {
+  fill: #e5202b;
+}
+.dz-mark-core {
+  fill: light-dark(#b0141f, #ff7a7f);
 }
 
 /*
@@ -999,9 +852,6 @@ button {
     transform: none;
     visibility: visible;
   }
-  :root[data-theme="redline"] .dz-frame[data-right] > .dz-queue-rail {
-    background: linear-gradient(180deg, #0c080a, #070709);
-  }
   .dz-frame[data-queue-open] > .dz-scrim {
     display: block;
     position: fixed;
@@ -1095,9 +945,6 @@ button {
     transform: none;
     visibility: visible;
   }
-  :root[data-theme="redline"] .dz-frame[data-left] > .dz-rail {
-    background: linear-gradient(180deg, #0c080a, #070709);
-  }
   .dz-frame[data-rail-open] > .dz-scrim {
     display: block;
     position: fixed;
@@ -1161,27 +1008,16 @@ button {
 /*
  * ================= Primitives =================
  * .dz-blade: a panel (card). Set --edge (1 px edge colour) and --fill
- * (background) on it. A rounded card here; in Redline a chamfered blade
- * whose corners are sized by --cut (see the Redline skin).
+ * (background) on it.
  */
 .dz-blade {
   --edge: var(--dz-border-strong);
   --fill: var(--dz-card);
-  --cut: calc(var(--dz-cut-scale) * 12px);
   position: relative;
   background: var(--fill);
   border: 1px solid var(--edge);
   border-radius: var(--dz-radius-lg);
   color: var(--dz-fg);
-}
-.dz-blade[data-cut="sm"] {
-  --cut: calc(var(--dz-cut-scale) * 8px);
-}
-.dz-blade[data-cut="lg"] {
-  --cut: calc(var(--dz-cut-scale) * 22px);
-}
-.dz-blade[data-cut="none"] {
-  --cut: 0px;
 }
 .dz-blade[data-tone="bad"] {
   --edge: color-mix(in srgb, var(--dz-dead) 60%, transparent);
@@ -1207,8 +1043,7 @@ button {
   --edge: var(--dz-accent);
 }
 /*
- * Focus has its own mark, an inner ring (the chamfer of Redline would cut an
- * outer one), so a focused panel never looks like the current or selected
+ * Focus has its own mark, an inner ring, so a focused panel never looks like the current or selected
  * one and the current one shows when it takes the focus.
  */
 .dz-blade:focus-visible {
@@ -1484,7 +1319,7 @@ button.dz-kchip:hover {
   height: 8px;
   border-radius: 2px;
   background: var(--k);
-  transform: skewX(calc(var(--dz-cut-scale) * -14deg));
+  transform: skewX(calc(var(--dz-slant) * -14deg));
 }
 .dz-kchip > b {
   font-weight: 600;
@@ -1564,7 +1399,7 @@ button.dz-chip:hover {
   gap: 4px;
 }
 
-/* Hatching: dead weight (red), off in a what-if (grey), the vendor base (vertical), sample data. */
+/* Hatching: dead weight (red), off in a what-if and the vendor base (grey). */
 .dz-hatch-dead {
   background:
     repeating-linear-gradient(
@@ -1574,17 +1409,7 @@ button.dz-chip:hover {
     ),
     var(--dz-dead-fill);
 }
-.dz-hatch-off {
-  background:
-    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.16) 0 2px, transparent 2px 7px),
-    var(--dz-input);
-}
-.dz-hatch-base {
-  background:
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.06) 0 1px, transparent 1px 6px),
-    var(--dz-input);
-}
-:root:not([data-theme="redline"]) :is(.dz-hatch-off, .dz-hatch-base) {
+:is(.dz-hatch-off, .dz-hatch-base) {
   background:
     repeating-linear-gradient(
       -45deg,
@@ -1599,42 +1424,13 @@ button.dz-chip:hover {
   position: relative;
   margin: 26px 0 30px;
 }
-:root[data-theme="redline"] .dz-capwrap {
-  filter: drop-shadow(0 0 14px rgb(255 31 61 / 0.12));
-}
-:root[data-theme="redline"] .dz-capwrap::before,
-:root[data-theme="redline"] .dz-capwrap::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, var(--dz-accent), rgb(255 31 61 / 0.15) 70%, transparent);
-  box-shadow: 0 0 8px var(--dz-glow);
-}
-:root[data-theme="redline"] .dz-capwrap::before {
-  top: -6px;
-}
-:root[data-theme="redline"] .dz-capwrap::after {
-  bottom: -6px;
-  background: linear-gradient(270deg, var(--dz-accent), rgb(255 31 61 / 0.15) 70%, transparent);
-}
 .dz-capbar {
-  --c14: calc(var(--dz-cut-scale) * 14px);
   position: relative;
   height: 64px;
   padding: 0 8px;
   background: var(--dz-card);
   border: 1px solid var(--dz-border-strong);
   border-radius: var(--dz-radius-lg);
-  clip-path: polygon(
-    var(--c14) 0,
-    100% 0,
-    100% calc(100% - var(--c14)),
-    calc(100% - var(--c14)) 100%,
-    0 100%,
-    0 var(--c14)
-  );
 }
 .dz-capbar[data-size="sm"] {
   height: 40px;
@@ -1654,7 +1450,7 @@ button.dz-chip:hover {
   border-radius: var(--dz-radius);
   background: color-mix(in srgb, var(--k) 26%, var(--dz-input));
   box-shadow: inset 0 2px 0 var(--k);
-  transform: skewX(calc(var(--dz-cut-scale) * -14deg));
+  transform: skewX(calc(var(--dz-slant) * -14deg));
   transform-origin: left;
   color: var(--dz-fg);
   overflow: hidden;
@@ -1665,9 +1461,7 @@ button.dz-chip:hover {
 .dz-seg-k[data-hl] {
   z-index: 2;
   background: color-mix(in srgb, var(--k) 44%, var(--dz-input));
-  box-shadow:
-    inset 0 2px 0 var(--k),
-    0 0 14px color-mix(in srgb, var(--k) 60%, transparent);
+  box-shadow: inset 0 2px 0 var(--k);
 }
 .dz-seg-k:focus-visible {
   z-index: 3;
@@ -1675,7 +1469,11 @@ button.dz-chip:hover {
 }
 .dz-seg-k[data-dead] {
   background:
-    repeating-linear-gradient(-45deg, rgb(255 31 61 / 0.35) 0 3px, transparent 3px 8px),
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--dz-dead) 35%, transparent) 0 3px,
+      transparent 3px 8px
+    ),
     var(--dz-dead-fill);
   box-shadow:
     inset 0 2px 0 var(--dz-dead),
@@ -1711,7 +1509,7 @@ button.dz-chip:hover {
   flex-direction: column;
   justify-content: center;
   padding: 0 12px;
-  transform: skewX(calc(var(--dz-cut-scale) * 14deg));
+  transform: skewX(calc(var(--dz-slant) * 14deg));
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
@@ -1777,19 +1575,16 @@ button.dz-chip:hover {
 .dz-caplegend i {
   width: 12px;
   height: 10px;
-  transform: skewX(calc(var(--dz-cut-scale) * -14deg));
+  transform: skewX(calc(var(--dz-slant) * -14deg));
 }
 .dz-caplegend i:not([class]) {
   background: var(--k);
 }
 
-/* Sparkline: the line glows in Redline. */
+/* Sparkline. */
 .dz-spark {
   display: block;
   overflow: visible;
-}
-:root[data-theme="redline"] .dz-spark .dz-spark-line {
-  filter: drop-shadow(0 0 3px rgb(255 31 61 / 0.7));
 }
 
 /* Agent emblem: an octagon with the vendor monogram. */
@@ -1862,7 +1657,7 @@ button.dz-chip:hover {
   display: block;
   min-width: 2px;
   background: var(--k);
-  transform: skewX(calc(var(--dz-cut-scale) * -20deg));
+  transform: skewX(calc(var(--dz-slant) * -20deg));
 }
 .dz-char .dz-mini i[data-dead] {
   background: repeating-linear-gradient(-45deg, var(--dz-dead) 0 2px, transparent 2px 4px);
@@ -1957,7 +1752,6 @@ button.dz-chip:hover {
 .dz-qi {
   --edge: var(--dz-border);
   --fill: var(--dz-card);
-  --cut: calc(var(--dz-cut-scale) * 10px);
   margin-bottom: 8px;
   padding: 11px 13px 11px 15px;
 }
@@ -2164,7 +1958,6 @@ button.dz-chip:hover {
 /* A narrow panel: the palette is a sheet across the top. */
 @media (max-width: 559px) {
   .dz-palette {
-    --cut: 0px;
     top: 0;
     width: 100vw;
     max-height: 100%;
@@ -2233,7 +2026,7 @@ button.dz-chip:hover {
  * Buttons, links, segmented switches, levels and origins of components.tsx.
  */
 
-/* Buttons: rounded, sentence case; display caps and a cut corner in Redline. */
+/* Buttons: rounded, sentence case. */
 .dz-btn {
   display: inline-flex;
   flex: none;
@@ -2301,14 +2094,6 @@ button.dz-chip:hover {
 }
 .dz-link:hover {
   text-decoration-color: currentColor;
-}
-:root[data-theme="redline"] .dz-link {
-  text-decoration-color: rgb(255 31 61 / 0.5);
-}
-:root[data-theme="redline"] .dz-link:hover,
-:root[data-theme="redline"] .dz-link:focus-visible {
-  color: #ffffff;
-  text-decoration-color: var(--dz-accent);
 }
 .dz-file {
   display: inline-flex;
@@ -2401,38 +2186,15 @@ button.dz-chip:hover {
 .dz-header {
   background: var(--dz-header);
 }
-.dz-redline {
-  position: relative;
-}
 .dz-divider {
   flex: none;
   height: 1px;
   border: 0;
   margin: 0;
-  background: var(--dz-redline);
-  box-shadow: var(--dz-glow-line);
-}
-:root[data-theme="redline"] .dz-micro {
-  font-family: var(--dz-font-display);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-title {
-  font-family: var(--dz-font-display);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--dz-fg-2);
+  background: var(--dz-border);
 }
 .dz-card {
   position: relative;
-}
-:root[data-theme="redline"] .dz-card {
-  background: color-mix(in srgb, var(--dz-panel) 86%, transparent);
 }
 .dz-stat {
   position: relative;
@@ -2486,23 +2248,6 @@ button.dz-stat:hover {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-:root[data-theme="redline"] .dz-primary {
-  border-color: var(--dz-accent);
-}
-.dz-primary:hover:not(:disabled) {
-  box-shadow: var(--dz-glow-edge);
-}
-:root[data-theme="redline"] .dz-secondary:hover:not(:disabled),
-:root[data-theme="redline"] .dz-secondary[aria-pressed="true"] {
-  border-color: var(--dz-accent);
-}
-:root[data-theme="redline"] .dz-row-selected {
-  box-shadow: inset 2px 0 0 var(--dz-accent);
-}
-:root[data-theme="redline"] .dz-node-selected {
-  border-color: var(--dz-accent);
-  box-shadow: var(--dz-glow-edge);
-}
 .dz-level {
   display: inline-flex;
   align-items: center;
@@ -2514,639 +2259,13 @@ button.dz-stat:hover {
   white-space: nowrap;
 }
 
-:root[data-theme="redline"] .dz-motion {
-  transition:
-    background-color 120ms ease-out,
-    border-color 120ms ease-out,
-    box-shadow 120ms ease-out,
-    color 120ms ease-out;
-}
-
-/*
- * ================= Redline skin =================
- * What Redline lays over the calm base: chamfered blades, condensed
- * upper-case display type with tracking, the red line and its glow. Every
- * selector starts with :root[data-theme="redline"]; sizes and colours are
- * those of docs/design/redline.md.
- */
-:root[data-theme="redline"] .dz-display {
-  font-stretch: condensed;
-  letter-spacing: 0.02em;
-}
-:root[data-theme="redline"] .dz-caps {
-  letter-spacing: var(--dz-track);
-  text-transform: uppercase;
-}
-
-/* Blades: the edge is the background, the fill an inset layer, both cut at two corners. */
-:root[data-theme="redline"] .dz-blade {
-  clip-path: polygon(
-    0 0,
-    calc(100% - var(--cut)) 0,
-    100% var(--cut),
-    100% 100%,
-    var(--cut) 100%,
-    0 calc(100% - var(--cut))
-  );
-  isolation: isolate;
-  background: var(--edge);
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-/* The fill: under the content (z-index -1 inside the blade's own stacking context), over the edge. */
-:root[data-theme="redline"] .dz-blade::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 1px;
-  clip-path: inherit;
-  background: var(--fill);
-  pointer-events: none;
-}
-:root[data-theme="redline"] .dz-blade:focus-visible {
-  outline-offset: -4px;
-}
-:root[data-theme="redline"] .dz-qi::after {
-  top: 0;
-  bottom: 0;
-  left: 0;
-  border-radius: 0;
-}
-:root[data-theme="redline"] .dz-menu {
-  --fill: var(--dz-panel);
-}
-:root[data-theme="redline"] .dz-menu-item {
-  border-radius: 0;
-}
-:root[data-theme="redline"] .dz-menu-item[data-highlighted] {
-  background: var(--dz-focus-fill);
-  box-shadow: inset 2px 0 0 var(--dz-accent);
-}
-
-/* Limit ticks of the capacity bar. */
-:root[data-theme="redline"] .dz-tick span {
-  text-transform: uppercase;
-}
-
-/* Top bar. */
-:root[data-theme="redline"] .dz-top {
-  gap: 14px;
-  min-height: 56px;
-  padding: 0 18px;
-}
-:root[data-theme="redline"] .dz-brand b {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 19px;
-  line-height: 1.1;
-  letter-spacing: 0.08em;
-}
-:root[data-theme="redline"] .dz-brand b span {
-  color: var(--dz-accent-text);
-  letter-spacing: 0.04em;
-}
-:root[data-theme="redline"] .dz-brand small {
-  font-family: var(--dz-mono);
-  font-size: 11px;
-}
-:root[data-theme="redline"] .dz-nav a {
-  padding: 0 14px;
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 17px;
-  letter-spacing: var(--dz-track);
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-nav a[aria-current="page"]::after {
-  left: 8px;
-  right: 8px;
-  height: 4px;
-  border-radius: 0;
-}
-:root[data-theme="redline"] .dz-count {
-  min-width: 0;
-  padding: 0 5px;
-  font-family: var(--dz-mono);
-  font-size: 10.5px;
-  font-weight: 400;
-  line-height: 16px;
-  color: var(--dz-fg-2);
-  background: none;
-  border: 1px solid var(--dz-border-strong);
-  border-radius: 0;
-}
-:root[data-theme="redline"] .dz-count[data-tone="warn"] {
-  color: var(--dz-warn);
-  border-color: color-mix(in srgb, var(--dz-warn) 40%, transparent);
-}
-:root[data-theme="redline"] .dz-count[data-tone="error"] {
-  color: var(--dz-error);
-  border-color: color-mix(in srgb, var(--dz-error) 45%, transparent);
-}
-:root[data-theme="redline"] .dz-search {
-  height: 34px;
-  border-color: var(--dz-border-strong);
-  border-radius: 0;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 8px 100%, 0 calc(100% - 8px));
-}
-:root[data-theme="redline"] .dz-search:hover {
-  border-color: var(--dz-control-border);
-}
-:root[data-theme="redline"] .dz-screenmenu {
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 0;
-  background: var(--dz-panel);
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-iconbtn {
-  border-color: var(--dz-border-strong);
-  border-radius: 0;
-  background: var(--dz-input);
-}
-:root[data-theme="redline"] .dz-iconbtn:hover:not(:disabled),
-:root[data-theme="redline"] .dz-iconbtn[data-state="open"] {
-  border-color: var(--dz-control-border);
-  background: var(--dz-input);
-}
-@media (max-width: 900px) {
-  :root[data-theme="redline"] .dz-top {
-    gap: 10px;
-    padding: 0 10px;
-  }
-  :root[data-theme="redline"] .dz-nav a {
-    padding: 0 8px;
-    font-size: 13px;
-    letter-spacing: 0.08em;
-  }
-}
-@media (max-height: 560px) {
-  :root[data-theme="redline"] .dz-top {
-    min-height: 44px;
-  }
-}
-
-/* Rails, drawers and the fix queue. */
-:root[data-theme="redline"] .dz-railhead h2,
-:root[data-theme="redline"] .dz-qhead h2 {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 20px;
-  letter-spacing: var(--dz-track);
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-qhead h2 {
-  font-size: 22px;
-}
-:root[data-theme="redline"] .dz-railtoggle-nm {
-  font-family: var(--dz-font-display);
-  font-size: 15px;
-  line-height: 1.15;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-@media (max-width: 1180px) {
-  :root[data-theme="redline"] .dz-frame[data-right] > .dz-queue-rail {
-    border-left-color: var(--dz-accent);
-    box-shadow: -20px 0 40px rgb(0 0 0 / 0.6);
-  }
-}
-@media (max-width: 759px) {
-  :root[data-theme="redline"] .dz-frame[data-left] > .dz-rail {
-    border-right-color: var(--dz-accent);
-    box-shadow: 20px 0 40px rgb(0 0 0 / 0.6);
-  }
-}
-:root[data-theme="redline"] .dz-rail-group {
-  margin: 14px 4px 8px;
-  font-family: var(--dz-font-display);
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-char .dz-char-nm {
-  font-family: var(--dz-font-display);
-  font-size: 16px;
-  line-height: 1.1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-char .dz-mini {
-  height: 5px;
-  margin-top: 4px;
-  overflow: visible;
-  border-radius: 0;
-}
-:root[data-theme="redline"] .dz-tierh h3 {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 16px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-tierh .dz-tier-n {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 15px;
-  color: var(--dz-accent-text);
-}
-:root[data-theme="redline"] .dz-qi .dz-imp {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 15px;
-}
-:root[data-theme="redline"] .dz-qi .dz-qt {
-  font-family: var(--dz-font-display);
-  font-size: 16px;
-  line-height: 1.2;
-  letter-spacing: 0.02em;
-}
-:root[data-theme="redline"] .dz-qi .dz-why {
-  font-family: var(--dz-mono);
-  color: var(--dz-fg-2);
-}
-:root[data-theme="redline"] .dz-qbar b {
-  font-family: var(--dz-font-display);
-  font-size: 18px;
-}
-:root[data-theme="redline"] .dz-qbar .dz-qbar-go {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-/* Section and page headers, numbers and tiles. */
-:root[data-theme="redline"] .dz-h {
-  margin-bottom: 10px;
-  font-family: var(--dz-font-display);
-  font-size: 13px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--dz-fg-2);
-}
-:root[data-theme="redline"] .dz-h::before {
-  content: "";
-  flex: none;
-  width: 10px;
-  height: 10px;
-  background: var(--dz-accent);
-  clip-path: polygon(0 100%, 100% 0, 100% 100%);
-}
-:root[data-theme="redline"] .dz-h .dz-flavor {
-  padding: 0 6px;
-  border: 1px solid color-mix(in srgb, var(--dz-accent-text) 45%, transparent);
-  border-radius: 0;
-  background: none;
-  font-weight: inherit;
-  letter-spacing: 0.18em;
-  line-height: 16px;
-}
-:root[data-theme="redline"] .dz-h .dz-aside {
-  font-family: var(--dz-font);
-  letter-spacing: 0;
-  text-transform: none;
-}
-:root[data-theme="redline"] .dz-hero {
-  margin-bottom: 14px;
-}
-:root[data-theme="redline"] .dz-eyebrow {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
-  color: var(--dz-accent-text);
-}
-:root[data-theme="redline"] .dz-hero h1 {
-  margin: 2px 0;
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 46px;
-  line-height: 0.95;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  text-shadow: 0 0 24px rgb(255 31 61 / 0.18);
-}
-:root[data-theme="redline"] .dz-big .dz-val {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 54px;
-  line-height: 0.9;
-  letter-spacing: 0.01em;
-}
-:root[data-theme="redline"] .dz-big[data-size="md"] .dz-val {
-  font-size: 36px;
-}
-:root[data-theme="redline"] .dz-big .dz-val small {
-  font-size: 20px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-big[data-tone="bad"] .dz-val {
-  text-shadow: 0 0 18px rgb(255 31 61 / 0.45);
-}
-@media (max-width: 900px) {
-  :root[data-theme="redline"] .dz-hero h1 {
-    font-size: 34px;
-  }
-  :root[data-theme="redline"] .dz-big .dz-val {
-    font-size: 40px;
-  }
-}
-:root[data-theme="redline"] .dz-tile {
-  --fill: color-mix(in srgb, var(--dz-panel) 90%, transparent);
-  padding: 10px 14px 12px;
-}
-:root[data-theme="redline"] .dz-tile .dz-tile-l {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 11.5px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-tile .dz-tile-v {
-  margin-top: 0;
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 30px;
-  line-height: 1.05;
-}
-:root[data-theme="redline"] .dz-tile .dz-tile-v small {
-  font-size: 14px;
-}
-:root[data-theme="redline"] .dz-tile .dz-tile-go {
-  font-weight: 700;
-  letter-spacing: 0.12em;
-}
-:root[data-theme="redline"] .dz-stat-value {
-  font-family: var(--dz-font-display);
-  font-size: 28px;
-  line-height: 30px;
-  font-weight: 700;
-}
-
-/* Tags and chips. */
-:root[data-theme="redline"] .dz-o {
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] :is(.dz-lvl, .dz-level) {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 11.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-ktag {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.14em;
-}
-:root[data-theme="redline"] .dz-kdot {
-  border-radius: 0;
-  transform: rotate(45deg);
-}
-:root[data-theme="redline"] .dz-kchip {
-  padding: 3px 10px 3px 6px;
-  border-color: color-mix(in srgb, var(--k) 40%, var(--dz-border));
-  border-radius: 0;
-  background: color-mix(in srgb, var(--k) 8%, var(--dz-input));
-}
-:root[data-theme="redline"] button.dz-kchip:hover {
-  background: color-mix(in srgb, var(--k) 20%, var(--dz-input));
-}
-:root[data-theme="redline"] .dz-kchip > i {
-  width: 10px;
-  height: 14px;
-  border-radius: 0;
-}
-:root[data-theme="redline"] .dz-kchip > b {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 15px;
-  letter-spacing: 0.02em;
-}
-:root[data-theme="redline"] .dz-chip {
-  padding: 2px 8px;
-  border-radius: 0;
-  background: var(--dz-raised);
-  line-height: inherit;
-}
-:root[data-theme="redline"] .dz-chip[aria-pressed="true"] {
-  border-color: var(--dz-accent);
-  background: var(--dz-selected);
-  color: var(--dz-selected-fg);
-}
-:root[data-theme="redline"] .dz-kbd {
-  min-width: 1.4em;
-  font-family: var(--dz-mono);
-  line-height: 16px;
-  border-bottom-width: 1px;
-  border-radius: 0;
-  background: var(--dz-raised);
-}
-
-/* The capacity bar: a grid of tenths under slanted segments. */
-:root[data-theme="redline"] .dz-capbar {
-  border-radius: 0;
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.02), transparent),
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 calc(10% - 1px),
-      rgb(255 255 255 / 0.03) calc(10% - 1px) 10%
-    ),
-    var(--dz-input);
-}
-:root[data-theme="redline"] .dz-seg-k {
-  border-radius: 0;
-}
-:root[data-theme="redline"] .dz-seg-k .dz-seg-lab b {
-  font-family: var(--dz-font-display);
-  font-size: 14px;
-  letter-spacing: 0.04em;
-}
-
-/* The command palette. */
-:root[data-theme="redline"] .dz-palette {
-  --edge: var(--dz-accent);
-  --fill: #0e0e12;
-  filter: drop-shadow(0 0 22px rgb(255 31 61 / 0.3));
-}
-:root[data-theme="redline"] .dz-palette-bg {
-  background: rgb(0 0 0 / 0.6);
-}
-:root[data-theme="redline"] .dz-palette-field {
-  padding: 0 14px 0 18px;
-  border-bottom-color: var(--dz-border-strong);
-  color: var(--dz-accent-text);
-}
-:root[data-theme="redline"] .dz-palette input {
-  height: 52px;
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 20px;
-  letter-spacing: 0.04em;
-}
-:root[data-theme="redline"] .dz-palette-group {
-  padding: 10px 18px 4px;
-  font-family: var(--dz-font-display);
-  font-size: 12px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-palette-opt {
-  margin: 0;
-  padding: 7px 18px;
-  border-radius: 0;
-}
-:root[data-theme="redline"] .dz-palette-opt[aria-selected="true"] {
-  color: var(--dz-fg);
-  box-shadow: inset 3px 0 0 var(--dz-accent);
-}
-:root[data-theme="redline"] .dz-palette-opt .dz-po-r {
-  font-family: var(--dz-mono);
-}
-:root[data-theme="redline"] .dz-palette-foot {
-  padding: 7px 18px;
-  border-top-color: var(--dz-border-strong);
-}
-@media (max-width: 559px) {
-  :root[data-theme="redline"] .dz-palette {
-    --cut: 0px;
-    border-bottom: 1px solid var(--dz-accent);
-  }
-  :root[data-theme="redline"] .dz-palette input {
-    height: 46px;
-    font-size: 17px;
-  }
-  :root[data-theme="redline"] :is(.dz-palette-field, .dz-palette-group, .dz-palette-foot) {
-    padding-left: 14px;
-    padding-right: 14px;
-  }
-}
-
-/* Empty states. */
-:root[data-theme="redline"] :is(.dz-empty, .dz-placeholder) {
-  --fill: color-mix(in srgb, var(--dz-panel) 80%, transparent);
-}
-:root[data-theme="redline"] .dz-empty .dz-empty-t {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 20px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-/* Buttons and switches. */
-:root[data-theme="redline"] .dz-btn {
-  gap: 7px;
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 0;
-  background: var(--dz-panel);
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
-}
-:root[data-theme="redline"] .dz-btn[data-size="sm"] {
-  height: 26px;
-  padding: 0 10px;
-  font-size: 11.5px;
-}
-:root[data-theme="redline"] .dz-btn:hover:not(:disabled) {
-  border-color: var(--dz-fg-2);
-  background: var(--dz-badge);
-}
-:root[data-theme="redline"] .dz-btn[data-kind="primary"] {
-  border-color: var(--dz-accent);
-  background: var(--dz-button);
-}
-:root[data-theme="redline"] .dz-btn[data-kind="primary"]:hover:not(:disabled) {
-  border-color: var(--dz-accent);
-  background: var(--dz-button-hover);
-}
-:root[data-theme="redline"] .dz-btn:focus-visible {
-  outline-offset: -3px;
-}
-:root[data-theme="redline"] .dz-seg {
-  gap: 0;
-  padding: 0;
-  border-radius: 0;
-  background: none;
-}
-:root[data-theme="redline"] .dz-seg > * {
-  padding: 5px 10px;
-  border-radius: 0;
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-seg[data-size="sm"] > * {
-  padding: 3px 8px;
-}
-:root[data-theme="redline"] .dz-seg > :hover {
-  background: transparent;
-}
-:root[data-theme="redline"]
-  .dz-seg
-  > :is([aria-checked="true"], [aria-pressed="true"], [data-state="on"]) {
-  background: var(--dz-selected);
-  color: var(--dz-selected-fg);
-  box-shadow: inset 0 -2px 0 var(--dz-accent);
-}
-:root[data-theme="redline"] :is(.dz-field, .dz-o, .dz-panel, .dz-qi .dz-tiertag) {
-  border-radius: 0;
-}
-:root[data-theme="redline"] .dz-panel {
-  background: color-mix(in srgb, var(--dz-panel) 86%, transparent);
-}
-:root[data-theme="redline"] .dz-stat {
-  border-radius: 0;
-  background: var(--dz-panel);
-}
-:root[data-theme="redline"] .dz-stat::before {
-  top: -1px;
-  bottom: -1px;
-  border-radius: 0;
-}
-
-/* More contrast asked for: no glow, stronger lines, no faint text. */
-@media (prefers-contrast: more) {
-  :root[data-theme="redline"] {
-    --dz-border: #3a3a42;
-    --dz-border-strong: #6a6a76;
-    --dz-muted: #b9b9c3;
-    --dz-glow: transparent;
-    --dz-glow-line: none;
-    --dz-glow-edge: 0 0 0 1px #ff1f3d;
-    --dz-glow-focus: none;
-    --dz-chart-glow: 0;
-  }
-}
-
-/* Forced colours (Windows high contrast): clip-path would cut the system borders and focus. */
+/* Forced colours (Windows high contrast): every box gets a system border. */
 @media (forced-colors: active) {
   .dz-blade,
   .dz-btn,
   .dz-search,
-  .dz-capbar,
-  :root[data-theme="redline"] :is(.dz-blade, .dz-btn, .dz-search, .dz-capbar) {
-    clip-path: none;
+  .dz-capbar {
     border: 1px solid CanvasText;
-  }
-  :root[data-theme="redline"] .dz-blade::before {
-    clip-path: none;
   }
   .dz-blade:focus-visible {
     outline: 2px solid Highlight;

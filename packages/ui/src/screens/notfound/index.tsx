@@ -80,7 +80,7 @@ function useTargets(): PaletteEntry[] {
         run: () => ui().showSession({ vendor: s.vendor, sessionId: s.sessionId }),
       });
     }
-    for (const route of ["context", "sessions", "vendors", "map"] as const) {
+    for (const route of ["context", "structure", "sessions", "vendors", "map"] as const) {
       out.push({
         id: `screen:${route}`,
         group: "Go to",
@@ -186,7 +186,6 @@ export function NotFoundScreen({ what, id }: { what?: string; id?: string }) {
               <li key={e.id}>
                 <Panel
                   as="button"
-                  cut="sm"
                   className="dz-nf-hit"
                   style={{ "--k": e.color } as React.CSSProperties}
                   onClick={e.run}
