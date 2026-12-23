@@ -6,6 +6,7 @@ export * from "./fs.ts";
 export * from "./hooks.ts";
 export * from "./ids.ts";
 export * from "./jsonl.ts";
+export * from "./links.ts";
 export * from "./managed.ts";
 export * from "./normalize.ts";
 export * from "./overrides.ts";

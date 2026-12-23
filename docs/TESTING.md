@@ -1,0 +1,87 @@
+# Testing a harness
+
+Scenarios live in `.daedalyze/scenarios/<dataset>/*.yaml` of the analysed repository. Field and
+grader names follow the native evals of Claude Code plugins, so cases convert both ways; unlike
+those, the whole project harness is under test, not one plugin.
+
+```yaml
+prompt: Review the changes in src/billing and say whether they can be merged.
+fixture: fixtures/billing-change # laid over the copy of the repository
+vendors: [claude-code, codex] # default: every vendor of the repository
+runs: 3
+max_turns: 20
+timeout_seconds: 300
+max_cost_usd: 1.00
+allowed_tools: [Read, Grep, Glob, "Bash(npm test *)"]
+expect:
+  - agent_spawned: code-reviewer
+  - skill_invoked: security-checklist
+  - tool_order: { before: "Bash(npm test *)", after: Edit }
+  - not: { skill_invoked: release-notes }
+```
+
+Deterministic graders: `tool_used`, `tool_order`, `skill_invoked`, `agent_spawned`, `hook_fired`,
+`instruction_loaded`, `regex`, `file_exists`, `budget`, `not`. Each gives pass, fail or unknown;
+unknown means the evidence is missing (an imported log has no tool inputs or reply text) and is
+left out of the score. The run score is the weighted share of graders passed; a scenario passes
+when its mean score reaches `--threshold` (default 1). `regex` and `judge` look at a `target`:
+`last_message` (default), `trace`, `files` (paths of created files, no contents), a file
+(`{ source: file, path }`) or `changed_files` (the contents of every file the run created or
+changed). A run the vendor CLI stopped at its cost limit gets no score and marks the batch partial.
+
+Rule checks live in `.daedalyze/rules/<name>.yaml`: `rule` (a fragment of the rule's text, or its
+id), optional `vendors` and `applies` (the check counts only in runs where this passes) and
+`check` (any grader). Every run records, for each rule of its vendor, whether it was in the
+context and how its checks fared; `daedalyze rules` turns that into a status per rule: holds,
+violated, not loaded, unchecked, not applied or untested. A scenario can name a check with
+`rule: <name>`.
+
+`run --ablate <component>` runs every planned scenario a second time in a copy of the repository
+without that component (a node id, a name, or a fragment of a rule's text), and reports the mean
+score with and without it. A rule whose checks also pass without it is reported as redundant.
+Each component doubles the cost of the runs, so pick them one at a time.
+
+`coverage --source runs` reads the newest batch of baseline runs per scenario and vendor. A
+component is expected when a grader names it (`skill_invoked`, `agent_spawned`, `hook_fired`,
+`instruction_loaded`, `tool_used` of an MCP server's tool); the report says, for each, whether it
+fired in those runs, lists the components no scenario expects (a gap in the dataset, not in the
+harness) and compares the vendors' scores. The **Tests** and **Rules** screens of the UI show the
+same data with the commands to copy; runs start from the CLI.
+
+```yaml
+# .daedalyze/rules/tests-before-commit.yaml
+rule: run npm test before every commit
+applies: { tool_used: "Bash(git commit *)" }
+check: { tool_order: { before: "Bash(npm test *)", after: "Bash(git commit *)" } }
+```
+
+`judge` (`llm`) asks a pinned model (`claude-opus-5-5`) whether the reply, a file or the list of
+created files meets a PASS/FAIL criterion: two votes, a third when they disagree, the majority
+decides. Texts over 8000 characters are not judged. The judge runs the `claude` CLI on your
+machine with your own login, in an empty directory with tools off; its cost counts toward the
+limits. `--no-judge` leaves these graders unknown.
+
+`rules suggest` asks the same model for a check per rule without one: it sends the text of the rules
+and writes proposals for `rules accept`. `dataset generate` asks it, one call per skill, agent or rule of the project layer,
+for cases that should and should not use it. It sends names and descriptions of skills and
+agents, the text of the rules asked for and up to 200 file paths (no contents; `--no-paths`),
+shows that before it starts, and writes proposals for `dataset accept`.
+
+`daedalyze run`:
+
+- Copies the working tree (with uncommitted changes, without `.git` and `node_modules`) for every
+  run; the original is never touched.
+- Shows the plan and a cost estimate from past runs, and starts only after `y` or `--yes`.
+  `--max-cost` (per batch) and `max_cost_usd` (per scenario) stop new runs once reached.
+- Starts the vendor CLI in Docker. Each run gets an empty home directory, an internal network
+  whose only way out is a proxy that allows HTTPS to the vendor API, and its credentials through
+  the environment, never on a command line.
+- Replaces every MCP server of the harness with a mock of the same name, or switches it off when
+  there is no mock. Mocks are `.daedalyze/mocks/<server>.yaml` (tools and canned responses, picked
+  by a regex over the call's arguments) or a scenario's `mocks`; the plan lists both groups.
+- Keeps `.daedalyze/` out of the working copy, so the agent cannot read scenarios or mock answers.
+- Credentials come from the environment: `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` for
+  Claude Code, `CODEX_API_KEY` or `OPENAI_API_KEY` for Codex. Codex enforces no turn limit and no
+  tool lists and reports no cost; the plan says so.
+- Stores events (sizes and digests), verdicts, cost and time in `runs.sqlite`; never the reply,
+  the transcript or tool inputs.

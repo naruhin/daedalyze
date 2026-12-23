@@ -1,0 +1,22 @@
+sources:
+  - adapter: custom
+    id: team-data
+    root: .team
+    entities:
+      agent:
+        # Several kinds in one file, a map with the names as keys.
+        - files: [harness.yaml]
+          entries: agents
+          fields: { description: meta.role, model: meta.model }
+          rules: rules
+          edges: { canInvoke: skills, canUse: servers }
+        # One agent per file, in TOML and JSON.
+        - files: ["agents/*.{toml,json}"]
+      skill:
+        files: [harness.yaml]
+        entries: catalog.skills
+      hook:
+        - files: [hooks.json]
+        - { files: [harness.yaml], entries: automation }
+      mcpServer:
+        files: [mcp.json]

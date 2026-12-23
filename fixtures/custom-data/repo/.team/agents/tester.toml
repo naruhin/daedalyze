@@ -1,0 +1,3 @@
+name = "tester"
+description = "Runs the tests and explains failures."
+tools = ["Bash", "Read"]

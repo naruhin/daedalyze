@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "team-spec"
+  ],
+  "nodes": [
+    {
+      "id": "team-spec:agent:project:lead",
+      "name": "lead",
+      "vendor": "team-spec",
+      "layer": "project",
+      "source": {
+        "file": ".team/agents/lead.md",
+        "range": [
+          1,
+          15
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "description": "Plans the work and hands it out.",
+        "skills": [
+          "review",
+          {
+            "name": "deploy",
+            "when": "after a merge"
+          },
+          "../skills/rollback",
+          "missing",
+          {
+            "note": "no name here"
+          }
+        ],
+        "reads": [
+          "../docs/api.md",
+          {
+            "path": ".team/docs/style.md"
+          },
+          "../docs/gone.md"
+        ]
+      },
+      "kind": "agent",
+      "description": "Plans the work and hands it out.",
+      "ext": {
+        "unresolved": {
+          "skills": [
+            "missing",
+            "{\"note\":\"no name here\"}"
+          ],
+          "reads": [
+            "../docs/gone.md"
+          ]
+        }
+      }
+    },
+    {
+      "id": "team-spec:document:project:api",
+      "name": "api",
+      "vendor": "team-spec",
+      "layer": "project",
+      "source": {
+        "file": ".team/docs/api.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "instructed",
+      "raw": {},
+      "kind": "document"
+    },
+    {
+      "id": "team-spec:document:project:style",
+      "name": "style",
+      "vendor": "team-spec",
+      "layer": "project",
+      "source": {
+        "file": ".team/docs/style.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "instructed",
+      "raw": {},
+      "kind": "document"
+    },
+    {
+      "id": "team-spec:skill:project:Roll back",
+      "name": "Roll back",
+      "vendor": "team-spec",
+      "layer": "project",
+      "source": {
+        "file": ".team/skills/rollback/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "name": "Roll back",
+        "description": "The rollback procedure."
+      },
+      "kind": "skill",
+      "description": "The rollback procedure."
+    },
+    {
+      "id": "team-spec:skill:project:deploy",
+      "name": "deploy",
+      "vendor": "team-spec",
+      "layer": "project",
+      "source": {
+        "file": ".team/skills/deploy/SKILL.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "description": "The deploy procedure."
+      },
+      "kind": "skill",
+      "description": "The deploy procedure."
+    },
+    {
+      "id": "team-spec:skill:project:review",
+      "name": "review",
+      "vendor": "team-spec",
+      "layer": "project",
+      "source": {
+        "file": ".team/skills/review/SKILL.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "description": "The review procedure."
+      },
+      "kind": "skill",
+      "description": "The review procedure."
+    }
+  ],
+  "edges": [
+    {
+      "type": "canInvoke",
+      "from": "team-spec:agent:project:lead",
+      "to": "team-spec:skill:project:Roll back"
+    },
+    {
+      "type": "canInvoke",
+      "from": "team-spec:agent:project:lead",
+      "to": "team-spec:skill:project:deploy"
+    },
+    {
+      "type": "canInvoke",
+      "from": "team-spec:agent:project:lead",
+      "to": "team-spec:skill:project:review"
+    },
+    {
+      "type": "references",
+      "from": "team-spec:agent:project:lead",
+      "to": "team-spec:document:project:api"
+    },
+    {
+      "type": "references",
+      "from": "team-spec:agent:project:lead",
+      "to": "team-spec:document:project:style"
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+# Adapters
+
+Which files are read for each vendor, and how to write a new adapter. A layout of your own needs no new
+adapter: see [Custom harness](custom-harness.md).
+
+## What the adapters read today
+
+|               | Claude Code                                                                                     | Codex                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Instructions  | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/**/*.md` (`paths` frontmatter)                   | `AGENTS.md`, `AGENTS.override.md`, one per directory                          |
+| Rules         | requirement-like top-level list items (see "Rule selection" in the spec)                        | same                                                                          |
+| Agents        | `.claude/agents/**/*.md`                                                                        | `.codex/agents/*.toml`                                                        |
+| Skills        | `.claude/skills/*/SKILL.md`                                                                     | `.agents/skills/*/SKILL.md`                                                   |
+| Commands      | `.claude/commands/**/*.md`                                                                      | not read                                                                      |
+| Hooks         | `.claude/settings.json`, `.claude/settings.local.json` of the launch directory                  | `.codex/hooks.json`, `[hooks]` in `.codex/config.toml`                        |
+| MCP servers   | `.mcp.json` of the launch directory; with `--user`, `~/.claude.json` (redacted)                 | `[mcp_servers]` in `.codex/config.toml`                                       |
+| Plugins       | `enabledPlugins`; with `--user`, contents of enabled installed plugins                          | with `--user`, `[plugins]` in `config.toml` and contents of installed plugins |
+| User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex/config.toml`: plugins only                                          |
+| Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | not read                                                                      |
+| Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory                            |
+
+`--launch` decides what loads at start and what on demand. Claude Code loads the configuration of
+the launch directory and its ancestors at start, and `CLAUDE.md`, rules and skills of
+subdirectories once a file there is touched (`load: "conditional"`). Codex loads nothing below the
+launch directory.
+
+With `--user`, an enabled plugin is opened from its installed copy under `~/.claude/plugins/`:
+skills, agents, commands, hooks and MCP servers, named `<plugin>:<name>` (MCP servers
+`plugin_<plugin>_<server>`, as in session logs), in the `plugin` layer. Codex plugins are
+opened the same way from `~/.codex/plugins/cache/`.
+
+When layers define a component of the same name, the one the vendor would use gets an `overrides`
+edge to the next one, and the losing ones are marked as not loaded.
+
+Claude Code also loads the files that `CLAUDE.md` imports with `@path`, and reads `AGENTS.md` where there
+is no `CLAUDE.md`. Links to skills and rules are followed inside the repository; links and imports that
+are not read are reported by `dz lint`.
+
+Known gaps: managed settings of Claude Code that are not files (the claude.ai console, a macOS
+profile, the Windows registry) and `CLAUDE_CONFIG_DIR`; the rest of the Codex user layer, admin
+skills, managed requirements and `.codex/` of intermediate directories. Nodes defined in TOML
+point at the whole file (`ext.rangePrecision: "file"`).
+
+## Writing an adapter
+
+1. Create `packages/adapter-<vendor>` that depends on `@daedalyze/adapter-kit` and
+   `@daedalyze/ir`.
+2. Export a `HarnessAdapter`. `detect` and `parse` must only read files: no hooks, plugins or MCP
+   servers are ever started. `traceSources`/`importTrace` add session logs; `headless` lets the
+   runner start the vendor CLI in its sandbox.
+3. Add the vendor's files to `fixtures/basic/repo` (or add a new fixture).
+4. Add a test that calls `conformanceSuite(adapter, { fixture })` (and `traceConformanceSuite` for
+   logs), run `pnpm test:update` once and review the generated golden output by hand.
+
+Rules the suite enforces: the IR satisfies the schema, node ids are unique and start with
+`<vendor>:<kind>:`, every node points at an existing file and a line range inside it, edges only
+join existing nodes, parsing is deterministic, and the result equals the golden IR.
+
+Dependency rules:
+
+- `ir` depends on nothing but Zod; `adapter-kit` depends on `ir`; adapters on `ir` and
+  `adapter-kit` only.
+- `engine`, `store` and `runner` depend on `ir` and `adapter-kit`, never on a concrete adapter.
+- `server` and `cli` wire concrete adapters to the rest.

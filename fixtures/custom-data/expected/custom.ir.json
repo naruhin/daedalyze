@@ -1,0 +1,372 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "team-data"
+  ],
+  "nodes": [
+    {
+      "id": "team-data:agent:project:builder",
+      "name": "builder",
+      "vendor": "team-data",
+      "layer": "project",
+      "source": {
+        "file": ".team/harness.yaml",
+        "range": [
+          13,
+          15
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "meta": {
+          "role": "Writes the code of one step."
+        },
+        "skills": [
+          "review",
+          "polish"
+        ]
+      },
+      "kind": "agent",
+      "description": "Writes the code of one step.",
+      "ext": {
+        "unresolved": {
+          "skills": [
+            "polish"
+          ]
+        }
+      }
+    },
+    {
+      "id": "team-data:agent:project:planner",
+      "name": "planner",
+      "vendor": "team-data",
+      "layer": "project",
+      "source": {
+        "file": ".team/harness.yaml",
+        "range": [
+          4,
+          12
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "meta": {
+          "role": "Splits a request into small steps.",
+          "model": "large"
+        },
+        "skills": [
+          "review"
+        ],
+        "servers": [
+          "tracker"
+        ],
+        "rules": [
+          "Never write code yourself.",
+          "Ask when a requirement is missing."
+        ]
+      },
+      "kind": "agent",
+      "description": "Splits a request into small steps.",
+      "model": "large"
+    },
+    {
+      "id": "team-data:agent:project:tester",
+      "name": "tester",
+      "vendor": "team-data",
+      "layer": "project",
+      "source": {
+        "file": ".team/agents/tester.toml",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "name": "tester",
+        "description": "Runs the tests and explains failures.",
+        "tools": [
+          "Bash",
+          "Read"
+        ]
+      },
+      "kind": "agent",
+      "description": "Runs the tests and explains failures.",
+      "tools": [
+        "Bash",
+        "Read"
+      ]
+    },
+    {
+      "id": "team-data:agent:project:writer",
+      "name": "writer",
+      "vendor": "team-data",
+      "layer": "project",
+      "source": {
+        "file": ".team/agents/writer.json",
+        "range": [
+          1,
+          4
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "description": "Keeps the documentation up to date.",
+        "model": "small"
+      },
+      "kind": "agent",
+      "description": "Keeps the documentation up to date.",
+      "model": "small"
+    },
+    {
+      "id": "team-data:hook:project:PostToolUse:Edit:0.0",
+      "name": "PostToolUse:Edit:0.0",
+      "vendor": "team-data",
+      "layer": "project",
+      "source": {
+        "file": ".team/hooks.json",
+        "range": [
+          8,
+          8
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "command": "pnpm format"
+      },
+      "kind": "hook",
+      "event": "post-tool-use",
+      "rawEvent": "PostToolUse",
+      "matcher": "Edit",
+      "handler": {
+        "type": "command",
+        "command": "pnpm format"
+      }
+    },
+    {
+      "id": "team-data:hook:project:nightly:*:1",
+      "name": "nightly:*:1",
+      "vendor": "team-data",
+      "layer": "project",
+      "source": {
+        "file": ".team/harness.yaml",
+        "range": [
+          27,
+          28
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "event": "nightly",
+        "command": "./scripts/clean.sh"
+      },
+      "kind": "hook",
+      "event": "other",
+      "rawEvent": "nightly",
+      "handler": {
+        "type": "command",
+        "command": "./scripts/clean.sh"
+      }
+    },
+    {
+      "id": "team-data:hook:project:pre_tool_use:Bash:0",
+      "name": "pre_tool_use:Bash:0",
+      "vendor": "team-data",
+      "layer": "project",
+      "source": {
+        "file": ".team/harness.yaml",
+        "range": [
+          24,
+          26
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "event": "pre_tool_use",
+        "matcher": "Bash",
+        "command": "./scripts/guard.sh"
+      },
+      "kind": "hook",
+      "event": "pre-tool-use",
+      "rawEvent": "pre_tool_use",
+      "matcher": "Bash",
+      "handler": {
+        "type": "command",
+        "command": "./scripts/guard.sh"
+      }
+    },
+    {
+      "id": "team-data:hook:project:sessionStart:*:0",
+      "name": "sessionStart:*:0",
+      "vendor": "team-data",
+      "layer": "project",
+      "source": {
+        "file": ".team/hooks.json",
+        "range": [
+          12,
+          12
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "command": "./scripts/hello.sh"
+      },
+      "kind": "hook",
+      "event": "session-start",
+      "rawEvent": "sessionStart",
+      "handler": {
+        "type": "command",
+        "command": "./scripts/hello.sh"
+      }
+    },
+    {
+      "id": "team-data:mcpServer:project:search",
+      "name": "search",
+      "vendor": "team-data",
+      "layer": "project",
+      "source": {
+        "file": ".team/mcp.json",
+        "range": [
+          7,
+          7
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "sse",
+        "url": "https://search.example.com/mcp"
+      },
+      "kind": "mcpServer",
+      "transport": "sse",
+      "url": "https://search.example.com/mcp"
+    },
+    {
+      "id": "team-data:mcpServer:project:tracker",
+      "name": "tracker",
+      "vendor": "team-data",
+      "layer": "project",
+      "source": {
+        "file": ".team/mcp.json",
+        "range": [
+          3,
+          6
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "command": [
+          "npx",
+          "tracker-mcp"
+        ],
+        "args": [
+          "--read-only"
+        ]
+      },
+      "kind": "mcpServer",
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "tracker-mcp",
+        "--read-only"
+      ]
+    },
+    {
+      "id": "team-data:rule:project:planner#0ee67f2c608f",
+      "kind": "rule",
+      "name": "Never write code yourself.",
+      "vendor": "team-data",
+      "layer": "project",
+      "source": {
+        "file": ".team/harness.yaml",
+        "range": [
+          11,
+          11
+        ]
+      },
+      "load": "instructed",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "declared:rules"
+      },
+      "text": "Never write code yourself."
+    },
+    {
+      "id": "team-data:rule:project:planner#9344455d34f8",
+      "kind": "rule",
+      "name": "Ask when a requirement is missing.",
+      "vendor": "team-data",
+      "layer": "project",
+      "source": {
+        "file": ".team/harness.yaml",
+        "range": [
+          12,
+          12
+        ]
+      },
+      "load": "instructed",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "declared:rules"
+      },
+      "text": "Ask when a requirement is missing."
+    },
+    {
+      "id": "team-data:skill:project:review",
+      "name": "review",
+      "vendor": "team-data",
+      "layer": "project",
+      "source": {
+        "file": ".team/harness.yaml",
+        "range": [
+          19,
+          21
+        ]
+      },
+      "load": "instructed",
+      "raw": {
+        "name": "review",
+        "description": "Checks a change before it is merged.",
+        "triggers": [
+          "review this",
+          "check my change"
+        ]
+      },
+      "kind": "skill",
+      "description": "Checks a change before it is merged.",
+      "triggers": [
+        "review this",
+        "check my change"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "type": "canInvoke",
+      "from": "team-data:agent:project:builder",
+      "to": "team-data:skill:project:review"
+    },
+    {
+      "type": "canInvoke",
+      "from": "team-data:agent:project:planner",
+      "to": "team-data:skill:project:review"
+    },
+    {
+      "type": "canUse",
+      "from": "team-data:agent:project:planner",
+      "to": "team-data:mcpServer:project:tracker"
+    },
+    {
+      "type": "contains",
+      "from": "team-data:agent:project:planner",
+      "to": "team-data:rule:project:planner#0ee67f2c608f"
+    },
+    {
+      "type": "contains",
+      "from": "team-data:agent:project:planner",
+      "to": "team-data:rule:project:planner#9344455d34f8"
+    }
+  ]
+}

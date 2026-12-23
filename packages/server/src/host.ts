@@ -16,6 +16,7 @@ import {
   mergeIR,
   type RepoRef,
   readConfig,
+  type SourceDiagnostic,
   type TraceGaps,
   type VendorBuiltins,
 } from "@daedalyze/adapter-kit";
@@ -65,6 +66,8 @@ export interface LoadedPart {
   adapter: HarnessAdapter;
   ir: HarnessIR;
   files: string[];
+  /** See `Detection.borrowed`. */
+  borrowed?: true;
 }
 
 export interface Harness {
@@ -73,6 +76,8 @@ export interface Harness {
   config: DaedalyzeConfig;
   roots: string[];
   parts: LoadedPart[];
+  /** What the adapters skipped or could not read, for `lint`. */
+  diagnostics: SourceDiagnostic[];
   /** All parts merged, with `references` edges between vendors. */
   ir: HarnessIR;
 }
@@ -103,10 +108,17 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
   const config = await readConfig(root);
 
   const parts: LoadedPart[] = [];
+  const diagnostics: SourceDiagnostic[] = [];
   for (const adapter of ADAPTERS) {
+    if (adapter.diagnose) diagnostics.push(...(await adapter.diagnose(repo)));
     const detection = await adapter.detect(repo);
     if (!detection) continue;
-    parts.push({ adapter, ir: await adapter.parse(repo, layers), files: detection.files });
+    parts.push({
+      adapter,
+      ir: await adapter.parse(repo, layers),
+      files: detection.files,
+      ...(detection.borrowed ? { borrowed: true } : {}),
+    });
   }
   const merged = parts.length > 0 ? mergeIR(parts.map((part) => part.ir)) : emptyIR();
   return {
@@ -115,6 +127,7 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
     config,
     roots: await discoverRoots(repo),
     parts,
+    diagnostics,
     ir: await linkReferences(merged, repo),
   };
 }
@@ -203,7 +216,10 @@ export async function budgetReports(
 // ---------- drift ----------
 
 export function driftReport(harness: Harness): Promise<DriftReport> {
-  return drift(harness.ir, new SourceReader(harness.repo), {
+  // A vendor that only borrows another one's files has nothing to keep in line.
+  const borrowed = new Set(harness.parts.filter((p) => p.borrowed).flatMap((p) => p.ir.vendors));
+  const ir = { ...harness.ir, nodes: harness.ir.nodes.filter((n) => !borrowed.has(n.vendor)) };
+  return drift(ir, new SourceReader(harness.repo), {
     config: driftConfig(harness.config),
     kinds: kindsByVendor(),
   });

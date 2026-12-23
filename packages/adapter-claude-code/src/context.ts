@@ -87,9 +87,11 @@ function findAgent(ir: HarnessIR, name: string): AgentNode | undefined {
  *   skill listing is not documented: those items carry `origin: "unknown"`.
  * - File access and skill invocation follow `load` and `scope` (default).
  *
- * Not modelled: `@path` imports, auto memory (MEMORY.md), the listing budget
- * of 1% of the context window, `claudeMdExcludes`, AGENTS.md read by Claude
- * Code when no CLAUDE.md exists.
+ * Imported files (`@path`) are instructions of their own with the load mode of
+ * the file that imports them.
+ *
+ * Not modelled: imports of the user and managed layers, auto memory (MEMORY.md), the listing budget
+ * of 1% of the context window, `claudeMdExcludes`.
  */
 export function resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[] {
   if (at.phase !== "session-start") return defaultResolveContext(ir, at);

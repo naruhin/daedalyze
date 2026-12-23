@@ -43,10 +43,11 @@ export function pathsInText(text: string): string[] {
  * the repository root, is that node's file. Failing that, the file name alone
  * is tried, and only a name that belongs to exactly one file counts.
  * Ambiguous names, files holding several nodes (settings.json with many
- * hooks) and rule nodes never get an edge.
+ * hooks) and rule nodes never get an edge. The exception is the `instructed`
+ * nodes of a file: reading it brings in every one of them.
  */
 export async function linkReferences(ir: HarnessIR, repo: RepoRef): Promise<HarnessIR> {
-  // Files that hold exactly one linkable node.
+  // Files that hold exactly one linkable node, or several that are read with the file.
   const byFile = new Map<string, IRNode[]>();
   for (const node of ir.nodes) {
     if (node.kind === "rule" || isOutsideRepo(node.source.file)) continue;
@@ -54,9 +55,12 @@ export async function linkReferences(ir: HarnessIR, repo: RepoRef): Promise<Harn
     list.push(node);
     byFile.set(node.source.file, list);
   }
-  const single = new Map<string, IRNode>();
+  const linkable = new Map<string, IRNode[]>();
   for (const [file, nodes] of byFile) {
-    if (nodes.length === 1 && nodes[0]) single.set(file, nodes[0]);
+    linkable.set(
+      file,
+      nodes.length === 1 ? nodes : nodes.filter((node) => node.load === "instructed"),
+    );
   }
   const byBasename = new Map<string, string[]>();
   for (const file of byFile.keys()) {
@@ -64,17 +68,17 @@ export async function linkReferences(ir: HarnessIR, repo: RepoRef): Promise<Harn
     byBasename.set(name, [...(byBasename.get(name) ?? []), file]);
   }
 
-  const resolve = (candidate: string, fromDir: string): IRNode | undefined => {
+  const resolve = (candidate: string, fromDir: string): IRNode[] => {
     for (const base of [fromDir, ""]) {
       const path = posix.normalize(posix.join(base, candidate));
       if (path.startsWith("..")) continue;
-      const hit = single.get(path);
+      const hit = linkable.get(path);
       if (hit) return hit;
     }
     const files = byBasename.get(posix.basename(candidate).toLowerCase()) ?? [];
-    if (files.length !== 1 || !files[0]) return undefined;
+    if (files.length !== 1 || !files[0]) return [];
     // A file name that names one file, but that file holds several nodes, stays unresolved.
-    return single.get(files[0]);
+    return linkable.get(files[0]) ?? [];
   };
 
   const existing = new Set(ir.edges.map((e) => `${e.type}\u0000${e.from}\u0000${e.to}`));
@@ -91,12 +95,13 @@ export async function linkReferences(ir: HarnessIR, repo: RepoRef): Promise<Harn
     const fromDir = posix.dirname(file) === "." ? "" : posix.dirname(file);
 
     for (const candidate of pathsInText(body)) {
-      const target = resolve(candidate, fromDir);
-      if (!target || target.id === node.id || target.source.file === file) continue;
-      const key = `references\u0000${node.id}\u0000${target.id}`;
-      if (existing.has(key)) continue;
-      existing.add(key);
-      added.push({ type: "references", from: node.id, to: target.id });
+      for (const target of resolve(candidate, fromDir)) {
+        if (target.id === node.id || target.source.file === file) continue;
+        const key = `references\u0000${node.id}\u0000${target.id}`;
+        if (existing.has(key)) continue;
+        existing.add(key);
+        added.push({ type: "references", from: node.id, to: target.id });
+      }
     }
   }
 

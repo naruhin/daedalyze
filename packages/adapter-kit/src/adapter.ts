@@ -1,4 +1,4 @@
-import type { HarnessIR, Layer, NodeKind, Origin, TraceEvent } from "@daedalyze/ir";
+import type { HarnessIR, Layer, NodeKind, Origin, SourceRef, TraceEvent } from "@daedalyze/ir";
 
 /**
  * A repository on disk. All paths an adapter reports are relative to `root`,
@@ -32,6 +32,12 @@ export interface Detection {
   vendor: string;
   /** Repo-relative files that made the adapter recognise the vendor. */
   files: string[];
+  /**
+   * Nothing here is written for this vendor: it only reads files of another one.
+   * Its context can be computed, but it is not taken for a vendor the
+   * repository supports: `drift` and scenario runs leave it out unless asked.
+   */
+  borrowed?: true;
   /** Version of the vendor CLI, when it is installed and was asked. */
   cliVersion?: string;
 }
@@ -56,6 +62,23 @@ export interface LoadedItem {
   reason: string;
   /** `unknown` marks an assumption the vendor docs do not confirm. */
   origin: Origin;
+}
+
+/**
+ * Something the adapter could not read, or read as nothing. Such gaps leave no
+ * node behind, so `parse` has nowhere to report them.
+ * - `nothing-matched`: the config names files that are not there;
+ * - `invalid-metadata`: a file whose metadata cannot be parsed;
+ * - `unread-link`: a link that leads outside the repository or to nothing;
+ * - `undeclared-directory`: looks like a harness, but no source describes it.
+ */
+export interface SourceDiagnostic {
+  code: "nothing-matched" | "invalid-metadata" | "unread-link" | "undeclared-directory";
+  message: string;
+  recommendation: string;
+  source: SourceRef;
+  /** Vendor of the nodes concerned, when there is one. */
+  vendor?: string;
 }
 
 export interface AdapterCapabilities {
@@ -478,6 +501,11 @@ export interface HarnessAdapter {
   detect(repo: RepoRef): Promise<Detection | null>;
   /** Builds the IR from files. Never executes hooks, plugins or MCP servers. */
   parse(repo: RepoRef, layers?: LayerSet): Promise<HarnessIR>;
+  /**
+   * What was skipped or could not be read. Called also when `detect` found
+   * nothing, since a typo in the config is a reason for that.
+   */
+  diagnose?(repo: RepoRef): Promise<SourceDiagnostic[]>;
   /** Vendor loading semantics: what is in context at the given point. */
   resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[];
 

@@ -35,7 +35,6 @@ decision is needed and the work then continues here.
 - Open VSX: an Eclipse account, the `daedalyze` namespace, the `OVSX_PAT` secret; once the namespace is confirmed, trusted publishing and the `OVSX_PUBLISH` variable (`docs/RELEASE.md`).
 - JetBrains Marketplace: 0.1.1 was uploaded by hand on 2026-12-23; it is hidden and in moderation. Left:
   unhide it after approval, screenshots, the `JETBRAINS_TOKEN` secret before the next release.
-- Screenshots in the README.
 
 ### Technical debt (can be done without the maintainer)
 
@@ -113,6 +112,90 @@ All five steps of phase 0 are closed. Two things are missing for the phase crite
 npm (the packages need a build) and a run on the user's workspace.
 
 ---
+
+## 2026-12-23. Claude Code reads AGENTS.md
+
+- `AGENTS.md` and `.claude/AGENTS.md` are read when there is no `CLAUDE.md`, with imports, nested directories
+  and the `instructionFiles` setting of the user and managed settings. Semantics from the documentation, not
+  checked in a session; a session of a version before 2.1.277 does not read them.
+- Decision: a repository with `AGENTS.md` only is detected for Claude Code, but as `borrowed`. Otherwise every
+  Codex repository would get a list of what is "missing" in Claude Code, and `dz run` would start paid runs on
+  a second vendor.
+- The test of a `CLAUDE.md` that is a link to `AGENTS.md` is skipped on Windows, where file links need rights.
+
+## 2026-12-23. Neutral sources next to vendors: imports, links, copies (I10)
+
+- Trying generated, linked, imported and overlapping harnesses through the CLI showed gaps in the vendor
+  adapters: `@path` imports were missing from the Claude Code budget, linked skills and rules were invisible.
+- Claude Code: `@path` imports are modelled, links to skills and rules are followed. Codex: links to skill
+  folders are followed. Semantics from the documentation, not checked in a session. Links to agents and
+  commands of Claude Code are not documented, so they are reported and not read.
+- `dead/unreferenced-instructed` spares a source whose copy, file or rules a vendor loads by itself.
+- Coverage: a read of a file with several `instructed` components counts for each of them.
+- Decision: a file read by a custom source and by a vendor stays two nodes. Merging them would make
+  `drift` report the component as missing on one side.
+- Budgets of repositories with imports grow, because they were understated before.
+
+## 2026-12-23. README as a front page
+
+- The README shows what the tool does, with screenshots; the reference moved to `CLI.md`, `TESTING.md`,
+  `ADAPTERS.md` and `PRIVACY.md`, the fixtures and the other commands to `CONTRIBUTING.md`.
+- The images in `docs/assets/screens/` come from the demo UI (made-up data, no real repository). Live
+  is marked as not released yet: remove the note with the next release.
+- The demo UI is published to GitHub Pages from `main` (`.github/workflows/pages.yml`). In it the browser's
+  Back works, and importing logs says that the data is a sample.
+- Left: after the first deployment set the repository's homepage to the demo; upload
+  `docs/assets/social-preview.png` in the repository settings (GitHub has no API for it).
+
+## 2026-12-23. Custom sources: data formats, hooks and MCP servers (I10)
+
+- Entities in YAML, JSON (with comments) and TOML; `entries` for several in one file; nested fields such as
+  `meta.role`; the kinds `hook` and `mcpServer`. The IR did not change.
+- Decision: hooks and MCP servers of a custom harness are `load: "never"`. Nothing starts them by itself;
+  what takes effect is the vendor file made from them.
+- Decision: documents and instructions in a data format stay opaque unless the config maps something in
+  them, so existing configs give the same IR (the golden files did not change).
+- `linkReferences`: a mention of a file with several `instructed` nodes links to all of them. Running the CLI
+  on the new fixture showed the need: agents next to a hook were reported as never pointed at.
+- New fixture `custom-data`, guide `custom-harness.md`.
+- Left in I10: the scenarios not checked yet (generated files, several vendors, the user layer, drift,
+  coverage and ablation), one file read by two adapters, which vendors use a source.
+
+## 2026-12-23. Findings for what a source leaves out (I10)
+
+- New optional adapter method `diagnose`, called also when `detect` finds nothing. The IR did not change.
+- Four lint rules: `sources/nothing-matched`, `sources/invalid-metadata`, `sources/unread-link` (warn) and
+  `sources/undeclared-directory` (info). They can be configured like the others and reach the CLI, SARIF,
+  the report and the Fix queue. Config findings point at the line of the glob.
+- `LintFinding.nodeId` is optional now: an empty glob has no node.
+- Decision: an undeclared directory is a top-level dot directory or `ai/` with Markdown in `agents`,
+  `skills`, `rules` and the like. Directories of known tools and code such as `src/agents` are left out.
+- Checked with tests on temporary repositories and through the CLI; the new findings were not looked at in
+  the UI by hand.
+- Left: broken YAML in the files of Claude Code and Codex is still silent. Next in I10: nested fields,
+  YAML, TOML and JSON entities, hooks and MCP servers.
+
+## 2026-12-23. Custom adapter: defects of I10
+
+- `root` and `index.file` outside the repository are a `ConfigError`. `walkLinked` and `leavesRepo` in
+  `adapter-kit` check real paths: links inside the repository are followed, links out of it are not read.
+- A skill in `<name>/SKILL.md` without `name` is called after its directory. This changes the ids of such
+  skills (`SKILL` before).
+- Edge lists accept relative paths and objects; an entry that cannot be read is listed in `ext.unresolved`.
+- A byte order mark no longer hides the frontmatter. Only the `custom` adapter strips it: how Claude Code
+  and Codex treat one is not checked.
+- Tests: the fixture `custom-layouts` and temporary repositories for links and paths outside.
+- Left in I10: other file formats, hooks and MCP servers, the scenarios not
+  checked yet.
+
+## 2026-12-23. Vendor order and a check of custom harnesses
+
+- Decided: a Cursor adapter joins the base set. Order: Codex, custom harnesses, Copilot CLI, Cursor,
+  OpenCode (`BACKLOG.md`, I7, I10–I12, N5). The open question in `SPEC.md` is closed.
+- The `custom` adapter was run on 20 unusual layouts in temporary repositories. Most gaps are silent: lost
+  metadata, wrong names, empty sources; `root: ../shared` reads outside the repository. The results are
+  in I10.
+- Only documentation changed in this step.
 
 ## 2026-12-23. Time limits of tests in CI
 

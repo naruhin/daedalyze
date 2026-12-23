@@ -506,12 +506,12 @@ export class HarnessService {
     const perSession = (tokens: number | null | undefined): Finding["impact"] | undefined =>
       tokens ? { tokens, per: "session" } : undefined;
     const findings: Finding[] = [];
-    for (const f of lint(harness.ir, lintConfig(harness.config))) {
+    for (const f of lint(harness.ir, lintConfig(harness.config), harness.diagnostics)) {
       // A duplicate costs its own size again at every start it is loaded at.
       const impact =
-        f.code === "context/duplicate-rule"
+        f.code === "context/duplicate-rule" && f.nodeId
           ? perSession(bodyOf.get(f.nodeId))
-          : f.code === "triggers/duplicate-description"
+          : f.code === "triggers/duplicate-description" && f.nodeId
             ? perSession(atStart.get(f.nodeId))
             : undefined;
       findings.push({
@@ -520,7 +520,8 @@ export class HarnessService {
         level: f.level,
         message: f.message,
         recommendation: f.recommendation,
-        nodeId: f.nodeId,
+        ...(f.nodeId ? { nodeId: f.nodeId } : {}),
+        ...(f.vendor ? { vendor: f.vendor } : {}),
         location: f.source,
         ...(f.related?.length ? { related: f.related } : {}),
         ...(impact ? { impact } : {}),

@@ -1,0 +1,14 @@
+{
+  // Comments are allowed.
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit",
+        "hooks": [
+          { "type": "command", "command": "pnpm format" }
+        ]
+      }
+    ],
+    "sessionStart": ["./scripts/hello.sh"]
+  }
+}

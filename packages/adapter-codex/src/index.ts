@@ -9,6 +9,7 @@ import {
   type LayerSet,
   launchDirOf,
   lineAt,
+  linkTarget,
   listDir,
   nodeId,
   parseFrontmatter,
@@ -18,7 +19,9 @@ import {
   readHomeText,
   readText,
   rulesOf,
+  type SourceDiagnostic,
   sortIR,
+  unreadLink,
   walk,
 } from "@daedalyze/adapter-kit";
 import {
@@ -91,6 +94,7 @@ export const adapter: HarnessAdapter = {
   },
   detect,
   parse,
+  diagnose,
   resolveContext,
   traceSources,
   importTrace,
@@ -122,6 +126,28 @@ async function detect(repo: RepoRef): Promise<Detection | null> {
   return files.length > 0 ? { vendor: VENDOR, files } : null;
 }
 
+/** The root and every directory down to the launch directory, root first. */
+const launchPathOf = (launch: string): string[] => [
+  "",
+  ...launch
+    .split("/")
+    .filter(Boolean)
+    .map((_, i, parts) => parts.slice(0, i + 1).join("/")),
+];
+
+/** Links in the skill directories that lead nowhere or out of the repository. */
+async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
+  const found: SourceDiagnostic[] = [];
+  for (const owner of launchPathOf(launchDirOf(repo))) {
+    const base = `${owner === "" ? "" : `${owner}/`}.agents/skills`;
+    for (const { name } of await listDir(repo.root, base)) {
+      const target = await linkTarget(repo.root, `${base}/${name}`);
+      if (typeof target === "string") found.push(unreadLink(VENDOR, `${base}/${name}`, target));
+    }
+  }
+  return found;
+}
+
 async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<HarnessIR> {
   const nodes: IRNode[] = [];
   const edges: Edge[] = [];
@@ -133,14 +159,7 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
 
   const launch = launchDirOf(repo);
   const prefix = launch === "" ? "" : `${launch}/`;
-  /** The root and every directory down to the launch directory, root first. */
-  const launchPath = [
-    "",
-    ...launch
-      .split("/")
-      .filter(Boolean)
-      .map((_, i, parts) => parts.slice(0, i + 1).join("/")),
-  ];
+  const launchPath = launchPathOf(launch);
 
   // AGENTS.md: Codex walks from the project root down to the launch directory
   // and takes at most one file per directory, AGENTS.override.md first (an
@@ -229,7 +248,11 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
   for (const owner of launchPath) {
     const base = `${owner === "" ? "" : `${owner}/`}.agents/skills`;
     for (const entry of await listDir(repo.root, base)) {
-      if (!entry.isDirectory) continue;
+      if (!entry.isDirectory) {
+        // Links to skill folders are followed (documentation, December 2026).
+        const target = await linkTarget(repo.root, `${base}/${entry.name}`);
+        if (target === null || typeof target === "string" || !target.isDirectory) continue;
+      }
       const file = `${base}/${entry.name}/SKILL.md`;
       const text = await readText(repo.root, file);
       if (text === null) continue;

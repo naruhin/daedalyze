@@ -33,6 +33,17 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - Fixed: agents started by a Claude Code workflow were missing from imported sessions, with all their
   calls and tokens. Sessions already imported are read again on the next import.
 - Server: new methods `live/list`, `live/events` and `live/limits`.
+- Custom sources: `root` and `index.file` may no longer lead outside the repository. Links inside it are
+  followed. A skill in `<name>/SKILL.md` without a `name` is called after its directory, which changes its
+  id. Edge lists accept relative paths and objects.
+- Custom sources read YAML, JSON and TOML, several components from one file (`entries`), nested fields, hooks
+  and MCP servers. See `docs/custom-harness.md`.
+- Claude Code: files imported with `@path` count towards the context, and links to skills and rules are
+  followed. Budgets of repositories that use them grow. Codex: links to skill folders are followed.
+- Claude Code: `AGENTS.md` is read when there is no `CLAUDE.md`, as the CLI does since 2.1.277. Repositories
+  with `AGENTS.md` only now show a Claude Code context; `dz drift` and `dz run` do not add the vendor.
+- New lint rules `sources/*`: globs that match nothing, metadata that is not valid YAML, links that are not
+  followed, and directories such as `.ai/` that no source describes.
 
 ## 0.1.1 (2026-12-23)
 

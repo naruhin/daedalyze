@@ -109,7 +109,7 @@ interface Side {
 
 async function analyse(harness: Harness, counter: TokenCounter, lenient: boolean): Promise<Side> {
   return {
-    lint: lint(harness.ir, lintConfig(harness.config)),
+    lint: lint(harness.ir, lintConfig(harness.config), harness.diagnostics),
     drift: await driftReport(harness),
     budget: await budgetReports(harness, {}, counter, lenient),
   };

@@ -8,7 +8,7 @@ Daedalyze is an open-source tool that shows, measures, tests and edits a team's 
 
 **Problem.** A harness consists of dozens of files. Nobody sees which of them actually reach the context, what fires and which rules the model follows.
 
-**Audience.** Developers, AI engineers, architects and tech leads who maintain a harness for Claude Code, Codex, Copilot CLI or OpenCode.
+**Audience.** Developers, AI engineers, architects and tech leads who maintain a harness for Claude Code, Codex, Copilot CLI, Cursor or OpenCode, or a harness of their own next to any of them.
 
 **Difference from existing tools.** Linters see only the config, session viewers see only the traces. Daedalyze binds the two together and does it the same way for several vendors.
 
@@ -59,7 +59,9 @@ flowchart TD
         A1[Claude Code]
         A2[Codex]
         A3[Copilot CLI]
-        A4[OpenCode]
+        A4[Cursor]
+        A5[OpenCode]
+        A6[Custom layouts]
     end
     AD --> F[Harness files in the repository]
     AD --> L[Session logs and the vendor's headless CLI]
@@ -274,7 +276,7 @@ Support for a vendor is added as a separate package that implements one interfac
 
 ```ts
 interface HarnessAdapter {
-  id: VendorId; // "claude-code" | "codex" | "copilot-cli" | "opencode" | string
+  id: VendorId; // "claude-code" | "codex" | "copilot-cli" | "cursor" | "opencode" | string
   upstream: string; // supported range of vendor versions
   capabilities: {
     instructionLoad: "observed" | "computed" | "unknown";
@@ -287,6 +289,7 @@ interface HarnessAdapter {
 
   detect(repo: RepoRef): Promise<Detection | null>;
   parse(repo: RepoRef, layers: LayerSet): Promise<HarnessIR>;
+  diagnose?(repo: RepoRef): Promise<SourceDiagnostic[]>; // what was skipped or could not be read
   resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[];
   builtins?: {
     agents?: BuiltinName[];
@@ -306,8 +309,9 @@ interface HarnessAdapter {
 
 ### What each method does
 
-- `detect` finds the vendor's files and the version of the installed CLI.
+- `detect` finds the vendor's files and the version of the installed CLI. `borrowed` says that the vendor only reads files written for another one.
 - `parse` builds the IR from the files of all layers. Harness code is not executed.
+- `diagnose` reports what left no node behind: a glob without files, metadata that cannot be parsed, a link that is not followed, a directory nothing describes. It is called also when `detect` finds nothing. `lint` turns each code into a rule `sources/<code>`. The `custom` adapter reports all four codes, Claude Code and Codex the links and imports that are not read.
 - `resolveContext` answers what reaches the context of a given agent at a given point: session start, work with a file by path, a skill invocation. All the semantics of loading and precedence live here.
 - `traceSources` finds the vendor's sessions that ran in the repository or below it. It reads directory listings and the working directory recorded in the log, and does not open logs of other projects. With `from` it takes the sessions from the given file or directory as is.
 - `importTrace` reads the logs of one session (`TraceSource`: the main file and the subagent logs) and yields events. Prompts, tool inputs and tool results are reduced to sizes and digests inside the method.
@@ -319,12 +323,13 @@ interface HarnessAdapter {
 
 ### Base vendors
 
-| Vendor                                                                                | Instructions                                                                           | Agents and skills                              | Hooks                                                   | Instruction loading                      | Headless                              |
-| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------- | ---------------------------------------- | ------------------------------------- |
-| [Claude Code](https://code.claude.com/docs/en/hooks)                                  | CLAUDE.md, `.claude/rules/`                                                            | `.claude/agents/*.md`, `.claude/skills/`       | declarative, `settings.json`                            | observed (the `InstructionsLoaded` hook) | `claude -p`                           |
-| [Codex](https://developers.openai.com/codex/config-advanced)                          | AGENTS.md                                                                              | `.codex/agents/*.toml`, `.agents/skills/`      | declarative, `hooks.json` or `[hooks]` in `config.toml` | computed                                 | `codex exec`                          |
-| [Copilot CLI](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, AGENTS.md | `.github/agents/*.agent.md`, `.github/skills/` | declarative, `.github/hooks/*.json`                     | computed                                 | to be clarified during implementation |
-| [OpenCode](https://opencode.ai/docs/config)                                           | AGENTS.md                                                                              | `.opencode/agents/*.md`, `.opencode/skills/`   | code, plugins `.opencode/plugins/*.ts`                  | computed                                 | `opencode run --format json`          |
+| Vendor                                                                                | Instructions                                                                           | Agents and skills                                       | Hooks                                                   | Instruction loading                      | Headless                              |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------- | ------------------------------------- |
+| [Claude Code](https://code.claude.com/docs/en/hooks)                                  | CLAUDE.md, `.claude/rules/`                                                            | `.claude/agents/*.md`, `.claude/skills/`                | declarative, `settings.json`                            | observed (the `InstructionsLoaded` hook) | `claude -p`                           |
+| [Codex](https://developers.openai.com/codex/config-advanced)                          | AGENTS.md                                                                              | `.codex/agents/*.toml`, `.agents/skills/`               | declarative, `hooks.json` or `[hooks]` in `config.toml` | computed                                 | `codex exec`                          |
+| [Copilot CLI](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, AGENTS.md | `.github/agents/*.agent.md`, `.github/skills/`          | declarative, `.github/hooks/*.json`                     | computed                                 | to be clarified during implementation |
+| [Cursor](https://cursor.com/docs/skills.md)                                           | `.cursor/rules/*.mdc`, AGENTS.md                                                       | `.cursor/agents/`, `.cursor/skills/`, `.agents/skills/` | declarative, `.cursor/hooks.json`                       | computed                                 | to be clarified during implementation |
+| [OpenCode](https://opencode.ai/docs/config)                                           | AGENTS.md                                                                              | `.opencode/agents/*.md`, `.opencode/skills/`            | code, plugins `.opencode/plugins/*.ts`                  | computed                                 | `opencode run --format json`          |
 
 The table records the state as of December 2026 according to the vendors' documentation. Formats change quickly, so every cell is rechecked when the adapter is written.
 
@@ -374,7 +379,11 @@ Not implemented and still to be done:
 | Start, subagent               | The agent body as the system prompt; the same `CLAUDE.md` chain unless `omitClaudeMd` is set; full bodies of the first 32 skills from `skills`; the parent's MCP. The subagent's skill list is not documented: `origin: "unknown"`                                                                  | The agent's TOML in full; the same `AGENTS.md` chain; the parent's skill list and MCP                                                                                                                        |
 | File access, skill invocation | By `load` and `scope` (common implementation)                                                                                                                                                                                                                                                       | By `load` and `scope`                                                                                                                                                                                        |
 
-Not modeled yet: `@path` imports, the `MEMORY.md` auto memory, the skill list budget (1% of the context window in Claude Code, 2% in Codex; the size of the model's window is needed), `claudeMdExcludes`, the global `~/.codex/AGENTS.md`, `allow_implicit_invocation` and `skills.config` in Codex, `enabled_tools`/`disabled_tools`, truncation of nested Claude Code files loaded on demand (40,000 / 150,000 characters).
+`@path` imports of the project and local memory files are instructions of their own with the load mode of the file that imports them (four hops, code spans and fences skipped; if several files import one, the strongest mode counts). An import from outside the repository loads only after an approval that the repository does not show: it is reported and not counted. Links are followed where the documentation says so: `.claude/skills`, `.claude/rules` and skill folders in `.agents/skills`, inside the repository; other links are reported (`sources/unread-link`).
+
+Claude Code reads `AGENTS.md` (since 2.1.277) when no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` is in the launch directory or above it; in a directory below, when that directory has none either. The setting `instructionFiles` of the user or managed settings can ask for both files, for `CLAUDE.md` only or for managed instructions only; without `--user` the default is assumed. A repository whose only file for Claude Code is `AGENTS.md` is detected as `borrowed`: its context is computed, but `drift` leaves the vendor out and `dz run` uses it only with `--vendor`.
+
+Not modeled yet: imports of the user and managed layers, the `MEMORY.md` auto memory, the skill list budget (1% of the context window in Claude Code, 2% in Codex; the size of the model's window is needed), `claudeMdExcludes`, the global `~/.codex/AGENTS.md`, `allow_implicit_invocation` and `skills.config` in Codex, `enabled_tools`/`disabled_tools`, truncation of nested Claude Code files loaded on demand (40,000 / 150,000 characters).
 
 ### Claude Code session logs (`importTrace`)
 
@@ -478,12 +487,16 @@ Limitations:
 The `adapter-custom` package builds the IR from a neutral layout (a directory such as `.ai/` with agents, skills, policies and knowledge files) described in the `sources` of the `.daedalyze/config.yaml` file. The schema of an entry is in Zod (`CustomSource`); a mistake in it is a `ConfigError`.
 
 - Every `adapter: custom` entry becomes a separate vendor named by its `id`.
-- `entities` describes the kinds `agent`, `skill`, `command`, `instruction`, `document`: the globs `files` and `exclude` relative to `root`, a mapping of IR fields to frontmatter fields (`fields`), a frontmatter list of strings that is turned into `rule` nodes (`rules`), and lists of names for the edges `canInvoke`, `canDelegate`, `canUse`, `references` (`edges`). Documents have `docKind`.
-- All nodes have the layer `project` and `load: "instructed"`. The name is `name` from the frontmatter, otherwise the file name; equal names of one kind are told apart by path.
-- Names in the edge lists are resolved by node name, file name, path and through the `index` manifest; `-` and `_` are equal. Unresolved and ambiguous names are recorded in `ext.unresolved` of the source node under the field name.
-- Templates (`{{...}}` in the name, a `_templates` directory) are skipped; a file that matches several kinds goes to the first of `agent, skill, command, instruction, document`.
+- `entities` describes the kinds `agent`, `skill`, `command`, `instruction`, `document`, `hook`, `mcpServer`: the globs `files` and `exclude` relative to `root`, a mapping of IR fields to frontmatter fields (`fields`), a frontmatter list of strings that is turned into `rule` nodes (`rules`), and lists of names for the edges `canInvoke`, `canDelegate`, `canUse`, `references` (`edges`). Documents have `docKind`.
+- Besides Markdown, files can be YAML, JSON (with comments) or TOML. `entries` names the field with a list or a map of entities, so one file can hold several, also of different kinds. `meta.role` reaches into nested fields. An `instruction` or `document` in a data format stays opaque unless the config maps something in it. Examples: [`custom-harness.md`](custom-harness.md).
+- All nodes have the layer `project` and `load: "instructed"`, except hooks and MCP servers: they are `never`, since only the vendor files made from them take effect. The name is `name` from the frontmatter, otherwise the file name, and for a skill in `<name>/SKILL.md` the directory name; equal names of one kind are told apart by path.
+- Names in the edge lists are resolved by node name, file name, skill directory, path (from the file, the source root or the repository root) and through the `index` manifest; `-` and `_` are equal. An entry can be an object with `name`, `id`, `key`, `path` or `file`. Unresolved and ambiguous names are recorded in `ext.unresolved` of the source node under the field name.
+- `root` and `index.file` may not lead outside the repository: that is a `ConfigError`. Links (symlinks, junctions) inside the repository are followed; links that lead outside it, to nothing or in a loop are skipped; the first two are reported (`sources/unread-link`).
+- Templates (`{{...}}` in the name, a `_templates` directory) are skipped; a file that matches several kinds goes to the first of `agent, skill, command, instruction, document, hook, mcpServer`, unless they read different `entries`.
 
-`linkReferences(ir, repo)` from `adapter-kit` is called after `mergeIR`: in the instruction bodies of all vendors it looks for paths in backticks and in Markdown link targets, and adds a `references` edge if the path (relative to the file or the root) or an unambiguous file name points to the file of exactly one node.
+A custom harness can stand next to any vendor. The layouts the adapter does not cover yet, and the plan for them, are in I10 of [`BACKLOG.md`](BACKLOG.md).
+
+`linkReferences(ir, repo)` from `adapter-kit` is called after `mergeIR`: in the instruction bodies of all vendors it looks for paths in backticks and in Markdown link targets, and adds a `references` edge if the path (relative to the file or the root) or an unambiguous file name points to the file of exactly one node. If the file holds several, the edges go to those that are `instructed`.
 
 ### Rules for adapters
 
@@ -506,6 +519,7 @@ Analysis works in two modes: a static lint of the config with no model calls, an
 | Dead components | Nothing references a skill, agent or command; a hook's matcher matches no tool; all tools of an MCP server are denied                                          |
 | Conflicts       | A hook blocks a tool that an agent needs; a deny in the settings contradicts a skill's tool list; two rules demand opposite things                             |
 | Security        | A hook downloads and executes a remote script; a secret is written in the MCP config; an unrestricted shell permission                                         |
+| Sources         | A glob of the config matches no file; the frontmatter is not valid YAML; a link is not followed; a directory looks like a harness, but no source describes it  |
 | Checkability    | A rule without a check; wording that cannot be checked                                                                                                         |
 
 Lint requirements:
@@ -1239,7 +1253,9 @@ daedalyze/
 │   ├── adapter-claude-code/
 │   ├── adapter-codex/
 │   ├── adapter-copilot-cli/
+│   ├── adapter-cursor/
 │   ├── adapter-opencode/
+│   ├── adapter-custom/        # neutral layouts described in the config
 │   ├── registry/              # RegistrySource and catalog connectors
 │   ├── server/                # JSON-RPC, HTTP, WebSocket
 │   ├── cli/                   # daedalyze
@@ -1275,10 +1291,10 @@ flowchart LR
     P1 ==>|"public release: npm and extension"| P2
     P2 -->|"stable rates, cost cap"| P3
     P3 -->|write without a diff| P4
-    P1 -.-> AD["In parallel: Copilot CLI and OpenCode adapters"]
+    P1 -.-> AD["In parallel: Copilot CLI, Cursor and OpenCode adapters"]
 ```
 
-A diamond marks a criterion without which the next phase does not start. The Copilot CLI and OpenCode adapters go in a parallel lane from phase 2, when the adapter contract is stable; this is a good entry point for external contributors.
+A diamond marks a criterion without which the next phase does not start. The Copilot CLI, Cursor and OpenCode adapters go in a parallel lane from phase 2, when the adapter contract is stable; this is a good entry point for external contributors.
 
 ### Phase contents
 
@@ -1316,11 +1332,11 @@ The main risk of the project is its size: seven groups of features, four vendors
 ### Open questions
 
 - [ ] The project name and the CLI name; `daedalyze` is a working name.
-- [ ] Where and in what format Codex, Copilot CLI and OpenCode store session logs, and how stable the format is.
+- [ ] Where and in what format Codex, Copilot CLI, Cursor and OpenCode store session logs, and how stable the format is.
 - [ ] Whether Copilot CLI has a non-interactive mode with machine-readable output sufficient for `run`.
 - [ ] Granularity of `Rule`: a list item, a paragraph or extraction by a model.
 - [ ] How to isolate custom `script` graders.
-- [ ] Whether a Cursor adapter is needed in the base set.
+- [x] Whether a Cursor adapter is needed in the base set. Yes (2026-12-23): statics first, traces and runs after research; see I12 in [`BACKLOG.md`](BACKLOG.md).
 - [ ] The exchange format with native Claude Code evals: a two-way converter or import only.
 - [ ] A SQLite driver that works the same in the npm package and in the compiled binary.
 
@@ -1335,5 +1351,6 @@ Vendor documentation used to compile the table of base adapters; during implemen
 - [Codex: customization](https://developers.openai.com/codex/concepts/customization)
 - [GitHub Copilot: customization cheat sheet](https://docs.github.com/en/copilot/reference/customization-cheat-sheet)
 - [GitHub Copilot: about hooks](https://docs.github.com/en/copilot/concepts/agents/hooks)
+- [Cursor: skills](https://cursor.com/docs/skills.md)
 - [OpenCode: config](https://opencode.ai/docs/config)
 - [OpenCode: plugins](https://opencode.ai/v2/docs/build/plugins)

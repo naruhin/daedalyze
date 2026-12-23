@@ -2,8 +2,14 @@
 
 | Document                                     | What it holds                                                                          |
 | -------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [`CLI.md`](CLI.md)                           | Every command, common options, exit codes, the screens of the web UI                   |
+| [`TESTING.md`](TESTING.md)                   | Scenarios, graders, rule checks, ablation, coverage over runs, the sandbox             |
+| [`ADAPTERS.md`](ADAPTERS.md)                 | Which files are read for each vendor, known gaps, how to write an adapter              |
+| [`PRIVACY.md`](PRIVACY.md)                   | What is read, stored and sent, and where the data lives                                |
 | [`SPEC.md`](SPEC.md)                         | The specification: IR, adapter contract, vendor semantics, CLI, UI, runner, roadmap    |
 | [`PROGRESS.md`](PROGRESS.md)                 | Implementation log by phase and step, open checks, decisions, newest entry on top      |
+| [`BACKLOG.md`](BACKLOG.md)                   | Proposed features by priority, each with scope, requirements and a done criterion      |
+| [`custom-harness.md`](custom-harness.md)     | How to describe a harness of your own in the config, with an example per layout        |
 | [`RELEASE.md`](RELEASE.md)                   | How to build and publish the npm packages, the IDE shells and the GitHub Action        |
 | [`design/calm.md`](design/calm.md)           | The calm UI look, default in editors (themes `ide`, `light`, `dark`)                   |
 | [`design/daedalyze.md`](design/daedalyze.md) | The brand theme, default in the browser: palette, contrast, what makes it recognisable |
