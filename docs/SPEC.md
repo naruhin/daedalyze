@@ -1016,7 +1016,8 @@ A finding can carry fixes. A fix is a title, a patch and how much of it is decid
 | `input`      | The user types a value first                                     | A missing description                                   |
 
 - The engine works fixes out from the harness and the finding (`fixer`). A fix is offered only if the adapter accepts its patch; otherwise there is the recommendation alone.
-- Every fix goes through the preview and the confirmation described above.
+- Every fix goes through the preview and the confirmation described above. **Fix** in the Fix queue and on the component page opens it: the finding, the text to type if one is needed, the file diff, components and findings that come and go, tokens at session start, git warnings. `Ctrl+Enter` writes, `Esc` closes; the focus never starts on **Write**. If a file changed meanwhile, nothing is written and the new preview has to be confirmed.
+- After writing, the queue refreshes and the focus goes to the next row.
 - A copy of a rule is offered for removal only if another one is in context wherever this one is: in the same directory or further up, loaded at every start or on the same paths, and not in a layer that others do not have. If another vendor reads the same file, it has to keep a copy too.
 - A component that is never used is offered for removal from 20 imported sessions on (the finding itself appears from 5). Only skills, agents, commands and MCP servers, and not while another component refers to it or another vendor reads the same file, through a link too.
 - An unresolved reference is offered for repair when exactly one name of a fitting kind is close to it.
@@ -1141,7 +1142,7 @@ The JetBrains shell does not require Node to be installed: the engine is the sam
 - Every finding, node and event leads to its source file and line.
 - Every number shows its origin: `observed`, `computed`, or an approximate estimate.
 - Long lists and traces are virtualized; a session of tens of thousands of events opens without delay.
-- All actions are available from the keyboard: the `Ctrl+K` command palette leads to any screen, component and session; in the Fix queue in the header, `J`/`K` move through the items, `O` opens the file, `C` or `Enter` opens the component card, `D` dismisses the finding, `U` undoes the dismissal. The graph has a tree of groups and a table view for screen readers.
+- All actions are available from the keyboard: the `Ctrl+K` command palette leads to any screen, component and session; in the Fix queue in the header, `J`/`K` move through the items, `O` opens the file, `C` or `Enter` opens the component card, `F` opens the preview of its fix, `D` dismisses the finding, `U` undoes the dismissal. The graph has a tree of groups and a table view for screen readers.
 - Empty states suggest the next step: no traces means offer an import, no scenarios means offer `dataset mine`.
 - Expensive actions (a run, generation) show a cost estimate and require confirmation.
   For now the Tests and Rules screens only read results and show CLI commands to copy: a run from

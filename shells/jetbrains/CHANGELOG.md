@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `Fix` in the Fix queue: shows the change of the files and writes it once you confirm. For components
+  never used, rules written twice and missing descriptions.
+
 ## 0.1.1 (2026-12-23)
 
 First public preview.

@@ -9,6 +9,7 @@ import {
   parsePatch,
   previewEdit,
   StalePreviewError,
+  visible,
 } from "@daedalyze/server";
 import type { Command } from "commander";
 import { type CommonOptions, EXIT, harnessOptions, type IO, json, withCommon } from "./common.ts";
@@ -27,13 +28,6 @@ interface EditOptions extends CommonOptions {
   vendor?: string;
   confirm?: string;
 }
-
-/** What a terminal would obey, or what would show text in another order than it is, made visible. */
-const visible = (text: string): string =>
-  text.replace(
-    /(?![\n\t])[\p{Cc}\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu,
-    (c) => `\\u${(c.codePointAt(0) ?? 0).toString(16).padStart(4, "0")}`,
-  );
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 

@@ -243,6 +243,7 @@ async function call(method: string, params?: unknown) {
     "structure/get": () => svc.structure(params as never),
     "tests/get": () => svc.tests(params as never),
     "rules/get": () => svc.rules(params as never),
+    "edit/preview": () => svc.editPreview(params as never),
   }[method];
   if (!handler) throw new Error(`no snapshot for ${method}`);
   const result = await handler();
@@ -280,6 +281,10 @@ for (const vendor of ir.vendors) await call("usage/map", { vendor });
 await call("structure/get");
 await call("tests/get");
 await call("rules/get");
+// The fix of the `dead` sample (demoData.ts).
+await call("edit/preview", {
+  ops: [{ op: "remove", id: "claude-code:skill:project:security-checklist" }],
+});
 await svc.close();
 
 const skipped = METHODS.filter((m) => !calls.some((c) => c.method === m));

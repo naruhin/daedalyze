@@ -5,6 +5,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 ## Unreleased
 
+- Web UI: **Fix** in the Fix queue and on the page of a component (key `F`). It shows the change of the
+  files and what follows from it, and writes it once you confirm. For components never used in 20 or
+  more sessions, rules written twice and missing descriptions; other findings keep their recommendation.
 - A plugin for JetBrains IDEs, 2025.3.1 and later: the UI in a tool window, findings in the editor.
   Its `.zip` and the `.vsix` are attached to the GitHub release.
 - The VS Code extension is on Open VSX, for Cursor, Windsurf and VSCodium; releases publish it there.

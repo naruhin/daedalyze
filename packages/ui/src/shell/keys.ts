@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useRpc } from "../api.ts";
 import { NAV_ROUTES, navPlace, useUi } from "../store.ts";
 import { isTyping } from "./AgentRail.tsx";
+import { useFix } from "./fixState.ts";
 
 /**
  * Keys of the whole app:
@@ -10,13 +11,13 @@ import { isTyping } from "./AgentRail.tsx";
  *   Context keeps its agent, Live its session.
  * - Alt+←: back. In the browser, with an empty in-app history, history.ts handles it.
  * - Esc: closes the fix queue drawer and the agent rail drawer.
- * Screens add their own keys (←/→ on a session, J/K/O/C/D in the fix queue).
+ * Screens add their own keys (←/→ on a session, J/K/O/C/F/D in the fix queue).
  */
 export function useShellKeys(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const ui = useUi.getState();
-      if (ui.palette.open) return;
+      if (ui.palette.open || useFix.getState().row) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         ui.openPalette();
         e.preventDefault();

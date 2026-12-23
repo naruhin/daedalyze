@@ -80,3 +80,17 @@ export function useFocusOnMove(): void {
     return () => cancelAnimationFrame(frame);
   }, [subject]);
 }
+
+/** Long enough for a list to focus the row after the one that is gone. */
+const RESCUE_MS = 100;
+
+/**
+ * Gives the focus to the screen when what had it is gone, e.g. the row of a
+ * finding that was fixed: the keyboard must not be left outside the page.
+ */
+export function rescueFocus(): void {
+  setTimeout(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body) focusScreen();
+  }, RESCUE_MS);
+}

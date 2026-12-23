@@ -19,6 +19,8 @@ import { type ContextRef, useUi } from "../store.ts";
 import { Chip, EmptyState, KeyHint, LevelTag, OriginTag, Panel } from "../ui/primitives.tsx";
 import { useCarried, useQueueRows } from "./data.ts";
 import { openQueue, useRailScroll } from "./Frame.tsx";
+import { fixesOf, useFix } from "./fixState.ts";
+import { rescueFocus } from "./focus.ts";
 import {
   countLevels,
   type QueueOrder,
@@ -104,8 +106,8 @@ type Item =
  * "Open fix queue" button), `heading` (replace the title, e.g. "To fix").
  *
  * Keys, while the focus is in the list: J / K or ↓ / ↑ move, O opens the
- * file, C or Enter inspects the component, D dismisses the row (kept in the
- * browser), U undoes the last dismissal.
+ * file, C or Enter inspects the component, F opens the preview of its fix, D
+ * dismisses the row (kept in the browser), U undoes the last dismissal.
  */
 export function FixQueue({
   agent,
@@ -228,6 +230,9 @@ export function FixQueue({
             [["J", "K"], "move"],
             [["O"], "open file"],
             [["C"], "inspect"],
+            ...(rows.some((r) => fixesOf(r).length > 0)
+              ? [[["F"], "fix"] as [string[], string]]
+              : []),
             [["D"], "dismiss"],
           ]}
         />
@@ -317,6 +322,26 @@ function QueueList({
     pendingFocus.current = undefined;
     const index = ordered.findIndex((r) => r.id === id);
     if (index >= 0) focusRow(index);
+  });
+
+  // A written fix takes its row away, once the server has read the files again: go on to the next.
+  const fixing = useFix((s) => s.row?.id);
+  const written = useFix((s) => s.written);
+  const leaving = useRef<{ id: string; next?: string } | undefined>(undefined);
+  useEffect(() => {
+    if (fixing !== undefined) {
+      const at = ordered.findIndex((r) => r.id === fixing);
+      if (at >= 0) leaving.current = { id: fixing, next: (ordered[at + 1] ?? ordered[at - 1])?.id };
+      return;
+    }
+    const left = leaving.current;
+    if (!left) return;
+    if (left.id !== written) leaving.current = undefined;
+    else if (!ordered.some((r) => r.id === left.id)) {
+      leaving.current = undefined;
+      const index = ordered.findIndex((r) => r.id === left.next);
+      if (index >= 0) focusRow(index);
+    }
   });
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -439,6 +464,10 @@ export function QueueItem({
   const inspect = useInspectRow();
   const tier = TIERS.find((t) => t.id === row.tier);
   const titleId = useId();
+  const fixable = fixesOf(row).length > 0;
+  const fix = () => useFix.getState().open(row);
+  const wasFixed = useFix((s) => s.written === row.id);
+  useEffect(() => (wasFixed ? rescueFocus : undefined), [wasFixed]);
   return (
     <Panel
       as="article"
@@ -449,6 +478,12 @@ export function QueueItem({
       aria-labelledby={titleId}
       onFocus={(e: FocusEvent) => {
         if (e.target === e.currentTarget) onFocus?.();
+      }}
+      onKeyDown={(e: KeyboardEvent) => {
+        if (!fixable || e.key.toLowerCase() !== "f") return;
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return;
+        e.preventDefault();
+        fix();
       }}
     >
       <div className="dz-qrow1">
@@ -473,6 +508,17 @@ export function QueueItem({
         rank: {row.reason}
       </div>
       <div className="dz-acts">
+        {fixable && (
+          <Button
+            kind="secondary"
+            size="sm"
+            onClick={fix}
+            aria-label={`Fix: ${row.title}`}
+            aria-keyshortcuts="F"
+          >
+            Fix
+          </Button>
+        )}
         {row.location && <SourceLink location={row.location} />}
         {!compact &&
           row.sessions.slice(0, 3).map((s) => (

@@ -115,6 +115,23 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-24. M2, step 3: the preview window
+
+- **Fix** in the Fix queue and on the component page, key `F`: `FixDialog.tsx`, one modal window mounted
+  by the App. It sends `edit/apply` only with the id of the preview on screen. A stale preview is made
+  again and has to be confirmed again. After removing a component its page goes back.
+- The VS Code panel may now call `edit/preview` and `edit/apply`; the JetBrains panel relays every method.
+- `visible` (control and direction characters written out) moved from the CLI to the server package;
+  the diff in the UI uses it too.
+- `test/data/basic.json` was recorded again: it gains `edit/preview` and fields the server has had for a
+  while (`eventIndex`, importer 5).
+- Checked: DOM tests; the built UI in headless Chrome against a real server on a copy of the fixture,
+  keyboard only: a description typed and written, a skill removed, a file changed while the preview was
+  open, `Esc`, a 420 px panel. Not checked by hand: the window inside VS Code and a JetBrains IDE.
+- The online demo has no finding with a fix in its plain recording; `?sample=dead` has one. Writing in
+  the demo answers that it shows sample data.
+- Left: steps 4 and 5.
+
 ## 2026-12-23. M2, step 2: removal of never-used components, fixes in `findings/list`
 
 - `trace/never-used` says in how many sessions it looked (`searched`). From 20 on, a skill, agent,

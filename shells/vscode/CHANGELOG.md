@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix** in the Fix queue: shows the change of the files and writes it once you confirm. For components
+  never used, rules written twice and missing descriptions.
 - Live: a running Claude Code session on the graph of its harness, with every call and its tokens.
 - Live: past sessions can be replayed on the same graph, with pause, rewind and speed.
 - Live: **Notify me** shows a message when a running session waits for you or ended in the middle of

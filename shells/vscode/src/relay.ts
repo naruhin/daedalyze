@@ -31,12 +31,13 @@ export const METHODS = [
   "live/events",
   "tests/get",
   "rules/get",
+  "edit/preview",
+  "edit/apply",
 ] as const satisfies readonly Method[];
 
 // Fails to compile when the protocol gains a method that is missing above.
-// The methods that write are left out until the UI has a preview to confirm (M2).
-type Withheld = "edit/preview" | "edit/apply";
-type Missing = Exclude<Method, (typeof METHODS)[number] | Withheld>;
+// `edit/apply` writes files, but only with the id of a preview: the UI sends the one it shows.
+type Missing = Exclude<Method, (typeof METHODS)[number]>;
 const allMethods: [Missing] extends [never] ? true : Missing = true;
 void allMethods;
 

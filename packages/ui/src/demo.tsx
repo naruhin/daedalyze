@@ -109,7 +109,7 @@ const transport: Transport = {
       return demoAnswer(mode, method, params, page, lookup) as never;
     }
     const answer = lookup(method, params);
-    if (method === "trace/import" || method === "workspace/reload")
+    if (method === "trace/import" || method === "workspace/reload" || method === "edit/apply")
       throw new RpcError(-32002, DEMO_ONLY);
     if (answer === undefined) throw new RpcError(-32002, `demo has no answer for ${method}`);
     return demoAnswer(mode, method, params, answer, lookup) as never;
