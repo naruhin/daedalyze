@@ -27,6 +27,8 @@ export interface FixableFinding {
   related?: readonly string[] | undefined;
   /** For `trace/never-used`: the sessions it was looked for in. */
   searched?: number | undefined;
+  /** For `references/unresolved`: the field with the names. */
+  field?: string | undefined;
 }
 
 export interface FixerOptions {
@@ -55,6 +57,41 @@ function areaOf(file: string): string[] {
 /** `outer` holds the directory `inner` or is the same. */
 const holds = (outer: readonly string[], inner: readonly string[]): boolean =>
   outer.every((dir, i) => inner[i] === dir);
+
+/** Edits (a letter more, less, other, or two swapped) that turn one name into another. */
+function distance(a: string, b: string): number {
+  let older: number[] = [];
+  let last = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const same = a[i - 1] === b[j - 1] ? 0 : 1;
+      let best = Math.min((last[j] ?? 0) + 1, (row[j - 1] ?? 0) + 1, (last[j - 1] ?? 0) + same);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        best = Math.min(best, (older[j - 2] ?? 0) + 1);
+      row.push(best);
+    }
+    older = last;
+    last = row;
+  }
+  return last[b.length] ?? 0;
+}
+
+const numbers = (name: string): string => (name.match(/\d+/g) ?? []).join(".");
+
+/**
+ * One name is most likely a typo of the other: one edit apart, two in a long
+ * name. `deploy-v1` and `deploy-v2` are two things, not a typo.
+ */
+function similar(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((name) => name.toLowerCase().replace(/[_\s]+/g, "-")) as [
+    string,
+    string,
+  ];
+  const length = Math.min(x.length, y.length);
+  if (length < 4 || numbers(x) !== numbers(y)) return false;
+  return Math.abs(x.length - y.length) <= 2 && distance(x, y) <= (length >= 10 ? 2 : 1);
+}
 
 const editable = (node: IRNode): boolean =>
   (node.layer === "project" || node.layer === "local") && !isOutsideRepo(node.source.file);
@@ -169,6 +206,38 @@ export function fixer(
     ];
   };
 
+  const linked = new Set(
+    ir.edges.filter((e) => RELIES.has(e.type)).map((e) => `${e.from}\u0000${e.to}`),
+  );
+  const unresolvedNames = (finding: FixableFinding): FindingFix[] => {
+    const node = finding.nodeId ? byId.get(finding.nodeId) : undefined;
+    if (!node || !editable(node) || !finding.field) return [];
+    const { field } = finding;
+    const listOf = (key: string): string[] => {
+      const list = (node.ext?.[key] as Record<string, unknown> | undefined)?.[field];
+      return Array.isArray(list) ? list.filter((v) => typeof v === "string") : [];
+    };
+    const kinds = listOf("unresolvedKinds");
+    const targets = ir.nodes.filter(
+      (n) => n.vendor === node.vendor && n !== node && kinds.includes(n.kind),
+    );
+    const ops = [...new Set(listOf("unresolved"))].flatMap((from) => {
+      const [to, ...others] = targets.filter((target) => similar(from, target.name));
+      // Listed already: the unresolved name means something else then.
+      if (!to || others.length > 0 || linked.has(`${node.id}\u0000${to.id}`)) return [];
+      return [{ op: "relink" as const, id: node.id, field, from, to: to.name }];
+    });
+    // Two misspellings of one name would list it twice.
+    if (ops.length === 0 || new Set(ops.map((op) => op.to)).size < ops.length) return [];
+    return [
+      {
+        title: `In ${field}, replace ${ops.map(({ from, to }) => `${from} with ${to}`).join(", ")}`,
+        kind: "mechanical",
+        patch: { ops },
+      },
+    ];
+  };
+
   return (finding) => {
     switch (finding.code) {
       case "context/duplicate-rule":
@@ -177,6 +246,8 @@ export function fixer(
         return missingDescription(finding);
       case "trace/never-used":
         return neverUsed(finding);
+      case "references/unresolved":
+        return unresolvedNames(finding);
       default:
         return [];
     }

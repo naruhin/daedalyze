@@ -140,6 +140,51 @@ describe("removal of a component no session used", () => {
   });
 });
 
+describe("repair of an unresolved reference", () => {
+  const node = (kind: "agent" | "skill", name: string, more: Partial<IRNode> = {}) =>
+    ({
+      id: `v:${kind}:project:${name}`,
+      kind,
+      name,
+      vendor: "v",
+      layer: "project",
+      load: "instructed",
+      raw: {},
+      source: { file: `${kind}/${name}.md`, range: [1, 9] },
+      ...more,
+    }) as IRNode;
+  const lead = (...unresolved: string[]) =>
+    node("agent", "lead", {
+      ext: { unresolved: { skills: unresolved }, unresolvedKinds: { skills: ["skill"] } },
+    });
+  const titles = (nodes: IRNode[], edges: HarnessIR["edges"] = []) => {
+    const ir = harness({ nodes, edges });
+    return lint(ir)
+      .filter((f) => f.code === "references/unresolved")
+      .flatMap((f) => fixer(ir)(f).map((fix) => `${fix.kind}: ${fix.title}`));
+  };
+  const skill = (name: string) => node("skill", name);
+
+  it("takes the one name of a fitting kind that is a typo away", () => {
+    expect(titles([lead("db-migraton", "human"), skill("db-migration"), skill("review")])).toEqual([
+      "mechanical: In skills, replace db-migraton with db-migration",
+    ]);
+    expect(titles([lead("reveiw"), skill("review")])).toHaveLength(1);
+    // An agent of that name is not what a list of skills means.
+    expect(titles([lead("reveiw"), node("agent", "review")])).toEqual([]);
+  });
+
+  it("does not guess between two names, versions, short names or what is listed already", () => {
+    expect(titles([lead("lints"), skill("lint"), skill("links")])).toEqual([]);
+    expect(titles([lead("deploy-v1"), skill("deploy-v2")])).toEqual([]);
+    expect(titles([lead("add"), skill("ad")])).toEqual([]);
+    expect(titles([lead("deploy"), skill("review")])).toEqual([]);
+    const [from, to] = [lead("reveiw"), skill("review")];
+    expect(titles([from, to], [{ type: "canInvoke", from: from.id, to: to.id }])).toEqual([]);
+    expect(titles([lead("reveiw", "reviw"), skill("review")])).toEqual([]);
+  });
+});
+
 describe("fixPatch", () => {
   it("puts what the user typed into the patch, and wants it typed", () => {
     const skill: IRNode = {

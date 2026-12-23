@@ -3,7 +3,7 @@
 Interim results by phase of the specification. Each entry says what was done, how it was checked,
 the decisions and deviations from the plan, and what is left. New entries are added at the top.
 
-## State as of 2026-12-23
+## State as of 2026-12-24
 
 Phase 0 is closed. Phase 1 is closed except for publishing. Phase 2: steps 1–4 are done; steps 5 and
 6 are done in code and checked with a real run on Claude Code (Codex is waiting for a key with quota);
@@ -30,6 +30,7 @@ decision is needed and the work then continues here.
 | C5  | `Ctrl+K` in the VS Code panel reaches the palette and is not intercepted by an editor chord                                                             | maint.   | Phase 1, step 7    |
 | C6  | GitHub Action on a real GitHub repository                                                                                                               | maint.   | Phase 1, step 8    |
 | C7  | Codex semantics (layers, project trust) compared with an installed Codex, not only with the documentation                                               | together | Phase 0            |
+| C8  | The Fix window inside VS Code and a JetBrains IDE: `F`, `Ctrl+Enter`, `Esc`, the queue after writing                                                    | maint.   | M2, step 3         |
 
 ### Publishing (needs the maintainer's accounts)
 
@@ -114,6 +115,19 @@ All five steps of phase 0 are closed. Two things are missing for the phase crite
 npm (the packages need a build) and a run on the user's workspace.
 
 ---
+
+## 2026-12-24. M2, step 5: references of custom sources. M2 is done
+
+- New patch operation `relink {id, field, from, to}`. The `custom` adapter takes it for the frontmatter of
+  Markdown files and refuses every other change; the vendors' adapters refuse it.
+- The adapter says which kinds a field may name (`ext.unresolvedKinds`). The shape of the IR is the same,
+  so `IR_SCHEMA_VERSION` stays; three golden files gained the field.
+- The fix is `mechanical`: the one name of a fitting kind that is a typo away. Versions (`v1`, `v2`), names
+  under four letters and names listed already are not guessed at.
+- Only the name is replaced, in its own quotes; comments and line ends stay. The metadata is read again
+  and compared, so aliases and entries with several names are refused.
+- Checked: tests per notation; the fix applied through the preview, with Windows line ends; `dz lint --fix`
+  on a temporary layout with two misspelt names. References in YAML, JSON and TOML files get no fix.
 
 ## 2026-12-24. M2, step 4: `dz lint --fix`
 

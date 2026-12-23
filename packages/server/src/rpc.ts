@@ -40,6 +40,11 @@ const editValue = z.union([z.string().max(100_000), z.array(z.string().max(1000)
 const editText = z.string().max(500_000);
 const nodeId = z.string().min(1).max(1000);
 const editField = z.enum(["description", "tools", "model", "paths"]);
+/** One line: it goes into a list of names. */
+const referenceName = z
+  .string()
+  .max(1000)
+  .regex(/^\S(?:[^\r\n]*\S)?$/);
 const editOps = z
   .array(
     z.discriminatedUnion("op", [
@@ -50,6 +55,13 @@ const editOps = z
         id: nodeId,
         field: editField,
         value: editValue.nullable(),
+      }),
+      z.strictObject({
+        op: z.literal("relink"),
+        id: nodeId,
+        field: z.string().min(1).max(500),
+        from: referenceName,
+        to: referenceName,
       }),
       z.discriminatedUnion("kind", [
         z.strictObject({

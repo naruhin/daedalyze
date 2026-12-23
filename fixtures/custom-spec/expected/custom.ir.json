@@ -45,6 +45,15 @@
           "reads": [
             "glossary"
           ]
+        },
+        "unresolvedKinds": {
+          "reads": [
+            "agent",
+            "skill",
+            "command",
+            "instruction",
+            "document"
+          ]
         }
       }
     },
@@ -80,6 +89,11 @@
         "unresolved": {
           "escalates_to": [
             "human"
+          ]
+        },
+        "unresolvedKinds": {
+          "escalates_to": [
+            "agent"
           ]
         }
       }
@@ -416,6 +430,15 @@
         "unresolved": {
           "related_skills": [
             "rollback-plan"
+          ]
+        },
+        "unresolvedKinds": {
+          "related_skills": [
+            "agent",
+            "skill",
+            "command",
+            "instruction",
+            "document"
           ]
         }
       }

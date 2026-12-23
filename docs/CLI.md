@@ -60,7 +60,8 @@ asked: the preview ends with an id, and the same command with `--confirm <id>` w
 change. If a file changed in between, the id does not fit and nothing is written.
 
 `dz lint --fix` does the same with all fixes that leave nothing to decide, as one change: today a rule of a
-file loaded on a condition that another file already brings at every start. Fixes that need a choice or a
+file loaded on a condition that another file already brings at every start, and a misspelt name in the
+references of a custom source (Markdown metadata only). Fixes that need a choice or a
 text, and removals of components never used, are in the Fix queue of `dz ui`. Its exit code says whether the
 change was shown or written, not whether findings remain; `--fail-on` has no effect on it.
 

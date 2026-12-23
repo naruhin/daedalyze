@@ -33,6 +33,12 @@
           "skills": [
             "polish"
           ]
+        },
+        "unresolvedKinds": {
+          "skills": [
+            "skill",
+            "command"
+          ]
         }
       }
     },

@@ -66,9 +66,11 @@ describe("custom adapter on fixture custom-spec", () => {
     const ir = await adapter.parse(repo);
     expect(byId(ir.nodes, "ai-spec:agent:project:implementer")?.ext).toEqual({
       unresolved: { reads: ["glossary"] },
+      unresolvedKinds: { reads: ["agent", "skill", "command", "instruction", "document"] },
     });
     expect(byId(ir.nodes, "ai-spec:agent:project:legacy-reviewer")?.ext).toEqual({
       unresolved: { escalates_to: ["human"] },
+      unresolvedKinds: { escalates_to: ["agent"] },
     });
   });
 
@@ -145,6 +147,10 @@ describe("custom adapter on fixture custom-layouts", () => {
     ]);
     expect(byId(ir.nodes, "team-spec:agent:project:lead")?.ext).toEqual({
       unresolved: { skills: ["missing", '{"note":"no name here"}'], reads: ["../docs/gone.md"] },
+      unresolvedKinds: {
+        skills: ["skill", "command"],
+        reads: ["agent", "skill", "command", "instruction", "document"],
+      },
     });
   });
 });
@@ -224,7 +230,10 @@ describe("custom adapter on fixture custom-data", () => {
       `${id("agent", "planner")} ${id("mcpServer", "tracker")}`,
       `${id("agent", "planner")} ${id("skill", "review")}`,
     ]);
-    expect((await named("agent", "builder"))?.ext).toEqual({ unresolved: { skills: ["polish"] } });
+    expect((await named("agent", "builder"))?.ext).toEqual({
+      unresolved: { skills: ["polish"] },
+      unresolvedKinds: { skills: ["skill", "command"] },
+    });
   });
 });
 

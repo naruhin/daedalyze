@@ -50,6 +50,19 @@
           "reads": [
             "../docs/gone.md"
           ]
+        },
+        "unresolvedKinds": {
+          "skills": [
+            "skill",
+            "command"
+          ],
+          "reads": [
+            "agent",
+            "skill",
+            "command",
+            "instruction",
+            "document"
+          ]
         }
       }
     },

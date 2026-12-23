@@ -22,6 +22,8 @@ export interface LintFinding {
   vendor?: string;
   /** Other nodes involved, e.g. the duplicates of a rule. */
   related?: string[];
+  /** For `references/unresolved`: the field with the names. */
+  field?: string;
 }
 
 export interface LintRule {
@@ -364,6 +366,7 @@ export const LINT_RULES: readonly LintRule[] = [
             ? [
                 {
                   ...at(node),
+                  field,
                   message: `${node.kind} ${node.name}: ${field} names ${values.join(", ")}, which match no component`,
                   recommendation: "Fix the name, add the missing component, or remove the entry.",
                 },

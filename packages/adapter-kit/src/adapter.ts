@@ -468,12 +468,16 @@ export type EditValue = string | readonly string[];
  * - `setText` replaces the text of a rule, or the body of another component;
  *   its metadata stays.
  * - `setField` sets a metadata field; `null` deletes it.
+ * - `relink` renames an entry that leads nowhere, `from`, in the list of
+ *   references `field` of a component. The adapter lists such entries in
+ *   `ext.unresolved` by field, and the kinds they may name in `ext.unresolvedKinds`.
  * - `create` adds a component. A rule goes into an existing instruction, `in`.
  */
 export type IRPatchOp =
   | { op: "remove"; id: string }
   | { op: "setText"; id: string; text: string }
   | { op: "setField"; id: string; field: EditField; value: EditValue | null }
+  | { op: "relink"; id: string; field: string; from: string; to: string }
   | { op: "create"; vendor: string; kind: "rule"; in: string; text: string }
   | {
       op: "create";

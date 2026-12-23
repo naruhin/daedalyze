@@ -68,12 +68,15 @@ async function planIn(harness: Harness, patch: IRPatch): Promise<Plan> {
   const edits: FileEdit[] = [];
   const editedBy = new Map<string, string>();
   for (const [vendor, ops] of byVendor) {
-    const adapter = ADAPTERS.find((a) => a.id === vendor);
+    // A custom source is a vendor of its own, read by the one adapter.
+    const adapter =
+      harness.parts.find((part) => part.ir.vendors.includes(vendor))?.adapter ??
+      ADAPTERS.find((a) => a.id === vendor);
     const refuse = (reason: string) => {
       for (const { index } of ops) refused.push({ op: index, reason });
     };
     if (!adapter?.write) {
-      refuse(`components of ${vendor} cannot be edited: it is described by a custom source`);
+      refuse(`components of ${vendor} cannot be edited`);
       continue;
     }
     const patchOfVendor = { ops: ops.map(({ op }) => op) };

@@ -74,6 +74,59 @@ describe("fixes, applied to files", () => {
   });
 });
 
+describe("repair of references of a custom source", () => {
+  const LEAD = ".ai/agents/lead.md";
+  const layout = (lead: string) => {
+    put(
+      ".daedalyze/config.yaml",
+      [
+        "sources:",
+        "  - id: team",
+        "    adapter: custom",
+        "    root: .ai",
+        "    entities:",
+        "      agent: { files: [agents/*.md], edges: { canInvoke: skills } }",
+        "      skill: { files: [skills/*.md] }",
+        "",
+      ].join("\n"),
+    );
+    put(LEAD, lead);
+    put(".ai/skills/db-migration.md", "---\nname: db-migration\n---\nDo.\n");
+    put(".ai/skills/review.md", "---\nname: review\n---\nDo.\n");
+  };
+
+  it("renames the entry in the file, with Windows line ends and comments kept", async () => {
+    layout(
+      "---\r\nname: lead\r\nskills: # what it may do\r\n  - review\r\n  - 'db-migraton' # typo\r\n---\r\nLead.\r\n",
+    );
+    const { fix, after } = await repair("references/unresolved", LEAD);
+    expect(fix.kind).toBe("mechanical");
+    expect(readFileSync(join(repo, LEAD), "utf8")).toBe(
+      "---\r\nname: lead\r\nskills: # what it may do\r\n  - review\r\n  - 'db-migration' # typo\r\n---\r\nLead.\r\n",
+    );
+    expect(after.filter((f) => f.code === "references/unresolved")).toEqual([]);
+  });
+
+  it("is offered by the server only where the file can be written", async () => {
+    layout("---\nname: lead\nskills: [review, db-migraton]\n---\nLead.\n");
+    const service = new HarnessService({ path: repo, store: ":memory:", runStore: ":memory:" });
+    const fixes = async () =>
+      (await service.findings()).findings.find((f) => f.code === "references/unresolved")?.fixes;
+    expect(await fixes()).toHaveLength(1);
+    // The same mistake in a data file.
+    rmSync(join(repo, LEAD));
+    put(".ai/agents/lead.yaml", "name: lead\nskills: [review, db-migraton]\n");
+    const config = join(repo, ".daedalyze/config.yaml");
+    writeFileSync(config, readFileSync(config, "utf8").replace("agents/*.md", "agents/*.yaml"));
+    await service.reload();
+    expect(
+      (await service.findings()).findings.some((f) => f.code === "references/unresolved"),
+    ).toBe(true);
+    expect(await fixes()).toBeUndefined();
+    await service.close();
+  });
+});
+
 describe("fixes in findings/list", () => {
   const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
   const SKILL = "claude-code:skill:project:unused-skill";

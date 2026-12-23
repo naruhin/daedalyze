@@ -265,6 +265,13 @@ export async function patchEdits(
       continue;
     }
 
+    if (op.op === "relink") {
+      refuse(
+        `cannot change ${op.field} of ${node.id}: it is not a list of references that can be edited`,
+      );
+      continue;
+    }
+
     const what = op.op === "setText" ? "the text" : op.field;
     const cannot = (reason: string) => refuse(`cannot change ${what} of ${node.id}: ${reason}`);
     const wrong =

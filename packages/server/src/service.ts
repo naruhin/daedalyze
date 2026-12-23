@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   bindEvents,
   type CoverageRow,
+  type FixableFinding,
   graphView,
   lint,
   lintConfig,
@@ -543,7 +544,8 @@ export class HarnessService {
     const perSession = (tokens: number | null | undefined): Finding["impact"] | undefined =>
       tokens ? { tokens, per: "session" } : undefined;
     const findings: Finding[] = [];
-    const searched = new Map<Finding, number>();
+    /** What fixes are worked out from besides the finding itself. */
+    const basis = new Map<Finding, Pick<FixableFinding, "searched" | "field">>();
     for (const f of lint(harness.ir, lintConfig(harness.config), harness.diagnostics)) {
       // A duplicate costs its own size again at every start it is loaded at.
       const impact =
@@ -552,7 +554,7 @@ export class HarnessService {
           : f.code === "triggers/duplicate-description" && f.nodeId
             ? perSession(atStart.get(f.nodeId))
             : undefined;
-      findings.push({
+      const finding: Finding = {
         source: "lint",
         code: f.code,
         level: f.level,
@@ -563,7 +565,9 @@ export class HarnessService {
         location: f.source,
         ...(f.related?.length ? { related: f.related } : {}),
         ...(impact ? { impact } : {}),
-      });
+      };
+      findings.push(finding);
+      basis.set(finding, { field: f.field });
     }
     for (const entry of budgets) {
       const node = agentNode(harness, entry);
@@ -619,7 +623,7 @@ export class HarnessService {
           : {}),
       };
       findings.push(finding);
-      if (f.searched !== undefined) searched.set(finding, f.searched);
+      basis.set(finding, { searched: f.searched });
     }
     for (const f of drift.findings) {
       findings.push({
@@ -636,7 +640,7 @@ export class HarnessService {
     const fixesOf = await this.fixes(harness);
     await Promise.all(
       findings.map(async (finding) => {
-        const fixes = await fixesOf({ ...finding, searched: searched.get(finding) });
+        const fixes = await fixesOf({ ...finding, ...basis.get(finding) });
         if (fixes.length > 0) finding.fixes = fixes;
       }),
     );

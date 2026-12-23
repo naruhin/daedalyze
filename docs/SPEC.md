@@ -996,6 +996,8 @@ All four features write to the harness in one way: IR patch → `adapter.write` 
 
 The first version writes with four operations: `remove`, `setText`, `setField` (`description`, `tools`, `model`, `paths`; the adapter maps them to the vendor's own fields) and `create` (instruction, rule, skill, agent, command). Hooks and MCP servers can be removed but not created: they run code and need a preview of their own. Rename, move between layers and switches come later as further operations.
 
+A custom source takes one operation only, `relink`: a name in a list of references that leads nowhere is replaced, in the frontmatter of a Markdown file. The adapter lists such names in `ext.unresolved` and the kinds they may mean in `ext.unresolvedKinds`. What else the files mean is known only to those who made the layout.
+
 How a patch reaches the disk:
 
 1. The adapter turns the patch into file edits. It parses the edited YAML, JSON or TOML again and refuses if anything but the requested value changed.
@@ -1020,7 +1022,7 @@ A finding can carry fixes. A fix is a title, a patch and how much of it is decid
 - After writing, the queue refreshes and the focus goes to the next row.
 - A copy of a rule is offered for removal only if another one is in context wherever this one is: in the same directory or further up, loaded at every start or on the same paths, and not in a layer that others do not have. If another vendor reads the same file, it has to keep a copy too.
 - A component that is never used is offered for removal from 20 imported sessions on (the finding itself appears from 5). Only skills, agents, commands and MCP servers, and not while another component refers to it or another vendor reads the same file, through a link too.
-- An unresolved reference is offered for repair when exactly one name of a fitting kind is close to it.
+- An unresolved reference is offered for repair when exactly one name of a fitting kind is a typo away: one edit, two in names of ten letters and more, the same numbers in both. Names that have no such neighbour stay as they are.
 
 ### Component library
 
