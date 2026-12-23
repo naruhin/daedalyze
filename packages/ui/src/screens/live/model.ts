@@ -708,8 +708,11 @@ export const edgeKey = (from: NodeKey, to: NodeKey): string => `${from}>${to}`;
 
 // ---------- what the screen asks ----------
 
-/** `thinking`: works on a reply; `calling`: waits for a tool; `idle`: waits for the user. */
-export type AgentState = "thinking" | "calling" | "idle" | "off";
+/**
+ * `thinking`: works on a reply; `calling`: waits for a tool; `asking`: stopped until
+ * the user answers; `idle`: waits for the next prompt.
+ */
+export type AgentState = "thinking" | "asking" | "calling" | "idle" | "off";
 
 /** Whether a run still goes on. */
 export function isActive(run: Run, session: LiveSessionInfo | undefined, now: number): boolean {
@@ -735,6 +738,9 @@ export function runsAround(
   return all.length > RUNS ? all.filter((r) => isActive(r, session, now)) : all;
 }
 
+const restOf = (session: LiveSessionInfo | undefined): AgentState =>
+  session?.status === "waiting" ? "asking" : "idle";
+
 /** What an agent does now, over all its runs. */
 export function agentState(
   model: LiveModel,
@@ -750,7 +756,7 @@ export function agentState(
     // The status is the main agent's; a background subagent works on while it is idle.
     const own: AgentState =
       run.parent === undefined && session?.status !== "busy"
-        ? "idle"
+        ? restOf(session)
         : run.pending.size > 0
           ? "calling"
           : "thinking";
@@ -759,7 +765,7 @@ export function agentState(
   }
   // Attached before its first event.
   if (runs === 0 && key === model.mainKey && session?.running) {
-    return { state: session.status === "busy" ? "thinking" : "idle", runs: 1 };
+    return { state: session.status === "busy" ? "thinking" : restOf(session), runs: 1 };
   }
   return { state, runs };
 }

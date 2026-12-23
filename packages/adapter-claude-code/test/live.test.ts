@@ -78,6 +78,23 @@ describe("liveSessions", () => {
     expect((await liveSessions(t.repo))[0]?.source?.path).toBe(t.log("s1"));
   });
 
+  it("tells what a session waits for", async () => {
+    const t = setup();
+    const read = async (entry: Record<string, unknown>) => {
+      t.register(process.pid, { sessionId: "s1", ...entry });
+      const [session] = await liveSessions(t.repo);
+      return [session?.status, session?.waitingFor];
+    };
+    const waiting = (waitingFor?: string) => read({ status: "waiting", waitingFor });
+    expect(await waiting("permission prompt")).toEqual(["waiting", "permission"]);
+    expect(await waiting("sandbox request")).toEqual(["waiting", "permission"]);
+    expect(await waiting("input needed")).toEqual(["waiting", "answer"]);
+    expect(await waiting("dialog open")).toEqual(["waiting", "other"]);
+    expect(await waiting()).toEqual(["waiting", "other"]);
+    expect(await read({ status: "busy", waitingFor: "input needed" })).toEqual(["busy", undefined]);
+    expect(await read({ status: "sleeping" })).toEqual(["unknown", undefined]);
+  });
+
   it("skips entries left over from before the last boot and ids that are not file names", async () => {
     const t = setup();
     t.register(process.pid, { sessionId: "old", startedAt: 1_000_000 });

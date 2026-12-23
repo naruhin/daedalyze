@@ -677,8 +677,13 @@ export interface LiveSessionInfo extends SessionRef {
   cwd: string;
   /** `false`: it ended while it was followed; its events are complete. */
   running: boolean;
-  /** `busy`: the model or a tool works; `idle`: waits for the user; `unknown`: not told. */
-  status: "busy" | "idle" | "unknown";
+  /**
+   * `busy`: the model or a tool works; `waiting`: stopped until the user answers;
+   * `idle`: waits for the next prompt; `unknown`: not told.
+   */
+  status: "busy" | "waiting" | "idle" | "unknown";
+  /** With `waiting`: `permission` to do something, an `answer` to a question, `other`. */
+  waitingFor?: "permission" | "answer" | "other";
   /** Title given by the vendor. May quote the prompt; never stored. */
   name?: string;
   startedAt?: string;

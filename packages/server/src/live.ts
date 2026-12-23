@@ -65,6 +65,7 @@ const infoOf = (vendor: string, s: LiveSession): LiveSessionInfo => ({
   cwd: s.cwd,
   running: true,
   status: s.status,
+  ...(s.waitingFor ? { waitingFor: s.waitingFor } : {}),
   ...(s.name ? { name: s.name } : {}),
   ...(s.startedAt ? { startedAt: s.startedAt } : {}),
   ...(s.vendorVersion ? { vendorVersion: s.vendorVersion } : {}),
@@ -260,7 +261,7 @@ export class LiveSessions {
       const session = await this.find(entry.adapter, entry.info.sessionId);
       const info: LiveSessionInfo = session
         ? infoOf(entry.adapter.id, session)
-        : { ...entry.info, running: false, status: "unknown" };
+        : { ...entry.info, running: false, status: "unknown", waitingFor: undefined };
       if (JSON.stringify(info) !== JSON.stringify(entry.info)) {
         entry.info = info;
         entry.infoRev = ++entry.rev;

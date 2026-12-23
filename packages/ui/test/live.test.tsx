@@ -291,6 +291,8 @@ describe("LiveModel", () => {
     expect(agentState(m, REVIEWER, session(), now)).toEqual({ state: "off", runs: 0 });
     expect(agentState(m, MAIN, session(), now).state).toBe("thinking");
     expect(agentState(m, MAIN, session({ status: "idle" }), now).state).toBe("idle");
+    const waiting = session({ status: "waiting", waitingFor: "permission" });
+    expect(agentState(m, MAIN, waiting, now).state).toBe("asking");
     expect(agentState(m, MAIN, session({ running: false }), now).state).toBe("off");
   });
 
@@ -967,6 +969,23 @@ describe("Live screen", () => {
     expect(screen.getByRole("link", { name: "Live" }).getAttribute("href")).toBe(
       "#/live/claude-code/L1",
     );
+  });
+
+  it("says that a session needs a permission, and for which call", async () => {
+    const waiting = session({ name: "Ship it", status: "waiting", waitingFor: "permission" });
+    const open = log([reply(10_000, 120), call("a", "Bash")]);
+    const fake = fakeTransport({
+      "live/limits": () => ({ limits: [] }),
+      "live/list": () => ({ cursor: "1", vendors: [VENDOR], sessions: [waiting] }),
+      "live/events": (p) =>
+        (p as LiveEventsParams).cursor
+          ? new Promise(() => {})
+          : { session: waiting, cursor: "c", reset: true, events: open, more: false },
+    });
+    act(() => useUi.getState().showLive());
+    renderWith(<App />, fake);
+    fireEvent.click(await screen.findByRole("button", { name: /Ship it.*needs your permission/ }));
+    await screen.findByText("Needs your permission: Bash");
   });
 
   it("shows commands only after they are switched on, and remembers it", async () => {

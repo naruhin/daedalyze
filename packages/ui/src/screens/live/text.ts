@@ -1,4 +1,5 @@
 /** Words of the Live screen: lines of the feed, durations, paths. Pure; no DOM. */
+import type { LiveSessionInfo } from "@daedalyze/server/protocol";
 import { shortTokens } from "../../format.ts";
 import { toolShort } from "../session/events.ts";
 import type { Hint } from "./hints.ts";
@@ -156,9 +157,18 @@ export function hintText(model: LiveModel, h: Hint, root: string | undefined): [
   }
 }
 
+/** What a session with the status `waiting` waits for. */
+export const waitText = (s: Pick<LiveSessionInfo, "waitingFor">): string =>
+  s.waitingFor === "permission"
+    ? "needs your permission"
+    : s.waitingFor === "answer"
+      ? "needs your answer"
+      : "waits in a dialog";
+
 export const STATE_TEXT: Record<AgentState, string> = {
   thinking: "thinking",
   calling: "waiting for a call",
+  asking: "stopped until you answer",
   idle: "waiting for you",
   off: "not running",
 };

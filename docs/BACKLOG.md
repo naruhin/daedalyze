@@ -264,8 +264,8 @@ feature is on by default.
 - Off by default, switched on per event type.
 - The text has the session name and the event, no commands and no prompt text.
 - At most one notification per event; none while that session is on screen.
-- "Waits for a permission" is not in this task: the log does not show it. It needs the opt-in hooks of
-  Live step 4.
+- "Waits for a permission" is not in this task. Claude Code writes it as a status of the session: Live
+  step 4a.
 
 **Done when.** Tests cover the change from busy to idle, the end of a session and repeated status
 reads without a second notification.
@@ -331,7 +331,7 @@ over real harnesses shows that false positives are rare.
 
 1. Real scenario runs on Codex (open check C1; needs a key with quota).
 2. The Codex user layer beyond plugins, `.codex/` of intermediate directories, managed requirements.
-3. Live for running Codex sessions (Live step 4).
+3. Live for running Codex sessions (Live step 4b).
 
 **Requirements**
 
