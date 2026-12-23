@@ -1,7 +1,7 @@
 /**
  * Publishes the npm packages built by `pnpm build:packages`.
  *
- *   pnpm release:publish --dry-run       what would go out; publishes nothing
+ *   pnpm release:publish --dry-run       pack everything, publish nothing
  *   pnpm release:publish                 publish (npm asks for the 2FA code)
  *   pnpm release:publish --otp=123456    any other flag goes to `npm publish`
  *
@@ -9,7 +9,8 @@
  * applies `publishConfig`. `npm publish` then uploads the tarball, so trusted
  * publishing and provenance from GitHub Actions work as npm documents them.
  * A version already in the registry is skipped, so a failed release can be
- * run again.
+ * run again. A dry run packs it all the same: between releases every version is
+ * in the registry, and there would be nothing left to check.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -69,13 +70,19 @@ const provenance = process.env.GITHUB_ACTIONS ? ["--provenance"] : [];
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
 for (const p of packages) {
-  if (isPublished(p.name, version)) {
+  const published = isPublished(p.name, version);
+  if (published && !dryRun) {
     console.log(`${p.name}@${version} is already published, skipped`);
     continue;
   }
   sh("pnpm", ["pack", "--pack-destination", "../../.release"], p.path, true);
   const tarball = `.release/${p.name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`;
   if (!existsSync(join(root, tarball))) throw new Error(`pnpm pack made no ${tarball}`);
+  if (published) {
+    // npm may refuse even a dry run of a version it already has.
+    console.log(`packed ${p.name}@${version}, already published`);
+    continue;
+  }
   console.log(`${dryRun ? "would publish" : "publishing"} ${p.name}@${version}`);
   sh("npm", ["publish", tarball, "--access", "public", ...tag, ...provenance, ...args], root);
 }

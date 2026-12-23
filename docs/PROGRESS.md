@@ -116,6 +116,20 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-24. CI: one required check, installed packages, the action on this repository
+
+- `ci-ok` in `ci.yml` passes only when every other job does. It is the check to require in the rules of
+  `main`; the matrix can change without touching the rules.
+- Runs on `main` no longer cancel each other: the merges of #14 and #15 were left without a full run.
+- `release:publish --dry-run` packs versions that are already in the registry. It used to skip them, so
+  between releases the CI step checked nothing.
+- `pnpm smoke:packages`: installs the tarballs into an empty project with npm, imports every package, runs
+  both commands and a report on `fixtures/basic`.
+- The `harness` job runs `./action` on this repository.
+- `action/action.yml`: `setup-node@v7`, `upload-sarif@v4`. Dependabot now watches `/action` too.
+
+Left, in the GitHub settings: require `ci-ok` on `main`.
+
 ## 2026-12-24. M2, step 5: references of custom sources. M2 is done
 
 - New patch operation `relink {id, field, from, to}`. The `custom` adapter takes it for the frontmatter of

@@ -19,6 +19,7 @@
     "daedalyze": "tsx packages/cli/src/bin.ts",
     "dz": "tsx packages/cli/src/bin.ts",
     "build:packages": "tsx scripts/build-packages.ts",
+    "smoke:packages": "tsx scripts/smoke-packages.ts",
     "release:version": "tsx scripts/set-version.ts",
     "release:publish": "tsx scripts/publish-packages.ts",
     "build": "pnpm --filter @daedalyze/ui build && pnpm --filter daedalyze-vscode build && pnpm --filter @daedalyze/action build"
