@@ -90,7 +90,7 @@ export const adapter: HarnessAdapter = {
     traceImport: true,
     headlessRun: true,
     mcpMock: false,
-    write: false,
+    write: true,
   },
   detect,
   parse,

@@ -1,6 +1,6 @@
 import type { BudgetLine } from "@daedalyze/engine";
 import type { NodeKind } from "@daedalyze/ir";
-import { agentOf, type VendorReport } from "@daedalyze/server";
+import { agentOf, type VendorReport } from "./host.ts";
 
 export interface DeltaLine {
   nodeId: string;

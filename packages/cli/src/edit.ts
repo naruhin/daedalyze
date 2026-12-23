@@ -1,0 +1,225 @@
+import { readFile } from "node:fs/promises";
+import { type EditField, type IRPatch, type IRPatchOp, WriteError } from "@daedalyze/adapter-kit";
+import { localCounter } from "@daedalyze/engine";
+import { resolveComponents } from "@daedalyze/runner";
+import {
+  applyEdit,
+  type EditPreview,
+  loadHarness,
+  parsePatch,
+  previewEdit,
+  StalePreviewError,
+} from "@daedalyze/server";
+import type { Command } from "commander";
+import { type CommonOptions, EXIT, harnessOptions, type IO, json, withCommon } from "./common.ts";
+import { UsageError } from "./harness.ts";
+import { confirm } from "./model.ts";
+
+const FIELDS = ["description", "tools", "model", "paths"] as const;
+const LISTS: readonly string[] = ["tools", "paths"];
+
+interface EditOptions extends CommonOptions {
+  remove?: boolean;
+  set: string[];
+  unset: string[];
+  text?: string;
+  patch?: string;
+  vendor?: string;
+  confirm?: string;
+}
+
+/** What a terminal would obey, or what would show text in another order than it is, made visible. */
+const visible = (text: string): string =>
+  text.replace(
+    /(?![\n\t])[\p{Cc}\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu,
+    (c) => `\\u${(c.codePointAt(0) ?? 0).toString(16).padStart(4, "0")}`,
+  );
+
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+function previewText(preview: EditPreview): string {
+  const out: string[] = [];
+  for (const f of preview.files) {
+    if (f.target) out.push(`${f.file} is a link to ${f.target}, which is edited`);
+    if (f.link !== undefined) out.push(`delete link ${f.file} -> ${f.link}; its target stays`);
+    // `\r` at the end of every line of a Windows file is no news.
+    else out.push(f.diff.replace(/\r$/gm, "").trimEnd());
+    out.push("");
+  }
+  const { added, removed } = preview.components;
+  for (const n of removed) out.push(`component gone:  ${n.id}  ${n.name}`);
+  for (const n of added) out.push(`component new:   ${n.id}  ${n.name}`);
+  for (const f of preview.findings.fixed) out.push(`finding fixed:   ${f.message}  [${f.code}]`);
+  for (const f of preview.findings.added)
+    out.push(`finding new:     ${f.level}: ${f.message}  [${f.code}]`);
+  for (const c of preview.budget.contexts) {
+    const who = `${c.vendor}, ${c.agent === null ? "main agent" : `agent ${c.agent}`}`;
+    out.push(
+      c.base === null || c.head === null
+        ? `session start:   ${who}: ${c.head === null ? `gone, was ${c.base}` : `new, ${c.head}`} tokens`
+        : `session start:   ${who}: ${c.base} -> ${c.head} tokens (${signed(c.delta)})`,
+    );
+  }
+  if (preview.budget.contexts.length === 0) out.push("session start:   no change in tokens");
+  for (const f of preview.files) {
+    const file = f.target ?? f.file;
+    if (f.git === "modified")
+      out.push(`warning: ${file} has uncommitted changes; git cannot undo this edit alone`);
+    else if (f.git === "untracked")
+      out.push(`warning: ${file} is not committed to git, so git cannot undo this edit`);
+    else if (f.git === "none") out.push(`warning: there is no git commit to restore ${file} from`);
+  }
+  return `${visible(out.join("\n"))}\n`;
+}
+
+const readInput = async (name: string): Promise<string> => {
+  if (name !== "-") {
+    return readFile(name, "utf8").catch((error: Error) => {
+      throw new UsageError(`cannot read ${name}: ${error.message}`);
+    });
+  }
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
+  return Buffer.concat(chunks).toString("utf8");
+};
+
+/** `--set field=value`; a list takes one item per `--set`, because globs and rules contain commas. */
+function fieldOps(id: string, options: EditOptions): IRPatchOp[] {
+  const values = new Map<EditField, string[]>();
+  const known = (name: string): EditField => {
+    if ((FIELDS as readonly string[]).includes(name)) return name as EditField;
+    throw new UsageError(`no field "${name}"; fields are ${FIELDS.join(", ")}`);
+  };
+  for (const text of options.set) {
+    const at = text.indexOf("=");
+    if (at < 0) throw new UsageError(`--set takes field=value, not "${text}"`);
+    const field = known(text.slice(0, at).trim());
+    const list = values.get(field) ?? [];
+    if (list.length > 0 && !LISTS.includes(field))
+      throw new UsageError(`${field} is set twice; it takes one value`);
+    values.set(field, [...list, text.slice(at + 1)]);
+  }
+  const ops: IRPatchOp[] = [...values].map(([field, list]) => ({
+    op: "setField",
+    id,
+    field,
+    value: LISTS.includes(field) ? list : (list[0] ?? ""),
+  }));
+  for (const name of options.unset) {
+    const field = known(name);
+    if (values.has(field)) throw new UsageError(`${field} is both set and unset`);
+    ops.push({ op: "setField", id, field, value: null });
+  }
+  return ops;
+}
+
+async function patchOf(
+  component: string | undefined,
+  path: string,
+  options: EditOptions,
+): Promise<IRPatch> {
+  const single = options.remove || options.set.length + options.unset.length > 0 || options.text;
+  if (options.patch !== undefined) {
+    if (single) throw new UsageError("--patch cannot be combined with --remove, --set or --text");
+    const text = await readInput(options.patch);
+    try {
+      return parsePatch(JSON.parse(text));
+    } catch (error) {
+      throw new UsageError(`${options.patch} is not a patch: ${(error as Error).message}`);
+    }
+  }
+  if (!component || !single)
+    throw new UsageError("say what to do: --remove, --set, --unset, --text or --patch");
+  if (options.remove && (options.text || options.set.length + options.unset.length > 0))
+    throw new UsageError("--remove cannot be combined with other changes");
+
+  const harness = await loadHarness(harnessOptions(path, options));
+  const vendors = options.vendor ? [options.vendor] : undefined;
+  const found = resolveComponents(harness.ir, component, vendors);
+  if ("error" in found) throw new UsageError(found.error);
+  const [node, ...others] = found.nodes;
+  if (!node || others.length > 0) {
+    const ids = found.nodes.map((n) => `  ${n.id}`).join("\n");
+    throw new UsageError(`"${component}" is there for several vendors; give --vendor:\n${ids}`);
+  }
+  if (options.remove) return { ops: [{ op: "remove", id: node.id }] };
+  const ops = fieldOps(node.id, options);
+  if (options.text !== undefined)
+    ops.push({ op: "setText", id: node.id, text: await readInput(options.text) });
+  return { ops };
+}
+
+const collect = (value: string, all: string[]): string[] => [...all, value];
+
+export function registerEditCommand(root: Command, io: IO, onExit: (code: number) => void): void {
+  withCommon(
+    root
+      .command("edit")
+      .description("change a component: shows the change and writes it once you confirm")
+      .argument("[component]", "id, name or kind:name of a component, or a part of a rule's text"),
+    ["text", "json"],
+  )
+    .option("--remove", "remove the component")
+    .option(
+      "--set <field=value>",
+      "set description, model, tools or paths; repeat it for each item of a list",
+      collect,
+      [] as string[],
+    )
+    .option("--unset <field>", "delete a field", collect, [] as string[])
+    .option("--text <file>", "replace the text with that of a file; - reads standard input")
+    .option("--patch <file>", "several operations as JSON, also to create components; - for stdin")
+    .option("--vendor <id>", "the vendor, when the name is there for several")
+    .option("--confirm <id>", "write the change with this preview id, without asking")
+    .action(async (component: string | undefined, given: string, options: EditOptions) => {
+      // With --patch the only argument is the path.
+      const path = options.patch !== undefined && component && given === "." ? component : given;
+      const patch = await patchOf(component, path, options);
+      const target = harnessOptions(path, options);
+      const asJson = options.format === "json";
+
+      const result = await previewEdit(target, patch, localCounter());
+      if ("refused" in result) {
+        if (asJson) {
+          io.stdout(json(result));
+          onExit(EXIT.config);
+          return;
+        }
+        throw new UsageError(visible(result.refused.map((r) => r.reason).join("\n")));
+      }
+      const { preview } = result;
+      const write = async () => {
+        const files = await applyEdit(target, patch, preview.id).catch((error: unknown) => {
+          if (error instanceof StalePreviewError || error instanceof WriteError)
+            throw new UsageError(error.message);
+          throw error;
+        });
+        io.stdout(
+          asJson ? json({ id: preview.id, written: files }) : `written: ${files.join(", ")}\n`,
+        );
+        onExit(EXIT.ok);
+      };
+      if (preview.files.length === 0) {
+        io.stdout(asJson ? json({ preview }) : "nothing to change\n");
+        onExit(EXIT.ok);
+        return;
+      }
+      if (options.confirm !== undefined && options.confirm === preview.id) {
+        await write();
+        return;
+      }
+      io.stdout(asJson ? json({ preview }) : previewText(preview));
+      if (options.confirm !== undefined) {
+        throw new UsageError(
+          `this is not the change you confirmed: the files or the patch differ. Nothing was written. The id of this one is ${preview.id}`,
+        );
+      }
+      if (!asJson && (await confirm("write this change? [y/N] "))) {
+        await write();
+        return;
+      }
+      if (!asJson)
+        io.stdout(`nothing was written. To write exactly this, add --confirm ${preview.id}\n`);
+      onExit(EXIT.ok);
+    });
+}

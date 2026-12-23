@@ -302,7 +302,7 @@ interface HarnessAdapter {
   followTrace?(source: TraceSource, options?: { texts?: boolean; ended?: boolean }): TraceFollower; // events of a growing log; with `texts`, the text of a call next to its event
   traceVersion?: number; // raised when an import fix changes the events of unchanged logs
   run?(scenario: Scenario, sandbox: Sandbox, limits: RunLimits): AsyncIterable<TraceEvent>;
-  write?(ir: HarnessIR, patch: IRPatch, repo: RepoRef): Promise<FileEdit[]>;
+  write?(ir: HarnessIR, patch: IRPatch, repo: RepoRef): Promise<WriteResult>; // file edits, or why the patch is refused
   entitySchemas?(): Record<NodeKind, JSONSchema>; // editor forms
 }
 ```
@@ -319,7 +319,7 @@ interface HarnessAdapter {
 - `followTrace` reads a log while it is written. Every `poll()` yields new and changed events with a constant number `seq`: an event with a known `seq` replaces the earlier one (the decision of a hook comes after its start). The events are those of `importTrace`, reduced in the same way, but without `session.end`; the conformance suite checks this on a growing log. `reset` means that the log was rewritten and everything starts over. With `ended` the log is complete, and there is no need to wait for unfinished parts.
 - `headless` describes the vendor's CLI for a run in the runner's sandbox: the npm package and version, authorization variables, the launch command (`invocation`), allowed hosts, files for an empty home directory and reading of the outcome (`collect`: status, cost, events from the session log, tool inputs, the last answer). The `supports` field says which limits the CLI enforces itself.
 - `run` is a fallback for a vendor that launches itself, without the runner's sandbox.
-- `write` turns an IR patch into minimal file edits that preserve formatting and comments. It does not write files itself. An edit is a replacement of lines (`range`, `newText`) or a deletion of a file. So far there is one operation, `remove` (for ablation); the editor operations will come in phase 3.
+- `write` turns an IR patch into minimal file edits that preserve formatting and comments. It does not write files itself. An edit is a replacement or an insertion of lines (`range`, `newText`), a new file (`create`) or a deletion of a file. The operations are `remove`, `setText`, `setField` and `create` (see "Editing"). What the adapter cannot express it refuses with a reason for each operation; one refused operation refuses the whole patch. Ablation uses `remove`.
 
 ### Base vendors
 
@@ -1013,7 +1013,18 @@ All four features write to the harness in one way: IR patch → `adapter.write` 
 - Operations: create, rename, delete, move between layers; change the description, model or tool list; enable or disable a hook, an MCP server or a single tool.
 - Before writing, the tool shows the file diff, new lint findings and the context budget delta.
 - Writing preserves formatting and comments. To do this, the parsers work with a concrete syntax tree instead of rebuilding the file.
-- Undo is done with git. The tool warns if the affected files have uncommitted changes.
+- Undo is done with git. The tool warns if an affected file has uncommitted changes or is not in git at all, as `settings.local.json` often is.
+
+The first version writes with four operations: `remove`, `setText`, `setField` (`description`, `tools`, `model`, `paths`; the adapter maps them to the vendor's own fields) and `create` (instruction, rule, skill, agent, command). Hooks and MCP servers can be removed but not created: they run code and need a preview of their own. Rename, move between layers and switches come later as further operations.
+
+How a patch reaches the disk:
+
+1. The adapter turns the patch into file edits. It parses the edited YAML, JSON or TOML again and refuses if anything but the requested value changed.
+2. The preview reads the harness once more as if the edits were written (`withChanges` in `adapter-kit`; the disk is not touched) and compares components, lint and drift findings and the budget with those of now. Findings from session logs are not foreseen. Its id is a digest of the affected files before and after.
+3. The user confirms this id. The edits are computed again; if the id differs, because a file changed since, nothing is written and a new preview is needed. There is no way to write without a preview.
+4. The new files are prepared next to the old ones and renamed into place. If a step fails, the files already replaced are restored. A power failure in the middle can still leave a part of the change.
+
+Only files of the project and local layers inside the repository are written; this is checked on the real path. When a file is a symbolic link inside the repository, its target is edited and the link stays.
 
 ### Component library
 
@@ -1063,23 +1074,24 @@ The self-improving chain only proposes edits: a person applies them through the 
 
 The `daedalyze` CLI (alias `dz`) is the first interface of the product: everything the UI can do is available as a command with machine-readable output.
 
-| Command                                                    | Purpose                                                                     | Model calls        |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ |
-| `daedalyze scan`                                           | Inventory of components by vendor and layer                                 | no                 |
-| `daedalyze lint`                                           | Static findings; `--deep` adds semantic rules                               | only with `--deep` |
-| `daedalyze budget`                                         | Context composition and threshold checks; `--base <ref>` shows the delta    | no                 |
-| `daedalyze graph`                                          | Graph export to JSON, DOT or Mermaid                                        | no                 |
-| `daedalyze drift`                                          | Differences between vendors                                                 | no                 |
-| `daedalyze report`                                         | `lint`, `budget` and `drift` against the base branch: a pull request report | no                 |
-| `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                              | no                 |
-| `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works      | no                 |
-| `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs             | no                 |
-| `daedalyze dataset mine`, `generate`, `import`, `validate` | Work with datasets                                                          | only `generate`    |
-| `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run  | no                 |
-| `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                            | no                 |
-| `daedalyze run`                                            | Scenario runs; `--runs`, `--vendor`, `--ablate`, `--max-cost`               | yes                |
-| `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                        | no                 |
-| `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                             | no                 |
+| Command                                                    | Purpose                                                                      | Model calls        |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------ |
+| `daedalyze scan`                                           | Inventory of components by vendor and layer                                  | no                 |
+| `daedalyze lint`                                           | Static findings; `--deep` adds semantic rules                                | only with `--deep` |
+| `daedalyze budget`                                         | Context composition and threshold checks; `--base <ref>` shows the delta     | no                 |
+| `daedalyze graph`                                          | Graph export to JSON, DOT or Mermaid                                         | no                 |
+| `daedalyze drift`                                          | Differences between vendors                                                  | no                 |
+| `daedalyze edit <component>`                               | Preview of a change; writes it after a confirmation or with `--confirm <id>` | no                 |
+| `daedalyze report`                                         | `lint`, `budget` and `drift` against the base branch: a pull request report  | no                 |
+| `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                               | no                 |
+| `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works       | no                 |
+| `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs              | no                 |
+| `daedalyze dataset mine`, `generate`, `import`, `validate` | Work with datasets                                                           | only `generate`    |
+| `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run   | no                 |
+| `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                             | no                 |
+| `daedalyze run`                                            | Scenario runs; `--runs`, `--vendor`, `--ablate`, `--max-cost`                | yes                |
+| `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                         | no                 |
+| `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                              | no                 |
 
 ### Exit codes
 
@@ -1176,6 +1188,8 @@ Methods. New methods and optional fields do not change `protocolVersion`; renami
 | `live/events`        | `vendor`, `sessionId`, `cursor?`, `waitMs?` (up to 25,000), `texts?`, `past?`                                                                                                | Events of a running session after `cursor`, bound to the config; without `cursor`, from the start. With `waitMs` the answer waits for news: events, a change of status or the end of the session. `reset`: forget the earlier events; `more`: ask again at once. `texts`: also the text of calls; cursors with and without it differ. `past`: also give a session that has ended, from the log or, without one, from the import; it has `running: false`                                                                                                                                                                                                                                                                                                  |
 | `tests/get`          | `batches?` (up to 1000)                                                                                                                                                      | Scenarios with graders, dataset file errors, batches, coverage as in `coverage --source runs`, the arms of the newest batch with ablation, CLI commands — "Tests"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `rules/get`          | `batches?`, `threshold?` (0–1)                                                                                                                                               | Rule statuses as in `daedalyze rules --format json`, check files, their errors, the `rules suggest` and `run --ablate` commands — "Rules"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `edit/preview`       | `ops`: a patch, up to 100 operations                                                                                                                                         | The preview (`id`, diffs, components, findings, budget) or the refused operations. Writes nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `edit/apply`         | `ops`, `id` of the preview                                                                                                                                                   | The files written. The only method that changes the repository. VS Code does not pass it on until its UI has a preview                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 The texts of prompts and tool results do not get into the store, so a session has no title: the UI names it by vendor, start time, branch and model.
 
@@ -1183,7 +1197,7 @@ The texts of prompts and tool results do not get into the store, so a session ha
 
 Server notifications: `workspace/changed {reason: "reload" | "import"}`, `trace/progress {vendor, done, total}`.
 
-Errors: the JSON-RPC 2.0 codes and our own: `-32001` configuration, `-32002` not found, `-32003` an import is already running, `-32800` request cancelled. Parameters are checked strictly: an extra field is a `-32602` error.
+Errors: the JSON-RPC 2.0 codes and our own: `-32001` configuration, `-32002` not found, `-32003` an import is already running, `-32004` the files changed since the preview, `-32800` request cancelled. Parameters are checked strictly: an extra field is a `-32602` error.
 
 Cache: results live until `workspace/reload` or an import. Before answering about sessions the server checks the session list in the store, so an import from the CLI is visible too. The bound events of all sessions for `usage/map` and `component/get` are computed once per store state. Session totals for `sessions/list` are computed at the first display and kept by session and its import time. `tests/get` and `rules/get` are not cached: the run store is opened on every call, so a run from the CLI is visible at once.
 
@@ -1233,7 +1247,7 @@ The whole product, except the JetBrains shell, is written in TypeScript in one m
 | Schemas                                   | Zod with export to JSON Schema                                                                                                                |
 | Markdown and frontmatter                  | unified and remark; the `yaml` package in Document mode, which preserves comments                                                             |
 | JSON and JSONC                            | `jsonc-parser`: targeted edits without reformatting                                                                                           |
-| TOML                                      | `smol-toml` for reading; lossless writing is an open question                                                                                 |
+| TOML                                      | `smol-toml` for reading; writing by text edits that are checked by parsing again                                                              |
 | Store                                     | SQLite behind a thin interface: the Node driver in the npm package, `bun:sqlite` in the binary                                                |
 | Server                                    | JSON-RPC 2.0 over stdio (`vscode-jsonrpc`); Hono for HTTP and WebSocket                                                                       |
 | CLI                                       | commander; text, JSON and SARIF output                                                                                                        |
@@ -1339,16 +1353,16 @@ A diamond marks a criterion without which the next phase does not start. The Cop
 
 The main risk of the project is its size: seven groups of features, four vendors and three shells for one author; the protection against it is the release after phase 1 and adapters as an entry point for contributors.
 
-| Risk                                 | What to do about it                                                                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Amount of work                       | Phases 0 and 1 are released as a finished product. The editor and the builder do not start before the public release                  |
-| Vendor formats change every month    | A version range in the adapter, conformance fixtures, a warning about an unverified version                                           |
-| A vendor builds in the same feature  | Rely on what a vendor will not have: several vendors in one report, binding of the config to traces, the project's harness as a whole |
-| Cost of runs                         | An estimate before the start, a hard cap, coverage from logs without runs, selective ablation                                         |
-| Instability of the LLM judge         | Deterministic graders by default; the judge only for short answers, three votes, a pinned model                                       |
-| Session log formats are undocumented | Trace import is declared as an adapter capability; hooks and the streaming output of headless mode as a second source                 |
-| Sandbox on different OSes            | A container as the main path; without it, runs with shell permission are rejected                                                     |
-| Lossless TOML writing                | Targeted text edits by ranges from the parser until there is a reliable library                                                       |
+| Risk                                 | What to do about it                                                                                                                     |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Amount of work                       | Phases 0 and 1 are released as a finished product. The editor and the builder do not start before the public release                    |
+| Vendor formats change every month    | A version range in the adapter, conformance fixtures, a warning about an unverified version                                             |
+| A vendor builds in the same feature  | Rely on what a vendor will not have: several vendors in one report, binding of the config to traces, the project's harness as a whole   |
+| Cost of runs                         | An estimate before the start, a hard cap, coverage from logs without runs, selective ablation                                           |
+| Instability of the LLM judge         | Deterministic graders by default; the judge only for short answers, three votes, a pinned model                                         |
+| Session log formats are undocumented | Trace import is declared as an adapter capability; hooks and the streaming output of headless mode as a second source                   |
+| Sandbox on different OSes            | A container as the main path; without it, runs with shell permission are rejected                                                       |
+| Lossless TOML writing                | Text edits by a scanner of tables (`smol-toml` gives no positions), checked by parsing again; inline tables and dotted keys are refused |
 
 ### Open questions
 

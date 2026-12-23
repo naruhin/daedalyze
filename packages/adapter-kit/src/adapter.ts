@@ -457,10 +457,36 @@ export interface HeadlessModel {
 }
 
 /**
- * One change to the harness. Only `remove` exists so far: it takes a
- * component out, as ablation needs; the editor's operations come later.
+ * Metadata a patch can set, in terms of the IR; the adapter knows what the
+ * vendor calls it and where it is kept. `paths` is `scope.paths`.
  */
-export type IRPatchOp = { op: "remove"; id: string };
+export type EditField = "description" | "tools" | "model" | "paths";
+
+export type EditValue = string | readonly string[];
+
+/**
+ * One change to the harness.
+ *
+ * - `remove` takes a component out.
+ * - `setText` replaces the text of a rule, or the body of another component;
+ *   its metadata stays.
+ * - `setField` sets a metadata field; `null` deletes it.
+ * - `create` adds a component. A rule goes into an existing instruction, `in`.
+ */
+export type IRPatchOp =
+  | { op: "remove"; id: string }
+  | { op: "setText"; id: string; text: string }
+  | { op: "setField"; id: string; field: EditField; value: EditValue | null }
+  | { op: "create"; vendor: string; kind: "rule"; in: string; text: string }
+  | {
+      op: "create";
+      vendor: string;
+      kind: "instruction" | "skill" | "agent" | "command";
+      layer: "project" | "local";
+      name: string;
+      fields?: Partial<Record<EditField, EditValue>>;
+      text: string;
+    };
 
 export interface IRPatch {
   ops: IRPatchOp[];
@@ -468,11 +494,26 @@ export interface IRPatch {
 
 /**
  * A change to one repo-relative file: lines `range` (1-based, inclusive)
- * replaced by `newText` (`""` removes them), or the whole file deleted.
+ * replaced by `newText` (`""` removes them), a new file, or a file deleted.
+ * A range that ends before it starts, `[n, n - 1]`, is empty: `newText` is
+ * inserted before line `n`.
  */
 export type FileEdit =
   | { file: string; range: [start: number, end: number]; newText: string }
+  | { file: string; create: string }
   | { file: string; delete: true };
+
+/** Why an operation of a patch cannot be done; `op` is its index in the patch. */
+export interface WriteRefusal {
+  op: number;
+  reason: string;
+}
+
+/**
+ * Edits for the whole patch, to be applied in order, or the reasons it cannot
+ * be written. A patch is never done in part: one refused operation refuses it.
+ */
+export type WriteResult = { edits: FileEdit[] } | { refused: WriteRefusal[] };
 
 /**
  * One vendor = one adapter. The engine holds the entities; everything about
@@ -561,7 +602,7 @@ export interface HarnessAdapter {
    * Turns a patch of the IR into file edits; reads the files, writes none.
    * Throws when the adapter cannot express an operation.
    */
-  write?(ir: HarnessIR, patch: IRPatch, repo: RepoRef): Promise<FileEdit[]>;
+  write?(ir: HarnessIR, patch: IRPatch, repo: RepoRef): Promise<WriteResult>;
   /** JSON Schemas the editor builds its forms from. */
   entitySchemas?(): Partial<Record<NodeKind, unknown>>;
 }

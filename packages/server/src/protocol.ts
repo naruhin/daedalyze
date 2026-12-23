@@ -7,6 +7,7 @@
  * Versioning: new methods and new optional fields keep `PROTOCOL_VERSION`;
  * renames and removals bump it.
  */
+import type { IRPatchOp } from "@daedalyze/adapter-kit";
 import type {
   BudgetFinding,
   BudgetLine,
@@ -41,6 +42,8 @@ export const ErrorCodes = {
   NotFound: -32002,
   /** Another `trace/import` is running. */
   Busy: -32003,
+  /** `edit/apply`: the files changed since the preview. Make a new one. */
+  Stale: -32004,
   /** The client cancelled the request (LSP `RequestCancelled`). */
   Cancelled: -32800,
 } as const;
@@ -857,11 +860,83 @@ export interface Methods {
   "live/events": [LiveEventsParams, LiveEventsResult];
   "tests/get": [TestsParams | undefined, TestsResult];
   "rules/get": [RulesParams | undefined, RulesResult];
+  "edit/preview": [EditParams, EditResult];
+  "edit/apply": [EditApplyParams, EditApplied];
 }
 
 export type Method = keyof Methods;
 export type ParamsOf<M extends Method> = Methods[M][0];
 export type ResultOf<M extends Method> = Methods[M][1];
+
+// ---------- edits ----------
+
+/** A patch of the harness; see `IRPatchOp` of the adapter contract. */
+export interface EditParams {
+  ops: IRPatchOp[];
+}
+
+export interface EditApplyParams extends EditParams {
+  /** `EditPreview.id` of the preview the user confirmed. */
+  id: string;
+}
+
+/** The preview, or why the patch cannot be written; `op` is an index in `ops`. */
+export type EditResult = { preview: EditPreview } | { refused: { op: number; reason: string }[] };
+
+export interface EditFile {
+  /** Repo-relative path. */
+  file: string;
+  /** The file that is written when `file` is reached through a link. */
+  target?: string;
+  change: "created" | "changed" | "deleted";
+  /** A link is deleted, not a file: where it leads. */
+  link?: string;
+  /** Unified diff; empty for a link. */
+  diff: string;
+  /**
+   * The present text against the last commit, absent for a new file. Anything
+   * but `committed` means that git cannot bring back exactly this text.
+   */
+  git?: "committed" | "modified" | "untracked" | "none";
+}
+
+export type EditFinding = Pick<
+  Finding,
+  "source" | "code" | "level" | "message" | "recommendation" | "nodeId" | "location" | "related"
+>;
+
+interface EditComponent {
+  id: string;
+  kind: NodeKind;
+  name: string;
+}
+
+export interface EditPreview {
+  /** Names exactly this change; `edit/apply` takes it. */
+  id: string;
+  /** Empty when the patch changes nothing. */
+  files: EditFile[];
+  /** A rule whose text changes is removed under its old id and added under a new one. */
+  components: { added: EditComponent[]; removed: EditComponent[] };
+  /** Lint and drift findings; those from session logs are not foreseen. */
+  findings: { added: EditFinding[]; fixed: EditFinding[] };
+  /** Tokens at session start, of the contexts that change; `agent: null` is the main agent. */
+  budget: {
+    counter: { id: string; method: string } | null;
+    contexts: {
+      vendor: string;
+      agent: string | null;
+      base: number | null;
+      head: number | null;
+      delta: number;
+    }[];
+  };
+}
+
+export interface EditApplied {
+  /** Repo-relative files that were written or deleted. */
+  files: string[];
+}
 
 /** Server → client notifications. */
 export interface Notifications {

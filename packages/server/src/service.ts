@@ -24,6 +24,7 @@ import {
   type SessionSummary,
   TraceStore,
 } from "@daedalyze/store";
+import { applyEdit, previewEdit, StalePreviewError } from "./edit.ts";
 import { matchesSearch, searchWords } from "./event-search.ts";
 import {
   ADAPTERS,
@@ -59,6 +60,10 @@ import {
   type CoverageResult,
   type DriftPair,
   type DriftResult,
+  type EditApplied,
+  type EditApplyParams,
+  type EditParams,
+  type EditResult,
   ErrorCodes,
   type EventsParams,
   type EventsResult,
@@ -237,6 +242,7 @@ export class HarnessService {
   private usageIndex?: Promise<UsageIndex>;
   private readonly listeners = new Set<Listener>();
   private importing = false;
+  private writing: Promise<unknown> = Promise.resolve();
   private readonly live: LiveSessions;
   readonly counter: TokenCounter;
 
@@ -486,6 +492,26 @@ export class HarnessService {
     } finally {
       store.close();
     }
+  }
+
+  editPreview(params: EditParams): Promise<EditResult> {
+    return previewEdit(this.options, { ops: params.ops }, this.counter);
+  }
+
+  /** Writes to the repository: the only method that does. One call at a time. */
+  editApply(params: EditApplyParams): Promise<EditApplied> {
+    const work = this.writing.then(async () => {
+      try {
+        const files = await applyEdit(this.options, { ops: params.ops }, params.id);
+        if (files.length > 0) await this.reload();
+        return { files };
+      } catch (error) {
+        if (error instanceof StalePreviewError) throw new RpcError(ErrorCodes.Stale, error.message);
+        throw error;
+      }
+    });
+    this.writing = work.catch(() => undefined);
+    return work;
   }
 
   drift(): Promise<DriftResult> {

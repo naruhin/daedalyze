@@ -1,11 +1,20 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { type Removal, removalEdits } from "@daedalyze/adapter-kit";
+import { type IRPatch, patchEdits, type Removal } from "@daedalyze/adapter-kit";
 import { type HarnessIR, IR_SCHEMA_VERSION, type IRNode } from "@daedalyze/ir";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   type Ablation,
+  applyAblation,
   compareArms,
   estimateCost,
   executePlan,
@@ -13,6 +22,7 @@ import {
   loadDataset,
   planRuns,
   prepareAblation,
+  prepareWorkspace,
   resolveComponents,
   ruleStatuses,
   summarize,
@@ -115,16 +125,18 @@ check: { tool_order: { before: "Bash(npm test *)", after: "Bash(git commit *)" }
 /** A Claude-Code-like removal: files, skill directories, rule lines. */
 const adapter = {
   id: "claude-code",
-  write: (ir: HarnessIR, patch: { ops: { op: "remove"; id: string }[] }, r: { root: string }) =>
-    removalEdits(ir, patch, r, (n): Removal | { cannot: string } =>
-      n.kind === "rule"
-        ? "lines"
-        : n.kind === "skill"
-          ? "dir"
-          : n.kind === "instruction"
-            ? "file"
-            : { cannot: `no ${n.kind}` },
-    ),
+  write: (ir: HarnessIR, patch: IRPatch, r: { root: string }) =>
+    patchEdits(ir, patch, r, {
+      vendor: "claude-code",
+      remove: (n): Removal | { cannot: string } =>
+        n.kind === "rule"
+          ? "lines"
+          : n.kind === "skill"
+            ? "dir"
+            : n.kind === "instruction"
+              ? "file"
+              : { cannot: `no ${n.kind}` },
+    }),
 };
 
 describe("components to ablate", () => {
@@ -166,7 +178,37 @@ describe("components to ablate", () => {
     await expect(prepareAblation(IR, IR.nodes[6] as IRNode, adapter, { root })).rejects.toThrow(
       /user layer/,
     );
+    const command = { ...IR.nodes[3], id: "cc:command:x", kind: "command", name: "x" } as IRNode;
+    const ir = { ...IR, nodes: [...IR.nodes, command] };
+    await expect(prepareAblation(ir, command, adapter, { root })).rejects.toThrow(
+      /^cannot remove cc:command:x: no command$/,
+    );
   });
+});
+
+it("takes a linked skill out of the copy and never follows the link to the original", async () => {
+  const { ".claude/skills/deploy/SKILL.md": skill, ...rest } = FILES;
+  const root = repo({ ...rest, "shared/deploy/SKILL.md": skill });
+  rmSync(join(root, ".claude/skills"), { recursive: true, force: true });
+  mkdirSync(join(root, ".claude/skills"));
+  // An absolute link: taken as it is, it would lead from the copy to the original.
+  symlinkSync(join(root, "shared/deploy"), join(root, ".claude/skills/deploy"), "junction");
+  const ablation = await prepareAblation(IR, IR.nodes[3] as IRNode, adapter, { root });
+  expect(ablation.edits).toEqual([{ file: ".claude/skills/deploy", delete: true }]);
+  expect([...ablation.removed]).toEqual(["cc:skill:deploy"]);
+
+  const workspace = await prepareWorkspace(root);
+  try {
+    await applyAblation(workspace.dir, ablation);
+    expect(existsSync(join(workspace.dir, ".claude/skills/deploy"))).toBe(false);
+    expect(existsSync(join(root, ".claude/skills/deploy/SKILL.md"))).toBe(true);
+    // A link made since that does lead there is refused.
+    const edits = [{ file: "l/SKILL.md", range: [1, 1] as [number, number], newText: "" }];
+    symlinkSync(join(root, "shared/deploy"), join(workspace.dir, "l"), "junction");
+    await expect(applyAblation(workspace.dir, { ...ablation, edits })).rejects.toThrow(/outside/);
+  } finally {
+    await workspace.dispose();
+  }
 });
 
 describe("ablation runs", () => {

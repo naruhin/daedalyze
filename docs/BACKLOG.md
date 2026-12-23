@@ -22,7 +22,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 
 | ID  | Feature                               | Priority     | Size | Spec                 | Depends on | State       |
 | --- | ------------------------------------- | ------------ | ---- | -------------------- | ---------- | ----------- |
-| M1  | Safe writing to the harness           | Must have    | L    | Partly (Editing)     | —          | Not started |
+| M1  | Safe writing to the harness           | Must have    | L    | Partly (Editing)     | —          | Done        |
 | M2  | Fixes from the Fix queue              | Must have    | M    | Partly (Editing)     | M1         | Not started |
 | M3  | `dz optimize`                         | Must have    | L    | New                  | M1         | Not started |
 | M4  | "What matters now" on the home screen | Must have    | M    | New                  | —          | Not started |
@@ -68,7 +68,7 @@ the repository, for ablation. Nothing can change the real harness.
   component. An adapter refuses, with a reason, what it cannot express.
 - A preview: the file diff, new and resolved lint findings, and the change of the context budget.
 - Applying a previewed change to the working tree, from the server and the CLI.
-- Fill the gaps of `remove`: agents and hooks in Codex `config.toml`.
+- Fill the gaps of `remove`: hooks and MCP servers in Codex `config.toml`.
 
 **Requirements**
 

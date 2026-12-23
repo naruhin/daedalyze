@@ -1,6 +1,19 @@
-import { cp, mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
+import {
+  copyFile,
+  cp,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  readlink,
+  realpath,
+  rm,
+  stat,
+  symlink,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, posix, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 
 /**
  * Working copies of the repository for runs. The working tree is copied as
@@ -63,6 +76,62 @@ export interface WorkspaceOptions {
   base?: string;
 }
 
+const within = (base: string, path: string): string | null => {
+  const rel = relative(base, path);
+  return rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel) ? null : rel;
+};
+
+/**
+ * Copies a directory. A link that leads into one of the `moved` directories
+ * leads to the same place of its copy afterwards: an absolute one would
+ * otherwise take the run back to the original files. Other links are copied
+ * as they are.
+ */
+async function copyTree(
+  from: string,
+  to: string,
+  moved: readonly (readonly [from: string, to: string])[],
+  skip: (source: string) => boolean = () => false,
+): Promise<void> {
+  const links: [source: string, copy: string][] = [];
+  await cp(from, to, {
+    recursive: true,
+    force: true,
+    filter: async (source, copy) => {
+      if (skip(source)) return false;
+      if (source === from || !(await lstat(source)).isSymbolicLink()) return true;
+      links.push([source, copy]);
+      return false;
+    },
+  });
+  for (const [source, copy] of links) {
+    const text = await readlink(source);
+    const target = resolve(dirname(source), text);
+    let inCopy: string | null = null;
+    for (const [base, copied] of moved) {
+      const rel = within(base, target) ?? within(await realpath(base), target);
+      if (rel === null) continue;
+      inCopy = join(copied, rel);
+      break;
+    }
+    const info = await stat(source).catch(() => null);
+    const isDirectory = info?.isDirectory() ?? false;
+    await mkdir(dirname(copy), { recursive: true });
+    await rm(copy, { recursive: true, force: true });
+    // Relative, so that it also holds where the copy is mounted into a container.
+    const link = inCopy === null ? text : relative(dirname(copy), inCopy) || ".";
+    try {
+      await symlink(link, copy, isDirectory ? "dir" : "file");
+    } catch (error) {
+      // Windows without the right to create symlinks still allows junctions.
+      if ((error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+      if (isDirectory) await symlink(inCopy ?? target, copy, "junction");
+      // A link to nothing has nothing to copy.
+      else if (info) await copyFile(source, copy);
+    }
+  }
+}
+
 /** Copies the repository (and the fixture over it) into a fresh temporary directory. */
 export async function prepareWorkspace(
   root: string,
@@ -70,10 +139,13 @@ export async function prepareWorkspace(
 ): Promise<Workspace> {
   const parent = await mkdtemp(join(options.base ?? tmpdir(), "dz-run-"));
   const dir = join(parent, "repo");
-  const filter = (source: string) => !skipped(toPosix(relative(root, source)));
-  await cp(root, dir, { recursive: true, filter, verbatimSymlinks: true });
+  await copyTree(root, dir, [[root, dir]], (source) => skipped(toPosix(relative(root, source))));
   if (options.fixture) {
-    await cp(join(root, options.fixture), dir, { recursive: true, force: true });
+    const fixture = join(root, options.fixture);
+    await copyTree(fixture, dir, [
+      [fixture, dir],
+      [root, dir],
+    ]);
   }
   const before = new Set(await listFiles(dir));
   const fingerprint = async (path: string) => {
