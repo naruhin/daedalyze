@@ -9,6 +9,8 @@ export class ComponentsProvider implements vscode.TreeDataProvider<TreeElement> 
   readonly onDidChangeTreeData = this.changed.event;
   private roots: VendorGroup[] = [];
   private loading?: Promise<void>;
+  /** Grows with every `clear`: a load begun before it must not fill the tree again. */
+  private cleared = 0;
   /** Shown above the tree: an error, or nothing. */
   message: string | undefined;
   view?: vscode.TreeView<TreeElement>;
@@ -17,17 +19,22 @@ export class ComponentsProvider implements vscode.TreeDataProvider<TreeElement> 
 
   /** Reloads `workspace/ir`; concurrent calls share one load. */
   refresh(): Promise<void> {
+    const cleared = this.cleared;
     this.loading ??= (async () => {
       try {
         const ir = (await this.load()) as Parameters<typeof buildTree>[0];
+        if (cleared !== this.cleared) return;
         this.roots = buildTree(ir);
         this.setMessage(undefined);
       } catch (error) {
+        if (cleared !== this.cleared) return;
         this.roots = [];
         this.setMessage(error instanceof Error ? error.message : String(error));
       } finally {
-        this.loading = undefined;
-        this.changed.fire(undefined);
+        if (cleared === this.cleared) {
+          this.loading = undefined;
+          this.changed.fire(undefined);
+        }
       }
     })();
     return this.loading;
@@ -35,6 +42,8 @@ export class ComponentsProvider implements vscode.TreeDataProvider<TreeElement> 
 
   /** Empties the tree, showing `message` instead (the server is not running). */
   clear(message: string): void {
+    this.cleared++;
+    this.loading = undefined;
     this.roots = [];
     this.setMessage(message);
     this.changed.fire(undefined);
