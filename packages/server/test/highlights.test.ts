@@ -131,7 +131,7 @@ describe("the statement about unused components", () => {
       unused("claude-code:agent:project:c", 300),
     ];
     expect(one(found)).toMatchObject({
-      text: "1 agent was never used in 32 sessions, and costs 300 tokens at every start",
+      text: "Agent c was never used in 32 sessions, and costs 300 tokens at every start",
       target: { to: "component", nodeId: "claude-code:agent:project:c" },
     });
   });
@@ -143,7 +143,7 @@ describe("the statement about unused components", () => {
     );
     expect(one([server])).toMatchObject({
       level: "warn",
-      text: "1 MCP server was never used in 32 sessions, but is loaded at every start",
+      text: "MCP server m was never used in 32 sessions, but is loaded at every start",
     });
   });
 
@@ -151,7 +151,7 @@ describe("the statement about unused components", () => {
     const free = unused("v:command:project:c");
     const all = rank([free, finding("references/unresolved")]);
     expect(all.map((h) => h.code)).toEqual(["broken", "never-used"]);
-    expect(all[1]?.text).toBe("1 command was never used in 32 sessions");
+    expect(all[1]?.text).toBe("Command c was never used in 32 sessions");
     expect(one([unused("v:hook:project:h")])?.code).toBe("healthy");
   });
 });
@@ -166,9 +166,17 @@ describe("other statements", () => {
     });
     expect(one([over])).toMatchObject({
       code: "budget",
-      text: "Agent reviewer: context at session start is 9000 tokens",
+      text: "Agent reviewer (codex): context at session start is 9000 tokens",
       target: { to: "context", vendor: "codex", agent: "reviewer" },
     });
+  });
+
+  it("say in one phrase that the same thing is wrong several times", () => {
+    const of = (code: string) => [1, 2].map((n) => finding(code, { message: `${code} ${n}` }));
+    expect(one(of("trace/unknown-component"))?.text).toBe(
+      "2 components were used in sessions but are not in the config",
+    );
+    expect(one(of("references/unresolved"))?.text).toBe("2 references in the config are broken");
   });
 
   it("count a thing seen in the logs of two vendors once", () => {

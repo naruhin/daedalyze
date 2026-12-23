@@ -116,6 +116,18 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-24. M4, step 2: "What matters now" on Context
+
+- `screens/context/Highlights.tsx` above the header of the agent, in place of the short queue that only
+  windows below 1180 px showed. The "To fix" tile, the bar and the full queue stay.
+- `openQueueAt(codes, level)`: opens the queue (rail or drawer) and focuses the row of the statement.
+- Texts: a budget names its agent and vendor, a single unused component its name; several findings of one
+  kind are said in one phrase.
+- Fixed: `Button` dropped `aria-describedby` without a type error; the not-found page was affected too.
+- Checked: tests of the block; the demo in headless Chrome by keyboard at 1400 and 420 px (every button,
+  the focus after it, Esc from the drawer); nothing sticks out at 420 px.
+- Left: the check against a real server and the pull request (step 3).
+
 ## 2026-12-24. M4, step 1: the ranking of "What matters now"
 
 - `packages/server/src/highlights.ts`: `highlights(input)` turns findings, the newest session and rule

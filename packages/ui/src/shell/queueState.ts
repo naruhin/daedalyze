@@ -23,6 +23,8 @@ interface QueueState {
   last?: string;
   scope: QueueScope;
   order: QueueOrder;
+  /** The row to focus next: the first with one of these finding codes, of this level if any. */
+  wanted?: { codes: readonly string[]; level: string };
   /** Keep dismissals across reloads (browser); in VS Code they last for the panel. */
   persist: boolean;
   dismiss(id: string): void;

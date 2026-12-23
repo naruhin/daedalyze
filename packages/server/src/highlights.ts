@@ -68,6 +68,15 @@ const KIND_WORD: Partial<Record<NodeKind, string>> = {
 };
 const kindWord = (kind: string): string => KIND_WORD[kind as NodeKind] ?? kind;
 
+const nameOf = (nodeId: string): string => nodeId.split(":").slice(3).join(":");
+
+/** The message of a finding as a sentence of its own; a budget names its agent. */
+function sentence(f: Finding): string {
+  if (f.source !== "budget") return upper(f.message);
+  const vendor = f.vendor ? ` (${f.vendor})` : "";
+  return `${f.agent ? `Agent ${f.agent}` : "Main agent"}${vendor}: ${f.message}`;
+}
+
 /** The same thing seen in the logs of two vendors is one thing. */
 function distinct(findings: readonly Finding[]): Finding[] {
   const seen = new Set<string>();
@@ -96,7 +105,7 @@ function targetOf(findings: readonly Finding[]): HighlightTarget {
 function errors(found: readonly Finding[]): Highlight | undefined {
   const [first] = found;
   if (!first) return undefined;
-  const message = upper(first.message);
+  const message = sentence(first);
   return {
     code: "errors",
     level: "error",
@@ -121,7 +130,11 @@ function neverUsed(found: readonly Finding[]): Highlight | undefined {
   if (!group) return undefined;
   const kinds = new Set(group.map((f) => kindOf(f.nodeId ?? "")));
   const [kind] = kinds;
-  const what = plural(group.length, kinds.size === 1 && kind ? kindWord(kind) : "component");
+  const name = nameOf(group[0]?.nodeId ?? "");
+  const what =
+    group.length === 1 && kind && name
+      ? `${upper(kindWord(kind))} ${name}`
+      : plural(group.length, kinds.size === 1 && kind ? kindWord(kind) : "component");
   const searched = Math.min(...group.flatMap((f) => f.searched ?? []));
   const sessions = Number.isFinite(searched) ? ` in ${plural(searched, "session")}` : "";
   const tokens = tokensOf(group);
@@ -151,7 +164,7 @@ function budget(found: readonly Finding[]): Highlight | undefined {
     level: "warn",
     text:
       found.length === 1
-        ? upper(first.agent ? `agent ${first.agent}: ${first.message}` : first.message)
+        ? sentence(first)
         : `${plural(found.length, "context")} are over their token budget`,
     target: targetOf(found),
   };
@@ -224,7 +237,11 @@ function broken(found: readonly Finding[]): Highlight | undefined {
   const text =
     rest === found.length
       ? `${plural(found.length, "warning")} about the config`
-      : `${plural(found.length, "thing")} look broken: ${listed(parts)}`;
+      : ghosts === found.length
+        ? `${count(ghosts)} components were used in sessions but are not in the config`
+        : links === found.length
+          ? `${count(links)} references in the config are broken`
+          : `${plural(found.length, "thing")} look broken: ${listed(parts)}`;
   return { code: "broken", level: "warn", text, target };
 }
 

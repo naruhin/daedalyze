@@ -5,6 +5,7 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 ## Unreleased
 
+- "What matters now" at the top of the Context screen: up to five statements about the whole harness, the most important first, each with one button to the place to act.
 - Fixed: findings dismissed in the Fix queue came back after the next import of sessions.
 - New option `dz lint --fix`: shows the fixes that leave nothing to decide as one change and writes it once
   you confirm, or with `--confirm <id>` in a script.

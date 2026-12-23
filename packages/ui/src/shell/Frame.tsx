@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { useUi } from "../store.ts";
+import { useQueueState } from "./queueState.ts";
 
 /** The scrolling element of the right rail, for lists in it that virtualize. */
 export const RailScrollContext = createContext<HTMLElement | null>(null);
@@ -38,10 +39,21 @@ function showQueueHere(): boolean {
  * later, once a palette or menu that ran it has closed.
  */
 export function openQueue(): void {
+  whenQueueShows(() => {});
+}
+
+/** As `openQueue`, then focuses the first row with one of `codes`, of `level` if there is one. */
+export function openQueueAt(codes: readonly string[], level: string): void {
+  // The filter could hide the row.
+  whenQueueShows(() => useQueueState.setState({ scope: "all", wanted: { codes, level } }));
+}
+
+function whenQueueShows(then: () => void): void {
   if (!document.getElementById("dz-fix-queue")) useUi.getState().showContext();
   let frames = 0;
   const wait = () => {
-    if (!showQueueHere() && ++frames < QUEUE_WAIT_FRAMES) requestAnimationFrame(wait);
+    if (showQueueHere()) then();
+    else if (++frames < QUEUE_WAIT_FRAMES) requestAnimationFrame(wait);
   };
   requestAnimationFrame(wait);
 }

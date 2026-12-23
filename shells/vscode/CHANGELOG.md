@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **What matters now** at the top of Context: up to five statements about the whole harness, each with one
+  button to the place to act.
 - **Fix** in the Fix queue: shows the change of the files and writes it once you confirm. For components
   never used, rules written twice and missing descriptions.
 - Live: a running Claude Code session on the graph of its harness, with every call and its tokens.

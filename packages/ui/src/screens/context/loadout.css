@@ -131,9 +131,33 @@
   margin: 18px 0 24px;
 }
 
-/* The first rows of the queue above the cards, only while the queue is a drawer. */
-.ld-qtop {
-  display: none;
+/* ---------- what matters now ---------- */
+
+.ld-hls {
+  margin-bottom: 26px;
+}
+.ld-hl-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius-lg);
+  background: var(--dz-card);
+}
+.ld-hl {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 9px 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.ld-hl + .ld-hl {
+  border-top: 1px solid var(--dz-border);
+}
+.ld-hl-text {
+  overflow-wrap: anywhere;
 }
 
 /* ---------- item cards ---------- */
@@ -1057,12 +1081,8 @@ button.ld-row:focus-visible {
 
 /* ---------- narrow ---------- */
 
-/* The queue is a drawer: its first rows stand above the items. */
+/* The queue is a drawer. */
 @media (max-width: 1180px) {
-  .ld-qtop {
-    display: block;
-    margin: 0 0 22px;
-  }
   .ld-itempage {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
@@ -1140,5 +1160,17 @@ button.ld-row:focus-visible {
   .ld-flag,
   .ld-iframe {
     border: 1px solid CanvasText;
+  }
+}
+
+/* A narrow panel: the action of a statement goes under its text. */
+@media (max-width: 620px) {
+  .ld-hl {
+    grid-template-columns: 58px minmax(0, 1fr);
+    align-items: baseline;
+  }
+  .ld-hl > button {
+    grid-column: 2;
+    justify-self: start;
   }
 }

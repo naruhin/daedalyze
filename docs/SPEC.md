@@ -1176,6 +1176,8 @@ One to five statements about the whole harness at the top of the Context screen,
 
 Other `info` findings stay in the queue. When nothing is left, one line says what was checked. A dismissed finding is not part of any statement. Dismissals are kept without the counts in the message, so that an import does not bring them back.
 
+The block stands above the header of the agent and replaces the short copy of the Fix queue that narrow windows had. Each statement is a list item with its level in words and one button, described by the statement. A button that leads to the queue sets its filter to All and focuses the first row the statement is about. The budget of the agent on screen leads to its row, not to the same page. A session list that could not be read is not taken for an empty one.
+
 ### UI requirements
 
 - Four themes. The default is `ide` in an IDE extension ("Follow editor"; in the browser, "Follow system") and `daedalyze` in the web interface. `ide`: a calm look with gray surfaces, a blue accent, rounded corners, the IDE font and normal case; colors come from the IDE theme variables, and without them from a light or dark palette that follows the OS scheme. `light` and `dark`: the same look with a fixed palette. `daedalyze`: the brand theme with graphite, a red accent and narrow headings. Described in `docs/design/calm.md` and `docs/design/daedalyze.md`. The theme is chosen in the settings menu of the header and in the command palette; in VS Code, with the `daedalyze.theme` setting (default `ide`). Finding levels differ from the accent by hue, icon and word, not only by color; text contrast is at least WCAG AA.
