@@ -1,6 +1,7 @@
 /** Words of the Live screen: lines of the feed, durations, paths. Pure; no DOM. */
 import { shortTokens } from "../../format.ts";
 import { toolShort } from "../session/events.ts";
+import type { Hint } from "./hints.ts";
 import type { AgentState, Call, LiveModel, NodeKey, Row } from "./model.ts";
 
 /** `0.3s`, `12s`, `4m 05s`, `2h 10m`. */
@@ -103,6 +104,55 @@ export function rowText(model: LiveModel, row: Row, root: string | undefined): [
       return ["Session started", row.text ?? ""];
     case "end":
       return ["Session ended", ""];
+  }
+}
+
+/** A hint as what happened and what can be done about it. */
+export function hintText(model: LiveModel, h: Hint, root: string | undefined): [string, string] {
+  const [tool, what] = h.call ? callText(model, h.call, root) : ["", ""];
+  const call = [tool, shortPath(what, 40)].filter(Boolean).join(" ");
+  const node = h.node ? (model.nodes.get(h.node)?.label ?? "") : "";
+  const tokens = `${h.call?.measured ? "" : "≈"}${shortTokens(h.tokens)}`;
+  switch (h.kind) {
+    case "reread":
+      return [
+        `${call}: the same part ${h.count} times`,
+        `The result was the same size each time. The repeats put ≈${shortTokens(h.tokens)} tokens into the context, which already had it.`,
+      ];
+    case "same-failure":
+      return [
+        `${call} failed ${h.count} times with the same input`,
+        "If there is a right way to call it here, a line in the instructions saves the tries.",
+      ];
+    case "stuck":
+      return [
+        `Nothing worked for ${h.count} replies in a row`,
+        `The last call was ${call}. Every try stays in the context; a word from you may be cheaper.`,
+      ];
+    case "heavy":
+      return [
+        `${call} took ${Math.round((h.share ?? 0) * 100)}% of the context`,
+        `${tokens} tokens in one result, sent again with every request. ${
+          h.agent === model.mainKey
+            ? "A part of it, or a subagent that reads it, costs less."
+            : "A part of it may have been enough."
+        }`,
+      ];
+    case "denied":
+      return [
+        `${node || tool} was denied ${h.count} times`,
+        "Allow it in the settings, or say in the instructions what to use instead.",
+      ];
+    case "hook-blocks":
+      return [
+        `Hook ${node} blocked ${h.count} of ${h.of} runs`,
+        "Every block costs a reply. State the rule in the instructions, so that the agent knows it up front.",
+      ];
+    case "refilled":
+      return [
+        `Context full again ${h.count} replies after a compaction`,
+        "Look under By tokens at what came in since.",
+      ];
   }
 }
 

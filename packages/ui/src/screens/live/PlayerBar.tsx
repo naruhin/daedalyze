@@ -14,10 +14,11 @@ const MOMENT: Record<MomentKind, string> = {
   error: "failure",
   denied: "denied call",
   compacted: "compaction",
+  hint: "hint",
 };
 /** Marks along the bar; of several at one place the worst is drawn. */
 const MARKS = 160;
-const WORST: MomentKind[] = ["error", "compacted", "denied", "prompt"];
+const WORST: MomentKind[] = ["hint", "error", "compacted", "denied", "prompt"];
 
 /** Place and kind of the marks, as a part of the bar. */
 export function marksOf(reel: Reel): { at: number; kind: MomentKind }[] {
@@ -63,7 +64,7 @@ export function PlayerBar({ player }: { player: Player }) {
         <Button
           kind="secondary"
           size="sm"
-          title="To the last prompt, failure or compaction"
+          title="To the last prompt, failure, compaction or hint"
           aria-label="Previous moment"
           onClick={() => player.jump(-1)}
         >
@@ -72,7 +73,7 @@ export function PlayerBar({ player }: { player: Player }) {
         <Button
           kind="secondary"
           size="sm"
-          title="To the next prompt, failure or compaction"
+          title="To the next prompt, failure, compaction or hint"
           aria-label="Next moment"
           disabled={place >= reel.length}
           onClick={() => player.jump(1)}

@@ -10,6 +10,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
 import { LiveFeed } from "../src/screens/live/feed.ts";
+import type { Hint } from "../src/screens/live/hints.ts";
 import {
   agentState,
   contextParts,
@@ -36,6 +37,7 @@ import { BACK_MS, legible, OUT_MS, orbits, Stage } from "../src/screens/live/sta
 import {
   callLine,
   duration,
+  hintText,
   repoPath,
   rowText,
   shortPath,
@@ -393,6 +395,88 @@ describe("LiveModel", () => {
   });
 });
 
+describe("Hints", () => {
+  const kinds = (m: LiveModel) => m.hints.list.map((h) => `${h.kind}×${h.count}`);
+  const FILE = { paths: ["/w/basic/a.ts"], inputDigest: "d1" };
+  const read = (id: string, more = {}, bytes = 2300) => [
+    call(id, "Read", { ...FILE, ...more }),
+    result(id, "Read", bytes),
+  ];
+
+  it("tells a file read again from one that changed or was forgotten", () => {
+    const m = model();
+    m.fold(log([...read("a"), ...read("b")]));
+    expect(kinds(m)).toEqual([]);
+    m.fold(log(read("c"), 5));
+    expect(kinds(m)).toEqual(["reread×3"]);
+    expect(m.hints.list[0]).toMatchObject({ path: "/w/basic/a.ts", tokens: 2000 });
+    expect(hintText(m, m.hints.list[0] as Hint, "/w/basic")[0]).toBe(
+      "Read a.ts: the same part 3 times",
+    );
+    m.fold(log(read("d"), 7));
+    expect(kinds(m)).toEqual(["reread×4"]);
+
+    const quiet = (steps: Record<string, unknown>[]) => {
+      const other = model();
+      other.fold(log(steps));
+      return kinds(other);
+    };
+    const edit = [call("e", "Edit", FILE), result("e", "Edit", 10)];
+    expect(quiet([...read("a"), ...read("b"), ...edit, ...read("c")])).toEqual([]);
+    expect(quiet([...read("a"), ...read("b"), ...read("c", {}, 2400)])).toEqual([]);
+    expect(quiet([...read("a"), ...read("b"), ...read("c", { inputDigest: "d2" })])).toEqual([]);
+    const image = (id: string) => [call(id, "Read", FILE), result(id, "Read", 0)];
+    expect(quiet([...image("a"), ...image("b"), ...image("c")])).toEqual([]);
+    const cut = { type: "context.compacted", tokensBefore: 9000, tokensAfter: 100 };
+    expect(quiet([...read("a"), ...read("b"), cut, ...read("c")])).toEqual([]);
+    const sub = { agentPath: ["main", "x#1"] };
+    const elsewhere = [
+      call("c", "Read", { ...FILE, ...sub }),
+      result("c", "Read", 2300, "ok", sub),
+    ];
+    expect(quiet([...read("a"), ...read("b"), ...elsewhere])).toEqual([]);
+  });
+
+  it("notices calls that keep failing, being denied or blocked", () => {
+    const m = model();
+    const fail = (id: string) => [
+      reply(10_000, 10),
+      call(id, "Bash", { inputDigest: "same" }),
+      result(id, "Bash", 10, "error"),
+    ];
+    m.fold(log([...fail("a"), ...fail("b"), ...fail("c"), reply(10_100, 10)]));
+    expect(kinds(m)).toEqual(["same-failure×3", "stuck×3"]);
+    const deny = (id: string) => [call(id, "WebFetch"), result(id, "WebFetch", 10, "denied")];
+    m.fold(log([...deny("d"), ...deny("e"), ...deny("f")], 20));
+    expect(kinds(m).at(-1)).toBe("denied×3");
+    const hook = (decision: string) => ({ type: "hook.fired", rawEvent: "Stop", decision });
+    const h = model();
+    h.fold(log(["allow", "allow", "allow", "block", "block"].map(hook)));
+    expect(kinds(h)).toEqual([]);
+    h.fold(log([hook("block")], 9));
+    expect(h.hints.list[0]).toMatchObject({ kind: "hook-blocks", count: 3, of: 6 });
+  });
+
+  it("notices a result that fills the context, and a context that fills again", () => {
+    const m = model();
+    m.fold(
+      log([
+        reply(40_000, 100),
+        call("a", "Read", { paths: ["/w/basic/big.md"] }),
+        result("a", "Read", 60_000),
+        reply(70_100, 100),
+      ]),
+    );
+    expect(m.hints.list[0]).toMatchObject({ kind: "heavy", tokens: 30_000 });
+    expect(hintText(m, m.hints.list[0] as Hint, "/w/basic")[0]).toBe(
+      "Read big.md took 43% of the context",
+    );
+    const cut = { type: "context.compacted", tokensBefore: 160_000, tokensAfter: 20_000 };
+    m.fold(log([cut, reply(90_000, 10), reply(150_000, 10), cut], 10));
+    expect(kinds(m).at(-1)).toBe("refilled×2");
+  });
+});
+
 describe("Stage", () => {
   const made = () => {
     const m = model();
@@ -627,6 +711,8 @@ describe("Player", () => {
     // Half of the wait on the bar is half an hour of the clock.
     expect(timeAt(reel, 3500)).toBe(T0 + 1802_000);
     expect(placeAt(reel, T0 + 1802_000)).toBe(3500);
+    const hinted = reelOf(story, [new Date(T0 + 1802_000).toISOString()]);
+    expect(hinted.moments[1]).toEqual({ at: 3500, kind: "hint" });
     expect(timeAt(reelOf([]), 5)).toBe(0);
     expect([60_000, 1_000_000, 1e9].map(speedFor)).toEqual([1, 10, 100]);
   });

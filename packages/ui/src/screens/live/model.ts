@@ -18,6 +18,7 @@ import type {
   StructureResult,
 } from "@daedalyze/server/protocol";
 import { nodeDisplayName } from "../../labels.ts";
+import { Hints } from "./hints.ts";
 
 export type FeedEvent = LiveEventsResult["events"][number];
 export type LiveEvent = FeedEvent["event"];
@@ -36,6 +37,8 @@ export interface Call {
   target: NodeKey;
   tool: string;
   path?: string;
+  /** Tells whether two calls had the same input. */
+  digest?: string;
   /** Its command, pattern or URL; only when the reader asked to see them. */
   text?: string;
   ts: string;
@@ -181,6 +184,8 @@ export class LiveModel {
   model: string | undefined;
   startedAt: string | undefined;
   lastAt: string | undefined;
+  /** What is worth a second look so far. */
+  readonly hints = new Hints();
   /** Rows dropped from the front of the feed. */
   dropped = 0;
 
@@ -340,6 +345,7 @@ export class LiveModel {
           this.refNode(e.refs) ??
           this.put(`t:hook:${e.hookName ?? e.rawEvent}`, "hook", e.hookName ?? e.rawEvent);
         const blocked = e.decision === "block";
+        this.hints.hook(node.key, agent, run.key, blocked, e.ts);
         this.use(node, e.ts);
         const edge = this.edge(agent, node.key);
         edge.uses += 1;
@@ -357,6 +363,7 @@ export class LiveModel {
         break;
       }
       case "context.compacted":
+        this.hints.compacted(run.key, agent, e.ts);
         run.context = e.tokensAfter;
         run.base = undefined;
         run.replies = 0;
@@ -413,6 +420,7 @@ export class LiveModel {
       tool: e.tool,
       ts: e.ts,
       ...(path ? { path } : {}),
+      ...(e.inputDigest ? { digest: e.inputDigest } : {}),
     };
     if (run.reply) {
       run.reply.absorbed = true;
@@ -484,6 +492,7 @@ export class LiveModel {
     const tokens = logged ?? (bytes ? Math.round(bytes / this.ratio) : undefined);
     if (tokens !== undefined) this.price(call, tokens, logged !== undefined);
     this.between(run).calls.push(call);
+    this.hints.closed(call, ts);
   }
 
   private get ratio(): number {
@@ -525,6 +534,7 @@ export class LiveModel {
         this.measured.tokens += growth;
       }
     }
+    this.hints.replied(run.key, run.agent, between.calls, context, e.ts);
     if (run.base === undefined || context < run.base) {
       // The first request, or one with less in it than the first had: a rewind.
       run.base = context;

@@ -23,6 +23,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   sessions on the Live screen. Pause, drag to any moment, step between prompts, failures and
   compactions, and choose the speed. A running session can be paused, wound back and brought to the
   present again.
+- Live gives hints: files read again without a change, calls that keep failing or being denied, hooks
+  that block, results that fill the context. Each one leads to its moment in the session.
 - Fixed: agents started by a Claude Code workflow were missing from imported sessions, with all their
   calls and tokens. Sessions already imported are read again on the next import.
 - Server: new methods `live/list` and `live/events`.

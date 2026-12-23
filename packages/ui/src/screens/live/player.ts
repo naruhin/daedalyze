@@ -35,7 +35,7 @@ const TICK_MS = 50;
 /** The bar is rendered at most this often while it plays. */
 const RENDER_MS = 200;
 
-export type MomentKind = "prompt" | "error" | "denied" | "compacted";
+export type MomentKind = "prompt" | "error" | "denied" | "compacted" | "hint";
 export interface Moment {
   /** On the bar. */
   at: number;
@@ -53,7 +53,8 @@ export interface Reel {
   moments: readonly Moment[];
 }
 
-export function reelOf(source: Iterable<FeedEvent>): Reel {
+/** `hints`: times at which there was something to say. */
+export function reelOf(source: Iterable<FeedEvent>, hints: readonly string[] = []): Reel {
   const events = [...source].sort((a, b) =>
     a.event.ts < b.event.ts ? -1 : a.event.ts > b.event.ts ? 1 : a.seq - b.seq,
   );
@@ -70,7 +71,10 @@ export function reelOf(source: Iterable<FeedEvent>): Reel {
     const kind = momentOf(event);
     if (kind) moments.push({ at: place, kind });
   }
-  return { events, times, places, length: place, moments };
+  const reel = { events, times, places, length: place, moments };
+  for (const ts of hints) moments.push({ at: placeAt(reel, Date.parse(ts)), kind: "hint" });
+  moments.sort((a, b) => a.at - b.at);
+  return reel;
 }
 
 function momentOf(e: FeedEvent["event"]): MomentKind | undefined {
@@ -182,7 +186,10 @@ export class Player implements View {
     const { laid } = this;
     if (laid && this.feed.partial) return laid.reel;
     if (!laid || laid.changes !== changes || laid.generation !== generation) {
-      const reel = reelOf(this.feed.all());
+      const reel = reelOf(
+        this.feed.all(),
+        this.feed.model.hints.list.map((h) => h.ts),
+      );
       this.laid = { reel, changes, generation };
       return reel;
     }
@@ -250,6 +257,11 @@ export class Player implements View {
     this.advance(count);
     this.lastTick = Date.now();
     this.tell([], true);
+  }
+
+  /** Shows the moment of a time of the log. */
+  seekTime(ts: string): void {
+    this.seek(placeAt(this.reel, Date.parse(ts)));
   }
 
   /** To the next or the last moment of a kind worth a look, or to the end or the start. */

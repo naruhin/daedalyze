@@ -591,6 +591,14 @@
 .lv-marks [data-kind="denied"] {
   background: var(--dz-warn);
 }
+.lv-marks [data-kind="hint"] {
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  bottom: 2px;
+  border-radius: 50%;
+  background: var(--dz-info);
+}
 .lv-marks [data-kind="compacted"] {
   height: 8px;
   background: var(--dz-fg);
@@ -622,4 +630,52 @@
 }
 .lv-recent .lv-sessions {
   margin-bottom: 10px;
+}
+
+/* ---------- hints ---------- */
+.lv-hints {
+  max-height: 60vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border-top: 1px solid var(--dz-border);
+  list-style: none;
+  font-size: 13px;
+  scrollbar-width: thin;
+}
+.lv-hints li {
+  display: grid;
+  gap: 4px;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--dz-border);
+}
+.lv-hints button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lv-hints li > button {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.lv-hints b {
+  font-weight: 600;
+}
+.lv-hints li > button span {
+  color: var(--dz-fg-2);
+}
+.lv-hints small {
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.lv-hints small button {
+  margin-right: 8px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-variant-numeric: tabular-nums;
 }

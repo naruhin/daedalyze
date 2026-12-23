@@ -2117,3 +2117,25 @@ Claude Code writes the logs of agents of the `Workflow` tool to `<session>/subag
 
 - Not checked by hand in the VS Code panel.
 - Codex: running sessions are step 4. Past Codex sessions are played from the import, without the text of commands.
+
+## 2026-12-23. Live: hints
+
+### What was done
+
+- `ui/src/screens/live/hints.ts`: seven rules over calls, hooks and compactions, described in the specification under "Live: watching a session". The model feeds them while it folds events, so the hints always belong to the moment shown, also after rewinding.
+- The "Hints" tab next to the feed, marks on the playback bar, a jump from a hint to its moment.
+- `main` with the JetBrains plugin and the English documentation is merged; the Live sections are translated.
+
+### Decisions
+
+- The thresholds were set on the Claude Code sessions of this repository. The first version gave 60 hints for the largest session, most of them wrong: 10,000 tokens are a third of the context of any fresh subagent, and screenshots that a script had written again counted as read twice. Now a heavy result needs 20,000 tokens, and a repeated read needs a result of the same size.
+
+### How it was checked
+
+- 15 sessions of this repository: 12 have no hints, the others 1, 7 and 8 (the last one has 6,337 calls). All but one are reads of large files, each 22–56% of the context; the other is a tool denied 7 times.
+- The rules that did not fire on real sessions (read again, same failure, stuck, hook blocks, context full again) are covered only by tests.
+
+### What is left
+
+- The thresholds are constants; `.daedalyze/config.yaml` cannot change them.
+- Hints are not shown in `daedalyze live` or on the session page.

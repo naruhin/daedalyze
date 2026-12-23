@@ -571,6 +571,18 @@ Rules of the screen:
 - Links of agents that do not work at the moment are paler. When node labels overlap after zooming out, the more important one stays: the main agent, then subagents, then the rest by tokens; under the pointer all related ones come first.
 - The canvas stops drawing frames when nothing moves and respects `prefers-reduced-motion`. Events of a running session from before attaching are not played by themselves: they are visible at once as a result. The event feed carries the same facts without the canvas.
 
+**Hints.** The screen names what is worth a second look and what can be done about it. Hints come from counts, sizes and input digests, not from text; the vendor plays no part in them. They belong to the moment shown, are marked on the playback bar, and one click shows the session as it was then.
+
+| Hint               | When                                                                                                                                                                                                             |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read again         | One agent read the same part of a file for the 3rd time; the size of the result is the same, no other tool touched the file and there was no compaction in between. Results without a size (images) do not count |
+| Same failure       | The same call with the same input failed 3 times without a success                                                                                                                                               |
+| Stuck              | All calls of 3 replies in a row failed                                                                                                                                                                           |
+| Heavy result       | One result has at least 20,000 tokens and is at least 20% of the context of the next request                                                                                                                     |
+| Denied             | Calls to one tool or component were denied 3 times in the session                                                                                                                                                |
+| Hook blocks        | A hook blocked at least 3 times and at least half of its runs                                                                                                                                                    |
+| Context full again | A compaction within 15 replies after the previous one                                                                                                                                                            |
+
 ### Drift between harnesses
 
 When several vendors are configured in a repository, `daedalyze drift` matches their components and shows the differences.

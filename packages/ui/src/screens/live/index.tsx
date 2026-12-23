@@ -46,6 +46,7 @@ import {
   callTokens,
   clock,
   duration,
+  hintText,
   repoPath,
   rowText,
   STATE_TEXT,
@@ -317,7 +318,7 @@ function Followed({ target }: { target: SessionRef }) {
   return <Session target={target} structure={structure.data} />;
 }
 
-type Side = "feed" | "nodes";
+type Side = "feed" | "nodes" | "hints";
 
 function Session({
   target,
@@ -472,6 +473,10 @@ function Session({
               options={[
                 { value: "feed", label: "Feed" },
                 { value: "nodes", label: "By tokens" },
+                {
+                  value: "hints",
+                  label: model.hints.list.length ? `Hints ${model.hints.list.length}` : "Hints",
+                },
               ]}
               onChange={setSide}
             />
@@ -488,6 +493,8 @@ function Session({
           </div>
           {side === "feed" ? (
             <FeedList feed={player} node={node?.key} now={now} onSelect={setSelected} />
+          ) : side === "hints" ? (
+            <HintList feed={player} onSelect={setSelected} onTime={(ts) => player.seekTime(ts)} />
           ) : (
             <NodeList feed={player} selected={node?.key} onSelect={setSelected} />
           )}
@@ -499,7 +506,7 @@ function Session({
 
 /** What the session does now, in words: the same the canvas shows around the main agent. */
 function StateLine({ feed, now }: { feed: View; now: number }) {
-  const { model, session, phase } = feed;
+  const { model, session } = feed;
   const root = useRpc("initialize").data?.root;
   let status: string = "busy";
   let text = "Connecting";
@@ -885,6 +892,59 @@ function FeedList({
         <li className="lv-hint">{formatNumber(rows.length - shown.length)} earlier lines</li>
       )}
     </ol>
+  );
+}
+
+/** What is worth a second look up to the moment shown, newest first. */
+function HintList({
+  feed,
+  onSelect,
+  onTime,
+}: {
+  feed: View;
+  onSelect: (key: NodeKey) => void;
+  /** Shows the session as it was then. */
+  onTime: (ts: string) => void;
+}) {
+  const { model } = feed;
+  const root = useRpc("initialize").data?.root;
+  if (model.hints.list.length === 0) {
+    return (
+      <p className="lv-hint">
+        Nothing so far. Here appear files read twice, calls that keep failing or being denied, hooks
+        that block, and results that fill the context.
+      </p>
+    );
+  }
+  return (
+    <ul className="lv-hints" aria-label="Hints, newest first">
+      {[...model.hints.list].reverse().map((h) => {
+        const [title, advice] = hintText(model, h, root);
+        const agent = model.nodes.get(h.agent);
+        return (
+          <li key={h.id}>
+            <button type="button" onClick={() => onSelect(h.node ?? h.agent)}>
+              <b>{title}</b>
+              <span>{advice}</span>
+            </button>
+            <small>
+              <button type="button" title="Show this moment" onClick={() => onTime(h.ts)}>
+                {clock(h.ts)}
+              </button>
+              {agent && !agent.main && (
+                <>
+                  <i
+                    className="lv-tint"
+                    style={{ "--tint": tintOf(agent.tint ?? 0) } as CSSProperties}
+                  />
+                  {model.runs.get(h.run)?.name ?? agent.label}
+                </>
+              )}
+            </small>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
