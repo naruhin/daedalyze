@@ -5,14 +5,14 @@ the decisions and deviations from the plan, and what is left. New entries are ad
 
 ## State as of 2026-12-24
 
-Phase 0 is closed. Phase 1 is closed except for publishing. Phase 2: steps 1–4 are done; steps 5 and
+Phase 0 is closed. Phase 1 is closed. Phase 2: steps 1–4 are done; steps 5 and
 6 are done in code and checked with a real run on Claude Code (Codex is waiting for a key with quota);
 step 7 is done and checked with real calls on Claude Code; steps 8 and 9 are done and checked; step 10
 is done. The phase criterion is met on Claude Code (repeatability, cost cap); runs on Codex are
 missing. The technical debt listed so far is closed. `pnpm check`: 832 tests,
 26 Biome warnings. The code is in a public GitHub repository, branch `main`; releases 0.1.0
 and 0.1.1 are published to npm, extension 0.1.1 to the VS Code Marketplace
-and Open VSX.
+and Open VSX, plugin 0.1.1 to the JetBrains Marketplace.
 
 ### Open checks
 
@@ -28,7 +28,6 @@ decision is needed and the work then continues here.
 | C3  | `dataset mine` on real logs: quality of the proposals, secret redaction                                                                                 | maint.   | Phase 2, step 3    |
 | C4  | Re-import of Codex 0.166 sessions after the prompt fix: session `01a1a6fb…` should have 3 prompts                                                       | maint.   | Phase 1            |
 | C5  | `Ctrl+K` in the VS Code panel reaches the palette and is not intercepted by an editor chord                                                             | maint.   | Phase 1, step 7    |
-| C6  | GitHub Action on a real GitHub repository                                                                                                               | maint.   | Phase 1, step 8    |
 | C7  | Codex semantics (layers, project trust) compared with an installed Codex, not only with the documentation                                               | together | Phase 0            |
 | C8  | The Fix window inside VS Code and a JetBrains IDE: `F`, `Ctrl+Enter`, `Esc`, the queue after writing                                                    | maint.   | M2, step 3         |
 
@@ -36,8 +35,8 @@ decision is needed and the work then continues here.
 
 - Open VSX: 0.1.1 is public in the verified namespace `daedalyze`, trusted publishing is set up. Left:
   the first release through it.
-- JetBrains Marketplace: 0.1.1 was uploaded by hand on 2026-12-23; it is hidden and in moderation. Left:
-  unhide it after approval, screenshots. The `JETBRAINS_TOKEN` secret is set.
+- JetBrains Marketplace: 0.1.1 is approved and public, with screenshots; the `JETBRAINS_TOKEN` secret is
+  set. Left: the first upload by the release workflow.
 
 ### Technical debt (can be done without the maintainer)
 
@@ -125,7 +124,7 @@ npm (the packages need a build) and a run on the user's workspace.
 - Checked: tests in both layouts (facts, exit codes, JSON, 60 and 80 columns); every screen in a Windows
   pseudoterminal (ConPTY), with `NO_COLOR` too. About 2 s per command from the sources.
 - Not checked: terminals of macOS and Linux, and Windows consoles without 256 colours.
-- Left: the pull request.
+- M6 is done.
 
 ## 2026-12-24. M6, step 1: the start screen of `dz`
 
@@ -137,6 +136,21 @@ npm (the packages need a build) and a run on the user's workspace.
   characters in a config; the coloured output rendered in Chrome.
 - Left: a real terminal, README and `docs/CLI.md`, the pull request (step 2). The other commands have no
   colours yet.
+
+## 2026-12-24. Plugin on the JetBrains Marketplace
+
+- Plugin 0.1.1 is approved and public: https://plugins.jetbrains.com/plugin/37673-daedalyze. Checked through
+  the public API: not hidden, found by the search, the `.zip` downloads.
+- The README links to it instead of the build from the sources.
+
+Left: the upload step of the workflow has not run yet; the next release is its first check.
+
+## 2026-12-24. At most 10 test workers; check C6 is closed
+
+- `vitest.config.ts`: `maxWorkers` is at most 10. On a machine with 28 threads the default made 6 to 21
+  tests time out at 5 s, and the run took 43 s; with 10 workers all pass in 16 s.
+- C6 (the action on a real GitHub repository) is closed by the `harness` job of pull request #19: the
+  comment was posted and the findings reached code scanning.
 
 ## 2026-12-24. M4, step 3: checked against a real server. M4 is done
 
@@ -184,7 +198,7 @@ npm (the packages need a build) and a run on the user's workspace.
 - The `harness` job runs `./action` on this repository.
 - `action/action.yml`: `setup-node@v7`, `upload-sarif@v4`. Dependabot now watches `/action` too.
 
-Left, in the GitHub settings: require `ci-ok` on `main`.
+The rules of `main` require `ci-ok` since the merge.
 
 ## 2026-12-24. M2, step 5: references of custom sources. M2 is done
 
