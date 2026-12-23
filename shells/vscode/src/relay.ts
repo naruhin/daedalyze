@@ -22,6 +22,7 @@ export const METHODS = [
   "structure/get",
   "trace/import",
   "live/list",
+  "live/limits",
   "live/events",
   "tests/get",
   "rules/get",

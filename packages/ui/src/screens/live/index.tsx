@@ -29,6 +29,8 @@ import { LiveCanvas, PART_TOKEN } from "./LiveCanvas.tsx";
 import {
   agentState,
   contextParts,
+  type Headroom,
+  headroomOf,
   isActive,
   type LiveNode,
   type NodeKey,
@@ -584,11 +586,18 @@ function Totals({ feed, now }: { feed: View; now: number }) {
   );
 }
 
+const roomSource = (room: Headroom): string =>
+  `Median of ${plural(room.compactions, "compaction")} of this model in ${
+    room.own ? "this session" : "the imported sessions"
+  }; the log does not have the limit itself`;
+
 function ContextPanel({ feed, nodeKey, now }: { feed: View; nodeKey: NodeKey; now: number }) {
   const { model, session } = feed;
   const run = shownRun(model, nodeKey, session, now);
   const node = model.nodes.get(nodeKey);
   const parts = contextParts(run);
+  const limits = useRpc("live/limits", { vendor: model.vendor }).data?.limits;
+  const room = session?.running && limits ? headroomOf(model, run, limits) : undefined;
   return (
     <section className="lv-context" aria-label={`Context of ${node?.label ?? "the agent"}`}>
       <h2>
@@ -612,6 +621,7 @@ function ContextPanel({ feed, nodeKey, now }: { feed: View; nodeKey: NodeKey; no
                 style={{ flexGrow: p.tokens, background: `var(${PART_TOKEN[p.key]})` }}
               />
             ))}
+            {room && room.left > 0 && <i className="lv-room" style={{ flexGrow: room.left }} />}
           </div>
           <ul className="lv-parts">
             {parts.map((p) => (
@@ -626,6 +636,29 @@ function ContextPanel({ feed, nodeKey, now }: { feed: View; nodeKey: NodeKey; no
             ))}
           </ul>
         </>
+      )}
+      {room && (
+        <p className="lv-hint" title={roomSource(room)}>
+          {room.left > 0 ? (
+            <>
+              <b>≈{shortTokens(room.left)} left</b> before a compaction, usual at{" "}
+              {shortTokens(room.limit)}
+              {room.requests !== undefined &&
+                `: about ${plural(room.requests, "request")} at the recent pace`}
+            </>
+          ) : (
+            <>
+              <b>Past {shortTokens(room.limit)}</b>, where a compaction is usual: it can come any
+              time
+            </>
+          )}
+        </p>
+      )}
+      {session?.running && limits && !room && run?.context !== undefined && (
+        <p className="lv-hint">
+          Room before a compaction: unknown, none of {run.model ?? "this model"} in the imported
+          sessions.
+        </p>
       )}
       {node && node.peak > (run?.context ?? 0) && (
         <p className="lv-hint">Largest request so far: {formatNumber(node.peak)} tokens.</p>

@@ -2179,3 +2179,25 @@ Claude Code writes the logs of agents of the `Workflow` tool to `<session>/subag
 
 - The thresholds are constants; `.daedalyze/config.yaml` cannot change them.
 - Hints are not shown in `daedalyze live` or on the session page.
+
+## 2026-12-23. Live: room before a compaction; check of the action bundle
+
+### What was done
+
+- `live/limits`: at what size the contexts of each model were compacted, from the imported sessions. The Live screen and `daedalyze live` subtract the current context from it.
+- `pnpm check` ends with `check:action`, which builds the bundle of the GitHub Action in memory and compares it with `action/dist`. Before, only CI noticed a stale bundle.
+
+### Decisions
+
+- The limit is learned and not taken from a table of window sizes: it depends on the vendor's version and settings, and a table would go out of date.
+- The median, because single compactions come much earlier: 21 of 25 in the sessions of this repository were at 367,000–378,000 tokens, the others at 225,000–329,000.
+- Compactions the user asked for do not count.
+
+### How it was checked
+
+- Sessions of this repository: 369,242 tokens for one model (7 compactions) and 368,488 for the other (17). The first answer takes 19 ms, the next one 2 ms.
+
+### What is left
+
+- The number of requests left is a plain average; how well it predicts was not measured.
+- Without imported sessions, and without a compaction in the session itself, the room is unknown.

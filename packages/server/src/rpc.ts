@@ -81,6 +81,7 @@ const PARAMS: Record<Method, z.ZodType> = {
   "structure/get": z.object({ vendor: vendor.optional() }).strict().optional(),
   "trace/import": z.object({ vendor: vendor.optional() }).strict().optional(),
   "live/list": none,
+  "live/limits": z.strictObject({ vendor: z.string() }),
   "live/events": z
     .object({
       ...sessionRef,
@@ -123,6 +124,7 @@ const HANDLERS: Record<Method, Handler> = {
   "usage/map": (s, p) => s.usageMap(p),
   "structure/get": (s, p) => s.structure(p),
   "live/list": (s) => s.liveList(),
+  "live/limits": (s, p) => s.liveLimits(p),
   "live/events": (s, p, c) => s.liveEvents(p, c.signal),
   "tests/get": (s, p) => s.tests(p),
   "rules/get": (s, p) => s.rules(p),

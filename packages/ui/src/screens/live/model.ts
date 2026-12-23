@@ -12,6 +12,7 @@
  * prompt or a loaded file in between hides it: the estimate stays.
  */
 import type {
+  CompactionLimit,
   LiveEventsResult,
   LiveSessionInfo,
   StructureItem,
@@ -102,6 +103,10 @@ export interface Run {
   context: number | undefined;
   /** Context of its first request since the start or the last compaction. */
   base: number | undefined;
+  /** Model of its last request. */
+  model?: string;
+  /** By how much its last requests grew, newest last. */
+  growth: number[];
   /** What the replies since `base` wrote. */
   replies: number;
   /** What results put into the context since `base`, by node. */
@@ -162,6 +167,8 @@ const BYTES_PER_TOKEN = 2.3;
 const RATIO_AFTER = 4000;
 /** A subagent without a logged end counts as running this long after its last event. */
 const QUIET_MS = 45_000;
+/** Requests that tell how fast a context grows. */
+const PACE = 10;
 /** Rows kept for the feed. */
 const ROWS = 3000;
 
@@ -184,6 +191,8 @@ export class LiveModel {
   model: string | undefined;
   startedAt: string | undefined;
   lastAt: string | undefined;
+  /** Contexts the vendor compacted by itself, oldest first. */
+  readonly compactions: { model: string; tokens: number }[] = [];
   /** What is worth a second look so far. */
   readonly hints = new Hints();
   /** Rows dropped from the front of the feed. */
@@ -364,6 +373,8 @@ export class LiveModel {
       }
       case "context.compacted":
         this.hints.compacted(run.key, agent, e.ts);
+        if (run.model && e.trigger !== "manual" && e.tokensBefore > 0)
+          this.compactions.push({ model: run.model, tokens: e.tokensBefore });
         run.context = e.tokensAfter;
         run.base = undefined;
         run.replies = 0;
@@ -547,6 +558,11 @@ export class LiveModel {
       }
     }
     for (const [key, tokens] of run.held) this.node(key).sent += tokens;
+    if (run.context !== undefined && run.base !== context && context > run.context) {
+      run.growth.push(context - run.context);
+      if (run.growth.length > PACE) run.growth.shift();
+    }
+    run.model = e.model;
     run.context = context;
     this.since.set(run.key, { calls: [], other: false, output: e.outputTokens });
     node.output += e.outputTokens;
@@ -575,6 +591,7 @@ export class LiveModel {
         ...(called ? { name: called } : {}),
         ...(path.length > 1 ? { parent: path.slice(0, -1).join("/") } : {}),
         context: undefined,
+        growth: [],
         base: undefined,
         replies: 0,
         held: new Map(),
@@ -785,6 +802,49 @@ export interface ContextPart {
   tokens: number;
   /** From the log, or worked out from it. */
   exact: boolean;
+}
+
+/** Room of a context until it is compacted, as far as earlier compactions tell. */
+export interface Headroom {
+  /** Where contexts of its model were compacted. */
+  limit: number;
+  /** Compactions that say so, and whether they are of this session. */
+  compactions: number;
+  own: boolean;
+  /** Not below 0. */
+  left: number;
+  /** Requests it is enough for at the pace of the last ones. */
+  requests?: number;
+}
+
+/** Steps that make a pace. */
+const PACE_AFTER = 5;
+
+/** `undefined` when no compaction of the model is known: the log does not have the limit. */
+export function headroomOf(
+  model: LiveModel,
+  run: Run | undefined,
+  limits: readonly CompactionLimit[],
+): Headroom | undefined {
+  if (run?.context === undefined || !run.model) return undefined;
+  const seen = model.compactions
+    .filter((c) => c.model === run.model)
+    .map((c) => c.tokens)
+    .sort((a, b) => a - b);
+  const past = limits.find((l) => l.model === run.model);
+  // Two of its own say more than those of other sessions, which may have had other settings.
+  const own = seen.length >= 2 || (!past && seen.length > 0);
+  const limit = own ? seen[Math.floor((seen.length - 1) / 2)] : past?.tokens;
+  if (!limit) return undefined;
+  const left = Math.max(limit - run.context, 0);
+  const pace = run.growth.reduce((sum, g) => sum + g, 0) / Math.max(run.growth.length, 1);
+  return {
+    limit,
+    own,
+    compactions: own ? seen.length : (past?.compactions ?? 0),
+    left,
+    ...(run.growth.length >= PACE_AFTER && pace > 0 ? { requests: Math.floor(left / pace) } : {}),
+  };
 }
 
 /** What the context of a run is made of. The parts add up to `run.context`. */

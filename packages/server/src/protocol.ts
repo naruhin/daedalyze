@@ -313,6 +313,23 @@ export interface SessionStats {
   sparkline: (number | null)[];
 }
 
+export interface LiveLimitsParams {
+  vendor: string;
+}
+
+/** At what size the contexts of a model were compacted, from the imported sessions. */
+export interface CompactionLimit {
+  model: string;
+  /** Median context before a compaction the vendor started by itself. */
+  tokens: number;
+  /** Compactions behind it: the newest ones. */
+  compactions: number;
+}
+
+export interface LiveLimitsResult {
+  limits: CompactionLimit[];
+}
+
 export type SessionListItem = SessionSummary & { summary?: SessionStats };
 
 export interface SessionsResult {
@@ -822,6 +839,7 @@ export interface Methods {
   "structure/get": [StructureParams | undefined, StructureResult];
   "trace/import": [ImportParams | undefined, ImportResultMessage];
   "live/list": [Record<string, never> | undefined, LiveListResult];
+  "live/limits": [LiveLimitsParams, LiveLimitsResult];
   "live/events": [LiveEventsParams, LiveEventsResult];
   "tests/get": [TestsParams | undefined, TestsResult];
   "rules/get": [RulesParams | undefined, RulesResult];

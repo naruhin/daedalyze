@@ -1,6 +1,9 @@
 // Bundles the action: `dist/daedalyze.mjs` (the CLI with every dependency) and
 // `dist/comment.mjs`. A GitHub Action runs from the repository as it is, so a
 // release commits `action/dist/`.
+//
+// `--check` writes nothing and fails when the committed files are out of date.
+import { readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +12,9 @@ import { build } from "esbuild";
 const here = join(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = join(here, "..");
 const nodeBuiltins = [...builtinModules, ...builtinModules.map((name) => `node:${name}`)];
+const check = process.argv.includes("--check");
 const common = {
+  write: !check,
   bundle: true,
   format: "esm",
   platform: "node",
@@ -22,7 +27,7 @@ const common = {
   legalComments: "linked",
 };
 
-await build({
+const cli = await build({
   ...common,
   entryPoints: [join(repo, "packages", "cli", "src", "bin.ts")],
   outfile: join(here, "dist", "daedalyze.mjs"),
@@ -41,10 +46,28 @@ await build({
   },
 });
 
-await build({
+const comment = await build({
   ...common,
   entryPoints: [join(here, "src", "comment.ts")],
   outfile: join(here, "dist", "comment.mjs"),
 });
 
-console.log("built action/dist/daedalyze.mjs and action/dist/comment.mjs");
+if (check) {
+  // A checkout on Windows may have other line ends.
+  const plain = (text) => text.replaceAll("\r\n", "\n");
+  const current = (file) => {
+    try {
+      return plain(readFileSync(file.path, "utf8")) === plain(file.text);
+    } catch {
+      return false;
+    }
+  };
+  const stale = [...cli.outputFiles, ...comment.outputFiles].filter((file) => !current(file));
+  if (stale.length > 0) {
+    console.error(
+      "action/dist is stale: run `pnpm --filter @daedalyze/action build` and commit it",
+    );
+    process.exit(1);
+  }
+  console.log("action/dist matches the sources");
+} else console.log("built action/dist/daedalyze.mjs and action/dist/comment.mjs");

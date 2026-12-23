@@ -6,6 +6,7 @@
 import type {
   LiveEventsParams,
   LiveEventsResult,
+  LiveLimitsResult,
   LiveListResult,
   LiveSessionInfo,
 } from "@daedalyze/server/protocol";
@@ -245,6 +246,9 @@ export function demoLive(now = Date.now()) {
         }),
         demo(),
       ],
+    }),
+    limits: (): LiveLimitsResult => ({
+      limits: [{ model: "claude-opus-5-5", tokens: 160_000, compactions: 6 }],
     }),
     async events(params: LiveEventsParams, signal?: AbortSignal): Promise<LiveEventsResult> {
       const after = params.cursor === undefined ? 0 : Number(params.cursor);
