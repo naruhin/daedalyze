@@ -483,15 +483,16 @@ Limitations:
 The `adapter-custom` package builds the IR from a neutral layout (a directory such as `.ai/` with agents, skills, policies and knowledge files) described in the `sources` of the `.daedalyze/config.yaml` file. The schema of an entry is in Zod (`CustomSource`); a mistake in it is a `ConfigError`.
 
 - Every `adapter: custom` entry becomes a separate vendor named by its `id`.
-- `entities` describes the kinds `agent`, `skill`, `command`, `instruction`, `document`: the globs `files` and `exclude` relative to `root`, a mapping of IR fields to frontmatter fields (`fields`), a frontmatter list of strings that is turned into `rule` nodes (`rules`), and lists of names for the edges `canInvoke`, `canDelegate`, `canUse`, `references` (`edges`). Documents have `docKind`.
-- All nodes have the layer `project` and `load: "instructed"`. The name is `name` from the frontmatter, otherwise the file name, and for a skill in `<name>/SKILL.md` the directory name; equal names of one kind are told apart by path.
+- `entities` describes the kinds `agent`, `skill`, `command`, `instruction`, `document`, `hook`, `mcpServer`: the globs `files` and `exclude` relative to `root`, a mapping of IR fields to frontmatter fields (`fields`), a frontmatter list of strings that is turned into `rule` nodes (`rules`), and lists of names for the edges `canInvoke`, `canDelegate`, `canUse`, `references` (`edges`). Documents have `docKind`.
+- Besides Markdown, files can be YAML, JSON (with comments) or TOML. `entries` names the field with a list or a map of entities, so one file can hold several, also of different kinds. `meta.role` reaches into nested fields. An `instruction` or `document` in a data format stays opaque unless the config maps something in it. Examples: [`custom-harness.md`](custom-harness.md).
+- All nodes have the layer `project` and `load: "instructed"`, except hooks and MCP servers: they are `never`, since only the vendor files made from them take effect. The name is `name` from the frontmatter, otherwise the file name, and for a skill in `<name>/SKILL.md` the directory name; equal names of one kind are told apart by path.
 - Names in the edge lists are resolved by node name, file name, skill directory, path (from the file, the source root or the repository root) and through the `index` manifest; `-` and `_` are equal. An entry can be an object with `name`, `id`, `key`, `path` or `file`. Unresolved and ambiguous names are recorded in `ext.unresolved` of the source node under the field name.
 - `root` and `index.file` may not lead outside the repository: that is a `ConfigError`. Links (symlinks, junctions) inside the repository are followed; links that lead outside it, to nothing or in a loop are skipped; the first two are reported (`sources/unread-link`).
-- Templates (`{{...}}` in the name, a `_templates` directory) are skipped; a file that matches several kinds goes to the first of `agent, skill, command, instruction, document`.
+- Templates (`{{...}}` in the name, a `_templates` directory) are skipped; a file that matches several kinds goes to the first of `agent, skill, command, instruction, document, hook, mcpServer`, unless they read different `entries`.
 
 A custom harness can stand next to any vendor. The layouts the adapter does not cover yet, and the plan for them, are in I10 of [`BACKLOG.md`](BACKLOG.md).
 
-`linkReferences(ir, repo)` from `adapter-kit` is called after `mergeIR`: in the instruction bodies of all vendors it looks for paths in backticks and in Markdown link targets, and adds a `references` edge if the path (relative to the file or the root) or an unambiguous file name points to the file of exactly one node.
+`linkReferences(ir, repo)` from `adapter-kit` is called after `mergeIR`: in the instruction bodies of all vendors it looks for paths in backticks and in Markdown link targets, and adds a `references` edge if the path (relative to the file or the root) or an unambiguous file name points to the file of exactly one node. If the file holds several, the edges go to those that are `instructed`.
 
 ### Rules for adapters
 

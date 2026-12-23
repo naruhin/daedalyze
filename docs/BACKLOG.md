@@ -392,10 +392,10 @@ wrong or empty result without saying so.
 | No `custom` entry in the config                                | Nothing is found, and nothing hints that a config is needed       | Reported |
 | `skills/foo/SKILL.md` without `name`                           | The skill is called `SKILL`; with two of them, `skills/foo/SKILL` | Fixed    |
 | An edge to such a skill by its directory name (`foo`)          | Unresolved                                                        | Fixed    |
-| Agents in YAML, TOML or JSON files                             | A node named after the file; `name` and `description` are lost    | Open     |
-| Several entities in one file (`agents.yaml` with a list)       | One node for the whole file                                       | Open     |
-| Hooks and MCP servers in the team's own files                  | Cannot be described, the config is rejected                       | Open     |
-| A nested frontmatter field (`meta.role`)                       | Ignored silently                                                  | Open     |
+| Agents in YAML, TOML or JSON files                             | A node named after the file; `name` and `description` are lost    | Fixed    |
+| Several entities in one file (`agents.yaml` with a list)       | One node for the whole file                                       | Fixed    |
+| Hooks and MCP servers in the team's own files                  | Cannot be described, the config is rejected                       | Fixed    |
+| A nested frontmatter field (`meta.role`)                       | Ignored silently                                                  | Fixed    |
 | Broken YAML in the frontmatter                                 | Ignored silently, the fields are empty                            | Reported |
 | A file with a BOM                                              | The frontmatter is not read                                       | Fixed    |
 | A glob that matches nothing (a typo)                           | The source is empty, without a warning                            | Reported |
@@ -418,7 +418,7 @@ wrong or empty result without saying so.
    relative paths and objects in edge lists, a `root` that leaves the repository.
    Also done: what is lost silently is a finding (`sources/*`): empty globs, broken YAML, links that are
    not followed, undeclared directories.
-3. Extend the format: YAML, TOML and JSON entities, several entities per file, nested fields, hooks and
+3. Done on 2026-12-23. Extend the format: YAML, TOML and JSON entities, several entities per file, nested fields, hooks and
    MCP servers.
 4. Say which vendors use a source and how its files reach them. Today every node is `instructed`, and
    `dz budget` has no report for custom sources.

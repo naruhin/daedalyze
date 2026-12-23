@@ -149,6 +149,85 @@ describe("custom adapter on fixture custom-layouts", () => {
   });
 });
 
+const dataFixture = join(fixture, "../custom-data");
+conformanceSuite(adapter, { fixture: dataFixture, vendors: ["team-data"] });
+
+describe("custom adapter on fixture custom-data", () => {
+  const read = async () => adapter.parse({ root: join(dataFixture, "repo") });
+  const named = async (kind: string, name: string) =>
+    (await read()).nodes.find((node) => node.kind === kind && node.name === name);
+
+  it("reads several kinds from one file, each entity on its own lines", async () => {
+    expect(await named("agent", "planner")).toMatchObject({
+      description: "Splits a request into small steps.",
+      model: "large",
+      source: { file: ".team/harness.yaml", range: [4, 12] },
+    });
+    expect(await named("agent", "builder")).toMatchObject({
+      source: { file: ".team/harness.yaml", range: [13, 15] },
+    });
+    expect(await named("skill", "review")).toMatchObject({
+      triggers: ["review this", "check my change"],
+      source: { file: ".team/harness.yaml", range: [19, 21] },
+    });
+    const rules = (await read()).nodes.filter((node) => node.kind === "rule");
+    expect(rules.map((rule) => rule.source.range).sort()).toEqual([
+      [11, 11],
+      [12, 12],
+    ]);
+  });
+
+  it("reads one entity per TOML or JSON file", async () => {
+    expect(await named("agent", "tester")).toMatchObject({
+      description: "Runs the tests and explains failures.",
+      tools: ["Bash", "Read"],
+    });
+    expect(await named("agent", "writer")).toMatchObject({ model: "small" });
+  });
+
+  it("reads hooks as a map of groups, as commands and as a list", async () => {
+    const hooks = (await read()).nodes.flatMap((node) =>
+      node.kind === "hook"
+        ? [[node.event, node.rawEvent, node.matcher, node.handler, node.load]]
+        : [],
+    );
+    const command = (text: string) => ({ type: "command", command: text });
+    expect(hooks).toHaveLength(4);
+    expect(hooks).toEqual(
+      expect.arrayContaining([
+        ["post-tool-use", "PostToolUse", "Edit", command("pnpm format"), "never"],
+        ["session-start", "sessionStart", undefined, command("./scripts/hello.sh"), "never"],
+        ["pre-tool-use", "pre_tool_use", "Bash", command("./scripts/guard.sh"), "never"],
+        ["other", "nightly", undefined, command("./scripts/clean.sh"), "never"],
+      ]),
+    );
+  });
+
+  it("reads MCP servers", async () => {
+    expect(await named("mcpServer", "tracker")).toMatchObject({
+      transport: "stdio",
+      command: "npx",
+      args: ["tracker-mcp", "--read-only"],
+      source: { file: ".team/mcp.json", range: [3, 6] },
+    });
+    expect(await named("mcpServer", "search")).toMatchObject({ transport: "sse" });
+  });
+
+  it("links entities by name", async () => {
+    const ir = await read();
+    const edges = ir.edges
+      .filter((edge) => edge.type !== "contains")
+      .map((e) => `${e.from} ${e.to}`);
+    const id = (kind: string, name: string) => `team-data:${kind}:project:${name}`;
+    expect(edges.sort()).toEqual([
+      `${id("agent", "builder")} ${id("skill", "review")}`,
+      `${id("agent", "planner")} ${id("mcpServer", "tracker")}`,
+      `${id("agent", "planner")} ${id("skill", "review")}`,
+    ]);
+    expect((await named("agent", "builder"))?.ext).toEqual({ unresolved: { skills: ["polish"] } });
+  });
+});
+
 describe("custom adapter on temporary repositories", () => {
   const bases: string[] = [];
   afterEach(() => {
@@ -227,6 +306,7 @@ describe("custom adapter on temporary repositories", () => {
   it("has nothing to report on the fixtures", async () => {
     expect(await diagnose(repo.root)).toEqual([]);
     expect(await diagnose(join(layouts, "repo"))).toEqual([]);
+    expect(await diagnose(join(dataFixture, "repo"))).toEqual([]);
   });
 
   it("reports globs, roots and indexes that name nothing, on their lines of the config", async () => {
@@ -319,5 +399,50 @@ describe("custom adapter on temporary repositories", () => {
     expect(found[0]).toMatch(/^undeclared-directory .team\/skills\/a.md:1 .team\/ looks like/);
     rmSync(join(root, ".daedalyze"), { recursive: true });
     expect(await diagnose(root)).toHaveLength(2);
+  });
+
+  it("keeps ids unique for equal names in one file and across files", async () => {
+    const root = make(
+      { root: ".ai", entities: { agent: { files: ["*.yaml"], entries: "." } } },
+      { ".ai/a.yaml": "- name: x\n- name: x\n- id: y\n", ".ai/b.yaml": "- name: x\n- model: m\n" },
+    );
+    const names = (await adapter.parse({ root })).nodes.map((node) => node.name).sort();
+    expect(names).toEqual(["2", "a/x", "a/x#2", "b/x", "y"]);
+  });
+
+  it("leaves documents in a data format alone unless the config maps them", async () => {
+    const files = { ".ai/spec.json": '{ "name": "Shop API" }' };
+    const document = (extra: object) =>
+      make({ root: ".ai", entities: { document: { files: ["*.json"], ...extra } } }, files);
+    const name = async (root: string) => (await adapter.parse({ root })).nodes[0]?.name;
+    expect(await name(document({}))).toBe("spec");
+    expect(await name(document({ fields: { name: "name" } }))).toBe("Shop API");
+  });
+
+  it("reports data files it cannot use", async () => {
+    const root = make(
+      {
+        root: ".ai",
+        entities: {
+          agent: [{ files: ["*.toml", "list.yaml"] }, { files: ["team.yaml"], entries: "agents" }],
+          mcpServer: { files: ["mcp.json", "none.json"] },
+        },
+      },
+      {
+        ".ai/a.toml": 'name = "a"\nmodel = \n',
+        ".ai/list.yaml": "- a\n",
+        ".ai/team.yaml": "agents:\n  - name: a\n  - just text\n",
+        ".ai/mcp.json": '{\n  "mcpServers": {\n',
+        ".ai/none.json": "{}",
+      },
+    );
+    const found = await diagnose(root);
+    expect(found.map((line) => line.split(" ").slice(0, 2).join(" ")).sort()).toEqual([
+      "invalid-metadata .ai/a.toml:2",
+      "invalid-metadata .ai/list.yaml:1",
+      "invalid-metadata .ai/mcp.json:3",
+      "invalid-metadata .ai/team.yaml:3",
+      "nothing-matched .ai/none.json:1",
+    ]);
   });
 });

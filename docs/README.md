@@ -5,6 +5,7 @@
 | [`SPEC.md`](SPEC.md)                         | The specification: IR, adapter contract, vendor semantics, CLI, UI, runner, roadmap    |
 | [`PROGRESS.md`](PROGRESS.md)                 | Implementation log by phase and step, open checks, decisions, newest entry on top      |
 | [`BACKLOG.md`](BACKLOG.md)                   | Proposed features by priority, each with scope, requirements and a done criterion      |
+| [`custom-harness.md`](custom-harness.md)     | How to describe a harness of your own in the config, with an example per layout        |
 | [`RELEASE.md`](RELEASE.md)                   | How to build and publish the npm packages, the IDE shells and the GitHub Action        |
 | [`design/calm.md`](design/calm.md)           | The calm UI look, default in editors (themes `ide`, `light`, `dark`)                   |
 | [`design/daedalyze.md`](design/daedalyze.md) | The brand theme, default in the browser: palette, contrast, what makes it recognisable |

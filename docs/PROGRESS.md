@@ -114,6 +114,20 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. Custom sources: data formats, hooks and MCP servers (I10)
+
+- Entities in YAML, JSON (with comments) and TOML; `entries` for several in one file; nested fields such as
+  `meta.role`; the kinds `hook` and `mcpServer`. The IR did not change.
+- Decision: hooks and MCP servers of a custom harness are `load: "never"`. Nothing starts them by itself;
+  what takes effect is the vendor file made from them.
+- Decision: documents and instructions in a data format stay opaque unless the config maps something in
+  them, so existing configs give the same IR (the golden files did not change).
+- `linkReferences`: a mention of a file with several `instructed` nodes links to all of them. Running the CLI
+  on the new fixture showed the need: agents next to a hook were reported as never pointed at.
+- New fixture `custom-data`, guide `custom-harness.md`.
+- Left in I10: the scenarios not checked yet (generated files, several vendors, the user layer, drift,
+  coverage and ablation), one file read by two adapters, which vendors use a source.
+
 ## 2026-12-23. Findings for what a source leaves out (I10)
 
 - New optional adapter method `diagnose`, called also when `detect` finds nothing. The IR did not change.

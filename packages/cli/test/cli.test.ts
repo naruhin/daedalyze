@@ -771,3 +771,16 @@ describe("a harness that no adapter reads", () => {
     expect(typo.stdout).toContain("[sources/nothing-matched]");
   });
 });
+
+describe("a custom harness in one data file", () => {
+  it("counts its agents as pointed at when an instruction names the file", async () => {
+    const { findings } = JSON.parse(
+      (await daedalyze("lint", repo("custom-data"), "--format", "json")).stdout,
+    );
+    const unreferenced = findings
+      .filter((f: { code: string }) => f.code === "dead/unreferenced-instructed")
+      .map((f: { source: { file: string } }) => f.source.file);
+    // The hook in the same file is not text to read and stays without a link.
+    expect(unreferenced).toEqual([".team/agents/tester.toml", ".team/agents/writer.json"]);
+  });
+});

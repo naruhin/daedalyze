@@ -1,0 +1,28 @@
+version: 1
+
+agents:
+  planner:
+    meta:
+      role: Splits a request into small steps.
+      model: large
+    skills: [review]
+    servers: [tracker]
+    rules:
+      - Never write code yourself.
+      - Ask when a requirement is missing.
+  builder:
+    meta: { role: Writes the code of one step. }
+    skills: [review, polish]
+
+catalog:
+  skills:
+    - name: review
+      description: Checks a change before it is merged.
+      triggers: [review this, check my change]
+
+automation:
+  - event: pre_tool_use
+    matcher: Bash
+    command: ./scripts/guard.sh
+  - event: nightly
+    command: ./scripts/clean.sh

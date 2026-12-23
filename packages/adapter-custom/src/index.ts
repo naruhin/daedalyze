@@ -3,16 +3,14 @@ import {
   asString,
   asStringList,
   CONFIG_FILE,
-  countLines,
   type Detection,
   defaultResolveContext,
   type ExtractedRule,
   type HarnessAdapter,
   type LayerSet,
   leavesRepo,
-  lineAt,
   nodeId,
-  parseFrontmatter,
+  normalizeHookEvent,
   type RepoRef,
   type RuleOptions,
   readConfig,
@@ -24,18 +22,20 @@ import {
 import {
   type Edge,
   type HarnessIR,
+  HookEvent,
   IR_SCHEMA_VERSION,
   type IRNode,
   type NodeKind,
 } from "@daedalyze/ir";
-import { isScalar, isSeq, parseDocument, parse as parseYaml } from "yaml";
 import {
   type CustomEdgeType,
   type CustomSource,
   customSources,
   type LiftedField,
 } from "./config.ts";
+import { dataOf, fieldAt, yamlData } from "./data.ts";
 import { diagnose } from "./diagnose.ts";
+import { type Entity, lifted, readEntities } from "./entities.ts";
 import { type Claimed, collectFiles, rootOf } from "./files.ts";
 
 export * from "./config.ts";
@@ -48,16 +48,17 @@ const ADAPTER_ID = "custom";
  * entries of `.daedalyze/config.yaml`. Each entry becomes its own
  * vendor, named by the entry's `id`.
  *
- * Every node is `load: "instructed"`: no harness loads these files by
- * itself, a vendor instruction tells the model to read them. Run
- * `linkReferences` on the merged IR to connect those instructions.
+ * Nodes are `load: "instructed"`: no harness loads these files by itself, a
+ * vendor instruction tells the model to read them. Run `linkReferences` on the
+ * merged IR to connect those instructions. Hooks and MCP servers are `never`:
+ * they are not text to read, and only the vendor files made from them take effect.
  */
 export const adapter: HarnessAdapter = {
   id: ADAPTER_ID,
   upstream: "*",
   capabilities: {
     instructionLoad: "unknown",
-    hooks: "none",
+    hooks: "declarative",
     traceImport: false,
     headlessRun: false,
     mcpMock: false,
@@ -155,18 +156,14 @@ function pathCandidates(written: string, fromDir: string, root: string): string[
 const TARGET_KINDS: Record<CustomEdgeType, readonly NodeKind[]> = {
   canInvoke: ["skill", "command"],
   canDelegate: ["agent"],
-  canUse: ["tool"],
+  canUse: ["tool", "mcpServer"],
   references: ["agent", "skill", "command", "instruction", "document"],
 };
 
 interface Parsed {
-  entry: Claimed;
-  text: string;
-  data: Record<string, unknown>;
-  yaml: string;
-  body: string;
-  bodyStartLine: number;
+  entity: Entity;
   name: string;
+  node: IRNode;
 }
 
 async function parseSource(
@@ -176,46 +173,50 @@ async function parseSource(
 ): Promise<{ nodes: IRNode[]; edges: Edge[] }> {
   const vendor = source.id;
   const root = rootOf(source);
-  const parsed: Parsed[] = [];
+  const items: { entity: Entity; name: string }[] = [];
 
   for (const entry of await collectFiles(repo, source)) {
-    // Some editors save a byte order mark, which would hide the frontmatter fence.
-    const text = ((await readText(repo.root, entry.file)) ?? "").replace(/^\uFEFF/, "");
-    const { data, yaml, body, bodyStartLine } = parseFrontmatter(text);
-    const name = asString(data[entry.spec.fields.name ?? "name"]) ?? defaultName(entry);
-    parsed.push({ entry, text, data, yaml, body, bodyStartLine, name });
+    const text = (await readText(repo.root, entry.file)) ?? "";
+    for (const entity of readEntities(entry, text).entities) {
+      items.push({ entity, name: nameOf(entity) });
+    }
   }
 
-  // Two files of one kind with the same name are told apart by their path.
+  // Entities of one kind with the same name are told apart by their path.
   const seen = new Map<string, number>();
-  for (const item of parsed) {
-    const key = `${item.entry.kind}\u0000${item.name}`;
-    seen.set(key, (seen.get(key) ?? 0) + 1);
-  }
-  for (const item of parsed) {
-    if ((seen.get(`${item.entry.kind}\u0000${item.name}`) ?? 0) > 1) {
-      item.name = item.entry.rel.replace(/\.[^./]+$/, "");
+  const keyOf = (item: (typeof items)[number]) => `${item.entity.entry.kind}\u0000${item.name}`;
+  for (const item of items) seen.set(keyOf(item), (seen.get(keyOf(item)) ?? 0) + 1);
+  const used = new Set<string>();
+  for (const item of items) {
+    if ((seen.get(keyOf(item)) ?? 0) > 1) {
+      const path = item.entity.entry.rel.replace(/\.[^./]+$/, "");
+      item.name = item.entity.place === undefined ? path : `${path}/${item.name}`;
     }
+    // Still the same: twice in one file, or files that differ in the extension only.
+    const wanted = item.name;
+    for (let n = 2; used.has(keyOf(item)); n++) item.name = `${wanted}#${n}`;
+    used.add(keyOf(item));
   }
 
   const nodes: IRNode[] = [];
   const edges: Edge[] = [];
-  const byFile = new Map<string, IRNode>();
+  const parsed: Parsed[] = [];
+  const byFile = new Map<string, IRNode[]>();
 
-  for (const item of parsed) {
-    const node = buildNode(vendor, item);
+  for (const { entity, name } of items) {
+    const node = buildNode(vendor, entity, name);
     nodes.push(node);
-    byFile.set(item.entry.file, node);
+    parsed.push({ entity, name, node });
+    byFile.set(entity.entry.file, [...(byFile.get(entity.entry.file) ?? []), node]);
 
     if (node.kind === "instruction") {
-      const rules = rulesOf(node, item.body, item.bodyStartLine, ruleOptions);
+      const rules = rulesOf(node, entity.body, entity.bodyStartLine, ruleOptions);
       nodes.push(...rules.nodes);
       edges.push(...rules.edges);
     }
-    const rulesField = item.entry.spec.rules;
+    const rulesField = entity.entry.spec.rules;
     if (rulesField) {
-      const declared = declaredRules(item, rulesField);
-      const rules = ruleNodes(node, declared);
+      const rules = ruleNodes(node, declaredRules(entity, rulesField));
       nodes.push(...rules.nodes);
       edges.push(...rules.edges);
     }
@@ -228,32 +229,29 @@ async function parseSource(
     if (k === "") return;
     lookup.set(k, (lookup.get(k) ?? new Set()).add(node));
   };
-  for (const item of parsed) {
-    const node = byFile.get(item.entry.file);
-    if (!node) continue;
-    remember(item.name, node);
-    remember(posix.basename(item.entry.rel), node);
-    remember(item.entry.rel, node);
-    const dir = skillDir(item.entry);
+  for (const { entity, name, node } of parsed) {
+    remember(name, node);
+    // An entry of a list or map is not what the path of its file names.
+    if (entity.place !== undefined) continue;
+    const { entry } = entity;
+    remember(posix.basename(entry.rel), node);
+    remember(entry.rel, node);
+    const dir = skillDir(entry);
     if (dir) {
       remember(posix.basename(dir), node);
-      remember(posix.dirname(item.entry.rel), node);
+      remember(posix.dirname(entry.rel), node);
     }
   }
   for (const [short, path] of await indexEntries(repo, source)) {
     const rel = path.replace(/^\.\//, "");
-    const node =
-      byFile.get(root === "" ? rel : `${root}/${rel}`) ??
-      byFile.get(rel) ??
-      (root !== "" && rel.startsWith(`${root}/`) ? byFile.get(rel) : undefined);
-    if (node) remember(short, node);
+    const found = byFile.get(root === "" ? rel : `${root}/${rel}`) ?? byFile.get(rel) ?? [];
+    if (found.length === 1 && found[0]) remember(short, found[0]);
   }
 
-  for (const item of parsed) {
-    const node = byFile.get(item.entry.file);
-    if (!node) continue;
+  for (const { entity, node } of parsed) {
+    const { entry } = entity;
     const unresolved: Record<string, string[]> = {};
-    for (const [type, fieldOrFields] of Object.entries(item.entry.spec.edges) as [
+    for (const [type, fieldOrFields] of Object.entries(entry.spec.edges) as [
       CustomEdgeType,
       string | string[],
     ][]) {
@@ -264,11 +262,11 @@ async function parseSource(
         const find = (key: string): IRNode | undefined => {
           const named = [...(lookup.get(normalizeKey(key)) ?? [])].filter(fits);
           if (named.length === 1) return named[0];
-          return pathCandidates(key, posix.dirname(item.entry.file), root)
-            .map((path) => byFile.get(path))
-            .find(fits);
+          return pathCandidates(key, posix.dirname(entry.file), root)
+            .map((path) => (byFile.get(path) ?? []).filter(fits))
+            .find((found) => found.length === 1)?.[0];
         };
-        for (const { label, keys } of mentionsOf(item.data[field])) {
+        for (const { label, keys } of mentionsOf(fieldAt(entity.data, field)?.value)) {
           const target = keys.map(find).find((found) => found !== undefined);
           if (target) {
             edges.push({ type, from: node.id, to: target.id });
@@ -284,17 +282,36 @@ async function parseSource(
   return { nodes, edges: dedupe(edges) };
 }
 
-function buildNode(vendor: string, item: Parsed): IRNode {
-  const { entry, data, text, name } = item;
-  const field = (ir: LiftedField): unknown => data[entry.spec.fields[ir] ?? ir];
+/** The name written in the entity, or the one its place gives. */
+function nameOf(entity: Entity): string {
+  const written = asString(lifted(entity, "name"));
+  if (written) return written;
+  if (entity.place === undefined) return defaultName(entity.entry);
+  return asString(entity.data.id) ?? entity.place;
+}
+
+/** `preToolUse`, `pre_tool_use` and `PreToolUse` are the same event. */
+function hookEvent(raw: string): HookEvent {
+  const kebab = raw
+    .replace(/([a-z])([A-Z])/g, "$1-$2")
+    .replace(/[_\s]+/g, "-")
+    .toLowerCase();
+  const known = HookEvent.safeParse(kebab);
+  return known.success ? known.data : normalizeHookEvent(raw);
+}
+
+function buildNode(vendor: string, entity: Entity, name: string): IRNode {
+  const { entry, data } = entity;
+  const field = (ir: LiftedField): unknown => lifted(entity, ir);
   const base = {
     id: nodeId(vendor, entry.kind, "project", name),
     name,
     vendor,
     layer: "project" as const,
-    source: { file: entry.file, range: [1, countLines(text)] as [number, number] },
+    source: { file: entry.file, range: entity.range },
     load: "instructed" as const,
     raw: data,
+    ...(entity.precise ? {} : { ext: { rangePrecision: "file" } }),
   };
   const description = asString(field("description"));
 
@@ -311,7 +328,7 @@ function buildNode(vendor: string, item: Parsed): IRNode {
         ...(tools ? { tools } : {}),
         ...(model ? { model } : {}),
         ...(known ? { status } : {}),
-        ...(status && !known ? { ext: { unknownStatus: status } } : {}),
+        ...(status && !known ? { ext: { ...base.ext, unknownStatus: status } } : {}),
       };
     }
     case "skill": {
@@ -333,37 +350,49 @@ function buildNode(vendor: string, item: Parsed): IRNode {
         kind: "document",
         ...(entry.spec.docKind ? { docKind: entry.spec.docKind } : {}),
       };
+    case "hook": {
+      const command = asString(field("command"));
+      const rawEvent = entity.event ?? "unknown";
+      return {
+        ...base,
+        kind: "hook",
+        load: "never",
+        event: hookEvent(rawEvent),
+        rawEvent,
+        ...(entity.matcher === undefined ? {} : { matcher: entity.matcher }),
+        handler: command ? { type: "command", command } : { type: "opaque" },
+      };
+    }
+    case "mcpServer": {
+      // Some write the whole command line as one list.
+      const line = field("command");
+      const [command, ...rest] = Array.isArray(line)
+        ? (asStringList(line) ?? [])
+        : [asString(line)];
+      const args = [...rest, ...(asStringList(field("args")) ?? [])].filter((a) => a !== undefined);
+      const url = asString(field("url"));
+      const remote = data.type === "sse" || data.transport === "sse" ? "sse" : "http";
+      return {
+        ...base,
+        kind: "mcpServer",
+        load: "never",
+        transport: command ? "stdio" : url ? remote : "unknown",
+        ...(command ? { command } : {}),
+        ...(args.length > 0 ? { args } : {}),
+        ...(url ? { url } : {}),
+      };
+    }
   }
 }
 
-/** Strings of a frontmatter list, each with the line it is written on. */
-function declaredRules(item: Parsed, field: string): ExtractedRule[] {
-  const values = asStringList(item.data[field]) ?? [];
-  if (values.length === 0) return [];
-  const fallback: [number, number] = [1, Math.max(1, item.bodyStartLine - 1)];
-  const ranges: [number, number][] = [];
-  try {
-    const seq = parseDocument(item.yaml).get(field, true);
-    if (isSeq(seq)) {
-      for (const node of seq.items) {
-        const range = isScalar(node) ? node.range : undefined;
-        // The YAML text starts on line 2 of the file, after the opening fence.
-        ranges.push(
-          range
-            ? [
-                1 + lineAt(item.yaml, range[0]),
-                1 + lineAt(item.yaml, Math.max(range[0], range[1] - 1)),
-              ]
-            : fallback,
-        );
-      }
-    }
-  } catch {
-    // Positions are a nicety; the rules themselves come from the parsed data.
-  }
-  return values.map((text, index) => ({
+/** Strings of a declared list, each with the line it is written on. */
+function declaredRules(entity: Entity, field: string): ExtractedRule[] {
+  const found = fieldAt(entity.data, field);
+  const fallback: [number, number] =
+    entity.bodyStartLine > 1 ? [1, entity.bodyStartLine - 1] : entity.range;
+  return (asStringList(found?.value) ?? []).map((text, index) => ({
     text,
-    range: ranges[index] ?? fallback,
+    range: (found && entity.locate([...found.path, index])) ?? fallback,
     confidence: "high" as const,
     signal: `declared:${field}`,
   }));
@@ -377,14 +406,8 @@ async function indexEntries(repo: RepoRef, source: CustomSource): Promise<[strin
   if (await leavesRepo(repo.root, file)) return [];
   const text = await readText(repo.root, file);
   if (text === null) return [];
-  let data: unknown;
-  try {
-    data = parseYaml(text);
-  } catch {
-    return [];
-  }
-  if (!data || typeof data !== "object") return [];
-  const entries = (data as Record<string, unknown>)[source.index.entries];
+  const data = dataOf(file, text) ?? yamlData(text);
+  const entries = fieldAt(data.value, source.index.entries)?.value;
   const pathField = source.index.pathField;
   const pathOf = (value: unknown): string | undefined =>
     typeof value === "string"

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "tracker": {
+      "command": ["npx", "tracker-mcp"],
+      "args": ["--read-only"]
+    },
+    "search": { "type": "sse", "url": "https://search.example.com/mcp" }
+  }
+}

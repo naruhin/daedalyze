@@ -91,9 +91,11 @@ const sourceRule = (
   check(ir, _options, diagnostics) {
     return diagnostics.flatMap((d) => {
       if (d.code !== code) return [];
-      const node = ir.nodes.find(
+      // A file with several components does not say which one is meant.
+      const nodes = ir.nodes.filter(
         (n) => n.kind !== "rule" && n.source.file === d.source.file && n.vendor === d.vendor,
       );
+      const node = nodes.length === 1 ? nodes[0] : undefined;
       return [
         {
           message: d.message,

@@ -71,9 +71,15 @@ importers:
       '@daedalyze/ir':
         specifier: workspace:*
         version: link:../ir
+      jsonc-parser:
+        specifier: ^3.3.1
+        version: 3.3.1
       picomatch:
         specifier: ^4.0.7
         version: 4.0.7
+      smol-toml:
+        specifier: ^1.9.1
+        version: 1.9.1
       yaml:
         specifier: ^2.9.1
         version: 2.9.1

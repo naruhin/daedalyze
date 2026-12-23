@@ -8,6 +8,7 @@ import {
 } from "@daedalyze/adapter-kit";
 import picomatch from "picomatch";
 import { type CustomSource, ENTITY_KINDS, type EntityKind, type EntitySpec } from "./config.ts";
+import { entriesOf } from "./entities.ts";
 
 export interface Claimed {
   kind: EntityKind;
@@ -44,25 +45,34 @@ export async function sourceFiles(
   return walkLinked(repo.root, root, onUnread);
 }
 
-/** The files each claimed by the first kind and spec whose globs match it. */
+/**
+ * The files each claimed by the first kind and spec whose globs match it. Specs
+ * that read different `entries` share a file: one may list agents and hooks.
+ */
 export function claimFiles(all: readonly string[], source: CustomSource): Claimed[] {
   const root = rootOf(source);
   const claimed = new Map<string, Claimed>();
+  const taken = new Set<string>();
   for (const kind of ENTITY_KINDS) {
     for (const spec of source.entities[kind] ?? []) {
       const include = picomatch(spec.files, { dot: true });
       const exclude = spec.exclude.length > 0 ? picomatch(spec.exclude, { dot: true }) : null;
       for (const file of all) {
         const rel = root === "" ? file : file.slice(root.length + 1);
-        if (claimed.has(file) || isTemplate(rel)) continue;
-        if (include(rel) && !exclude?.(rel)) claimed.set(file, { kind, spec, file, rel });
+        const entries = entriesOf(kind, spec);
+        const key = `${file}\u0000${entries ?? ""}`;
+        // A spec for whole files takes none that another one reads already.
+        if (claimed.has(key) || (entries === undefined && taken.has(file))) continue;
+        if (isTemplate(rel) || !include(rel) || exclude?.(rel)) continue;
+        claimed.set(key, { kind, spec, file, rel });
+        taken.add(file);
       }
     }
   }
   return [...claimed.values()].sort((a, b) => a.file.localeCompare(b.file, "en"));
 }
 
-/** Files of a source, each claimed by the first kind and spec whose globs match it. */
+/** Files of a source with the kind and spec that claim them. */
 export async function collectFiles(repo: RepoRef, source: CustomSource): Promise<Claimed[]> {
   return claimFiles(await sourceFiles(repo, source), source);
 }

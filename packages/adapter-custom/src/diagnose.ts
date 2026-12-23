@@ -4,7 +4,6 @@ import {
   leavesRepo,
   lineAt,
   listDir,
-  parseFrontmatter,
   type RepoRef,
   readConfig,
   readText,
@@ -14,6 +13,8 @@ import {
 import picomatch from "picomatch";
 import { type Document, isNode, parseDocument } from "yaml";
 import { type CustomSource, customSources, ENTITY_KINDS } from "./config.ts";
+import { dataOf, fieldAt, yamlData } from "./data.ts";
+import { readEntities } from "./entities.ts";
 import { type Claimed, claimFiles, isTemplate, rootOf, sourceFiles } from "./files.ts";
 
 /** What the sources of the config silently leave out. */
@@ -34,19 +35,25 @@ export async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
       ...unread.flatMap((link) => unreadLink(source, link.path, link.reason)),
       ...(await indexGaps(repo, source, config, at)),
     );
-    for (const { file } of claimed) {
-      const problem = metadataProblem((await readText(repo.root, file)) ?? "");
-      if (problem) found.push({ ...problem, source: at1(file, problem.line), vendor: source.id });
+    for (const entry of claimed) {
+      const { file } = entry;
+      const { problems } = readEntities(entry, (await readText(repo.root, file)) ?? "");
+      for (const { code, reason, line } of problems) {
+        const report =
+          code === "invalid-metadata"
+            ? invalid(reason)
+            : {
+                code,
+                message: `custom source ${source.id}: no ${entry.kind} is read from ${file}: ${reason}`,
+                recommendation: "Set `entries` to the field that lists them, or narrow the glob.",
+              };
+        found.push({ ...report, source: at1(file, line), vendor: source.id });
+      }
     }
   }
   found.push(...(await undeclared(repo, sources, read)));
-  return found.map(({ code, message, recommendation, source, vendor }) => ({
-    code,
-    message,
-    recommendation,
-    source,
-    ...(vendor ? { vendor } : {}),
-  }));
+  // Several entries of the config may read one broken file.
+  return [...new Map(found.map((d) => [JSON.stringify(d), d])).values()];
 }
 
 const at1 = (file: string, line = 1): SourceDiagnostic["source"] => ({ file, range: [line, line] });
@@ -211,10 +218,9 @@ async function indexGaps(
       },
     ];
   }
-  const problem = yamlProblem(text);
+  const { value, problem } = dataOf(file, text) ?? yamlData(text);
   if (problem) return [{ ...base, ...invalid(problem.reason), source: at1(file, problem.line) }];
-  const data = parseDocument(text).toJS() as Record<string, unknown> | null;
-  const entries = data?.[source.index.entries];
+  const entries = fieldAt(value, source.index.entries)?.value;
   return entries && typeof entries === "object"
     ? []
     : [
@@ -230,38 +236,10 @@ async function indexGaps(
 
 const invalid = (reason: string) => ({
   code: "invalid-metadata" as const,
-  message: `the YAML cannot be read, so its fields are ignored: ${reason}`,
-  recommendation: "Fix the YAML; a value with a colon or a special character needs quotes.",
+  message: `metadata cannot be read in full: ${reason}`,
+  recommendation:
+    "Fix the syntax; in YAML a value with a colon or a special character needs quotes.",
 });
-
-/** Why a YAML text gives no mapping, with its line in the text. */
-function yamlProblem(yaml: string): { reason: string; line: number } | null {
-  const doc = parseDocument(yaml);
-  const error = doc.errors[0];
-  if (error) {
-    // The message goes on with an excerpt of the file; the first line is the reason.
-    const reason = (error.message.split("\n")[0] ?? "").replace(/ at line \d+, column \d+:?$/, "");
-    return { reason, line: error.linePos?.[0].line ?? 1 };
-  }
-  let data: unknown;
-  try {
-    data = doc.toJS();
-  } catch (error) {
-    // An alias without an anchor, or too many of them.
-    return { reason: (error as Error).message, line: 1 };
-  }
-  if (data === null || data === undefined) return null;
-  return typeof data === "object" && !Array.isArray(data)
-    ? null
-    : { reason: "it is not a list of `field: value` pairs", line: 1 };
-}
-
-function metadataProblem(text: string): (ReturnType<typeof invalid> & { line: number }) | null {
-  const { yaml } = parseFrontmatter(text.replace(/^\uFEFF/, ""));
-  const problem = yaml === "" ? null : yamlProblem(yaml);
-  // The YAML text starts on line 2 of the file, after the opening fence.
-  return problem && { ...invalid(problem.reason), line: problem.line + 1 };
-}
 
 /** Directories other tools own; their adapters, if any, read them. */
 const KNOWN_DIRS = new Set([

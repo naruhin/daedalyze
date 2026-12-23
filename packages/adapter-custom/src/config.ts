@@ -9,15 +9,36 @@ const Glob = z.string().min(1);
 export const CustomEdgeType = z.enum(["canInvoke", "canDelegate", "canUse", "references"]);
 export type CustomEdgeType = z.infer<typeof CustomEdgeType>;
 
-/** IR fields that can be lifted from frontmatter. Each kind uses the ones it has. */
-export const LiftedField = z.enum(["name", "description", "status", "triggers", "tools", "model"]);
+/** IR fields that can be lifted from frontmatter or a data file. Each kind uses the ones it has. */
+export const LiftedField = z.enum([
+  "name",
+  "description",
+  "status",
+  "triggers",
+  "tools",
+  "model",
+  // Hooks and MCP servers.
+  "event",
+  "matcher",
+  "command",
+  "args",
+  "url",
+]);
 export type LiftedField = z.infer<typeof LiftedField>;
 
 export const EntitySpec = z.strictObject({
   /** Globs relative to the source root. */
   files: z.array(Glob).min(1),
   exclude: z.array(Glob).default([]),
-  /** IR field -> frontmatter field. Unmapped IR fields read the frontmatter field of the same name. */
+  /**
+   * Where a file lists several entities: a field with a list or a map
+   * `name -> fields`, or `.` for the top level. Without it a file is one entity;
+   * hooks are read from `hooks` and MCP servers from `mcpServers`.
+   */
+  entries: Field.optional(),
+  /**
+   * IR field -> field of the file; `meta.role` reaches into `meta`. Unmapped IR fields read the field of the same name.
+   */
   fields: z.partialRecord(LiftedField, Field).default({}),
   /** Frontmatter field with a list of strings, each one becomes a `rule` node. */
   rules: Field.optional(),
@@ -33,7 +54,15 @@ const OneOrMany = z
   .transform((value) => (Array.isArray(value) ? value : [value]));
 
 /** Entity kinds a custom layout can describe, in the order files are claimed. */
-export const ENTITY_KINDS = ["agent", "skill", "command", "instruction", "document"] as const;
+export const ENTITY_KINDS = [
+  "agent",
+  "skill",
+  "command",
+  "instruction",
+  "document",
+  "hook",
+  "mcpServer",
+] as const;
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
 /** Whether a repo-relative path climbs out of the repository, with either kind of slash. */
@@ -61,6 +90,8 @@ export const CustomSource = z
       command: OneOrMany.optional(),
       instruction: OneOrMany.optional(),
       document: OneOrMany.optional(),
+      hook: OneOrMany.optional(),
+      mcpServer: OneOrMany.optional(),
     }),
     /** Optional manifest that maps short names to paths. */
     index: z
