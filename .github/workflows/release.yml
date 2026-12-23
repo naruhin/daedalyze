@@ -1,6 +1,12 @@
 # Runs on a version tag: `pnpm release:version X.Y.Z`, commit, `git tag vX.Y.Z`, push the tag.
+#
+# check, build and jetbrains run the code of the repository and of its dependencies, and can only read.
+# The jobs after them publish; each has only the rights it needs. Nothing is published unless all three pass.
+# Caches are off: a release does not depend on what an earlier run left behind.
+#
 # npm: trusted publishing (OIDC), no token. Each package needs a trusted publisher on npmjs.com
-# (repository naruhin/daedalyze, workflow release.yml); see docs/RELEASE.md.
+# (repository naruhin/daedalyze, workflow release.yml); see docs/RELEASE.md. The publishers are bound to
+# the name of this file and to no environment: renaming it or adding an environment breaks them.
 # IDE shells, only for versions without a suffix:
 # - VS Code Marketplace by trusted publishing when the repository variable VSCE_PUBLISH is "true";
 # - Open VSX with the secret OVSX_PAT, or by trusted publishing when OVSX_PUBLISH is "true";
@@ -13,104 +19,192 @@ on:
     tags: ["v*.*.*"]
 
 permissions:
-  contents: write # the GitHub release and the major tag of the action
-  id-token: write # trusted publishing to npm, the Marketplace and Open VSX, provenance
+  contents: read
 
 concurrency:
   group: release
 
 jobs:
-  release:
+  check:
     runs-on: ubuntu-latest
-    env:
-      HAS_OVSX_PAT: ${{ secrets.OVSX_PAT != '' }}
-      HAS_JETBRAINS_TOKEN: ${{ secrets.JETBRAINS_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: pnpm
-          registry-url: https://registry.npmjs.org
-      - name: npm with trusted publishing (11.5.1 or later)
-        run: npm install -g npm@latest
-      - run: pnpm install --frozen-lockfile
-
       - name: The tag matches the version
         run: |
           version="$(node -p "require('./packages/cli/package.json').version")"
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "::error::tag $GITHUB_REF_NAME, packages $version"; exit 1
           fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-
+      - run: pnpm install --frozen-lockfile
       - run: pnpm check
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
       - run: pnpm build && pnpm build:packages
       - name: The committed action bundle matches the sources
         run: git diff --exit-code --stat -- action/dist || (echo "::error::action/dist is stale; run pnpm build and commit it" && exit 1)
-
-      # Before anything is published: a shell that does not build stops the release.
+      - name: Pack the npm packages
+        run: pnpm release:publish --dry-run
+      - name: The packages work once installed from npm
+        run: pnpm smoke:packages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm
+          path: .release/*.tgz
+          include-hidden-files: true # .release
+          if-no-files-found: error
+      # The marketplaces take only major.minor.patch: a version with a suffix skips the shells.
       - name: Package the VS Code extension
         if: ${{ !contains(github.ref_name, '-') }}
         working-directory: shells/vscode
         run: pnpm package
-      - uses: actions/setup-java@v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !contains(github.ref_name, '-') }}
+        with:
+          name: shell-vscode
+          path: shells/vscode/*.vsix
+          if-no-files-found: error
+
+  jetbrains:
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
-        if: ${{ !contains(github.ref_name, '-') }}
-      - name: Package the JetBrains plugin
-        if: ${{ !contains(github.ref_name, '-') }}
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+      - run: pnpm install --frozen-lockfile
+      - name: The server and the UI, shared with the VS Code extension
+        run: pnpm --filter daedalyze-vscode build
+      - name: Test and package the plugin
         working-directory: shells/jetbrains
         run: sh ./gradlew test buildPlugin --console=plain
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shell-jetbrains
+          path: shells/jetbrains/build/distributions/*.zip
+          if-no-files-found: error
 
-      - name: npm
-        run: pnpm release:publish
+  # Installs nothing from the lockfile: the script needs only Node.js, the tarballs are ready.
+  npm:
+    needs: [check, build, jetbrains]
+    # jetbrains is skipped for a version with a suffix; without this the job would be skipped with it.
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # trusted publishing, provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: npm with trusted publishing (11.5.1 or later)
+        run: npm install -g --ignore-scripts npm@11.21.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm
+          path: .release
+      - run: node scripts/publish-packages.ts --packed
 
-      # The marketplaces take only major.minor.patch: a version with a suffix skips the extension.
-      # Marketplace: trusted publishing (OIDC), no token; on once the policy exists on the
-      # publisher and the repository variable VSCE_PUBLISH is "true".
+  vscode-marketplaces:
+    needs: npm
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # trusted publishing to the Marketplace and Open VSX
+    env:
+      HAS_OVSX_PAT: ${{ secrets.OVSX_PAT != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: vsce and ovsx
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter daedalyze-vscode
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: shell-vscode
+          path: shells/vscode
+      # On once the policy exists on the publisher and the repository variable VSCE_PUBLISH is "true".
       - name: VS Code Marketplace
-        if: vars.VSCE_PUBLISH == 'true' && !contains(github.ref_name, '-')
+        if: vars.VSCE_PUBLISH == 'true'
         working-directory: shells/vscode
-        run: pnpm exec vsce publish --oidc --skip-duplicate --packagePath "daedalyze-vscode-$VERSION.vsix"
+        run: pnpm exec vsce publish --oidc --skip-duplicate --packagePath "daedalyze-vscode-${GITHUB_REF_NAME#v}.vsix"
+      # One registry being down does not keep the extension from the other.
       # The first publication needs the token; trusted publishing is set up on the extension after it.
       - name: Open VSX (token)
-        if: env.HAS_OVSX_PAT == 'true' && !contains(github.ref_name, '-')
+        if: ${{ !cancelled() && env.HAS_OVSX_PAT == 'true' }}
         working-directory: shells/vscode
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
-        run: pnpm exec ovsx publish "daedalyze-vscode-$VERSION.vsix" --skip-duplicate
+        run: pnpm exec ovsx publish "daedalyze-vscode-${GITHUB_REF_NAME#v}.vsix" --skip-duplicate
       - name: Open VSX (trusted publishing)
-        if: env.HAS_OVSX_PAT != 'true' && vars.OVSX_PUBLISH == 'true' && !contains(github.ref_name, '-')
+        if: ${{ !cancelled() && env.HAS_OVSX_PAT != 'true' && vars.OVSX_PUBLISH == 'true' }}
         working-directory: shells/vscode
-        run: pnpm exec ovsx publish "daedalyze-vscode-$VERSION.vsix" --trusted-publishing --skip-duplicate
+        run: pnpm exec ovsx publish "daedalyze-vscode-${GITHUB_REF_NAME#v}.vsix" --trusted-publishing --skip-duplicate
 
-      - name: Major tag of the action
-        if: ${{ !contains(github.ref_name, '-') }}
-        run: |
-          major="v${VERSION%%.*}"
-          git tag -f "$major"
-          git push -f origin "refs/tags/$major"
-
-      - name: GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          flags="--generate-notes --verify-tag"
-          case "$GITHUB_REF_NAME" in *-*) flags="$flags --prerelease";; esac
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" $flags
-          for file in "shells/vscode/daedalyze-vscode-$VERSION.vsix" \
-            "shells/jetbrains/build/distributions/daedalyze-jetbrains-$VERSION.zip"; do
-            [ ! -f "$file" ] || gh release upload "$GITHUB_REF_NAME" "$file" --clobber
-          done
-
-      # Last: it refuses a version it already has, so a repeated run ends here.
+  # Gradle signs and uploads what it builds, so this job builds the plugin again from the same commit.
+  # It refuses a version it already has: running this job twice fails.
+  jetbrains-marketplace:
+    needs: npm
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    env:
+      HAS_JETBRAINS_TOKEN: ${{ secrets.JETBRAINS_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+      - run: pnpm install --frozen-lockfile
+      - name: The server and the UI, shared with the VS Code extension
+        run: pnpm --filter daedalyze-vscode build
       - name: JetBrains Marketplace
-        if: env.HAS_JETBRAINS_TOKEN == 'true' && !contains(github.ref_name, '-')
+        if: env.HAS_JETBRAINS_TOKEN == 'true'
         working-directory: shells/jetbrains
         env:
           JETBRAINS_TOKEN: ${{ secrets.JETBRAINS_TOKEN }}
@@ -118,3 +212,33 @@ jobs:
           JETBRAINS_PRIVATE_KEY: ${{ secrets.JETBRAINS_PRIVATE_KEY }}
           JETBRAINS_PRIVATE_KEY_PASSWORD: ${{ secrets.JETBRAINS_PRIVATE_KEY_PASSWORD }}
         run: sh ./gradlew publishPlugin --console=plain
+
+  github:
+    needs: npm
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the GitHub release and the major tag of the action
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Major tag of the action
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: |
+          major="${GITHUB_REF_NAME%%.*}"
+          git tag -f "$major"
+          git push -f origin "refs/tags/$major"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: shell-*
+          path: shells-packed
+          merge-multiple: true
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags="--generate-notes --verify-tag"
+          case "$GITHUB_REF_NAME" in *-*) flags="$flags --prerelease";; esac
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" $flags
+          for file in shells-packed/*; do
+            [ ! -f "$file" ] || gh release upload "$GITHUB_REF_NAME" "$file" --clobber
+          done

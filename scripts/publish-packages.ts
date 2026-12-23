@@ -3,6 +3,7 @@
  *
  *   pnpm release:publish --dry-run       pack everything, publish nothing
  *   pnpm release:publish                 publish (npm asks for the 2FA code)
+ *   pnpm release:publish --packed        publish the tarballs already in .release/
  *   pnpm release:publish --otp=123456    any other flag goes to `npm publish`
  *
  * `pnpm pack` makes each tarball: it swaps `workspace:*` for the version and
@@ -11,6 +12,10 @@
  * A version already in the registry is skipped, so a failed release can be
  * run again. A dry run packs it all the same: between releases every version is
  * in the registry, and there would be nothing left to check.
+ *
+ * The release workflow packs in a job without rights and publishes with
+ * `node scripts/publish-packages.ts --packed` in a job that installs nothing:
+ * this file and what it imports must run on Node.js alone.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -20,7 +25,8 @@ import { PUBLISHED } from "./published.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, ".release");
-const args = process.argv.slice(2);
+const packed = process.argv.includes("--packed");
+const args = process.argv.slice(2).filter((arg) => arg !== "--packed");
 const dryRun = args.includes("--dry-run");
 const shell = process.platform === "win32"; // npm and pnpm are .cmd files there
 
@@ -47,7 +53,9 @@ const packages = PUBLISHED.map((dir) => {
     name: string;
     version: string;
   };
-  for (const needed of ["dist", "LICENSE", "README.md", ...(dir === "cli" ? ["ui"] : [])]) {
+  for (const needed of packed
+    ? []
+    : ["dist", "LICENSE", "README.md", ...(dir === "cli" ? ["ui"] : [])]) {
     if (!existsSync(join(path, needed))) {
       throw new Error(
         `${manifest.name} has no ${needed}: run \`pnpm build && pnpm build:packages\``,
@@ -67,16 +75,25 @@ if (version === "0.0.0") throw new Error("version is 0.0.0: run `pnpm release:ve
 const tag = version.includes("-") ? ["--tag", "next"] : [];
 const provenance = process.env.GITHUB_ACTIONS ? ["--provenance"] : [];
 
-rmSync(out, { recursive: true, force: true });
-mkdirSync(out);
+const tarballOf = (name: string): string =>
+  `.release/${name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`;
+
+if (packed) {
+  // Before the first upload: a missing one would leave half of a release in the registry.
+  const missing = packages.map((p) => tarballOf(p.name)).filter((t) => !existsSync(join(root, t)));
+  if (missing.length) throw new Error(`not packed: ${missing.join(", ")}`);
+} else {
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out);
+}
 for (const p of packages) {
   const published = isPublished(p.name, version);
   if (published && !dryRun) {
     console.log(`${p.name}@${version} is already published, skipped`);
     continue;
   }
-  sh("pnpm", ["pack", "--pack-destination", "../../.release"], p.path, true);
-  const tarball = `.release/${p.name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`;
+  if (!packed) sh("pnpm", ["pack", "--pack-destination", "../../.release"], p.path, true);
+  const tarball = tarballOf(p.name);
   if (!existsSync(join(root, tarball))) throw new Error(`pnpm pack made no ${tarball}`);
   if (published) {
     // npm may refuse even a dry run of a version it already has.
