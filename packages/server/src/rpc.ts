@@ -80,7 +80,12 @@ const PARAMS: Record<Method, z.ZodType> = {
   "usage/map": z.object({ vendor: vendor.optional() }).strict().optional(),
   "structure/get": z.object({ vendor: vendor.optional() }).strict().optional(),
   "trace/import": z.object({ vendor: vendor.optional() }).strict().optional(),
-  "live/list": none,
+  "live/list": z
+    .strictObject({
+      cursor: z.string().optional(),
+      waitMs: z.number().int().min(0).max(MAX_WAIT_MS).optional(),
+    })
+    .optional(),
   "live/limits": z.strictObject({ vendor: z.string() }),
   "live/events": z
     .object({
@@ -123,7 +128,7 @@ const HANDLERS: Record<Method, Handler> = {
   "component/get": (s, p) => s.component(p),
   "usage/map": (s, p) => s.usageMap(p),
   "structure/get": (s, p) => s.structure(p),
-  "live/list": (s) => s.liveList(),
+  "live/list": (s, p, c) => s.liveList(p, c.signal),
   "live/limits": (s, p) => s.liveLimits(p),
   "live/events": (s, p, c) => s.liveEvents(p, c.signal),
   "tests/get": (s, p) => s.tests(p),

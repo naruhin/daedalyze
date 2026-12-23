@@ -595,6 +595,11 @@ describe("places", () => {
     expect(useUi.getState().route).toBe("context");
     applyFocus({ route: "vendors" });
     expect(useUi.getState().route).toBe("vendors");
+    const session = { vendor: "claude-code", sessionId: "s1" };
+    applyFocus({ route: "live", session });
+    expect(useUi.getState()).toMatchObject({ route: "live", live: session });
+    applyFocus({ session });
+    expect(useUi.getState().route).toBe("session");
     applyFocus({ tab: "graph", nodeId: "claude-code:skill:project:security-checklist" });
     expect(useUi.getState()).toMatchObject({
       route: "item",

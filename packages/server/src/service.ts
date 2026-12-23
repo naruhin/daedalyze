@@ -74,6 +74,7 @@ import {
   type LiveEventsResult,
   type LiveLimitsParams,
   type LiveLimitsResult,
+  type LiveListParams,
   type LiveListResult,
   type MarksParams,
   type MarksResult,
@@ -1092,9 +1093,9 @@ export class HarnessService {
     };
   }
 
-  /** Sessions of the vendor CLIs running now in the repository. */
-  liveList(): Promise<LiveListResult> {
-    return this.live.list();
+  /** Sessions of the vendor CLIs running now in the repository; see `LiveListParams.waitMs`. */
+  liveList(params?: LiveListParams, signal?: AbortSignal): Promise<LiveListResult> {
+    return this.live.list(params, signal);
   }
 
   /** Where the contexts of a vendor's models were compacted in the imported sessions. */

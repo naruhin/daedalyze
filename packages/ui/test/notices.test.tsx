@@ -1,0 +1,218 @@
+// @vitest-environment happy-dom
+import type { LiveListParams, LiveSessionInfo, StructureResult } from "@daedalyze/server/protocol";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "../src/App.tsx";
+import { LiveFeed } from "../src/screens/live/feed.ts";
+import type { FeedEvent } from "../src/screens/live/model.ts";
+import { noticesBetween, watchStuck } from "../src/shell/notices.ts";
+import { useUi } from "../src/store.ts";
+import { browserNotices, type Notice } from "../src/transport.ts";
+import { fakeTransport, recorded, renderWith, resetUi } from "./fake.tsx";
+
+afterEach(() => {
+  cleanup();
+  resetUi();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const session = (more: Partial<LiveSessionInfo> = {}): LiveSessionInfo => ({
+  vendor: "claude-code",
+  sessionId: "L1",
+  cwd: "/w/basic",
+  running: true,
+  status: "busy",
+  name: "Secret plan",
+  via: "registry",
+  started: true,
+  ...more,
+});
+
+describe("noticesBetween", () => {
+  const texts = (before: LiveSessionInfo[], after: LiveSessionInfo[]) =>
+    noticesBetween(before, after).map((n) => n.text);
+
+  it("tells of a finished turn and of an end in the middle of the work", () => {
+    const other = session({ sessionId: "L2" });
+    expect(texts([session(), other], [session({ status: "idle" }), other])).toEqual([
+      "Claude Code session L1 finished its turn and waits for you.",
+    ]);
+    expect(texts([session(), other], [other])).toEqual([
+      "Claude Code session L1 ended while it was working.",
+    ]);
+  });
+
+  it("is quiet about everything else", () => {
+    const idle = session({ status: "idle" });
+    expect(texts([], [idle])).toEqual([]);
+    expect(texts([idle], [session()])).toEqual([]);
+    expect(texts([idle], [])).toEqual([]);
+    expect(texts([session()], [session({ status: "unknown" })])).toEqual([]);
+    // /clear: the next session takes its place.
+    expect(texts([session()], [session({ sessionId: "L2", status: "idle" })])).toEqual([]);
+  });
+});
+
+describe("watchStuck", () => {
+  /** Three calls that fail the same way, and the reply after each. */
+  const failures = (from: number): FeedEvent[] =>
+    [0, 1, 2].flatMap((i) => {
+      const at = from + i * 3;
+      const callId = `c${at}`;
+      const steps = [
+        { type: "tool.call", callId, tool: "Bash", inputDigest: `d${from}` },
+        { type: "tool.result", callId, tool: "Bash", status: "error", resultBytes: 10 },
+        { type: "model.call", model: "m", inputTokens: 5, outputTokens: 5, cachedTokens: 100 },
+      ];
+      return steps.map((step, j) => ({
+        seq: at + j,
+        event: {
+          ts: new Date(1_800_000_000_000 + (at + j) * 1000).toISOString(),
+          sessionId: "L1",
+          agentPath: ["main"],
+          vendor: "claude-code",
+          origin: "observed",
+          refs: [],
+          ...step,
+        } as unknown as FeedEvent["event"],
+      }));
+    });
+
+  it("tells once of new trouble, not of trouble in the history", () => {
+    const feed = new LiveFeed(
+      fakeTransport(),
+      { vendor: "claude-code", sessionId: "L1" },
+      recorded<StructureResult>("structure/get"),
+    );
+    const tell = vi.fn();
+    const stop = watchStuck(feed, tell);
+    const take = (events: FeedEvent[], reset = false) =>
+      feed.take({ session: session(), cursor: "c", reset, events, more: false });
+    take(failures(1), true);
+    expect(feed.model.hints.list.length).toBeGreaterThan(0);
+    expect(tell).not.toHaveBeenCalled();
+    // One by one: the hint of the failures and that of the replies are one notice.
+    for (const e of failures(20)) take([e]);
+    expect(tell).toHaveBeenCalledTimes(1);
+    // The same events sent again are no news.
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600_000);
+    take([...failures(1), ...failures(20)], true);
+    expect(tell).toHaveBeenCalledTimes(1);
+    for (const e of failures(40)) take([e]);
+    expect(tell).toHaveBeenCalledTimes(2);
+    stop();
+  });
+});
+
+describe("Notify me", () => {
+  function setup(allowed: boolean) {
+    const shown: Notice[] = [];
+    const state = { sessions: [session()], cursor: "1", changed: () => {} };
+    const fake = Object.assign(
+      fakeTransport({
+        "live/list": async (p) => {
+          if ((p as LiveListParams | undefined)?.cursor === state.cursor)
+            await new Promise<void>((done) => {
+              state.changed = done;
+            });
+          return { cursor: state.cursor, vendors: ["claude-code"], sessions: state.sessions };
+        },
+      }),
+      {
+        notices: {
+          show: (n: Notice) => shown.push(n),
+          allowed: () => allowed,
+          allow: async () => allowed,
+        },
+      },
+    );
+    const change = (status: LiveSessionInfo["status"]) => {
+      state.sessions = [session({ status })];
+      state.cursor = String(Number(state.cursor) + 1);
+      state.changed();
+    };
+    const waits = () =>
+      fake.requests.filter(
+        (r) => r.method === "live/list" && (r.params as LiveListParams | undefined)?.waitMs,
+      ).length;
+    return { fake, shown, change, waits };
+  }
+
+  it("is off at first, then tells on every screen unless the page has the focus", async () => {
+    const { fake, shown, change, waits } = setup(true);
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    act(() => useUi.getState().showLive());
+    renderWith(<App />, fake);
+    const button = await screen.findByRole("button", { name: "Notify me" });
+    expect(waits()).toBe(0);
+    fireEvent.click(button);
+    await screen.findByRole("button", { name: "Stop notices" });
+    expect(localStorage.getItem("daedalyze.live.notices")).toBe("on");
+    act(() => useUi.getState().showScreen("rules"));
+    await waitFor(() => expect(waits()).toBe(1));
+    change("idle");
+    await waitFor(() => expect(shown).toHaveLength(1));
+    expect(shown[0]?.session).toEqual({ vendor: "claude-code", sessionId: "L1" });
+    expect(JSON.stringify(shown)).not.toContain("Secret plan");
+
+    focus.mockReturnValue(true);
+    await waitFor(() => expect(waits()).toBe(2));
+    change("busy");
+    await waitFor(() => expect(waits()).toBe(3));
+    change("idle");
+    await waitFor(() => expect(waits()).toBe(4));
+    expect(shown).toHaveLength(1);
+
+    act(() => useUi.getState().showLive());
+    fireEvent.click(await screen.findByRole("button", { name: "Stop notices" }));
+    expect(localStorage.getItem("daedalyze.live.notices")).toBe("off");
+  });
+
+  it("says when the browser does not allow them", async () => {
+    const { fake, waits } = setup(false);
+    act(() => useUi.getState().showLive());
+    renderWith(<App />, fake);
+    fireEvent.click(await screen.findByRole("button", { name: "Notify me" }));
+    await screen.findByRole("button", { name: "Notices are blocked" });
+    expect(useUi.getState().liveNotices).toBe(false);
+    expect(waits()).toBe(0);
+  });
+
+  it("is not offered where the shell has no notices", async () => {
+    act(() => useUi.getState().showLive());
+    const { fake } = setup(true);
+    renderWith(<App />, Object.assign(fake, { notices: undefined }));
+    await screen.findByRole("button", { name: "Wait for a new session" });
+    expect(screen.queryByRole("button", { name: "Notify me" })).toBeNull();
+  });
+
+  it("leads from a browser notification to the session", () => {
+    const made: { body?: string; onclick?: () => void; close: () => void }[] = [];
+    class FakeNotification {
+      static permission = "denied";
+      onclick?: () => void;
+      close = vi.fn();
+      constructor(
+        _title: string,
+        readonly options: { body: string },
+      ) {
+        made.push(this);
+      }
+    }
+    vi.stubGlobal("Notification", FakeNotification);
+    const post = vi.spyOn(window, "postMessage").mockImplementation(() => {});
+    const notice = { text: "It waits.", session: { vendor: "claude-code", sessionId: "L1" } };
+    const notices = browserNotices();
+    notices.show(notice);
+    expect(made).toHaveLength(0);
+    FakeNotification.permission = "granted";
+    notices.show(notice);
+    made[0]?.onclick?.();
+    expect(post.mock.calls[0]?.[0]).toEqual({
+      type: "focus",
+      route: "live",
+      session: notice.session,
+    });
+  });
+});

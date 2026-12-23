@@ -4,6 +4,8 @@
 
 - Live: a running Claude Code session on the graph of its harness, with every call and its tokens.
 - Live: past sessions can be replayed on the same graph, with pause, rewind and speed.
+- Live: **Notify me** shows a message when a running session waits for you or ended in the middle of
+  its work, while the panel is open.
 
 ## 0.1.1 (2026-12-23)
 

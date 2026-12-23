@@ -13,6 +13,7 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import { useRpc, useTransport } from "../../api.ts";
 import { formatNumber, plural, shortId, shortTokens } from "../../format.ts";
 import { kindLabel, sessionTitle, shortDateTime, vendorLabel } from "../../labels.ts";
+import { useStuckNotice } from "../../shell/notices.ts";
 import { useUi } from "../../store.ts";
 import {
   Button,
@@ -169,6 +170,35 @@ function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
   );
 }
 
+/** Switches notices on, after asking the browser, or off; nothing where the shell has none. */
+function NoticesButton() {
+  const { notices } = useTransport();
+  const on = useUi((s) => s.liveNotices);
+  const set = useUi((s) => s.setLiveNotices);
+  const [refused, setRefused] = useState(false);
+  if (!notices) return null;
+  const works = on && notices.allowed();
+  const toggle = async () => {
+    if (works) return set(false);
+    const allowed = await notices.allow();
+    setRefused(!allowed);
+    set(allowed);
+  };
+  return (
+    <Button
+      kind="secondary"
+      title={
+        refused
+          ? "The browser does not let this page show notifications: allow them in its settings for this site"
+          : "While you look elsewhere: a session finished its turn, ended in the middle of its work, or, if it is open here, keeps failing"
+      }
+      onClick={() => void toggle()}
+    >
+      {works ? "Stop notices" : refused ? "Notices are blocked" : "Notify me"}
+    </Button>
+  );
+}
+
 function Picker() {
   const list = useLiveList();
   const showLive = useUi((s) => s.showLive);
@@ -184,7 +214,12 @@ function Picker() {
       <Hero
         title="Live"
         meta="Sessions running in this repository. Open one to watch its calls on the graph of the harness, or wait for a new one. Daedalyze only reads the log: the session is not touched, and nothing of it is stored."
-        actions={sessions.length > 0 ? wait : undefined}
+        actions={
+          <>
+            <NoticesButton />
+            {sessions.length > 0 && wait}
+          </>
+        }
       />
       {list.error && !list.data ? (
         <ErrorView error={list.error} retry={() => void list.refetch()} />
@@ -331,6 +366,7 @@ function Session({
 }) {
   const commands = useUi((s) => s.liveCommands);
   const feed = useLiveFeed(target, structure, commands);
+  useStuckNotice(feed);
   const player = usePlayer(feed);
   const { model, session, phase } = player;
   const { past } = feed;
@@ -401,6 +437,7 @@ function Session({
                 Session page
               </Button>
             )}
+            {feed.phase === "following" && <NoticesButton />}
             <Button kind="secondary" onClick={() => ui().showLive()}>
               Running sessions
             </Button>

@@ -34,6 +34,21 @@ export type Host = "vscode" | "jetbrains" | "browser" | "test";
 /** An IDE shell: it owns the colours and keeps the theme in its own settings. */
 export const inEditor = (host: Host): boolean => host === "vscode" || host === "jetbrains";
 
+/** Something to hear of while looking elsewhere, and the running session it is about. */
+export interface Notice {
+  text: string;
+  session: { vendor: string; sessionId: string };
+}
+
+/** Shows notices outside the page; a click sends `focus` with the session to the page. */
+export interface Notices {
+  show(notice: Notice): void;
+  /** False where the user has not allowed them, or no longer does. */
+  allowed(): boolean;
+  /** Asks the user where that is needed; call it from a click. */
+  allow(): Promise<boolean>;
+}
+
 export interface Transport {
   readonly host: Host;
   request<M extends Method>(
@@ -46,6 +61,8 @@ export interface Transport {
   open?(location: FileLocation): void;
   /** Opens the settings of the shell; absent where a link does it (VS Code) or there are none. */
   openSettings?(): void;
+  /** Absent where the shell has none (JetBrains). */
+  readonly notices?: Notices;
 }
 
 interface Pending {
@@ -123,6 +140,8 @@ export type HostMessage =
   | { type: "rpc"; id: number; method: string; params?: unknown }
   | { type: "cancel"; id: number }
   | { type: "open"; location: FileLocation }
+  /** Show a notice; its button sends `focus` back. Sent by the VS Code page only. */
+  | { type: "notice"; notice: Notice }
   /** Open the settings of the shell; sent by the JetBrains page only. */
   | { type: "settings" }
   | { type: "ready" };
@@ -131,7 +150,8 @@ export type WebviewMessage =
   | { type: "rpc"; message: Incoming }
   | {
       /**
-       * Open a place: a component (`nodeId`), a session, or a screen. `route`
+       * Open a place: a component (`nodeId`), a session (with the route `live`
+       * on the Live screen, else its page), or a screen. `route`
        * names a route of the UI (`context`, `sessions`, `vendors`, `map`, …);
        * `tab` is the older name and may hold the old tabs (`overview`,
        * `graph`, `context`, `sessions`), mapped to routes.
@@ -176,6 +196,15 @@ export function shellTransport(
       ) as never,
     onNotification: (listener) => calls.subscribe(listener),
     open: (location) => api.postMessage({ type: "open", location }),
+    ...(host === "vscode"
+      ? {
+          notices: {
+            show: (notice: Notice) => api.postMessage({ type: "notice", notice }),
+            allowed: () => true,
+            allow: async () => true,
+          },
+        }
+      : {}),
     ...(host === "jetbrains" ? { openSettings: () => api.postMessage({ type: "settings" }) } : {}),
   };
 }
@@ -233,6 +262,27 @@ export function webSocketTransport(url: string): Transport {
       ) as never;
     },
     onNotification: (listener) => calls.subscribe(listener),
+    ...(typeof Notification === "undefined" ? {} : { notices: browserNotices() }),
+  };
+}
+
+/** Notifications of the browser; a click brings the page to the front, at the session. */
+export function browserNotices(): Notices {
+  const allowed = () => Notification.permission === "granted";
+  return {
+    allowed,
+    allow: async () => allowed() || (await Notification.requestPermission()) === "granted",
+    show({ text, session }) {
+      if (!allowed()) return;
+      // The tag: a newer notice about a session replaces the last one.
+      const shown = new Notification("Daedalyze", { body: text, tag: session.sessionId });
+      shown.onclick = () => {
+        window.focus();
+        const focus: WebviewMessage = { type: "focus", route: "live", session };
+        window.postMessage(focus, window.location.origin);
+        shown.close();
+      };
+    },
   };
 }
 

@@ -78,6 +78,23 @@ describe("live sessions", () => {
     await t.service.close();
   });
 
+  it("waits with a cursor until the list changes", async () => {
+    const t = setup();
+    const { cursor } = await t.service.liveList();
+    const same = await t.service.liveList({ cursor, waitMs: 50 });
+    expect(same.cursor).toBe(cursor);
+    const waiting = t.service.liveList({ cursor, waitMs: 10_000 });
+    t.status("idle");
+    const next = await waiting;
+    expect(next.sessions).toMatchObject([{ ...ref, status: "idle" }]);
+    expect(next.cursor).not.toBe(cursor);
+    const stop = new AbortController();
+    const dropped = t.service.liveList({ cursor: next.cursor, waitMs: 10_000 }, stop.signal);
+    stop.abort();
+    await expect(dropped).rejects.toThrow();
+    await t.service.close();
+  });
+
   it("sends each event once per cursor and binds it to the harness", async () => {
     const t = setup();
     t.prompt();

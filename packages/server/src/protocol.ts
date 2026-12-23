@@ -682,7 +682,16 @@ export interface LiveSessionInfo extends SessionRef {
   started: boolean;
 }
 
+export interface LiveListParams {
+  /** `cursor` of the last response. */
+  cursor?: string;
+  /** With `cursor`: wait up to this long until the list differs from that response. */
+  waitMs?: number;
+}
+
 export interface LiveListResult {
+  /** Names this state of the list. */
+  cursor: string;
   /** Newest first. */
   sessions: LiveSessionInfo[];
   /** Vendors whose running sessions can be followed. */
@@ -838,7 +847,7 @@ export interface Methods {
   "usage/map": [UsageMapParams | undefined, UsageMapResult];
   "structure/get": [StructureParams | undefined, StructureResult];
   "trace/import": [ImportParams | undefined, ImportResultMessage];
-  "live/list": [Record<string, never> | undefined, LiveListResult];
+  "live/list": [LiveListParams | undefined, LiveListResult];
   "live/limits": [LiveLimitsParams, LiveLimitsResult];
   "live/events": [LiveEventsParams, LiveEventsResult];
   "tests/get": [TestsParams | undefined, TestsResult];

@@ -237,6 +237,7 @@ export function demoLive(now = Date.now()) {
     info(ID, { name: "Fix the session check", status: Date.now() < end ? "busy" : "idle" });
   return {
     list: (): LiveListResult => ({
+      cursor: "demo",
       vendors: [VENDOR],
       sessions: [
         info("5f2c81d0-new", {

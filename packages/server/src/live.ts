@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 import type {
@@ -15,6 +15,7 @@ import { ADAPTERS, builtinsByVendor, type Harness, homeOf } from "./host.ts";
 import type {
   LiveEventsParams,
   LiveEventsResult,
+  LiveListParams,
   LiveListResult,
   LiveSessionInfo,
   SessionRef,
@@ -22,13 +23,13 @@ import type {
 
 /** How often a followed log is read while somebody waits for its events. */
 const POLL_MS = 200;
-/** How often the vendor's list of running sessions is read for a followed session. */
+/** How often the vendor's list of running sessions is read while somebody waits for a change. */
 const STATUS_MS = 1000;
 /** A session nobody asked about for this long is no longer followed. */
 const FORGET_MS = 60_000;
 /** Events per response; the rest follows with the next cursor. */
 const PAGE = 5000;
-/** Longest wait of one `live/events` call. */
+/** Longest wait of one `live/events` or `live/list` call. */
 export const MAX_WAIT_MS = 25_000;
 
 /** Reads of the log of an ended session: subagents of subagents and ends come with later ones. */
@@ -98,14 +99,29 @@ export class LiveSessions {
     return { root: (await this.harness()).repo.root, homeDir: this.home ?? homedir() };
   }
 
-  async list(): Promise<LiveListResult> {
+  async list(params: LiveListParams = {}, signal?: AbortSignal): Promise<LiveListResult> {
+    const deadline = Date.now() + Math.min(params.waitMs ?? 0, MAX_WAIT_MS);
+    for (;;) {
+      signal?.throwIfAborted();
+      const list = await this.running();
+      const left = deadline - Date.now();
+      if (list.cursor !== params.cursor || left <= 0) return list;
+      await sleep(Math.min(STATUS_MS, left), undefined, { signal });
+    }
+  }
+
+  private async running(): Promise<LiveListResult> {
     const repo = await this.repo();
     const adapters = ADAPTERS.filter((a) => a.liveSessions && a.followTrace);
     const lists = await Promise.all(
       adapters.map(async (a) => ((await a.liveSessions?.(repo)) ?? []).map((s) => infoOf(a.id, s))),
     );
+    const sessions = lists
+      .flat()
+      .sort((a, b) => (b.startedAt ?? "").localeCompare(a.startedAt ?? ""));
     return {
-      sessions: lists.flat().sort((a, b) => (b.startedAt ?? "").localeCompare(a.startedAt ?? "")),
+      cursor: createHash("sha256").update(JSON.stringify(sessions)).digest("hex").slice(0, 16),
+      sessions,
       vendors: adapters.map((a) => a.id),
     };
   }
