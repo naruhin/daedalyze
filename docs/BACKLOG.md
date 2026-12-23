@@ -13,7 +13,7 @@ The tool diagnoses well today, but every fix is made by hand.
 - **Nice to have**: take it when the tiers above are done or users ask for it.
 - **Size** is relative: S is one package, M is several packages, L needs steps of its own.
 - **Spec** says whether `SPEC.md` covers the feature. For "partly" and "new", amend `SPEC.md` first.
-- A finished task gets state "Done" here and an entry in `PROGRESS.md`.
+- A finished task gets state "Done" here and an entry in [`progress/`](progress/README.md).
 
 Every task also has to meet the common conditions: `pnpm check` is green, tests cover the new
 behaviour, vendor semantics stay in the adapters, and no prompt or result text enters the store.
@@ -247,7 +247,7 @@ same. Prompt text is not stored on purpose, so it cannot be the title.
 - With too few compactions nothing is shown instead of a guess.
 - Compactions started by the user do not count toward the threshold, where the log tells them apart.
 
-**Done when.** The error is measured on real sessions and recorded in `PROGRESS.md` before the
+**Done when.** The error is measured on real sessions and recorded in `progress/` before the
 feature is on by default.
 
 ### I3. Session notifications
