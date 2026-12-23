@@ -1,7 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
 import { Document, isMap, isScalar, isSeq, type Pair, parseDocument, type Scalar } from "yaml";
 import { parseFrontmatter } from "./frontmatter.ts";
-import { extractRules } from "./rules.ts";
+import { replaceLines } from "./lines.ts";
+import { extractRules, normalizeRuleText } from "./rules.ts";
 
 /**
  * Edits of the text of one component file: a key of its metadata, its body, or
@@ -207,6 +208,75 @@ export function editBody(text: string, body: string): TextEdit {
   return after;
 }
 
+/** The text of a new Markdown component: metadata in the given order, then the body. */
+export function markdownComponent(metadata: readonly MetadataChange[], body: string): TextEdit {
+  let text: TextEdit = "";
+  for (const change of metadata) {
+    if (typeof text !== "string") return text;
+    text = editFrontmatter(text, change);
+  }
+  return typeof text === "string" ? editBody(text, body) : text;
+}
+
+/** Names that are safe as a file and as a word a user types; not those Windows reserves. */
+export const isPlainName = (name: string): boolean =>
+  /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(name) && !/^(?:con|prn|aux|nul|com\d|lpt\d)$/i.test(name);
+
+/** The Agent Skills format: lower-case words joined by hyphens, up to 64 characters. */
+export const isSkillName = (name: string): boolean =>
+  isPlainName(name) && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name);
+
+const oneSpaced = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/** Every list item that could be a rule, in order. */
+function textsOf(source: string): { text: string; at: number }[] {
+  const { body, bodyStartLine } = parseFrontmatter(source);
+  return extractRules(body, bodyStartLine).map((r) => ({
+    text: oneSpaced(r.text),
+    at: r.range[0],
+  }));
+}
+
+/** The lines of a list item. */
+function listItem(bullet: string, text: string): string[] {
+  const [first = "", ...more] = text.split("\n");
+  const pad = " ".repeat(bullet.length);
+  return [bullet + first, ...more.map((line) => (line.trim() === "" ? "" : pad + line.trim()))];
+}
+
+/**
+ * Lines that add a rule to an instruction, and the line they go before: after
+ * line `after`, the end of its last rule, in the same kind of list; at the
+ * end of the text when `after` is 0.
+ */
+export function addRule(
+  text: string,
+  rule: string,
+  after: number,
+): { line: number; text: string } | { cannot: string } {
+  const content = withoutOuterBlankLines(rule).trim();
+  const known = textsOf(text);
+  if (known.some((r) => normalizeRuleText(r.text) === normalizeRuleText(content)))
+    return { cannot: "the instruction has this rule already" };
+  const lines = text === "" ? [] : text.replace(/\n$/, "").split("\n");
+  let line = lines.length + 1;
+  let bullet = "- ";
+  let gap = lines.length > 0 && (lines.at(-1) ?? "").trim() !== "" ? "\n" : "";
+  if (after > 0) {
+    const last = known.findLast((r) => r.at <= after);
+    const old = BULLET.exec(lines[(last?.at ?? after) - 1] ?? "")?.[0] ?? bullet;
+    bullet = old.replace(/^\d+/, (n) => String(Number(n) + 1));
+    line = after + 1;
+    gap = "";
+  }
+  const added = `${gap}${listItem(bullet, content).join("\n")}\n`;
+  const now = textsOf(replaceLines(text, [line, line - 1], added));
+  const one = now.filter((r) => r.text === oneSpaced(content));
+  if (one.length !== 1 || now.length !== known.length + 1)
+    return { cannot: "the text is not one list item" };
+  return { line, text: added };
+}
+
 const BULLET = /^(?:[-*+]|\d+[.)])\s+/;
 
 /** Replaces the text of the list item in lines `range`, which holds one rule. */
@@ -216,26 +286,10 @@ export function editRule(text: string, range: readonly [number, number], rule: s
   const bullet = BULLET.exec(lines[start - 1] ?? "")?.[0];
   if (!bullet) return { cannot: "it is not a list item" };
   const content = withoutOuterBlankLines(rule).trim();
-  const [first = "", ...more] = content.split("\n");
-  const pad = " ".repeat(bullet.length);
-  lines.splice(
-    start - 1,
-    end - start + 1,
-    bullet + first,
-    ...more.map((line) => (line.trim() === "" ? "" : pad + line.trim())),
-  );
+  lines.splice(start - 1, end - start + 1, ...listItem(bullet, content));
   const after = lines.join("\n");
 
-  const textsOf = (source: string) => {
-    const { body, bodyStartLine } = parseFrontmatter(source);
-    return extractRules(body, bodyStartLine).map((r) => ({
-      text: r.text.replace(/\s+/g, " "),
-      at: r.range[0],
-    }));
-  };
-  const expected = textsOf(text).map((r) =>
-    r.at === start ? content.replace(/\s+/g, " ") : r.text,
-  );
+  const expected = textsOf(text).map((r) => (r.at === start ? oneSpaced(content) : r.text));
   if (
     !isDeepStrictEqual(
       textsOf(after).map((r) => r.text),

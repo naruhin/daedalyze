@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { editToml, editTomlText, tomlStatements } from "../src/toml.ts";
+import {
+  editToml,
+  editTomlText,
+  removeFromConfig,
+  removeToml,
+  tomlStatements,
+} from "../src/toml.ts";
 
 const set = (text: string, key: string, value: string | null) => editToml(text, { key, value });
 
@@ -82,5 +88,73 @@ describe("TOML edits", () => {
     expect(set("[model]\na = 1\n", "model", null)).toEqual({
       cannot: expect.stringContaining("not a plain key"),
     });
+  });
+});
+
+describe("removing from config.toml", () => {
+  const text = `# servers
+[mcp_servers.a] # first
+command = "a"
+
+# env of a
+[mcp_servers.a.env]
+K = "v"
+
+# second
+[mcp_servers."b.c"]
+command = "b"
+
+[[hooks.Stop]]
+matcher = "x"
+[[hooks.Stop.hooks]]
+command = "1"
+[[hooks.Stop.hooks]]
+command = "2"
+
+[[hooks.Stop]]
+[[hooks.Stop.hooks]]
+command = "3"
+`;
+  const hook = (group: number, index: number) => ["hooks", "Stop", group, "hooks", index];
+
+  it("takes a table with its subtables and leaves the rest as it is", () => {
+    expect(removeToml(text, [["mcp_servers", "a"]])).toBe(
+      text.replace(/\[mcp_servers\.a\][\s\S]*?K = "v"\n/, ""),
+    );
+    expect(removeToml(text, [["mcp_servers", "b.c"]])).toBe(
+      text.replace('[mcp_servers."b.c"]\ncommand = "b"\n', ""),
+    );
+    const crlf = text.replace(/\n/g, "\r\n");
+    expect(removeToml(crlf, [["mcp_servers", "b.c"]])).toBe(
+      crlf.replace('[mcp_servers."b.c"]\r\ncommand = "b"\r\n', ""),
+    );
+    expect(removeToml("[mcp_servers.a]\nx = 1\n", [["mcp_servers", "a"]])).toBe("");
+  });
+
+  it("takes one hook, and the group with its last one", () => {
+    expect(removeFromConfig(text, [hook(0, 0)])).toBe(
+      text.replace('[[hooks.Stop.hooks]]\ncommand = "1"\n', ""),
+    );
+    expect(removeFromConfig(text, [hook(1, 0)])).toBe(
+      text.replace('\n[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ncommand = "3"\n', ""),
+    );
+    const none = removeFromConfig(text, [hook(0, 1), hook(1, 0), hook(0, 0)]);
+    expect(none).toBe(text.slice(0, text.indexOf("\n[[hooks")));
+  });
+
+  it("refuses what is written inline", () => {
+    const refused = { cannot: expect.stringContaining("inline") };
+    expect(
+      removeFromConfig('hooks.Stop = [{ hooks = [{ command = "1" }, { command = "2" }] }]\n', [
+        hook(0, 0),
+      ]),
+    ).toEqual(refused);
+    expect(removeToml("mcp_servers = { a = { x = 1 }, b = {} }\n", [["mcp_servers", "a"]])).toEqual(
+      refused,
+    );
+    // On a line of its own an inline value can go.
+    expect(removeToml("[mcp_servers]\na = { x = 1 }\nb = {}\n", [["mcp_servers", "a"]])).toBe(
+      "[mcp_servers]\nb = {}\n",
+    );
   });
 });

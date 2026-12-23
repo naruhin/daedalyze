@@ -113,6 +113,20 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. M1, step 4: new components, removal from config.toml
+
+- `create` works in both adapters: instructions, rules, skills, agents, and commands in Claude Code. The name
+  of an instruction is its path, as in the IR. A rule goes below the last rule of its instruction. Nothing
+  is overwritten: an existing file or name is refused, and so is a name that is not safe as a file name.
+- Hooks and MCP servers can be removed from Codex `config.toml`, and MCP servers from `.mcp.json`. A group of
+  hooks goes with its last hook. Comments above a removed table stay. What is written in an inline table or
+  array is refused.
+- The backlog also named agents in `config.toml`. The adapter does not read such agents, only
+  `.codex/agents/*.toml`, so there is nothing to remove; reading them is a separate task.
+- MCP servers of the local scope are kept in `~/.claude.json`; they are refused as outside the repository.
+- `capabilities.write` is true for Claude Code and Codex.
+- Left in M1: the preview, the server methods and `dz edit`.
+
 ## 2026-12-23. M1, step 3: texts and fields
 
 - `setText` and `setField` work in both adapters. Claude Code: the text of rules, instructions, skills,

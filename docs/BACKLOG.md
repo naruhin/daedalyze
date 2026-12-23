@@ -68,7 +68,7 @@ the repository, for ablation. Nothing can change the real harness.
   component. An adapter refuses, with a reason, what it cannot express.
 - A preview: the file diff, new and resolved lint findings, and the change of the context budget.
 - Applying a previewed change to the working tree, from the server and the CLI.
-- Fill the gaps of `remove`: agents and hooks in Codex `config.toml`.
+- Fill the gaps of `remove`: hooks and MCP servers in Codex `config.toml`.
 
 **Requirements**
 

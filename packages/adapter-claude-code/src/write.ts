@@ -1,12 +1,18 @@
 import {
+  type CreateFile,
   type EditField,
   type EditValue,
   editFrontmatter,
   eventMapPath,
   type FieldPlace,
   type HarnessAdapter,
+  isPlainName,
+  isSkillName,
+  type MetadataChange,
+  markdownComponent,
   patchEdits,
   type Removal,
+  type TextEdit,
 } from "@daedalyze/adapter-kit";
 import type { IRNode } from "@daedalyze/ir";
 
@@ -30,6 +36,10 @@ function removal(node: IRNode): Removal | { cannot: string } {
         ? { json: ["hooks", ...path] }
         : { cannot: "its place in the settings file is not known" };
     }
+    case "mcpServer":
+      return node.source.file.endsWith(".mcp.json")
+        ? { json: ["mcpServers", node.name] }
+        : { cannot: "its place in the file is not known" };
     default:
       return { cannot: `removing a ${node.kind} is not supported yet` };
   }
@@ -39,7 +49,7 @@ function removal(node: IRNode): Removal | { cannot: string } {
 const RULE_FILE = /^(?:(.*)\/)?\.claude\/rules\/.+\.md$/;
 
 function field(
-  node: IRNode,
+  node: { kind: IRNode["kind"]; source: { file: string } },
   name: EditField,
   value: EditValue | null,
 ): FieldPlace | { cannot: string } {
@@ -91,5 +101,47 @@ function text(node: IRNode): "lines" | "body" | { cannot: string } {
   }
 }
 
+const MEMORY_FILE = /^(?:[^/]+\/)*CLAUDE(\.local)?\.md$/;
+
+/** Order of the keys in a new file. */
+const FIELDS = ["description", "tools", "model", "paths"] as const;
+
+function create(op: CreateFile): { file: string; text: TextEdit } | { cannot: string } {
+  const { kind, name, layer, text, fields = {} } = op;
+  let file: string;
+  const metadata: MetadataChange[] = [];
+  if (kind === "instruction") {
+    // As in the IR, the name of an instruction is its path.
+    const memory = MEMORY_FILE.exec(name);
+    if (!memory && !RULE_FILE.test(name))
+      return {
+        cannot: "Claude Code reads CLAUDE.md and .claude/rules/*.md; name it by such a path",
+      };
+    if ((memory?.[1] !== undefined) !== (layer === "local"))
+      return { cannot: "CLAUDE.local.md is the instruction of the local layer, and the only one" };
+    file = name;
+  } else {
+    if (layer === "local") return { cannot: `Claude Code has no local ${kind}s` };
+    if (kind === "skill" ? !isSkillName(name) : !isPlainName(name))
+      return { cannot: "the name must be a word of letters, digits and hyphens" };
+    if (kind !== "command" && !fields.description)
+      return { cannot: "it needs a description, by which it is chosen" };
+    if (kind !== "command") metadata.push({ key: "name", value: name });
+    file =
+      kind === "skill"
+        ? `.claude/skills/${name}/SKILL.md`
+        : `.claude/${kind === "agent" ? "agents" : "commands"}/${name}.md`;
+  }
+  const node = { kind, source: { file } };
+  for (const key of FIELDS) {
+    const value = fields[key];
+    if (value === undefined) continue;
+    const place = field(node, key, value);
+    if ("cannot" in place) return place;
+    metadata.push({ ...place, value: place.value ?? value });
+  }
+  return { file, text: markdownComponent(metadata, text) };
+}
+
 export const write: NonNullable<HarnessAdapter["write"]> = (ir, patch, repo) =>
-  patchEdits(ir, patch, repo, { vendor: "claude-code", remove: removal, text, field });
+  patchEdits(ir, patch, repo, { vendor: "claude-code", remove: removal, text, field, create });

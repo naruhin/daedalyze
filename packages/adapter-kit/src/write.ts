@@ -7,13 +7,15 @@ import type {
   EditValue,
   FileEdit,
   IRPatch,
+  IRPatchOp,
   RepoRef,
   WriteRefusal,
   WriteResult,
 } from "./adapter.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 import { countLines, linkTarget, readText, walk } from "./fs.ts";
-import { editBody, editRule, type MetadataChange, type TextEdit } from "./metadata.ts";
+import { changedLines } from "./lines.ts";
+import { addRule, editBody, editRule, type MetadataChange, type TextEdit } from "./metadata.ts";
 
 /**
  * Mechanics of `HarnessAdapter.write` shared by the adapters: where a
@@ -24,10 +26,16 @@ import { editBody, editRule, type MetadataChange, type TextEdit } from "./metada
 /**
  * How a component leaves the files: its source file deleted, the directory
  * of its source file deleted with every file in it, its source lines cut, or
- * the value at a path of its JSON (JSONC) source file deleted with the
- * formatting of the rest kept.
+ * the value at a path of its source file deleted with the formatting of the
+ * rest kept: of JSON (JSONC), or of a format `edit` knows, which takes all
+ * the paths a patch deletes in the file.
  */
-export type Removal = "file" | "dir" | "lines" | { json: JSONPath };
+export type Removal =
+  | "file"
+  | "dir"
+  | "lines"
+  | { json: JSONPath }
+  | { path: JSONPath; edit: (text: string, paths: readonly JSONPath[]) => TextEdit };
 
 /**
  * Where a hook built by `hooksFromEventMap` sits in its event map:
@@ -55,12 +63,17 @@ export interface FieldPlace extends Omit<MetadataChange, "value"> {
 
 type Cannot = { cannot: string };
 
+/** A `create` operation other than that of a rule, which goes into an existing file. */
+export type CreateFile = Extract<IRPatchOp, { op: "create"; name: string }>;
+
 /** What the operations of a patch mean in the files of one vendor. */
 export interface PatchRules {
   vendor: string;
   remove(node: IRNode): Removal | Cannot | Promise<Removal | Cannot>;
   text?(node: IRNode): TextPlace | Cannot;
   field?(node: IRNode, field: EditField, value: EditValue | null): FieldPlace | Cannot;
+  /** The file of a new component; the kit refuses it when it exists already. */
+  create?(op: CreateFile): { file: string; text: TextEdit } | Cannot;
 }
 
 /** Why a value cannot be written into a field, whatever the vendor; null when it can. */
@@ -79,6 +92,8 @@ function wrongValue(field: EditField, value: EditValue | null): string | null {
 const toLf = (text: string) => text.replace(/\r\n/g, "\n");
 const trimmed = (value: EditValue): EditValue =>
   typeof value === "string" ? toLf(value).trim() : value.map((item) => item.trim());
+
+type ValueRemover = (text: string, paths: readonly JSONPath[]) => TextEdit;
 
 /** Lines of a file one operation is about, and the edit it makes there. */
 interface Claim {
@@ -111,7 +126,9 @@ export async function patchEdits(
 ): Promise<WriteResult> {
   const refused: WriteRefusal[] = [];
   const deleted = new Set<string>();
-  const json = new Map<string, JSONPath[]>();
+  const created = new Map<string, string>();
+  /** Values deleted at a path, by file. */
+  const values = new Map<string, { ops: number[]; paths: JSONPath[]; edit: ValueRemover }>();
   const claims: Claim[] = [];
   /** Files whose metadata changes: the text before, and with the changes so far. */
   const metadata = new Map<string, { op: number; before: string; after: string }>();
@@ -127,7 +144,78 @@ export async function patchEdits(
   for (const [index, op] of patch.ops.entries()) {
     const refuse = (reason: string) => refused.push({ op: index, reason });
     if (op.op === "create") {
-      refuse("creating a component is not supported yet");
+      const cannot = (reason: string) =>
+        refuse(
+          `cannot create ${op.kind === "rule" ? "a rule" : `${op.kind} ${op.name}`}: ${reason}`,
+        );
+      if (op.vendor !== rules.vendor) {
+        cannot(`it is for ${op.vendor}, not for ${rules.vendor}`);
+        continue;
+      }
+      if (op.text.trim() === "") {
+        cannot("its text is empty");
+        continue;
+      }
+      if (op.kind === "rule") {
+        const parent = ir.nodes.find((n) => n.id === op.in);
+        if (parent?.kind !== "instruction" || parent.vendor !== rules.vendor) {
+          cannot(`there is no instruction ${op.in}`);
+          continue;
+        }
+        const outside = outsideReason(parent);
+        if (outside || rules.text?.(parent) !== "body") {
+          cannot(outside ?? "rules cannot be written there");
+          continue;
+        }
+        const { file } = parent.source;
+        const text = await textOf(file);
+        if (text === null) {
+          cannot(`${file} does not exist`);
+          continue;
+        }
+        const others = ir.nodes.filter((n) => n.kind === "rule" && n.source.file === file);
+        const added = addRule(
+          text,
+          toLf(op.text),
+          Math.max(0, ...others.map((n) => n.source.range[1])),
+        );
+        if ("cannot" in added) {
+          cannot(added.cannot);
+          continue;
+        }
+        const lines: [number, number] = [added.line, added.line - 1];
+        claims.push({ op: index, file, lines, edit: { file, range: lines, newText: added.text } });
+        continue;
+      }
+      const fields = Object.entries(op.fields ?? {}) as [EditField, EditValue][];
+      const wrong = fields.flatMap(([field, value]) => {
+        const reason = wrongValue(field, value);
+        return reason ? [`${field}: ${reason}`] : [];
+      })[0];
+      const made = wrong
+        ? { cannot: wrong }
+        : (rules.create?.({
+            ...op,
+            text: toLf(op.text),
+            fields: Object.fromEntries(fields.map(([field, value]) => [field, trimmed(value)])),
+          }) ?? { cannot: "it is not supported yet" });
+      if ("cannot" in made) cannot(made.cannot);
+      else if (typeof made.text !== "string") cannot(made.text.cannot);
+      else if (!isPlainPath(made.file))
+        cannot(`${made.file} is not a plain path in the repository`);
+      else if (created.has(made.file)) cannot(`the patch creates ${made.file} twice`);
+      else if ((await textOf(made.file)) !== null) cannot(`${made.file} exists already`);
+      else if (
+        ir.nodes.some(
+          (n) =>
+            n.vendor === op.vendor &&
+            n.kind === op.kind &&
+            n.layer === op.layer &&
+            n.name === op.name,
+        )
+      )
+        cannot("there is one of this name already");
+      else created.set(made.file, made.text);
       continue;
     }
     const node = ir.nodes.find((n) => n.id === op.id);
@@ -139,10 +227,9 @@ export async function patchEdits(
       refuse(`${node.id} belongs to ${node.vendor}, not to ${rules.vendor}`);
       continue;
     }
-    if (node.layer !== "project" && node.layer !== "local") {
-      refuse(
-        `${node.id} is in the ${node.layer} layer: only project and local components can be ${op.op === "remove" ? "removed" : "changed"}`,
-      );
+    const outside = outsideReason(node);
+    if (outside) {
+      refuse(`${node.id} cannot be ${op.op === "remove" ? "removed" : "changed"}: ${outside}`);
       continue;
     }
     const { file } = node.source;
@@ -167,7 +254,14 @@ export async function patchEdits(
       } else if (removal === "lines") {
         const lines = node.source.range;
         claims.push({ op: index, file, lines, edit: { file, range: lines, newText: "" } });
-      } else json.set(file, [...(json.get(file) ?? []), removal.json]);
+      } else {
+        const path = "json" in removal ? removal.json : removal.path;
+        const edit = "json" in removal ? withoutJson : removal.edit;
+        const state = values.get(file) ?? { ops: [], paths: [], edit };
+        values.set(file, state);
+        state.ops.push(index);
+        if (!state.paths.some((p) => isDeepStrictEqual(p, path))) state.paths.push(path);
+      }
       continue;
     }
 
@@ -233,6 +327,18 @@ export async function patchEdits(
     const edit = changedLines(file, before, after);
     if (edit && "range" in edit) claims.push({ op, file, lines: edit.range, edit });
   }
+  const removedValues: FileEdit[] = [];
+  for (const [file, { ops, paths, edit }] of values) {
+    if (deleted.has(file)) continue;
+    const before = await readText(repo.root, file);
+    const after = before === null ? { cannot: "it does not exist" } : edit(before, paths);
+    if (typeof after !== "string") {
+      for (const op of ops) refused.push({ op, reason: `cannot edit ${file}: ${after.cannot}` });
+      continue;
+    }
+    const change = changedLines(file, before ?? "", after);
+    if (change) removedValues.push(change);
+  }
   const accepted: Claim[] = [];
   for (const claim of claims.sort((a, b) => a.op - b.op)) {
     const cut = claim.edit && "range" in claim.edit && claim.edit.newText === "";
@@ -257,24 +363,44 @@ export async function patchEdits(
   // Bottom-up, so the line numbers of the earlier edits still hold.
   const at = (c: Claim) => (c.edit && "range" in c.edit ? c.edit.range : c.lines);
   accepted.sort(
-    (a, b) => a.file.localeCompare(b.file) || at(b)[0] - at(a)[0] || at(b)[1] - at(a)[1],
+    (a, b) =>
+      a.file.localeCompare(b.file) ||
+      at(b)[0] - at(a)[0] ||
+      at(b)[1] - at(a)[1] ||
+      // Insertions at one place: the later one first, so it ends up below.
+      b.op - a.op,
   );
   for (const { edit } of accepted) if (edit) edits.push(edit);
-  for (const [file, paths] of json) {
-    if (deleted.has(file)) continue;
-    const before = await readText(repo.root, file);
-    if (before === null) throw new Error(`${file} does not exist`);
-    // Later array items first, so the indices of the earlier ones still hold.
-    const ordered = [...paths].sort((a, b) => compareJsonPaths(b, a));
-    let text = before;
-    for (const path of ordered) {
-      text = applyEdits(text, modify(text, path, undefined, { formattingOptions: FORMAT }));
-    }
-    const edit = changedLines(file, before, text);
-    if (edit) edits.push(edit);
-  }
+  edits.push(...removedValues);
+  for (const [file, text] of [...created].sort(([a], [b]) => (a < b ? -1 : 1)))
+    edits.push({ file, create: text });
   return { edits };
 }
+
+/** Deletes the values at `paths` from JSON or JSONC. */
+function withoutJson(before: string, paths: readonly JSONPath[]): string {
+  // Later array items first, so the indices of the earlier ones still hold.
+  const ordered = [...paths].sort((a, b) => compareJsonPaths(b, a));
+  let text = before;
+  for (const path of ordered)
+    text = applyEdits(text, modify(text, path, undefined, { formattingOptions: FORMAT }));
+  return text;
+}
+
+/** Why a component is not in the files of the repository; null when it is. */
+function outsideReason(node: IRNode): string | null {
+  if (node.layer !== "project" && node.layer !== "local")
+    return `it is in the ${node.layer} layer, and only project and local components are written`;
+  // Local settings may be kept in the home directory, e.g. servers in `~/.claude.json`.
+  if (node.source.file.startsWith("~/")) return `${node.source.file} is outside the repository`;
+  return null;
+}
+
+/** Whether every part of a path is a name that means the same on every system. */
+const isPlainPath = (file: string): boolean =>
+  file
+    .split("/")
+    .every((part) => /^[^\\:*?"<>|\p{Cc}]+$/u.test(part) && !/^\.\.?$|[. ]$/.test(part));
 
 /** Whether `file` is `path`, or lies in it. */
 const isAt = (file: string, path: string) => file === path || file.startsWith(`${path}/`);
@@ -290,63 +416,6 @@ function compareJsonPaths(a: JSONPath, b: JSONPath): number {
     return String(x).localeCompare(String(y));
   }
   return a.length - b.length;
-}
-
-const LINES = /[^\n]*\n|[^\n]+$/g;
-const endingOf = (line: string | undefined): string | undefined =>
-  line === undefined ? undefined : /\r?\n$/.exec(line)?.[0];
-
-/** Line ending of a text: that of its first line, `\n` when it has none. */
-export const lineEnding = (text: string): string => /\r?\n/.exec(text)?.[0] ?? "\n";
-
-/**
- * Replaces lines `range` (1-based, inclusive) of a text; an empty range
- * `[n, n - 1]` inserts before line `n`. Other lines keep their endings; the
- * new ones get the ending used at their place. A text that did not end with a
- * newline still does not.
- */
-export function replaceLines(text: string, range: [number, number], newText: string): string {
-  if (text === "") return newText;
-  const lines = text.match(LINES) ?? [];
-  const [start, end] = range;
-  const ending = endingOf(lines[start - 1]) ?? endingOf(lines[start - 2]) ?? lineEnding(text);
-  const added =
-    newText === ""
-      ? []
-      : newText
-          .replace(/\r?\n$/, "")
-          .split(/\r?\n/)
-          .map((line) => line + ending);
-  const last = lines.length - 1;
-  const open = !text.endsWith("\n");
-  if (open) lines[last] += ending;
-  lines.splice(start - 1, end - start + 1, ...added);
-  const result = lines.join("");
-  return open ? result.replace(/\r?\n$/, "") : result;
-}
-
-/**
- * The edit that turns `before` into `after`, down to the lines that differ;
- * null when none do. A final newline, or the lack of one, stays as it was.
- */
-export function changedLines(file: string, before: string, after: string): FileEdit | null {
-  if (before === after) return null;
-  const old = before.match(LINES) ?? [];
-  const now = after.match(LINES) ?? [];
-  let head = 0;
-  while (head < old.length && head < now.length && old[head] === now[head]) head++;
-  let tail = 0;
-  while (
-    tail < old.length - head &&
-    tail < now.length - head &&
-    old[old.length - 1 - tail] === now[now.length - 1 - tail]
-  )
-    tail++;
-  return {
-    file,
-    range: [head + 1, old.length - tail],
-    newText: now.slice(head, now.length - tail).join(""),
-  };
 }
 
 /** One line per edit, for plans and diffs. */

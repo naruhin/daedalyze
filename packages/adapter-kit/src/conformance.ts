@@ -292,6 +292,44 @@ export function writeConformanceSuite(
                 expect(readFileSync(path, "utf8")).toBe(text);
             }
           }
+          const text = "# Probe\n\nAlways run the probe.";
+          const make = { op: "create", vendor: adapter.id, layer: "project", text } as const;
+          const description = 'Probe: "quoted" # not a comment';
+          const fields = { description };
+          const instruction = before.nodes.find((n) => n.kind === "instruction");
+          const creations: IRPatchOp[] = [
+            { ...make, kind: "skill", name: "probe-skill", fields },
+            { ...make, kind: "agent", name: "probe-agent", fields: { ...fields, model: "probe" } },
+            { ...make, kind: "command", name: "probe-command", fields },
+            { ...make, kind: "rule", in: instruction?.id ?? "", text: "Never skip the probe" },
+          ];
+          for (const op of creations) {
+            const result = await adapter.write?.(before, { ops: [op] }, repo);
+            if (!result || "refused" in result) continue;
+            const changes = await resolveEdits(root, result.edits);
+            await writeChanges(root, changes);
+            const after = await adapter.parse(repo, layers);
+            const known = new Set(before.nodes.map((n) => n.id));
+            const added = after.nodes.filter((n) => !known.has(n.id) && !isRuleOfNew(n, changes));
+            const label = JSON.stringify(op);
+            expect(
+              added.map((n) => n.kind),
+              label,
+            ).toEqual([op.op === "create" ? op.kind : ""]);
+            expect(added[0], label).toMatchObject(
+              "name" in op
+                ? { name: op.name, description }
+                : { text: op.op === "create" ? op.text : "" },
+            );
+            const old = after.nodes.filter((n) => known.has(n.id)).map(withoutPlace);
+            expect(old, label).toEqual(before.nodes.map(withoutPlace));
+            written.add(`${added[0]?.kind}:create`);
+            // The same again is refused: nothing is overwritten.
+            expect(await adapter.write?.(after, { ops: [op] }, repo), label).toHaveProperty(
+              "refused",
+            );
+            await writeChanges(root, await resolveEdits(root, changes.map(undo)));
+          }
           for (const what of options.writes) expect([...written].sort()).toContain(what);
         } finally {
           rmSync(root, { recursive: true, force: true });
@@ -300,6 +338,10 @@ export function writeConformanceSuite(
     }
   });
 }
+
+/** A rule that came with the text of a new file. */
+const isRuleOfNew = (node: IRNode, changes: readonly FileChange[]): boolean =>
+  node.kind === "rule" && changes.some((c) => c.before === null && c.target === node.source.file);
 
 /** Whether a file is in the directory of a skill, which goes with it. */
 const isInside = (file: string, own: string) =>

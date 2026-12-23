@@ -69,16 +69,21 @@ describe("claude-code write: remove", () => {
     expect(JSON.parse(text).hooks.PreToolUse).toHaveLength(1);
   });
 
-  it("refuses what it cannot remove", async () => {
+  it("deletes an MCP server from .mcp.json, and refuses one kept in the home directory", async () => {
     const root = copy();
     const ir = await adapter.parse({ root }, ["project"]);
     const server = ir.nodes.find((n) => n.kind === "mcpServer");
-    expect(
-      await adapter.write?.(ir, { ops: [{ op: "remove", id: server?.id ?? "" }] }, { root }),
-    ).toEqual({
-      refused: [
-        { op: 0, reason: expect.stringMatching(/removing a mcpServer is not supported yet/) },
-      ],
+    if (!server) throw new Error("no server");
+    const ops = [{ op: "remove" as const, id: server.id }];
+    const result = await adapter.write?.(ir, { ops }, { root });
+    expect(result).toMatchObject({ edits: [{ file: ".mcp.json" }] });
+    const local = {
+      ...server,
+      layer: "local" as const,
+      source: { file: "~/.claude.json", range: [1, 1] as [number, number] },
+    };
+    expect(await adapter.write?.({ ...ir, nodes: [local] }, { ops }, { root })).toEqual({
+      refused: [{ op: 0, reason: expect.stringMatching(/outside the repository/) }],
     });
   });
 });
@@ -99,6 +104,8 @@ for (const [name, writes] of [
       "skill:description",
       "command:model",
       "hook:remove",
+      "mcpServer:remove",
+      ...["skill", "agent", "command", "rule"].map((k) => `${k}:create`),
     ],
   ],
   ["managed", [...AGENT, "skill:setText", "command:setText"]],
@@ -195,5 +202,96 @@ describe("claude-code write: text and fields", () => {
   it("removes a component named twice once", async () => {
     const claude = { "CLAUDE.md": "- Never a.\n- Never b.\n" };
     expect(await apply(claude, ":rule:", { op: "remove" }, { op: "remove" })).toBe("- Never b.\n");
+  });
+
+  const create = (kind: string, name: string, more: object = {}) => ({
+    op: "create",
+    vendor: "claude-code",
+    layer: "project",
+    kind,
+    name,
+    text: "\nBody\n",
+    ...more,
+  });
+
+  it("creates components in the vendor's own files", async () => {
+    const made = async (file: string, op: object) => {
+      const root = mkdtempSync(join(tmpdir(), "dz-write-"));
+      copies.push(root);
+      const ir = await adapter.parse({ root }, ["project"]);
+      const result = await adapter.write?.(ir, { ops: [op as IRPatchOp] }, { root });
+      if (!result || "refused" in result) throw new Error(JSON.stringify(result));
+      await applyFileEdits(root, result.edits);
+      return readFileSync(join(root, file), "utf8");
+    };
+    const fields = { model: "opus", tools: ["Read", "Grep"], description: "Use: always" };
+    expect(await made(".claude/agents/my_agent.md", create("agent", "my_agent", { fields }))).toBe(
+      '---\nname: my_agent\ndescription: "Use: always"\ntools: Read, Grep\nmodel: opus\n---\n\nBody\n',
+    );
+    expect(await made(".claude/commands/c.md", create("command", "c"))).toBe("Body\n");
+    const file = "app/.claude/rules/api.md";
+    expect(
+      await made(file, create("instruction", file, { fields: { paths: ["app/api/**"] } })),
+    ).toBe("---\npaths:\n  - api/**\n---\n\nBody\n");
+    expect(
+      await made("CLAUDE.local.md", create("instruction", "CLAUDE.local.md", { layer: "local" })),
+    ).toBe("Body\n");
+  });
+
+  it("refuses to create what the vendor would not read, or what is there", async () => {
+    const files = { "CLAUDE.md": "- Never a.\n", ".claude/agents/x.md": "---\nname: y\n---\nB\n" };
+    const no = async (op: object) => apply(files, ":instruction:", op);
+    const fields = { description: "d" };
+    expect(await no(create("skill", "s"))).toMatch(/cannot create skill s: it needs a description/);
+    expect(await no(create("skill", "My_Skill", { fields }))).toMatch(/must be a word/);
+    for (const name of ["../x", "a/b", "con", "", "a.b", "a:b"])
+      expect(await no(create("agent", name, { fields })), name).toMatch(/must be a word/);
+    for (const name of [
+      "../CLAUDE.md",
+      "notes.md",
+      "../.claude/rules/x.md",
+      "a\\b/CLAUDE.md",
+      "a:b/CLAUDE.md",
+      "CLAUDE.local.md",
+    ])
+      expect(await no(create("instruction", name)), name).toMatch(/cannot create instruction/);
+    expect(await no(create("instruction", "CLAUDE.md"))).toMatch(/exists already/);
+    expect(await no(create("agent", "x", { fields }))).toMatch(/exists already/);
+    expect(await no(create("agent", "y", { fields }))).toMatch(/one of this name/);
+    expect(await no(create("agent", "z", { layer: "local", fields }))).toMatch(/no local agents/);
+    expect(await no(create("skill", "z", { fields: { ...fields, tools: ["Read"] } }))).toMatch(
+      /only agents/,
+    );
+    expect(await no(create("agent", "z", { vendor: "codex", fields }))).toMatch(/for codex/);
+    expect(await no(create("agent", "z", { text: " ", fields }))).toMatch(/text is empty/);
+    expect(
+      await apply(
+        files,
+        ":instruction:",
+        create("agent", "z", { fields }),
+        create("agent", "z", { fields }),
+      ),
+    ).toMatch(/twice/);
+  });
+
+  it("adds rules below the last one, in order", async () => {
+    const files = { "CLAUDE.md": "# Rules\n\n1. Never a.\n   More.\n\n## Notes\n\n- [x](y.md)\n" };
+    const root = "claude-code:instruction:project:CLAUDE.md";
+    const rule = (text: string, id = root) => ({
+      op: "create",
+      vendor: "claude-code",
+      kind: "rule",
+      in: id,
+      text,
+    });
+    expect(await apply(files, ":instruction:", rule("Never b."), rule("Never c."))).toBe(
+      "# Rules\n\n1. Never a.\n   More.\n2. Never b.\n2. Never c.\n\n## Notes\n\n- [x](y.md)\n",
+    );
+    expect(await apply({ "CLAUDE.md": "Text" }, ":instruction:", rule("Never b."))).toBe(
+      "Text\n\n- Never b.",
+    );
+    expect(await apply(files, ":instruction:", rule("never  A. more."))).toMatch(/already/);
+    expect(await apply(files, ":instruction:", rule("a\n- b"))).toMatch(/one list item/);
+    expect(await apply(files, ":instruction:", rule("a", "x"))).toMatch(/no instruction x/);
   });
 });

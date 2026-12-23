@@ -16,7 +16,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { FileEdit } from "./adapter.ts";
 import { countLines, toPosix } from "./fs.ts";
-import { replaceLines } from "./write.ts";
+import { replaceLines } from "./lines.ts";
 
 /**
  * Bringing file edits to the disk. `resolveEdits` works out what every file

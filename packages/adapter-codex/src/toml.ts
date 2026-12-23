@@ -205,3 +205,137 @@ export function editTomlText(text: string, change: MetadataChange): TextEdit {
       : ["", "\n"];
   return editToml(text, { ...change, value: lead + content + trail });
 }
+
+type Path = readonly (string | number)[];
+type Data = Record<string, unknown> | unknown[];
+
+const isTable = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" &&
+  value !== null &&
+  [Object.prototype, null].includes(Object.getPrototypeOf(value));
+
+/** A copy of tables and arrays; dates and the like are shared. */
+const copyOf = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(copyOf)
+    : isTable(value)
+      ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, copyOf(v)]))
+      : value;
+
+const at = (data: unknown, path: Path): unknown =>
+  path.reduce<unknown>(
+    (value, key) =>
+      typeof value === "object" && value !== null
+        ? (value as Record<string | number, unknown>)[key]
+        : undefined,
+    data,
+  );
+
+/** Drops what is left empty on the way to `path`: TOML has no line for a parent of nothing. */
+function prune(data: unknown, path: Path): void {
+  for (let n = path.length - 1; n > 0; n--) {
+    const value = at(data, path.slice(0, n));
+    const parent = at(data, path.slice(0, n - 1));
+    const key = path[n - 1];
+    if (typeof key !== "string" || !isTable(parent)) continue;
+    const empty = Array.isArray(value)
+      ? value.length === 0
+      : isTable(value) && Object.keys(value).length === 0;
+    if (empty) delete parent[key];
+  }
+}
+
+/** Where each statement stands in the data, with the indices of the arrays of tables. */
+function placesOf(statements: readonly TomlStatement[]): Path[] {
+  const sizes = new Map<string, number>();
+  const resolve = (keys: readonly string[]): (string | number)[] => {
+    const path: (string | number)[] = [];
+    for (const key of keys) {
+      path.push(key);
+      const size = sizes.get(JSON.stringify(path));
+      if (size !== undefined) path.push(size - 1);
+    }
+    return path;
+  };
+  let table: Path = [];
+  return statements.map((s) => {
+    if (s.kind === "key") return [...table, ...s.path];
+    if (s.kind === "table") table = resolve(s.path);
+    else {
+      const own = [...resolve(s.path.slice(0, -1)), s.path.at(-1) as string];
+      const id = JSON.stringify(own);
+      const size = sizes.get(id) ?? 0;
+      sizes.set(id, size + 1);
+      table = [...own, size];
+    }
+    return table;
+  });
+}
+
+/**
+ * Deletes tables, elements of arrays of tables and keys. Comments above a
+ * deleted statement stay; those between deleted ones go. Values inside an
+ * inline table or array are not taken apart.
+ */
+export function removeToml(text: string, paths: readonly Path[]): TextEdit {
+  const data = readToml(text);
+  const statements = tomlStatements(text);
+  if (!data || !statements) return { cannot: "it is not valid TOML" };
+  const starts = (path: Path, prefix: Path) => prefix.every((key, i) => path[i] === key);
+  const gone = placesOf(statements).map((place) => paths.some((p) => starts(place, p)));
+
+  const lines: [from: number, to: number][] = [];
+  statements.forEach((s, i) => {
+    if (!gone[i]) return;
+    const last = lines.at(-1);
+    if (i > 0 && gone[i - 1] && last) last[1] = s.end + 1;
+    else lines.push([s.start, s.end + 1]);
+  });
+  let after = text;
+  for (const [from, to] of lines.reverse()) {
+    const start = after.lastIndexOf("\n", from - 1) + 1;
+    const head = after.slice(0, start);
+    let tail = after.slice(to);
+    // One blank line between the neighbours, not two; none at the end.
+    if (head === "" || /\n[ \t]*\r?\n$/.test(head)) tail = tail.replace(/^(?:[ \t]*\r?\n)+/, "");
+    after = tail === "" ? head.replace(/(\r?\n)(?:[ \t]*\r?\n)+$/, "$1") : head + tail;
+  }
+
+  const expected = copyOf(data) as Data;
+  const order = [...paths].sort((a, b) => {
+    const n = a.findIndex((key, i) => key !== b[i]);
+    return n < 0 ? 0 : typeof a[n] === "number" ? Number(b[n]) - Number(a[n]) : 0;
+  });
+  for (const path of order) {
+    const parent = at(expected, path.slice(0, -1));
+    const key = path.at(-1);
+    if (Array.isArray(parent)) parent.splice(Number(key), 1);
+    else if (isTable(parent)) delete parent[String(key)];
+  }
+  const now = copyOf(readToml(after)) as Data | null;
+  for (const path of paths) {
+    prune(expected, path);
+    prune(now, path);
+  }
+  if (now === null || !isDeepStrictEqual(now, expected))
+    return { cannot: "what to remove is written inline, together with other settings" };
+  return after;
+}
+
+/**
+ * Deletes components of `config.toml`. A group of hooks goes with its last
+ * hook: without hooks it would be a matcher for nothing.
+ */
+export function removeFromConfig(text: string, paths: readonly Path[]): TextEdit {
+  const data = readToml(text);
+  const whole = paths.map((path) => {
+    // ["hooks", event, group, "hooks", index]
+    if (path[0] !== "hooks" || path.length !== 5) return path;
+    const group = path.slice(0, 3);
+    const hooks = at(data, path.slice(0, 4));
+    const inGroup = paths.filter((p) => p.length === 5 && group.every((key, i) => p[i] === key));
+    return Array.isArray(hooks) && inGroup.length === hooks.length ? group : path;
+  });
+  const unique = whole.filter((p, i) => whole.findIndex((q) => isDeepStrictEqual(p, q)) === i);
+  return removeToml(text, unique);
+}
