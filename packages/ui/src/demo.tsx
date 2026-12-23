@@ -5,7 +5,7 @@
  *   ?route=context&vendor=codex&agent=reviewer   ?route=item&node=<id>
  *   ?route=sessions   ?route=session&vendor=codex&session=<id>&event=3
  *   ?route=vendors   ?route=map   ?route=firstrun   ?route=notfound&missing=x
- * (old `?tab=…` links still open). `?theme=ide|light|dark|redline` picks the theme, else
+ * (old `?tab=…` links still open). `?theme=ide|light|dark|daedalyze` picks the theme, else
  * the one saved by the switch. `?palette=<text>` opens the command palette
  * with that text (`?palette=1`: empty); `?queue=open` opens the fix queue
  * drawer; `?rail=open` the agent rail drawer (narrow windows);
@@ -29,6 +29,8 @@ import { useUi } from "./store.ts";
 import { initialTheme, storedTheme } from "./theme.ts";
 import { RpcError, type Transport } from "./transport.ts";
 import "./theme.css";
+import "./calm.css";
+import "./brand.css";
 
 interface Recorded {
   method: string;

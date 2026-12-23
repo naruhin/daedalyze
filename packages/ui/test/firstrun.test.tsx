@@ -63,7 +63,9 @@ describe("First run", () => {
     ).toBeTruthy();
     expect(within(preview).getAllByText("Usage unknown: import sessions").length).toBe(4);
     fireEvent.click(within(preview).getByRole("button", { name: "Codex · reviewer" }));
-    expect(await within(preview).findByText("Codex · reviewer · loadout")).toBeTruthy();
+    expect(
+      await within(preview).findByText("Codex · reviewer", { selector: ".dz-eyebrow" }),
+    ).toBeTruthy();
     fireEvent.click(
       await within(preview).findByRole("button", { name: /^Instruction AGENTS.md, 144 tokens/ }),
     );

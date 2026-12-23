@@ -19,6 +19,7 @@ export const METHODS = [
   "sessions/marks",
   "component/get",
   "usage/map",
+  "structure/get",
   "trace/import",
   "tests/get",
   "rules/get",

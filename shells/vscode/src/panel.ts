@@ -80,7 +80,10 @@ export class HarnessPanel {
         localResourceRoots: [root],
       },
     );
-    this.panel.iconPath = vscode.Uri.joinPath(extensionUri, "media", "icon.svg");
+    this.panel.iconPath = {
+      light: vscode.Uri.joinPath(extensionUri, "media", "icon-light.svg"),
+      dark: vscode.Uri.joinPath(extensionUri, "media", "icon-dark.svg"),
+    };
     this.relay = new Relay({
       send: host.send,
       post: (message) => void this.panel.webview.postMessage(message),

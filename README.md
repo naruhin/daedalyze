@@ -1,6 +1,13 @@
-# DAEDALyze
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-header-dark.svg">
+    <img src="docs/assets/readme-header-light.svg" alt="Daedalyze · Harness DevTools" width="640">
+  </picture>
+</p>
 
-**Design · Analyze · Evolve · Debug · Adapt · Launch your agent harnesses — across any vendor.**
+<p align="center">
+  Design · Analyze · Evolve · Debug · Adapt · Launch your agent harnesses — across any vendor.
+</p>
 
 _Named after Daedalus, the mythical master craftsman who built the Labyrinth._
 
@@ -32,21 +39,21 @@ dz ui                           # the web UI in your browser, on 127.0.0.1
 
 Or without installing: `npx @daedalyze/cli scan`. The GitHub Action that reports lint findings
 and the budget change of a pull request is described in [`action/README.md`](action/README.md).
-The VS Code extension lives in `shells/vscode` and is not on the marketplaces yet.
+The VS Code extension is `daedalyze.daedalyze-vscode` on the VS Code Marketplace, from 0.1.1 on.
 
 ## Status
 
-0.1.0 is the first public preview. The CLI output with `--format json` is versioned by
+0.1.x is a public preview. The CLI output with `--format json` is versioned by
 `formatVersion`; the library APIs of `@daedalyze/*` may change between minor versions before
 1.0. Changes are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
-| Phase                    | State                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------- |
-| 0. Foundation            | Done: IR, adapter contract, Claude Code and Codex adapters, `scan`, `lint`, `budget`        |
-| 1. Observability         | Done: trace import, store, coverage, drift, server, web UI, GitHub Action; VS Code unlisted |
-| 2. Testing               | All steps built; real runs on Claude Code; Codex runs pending                               |
-| 3. Editing and library   | Not started                                                                                 |
-| 4. Builder and JetBrains | Not started                                                                                 |
+| Phase                    | State                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------ |
+| 0. Foundation            | Done: IR, adapter contract, Claude Code and Codex adapters, `scan`, `lint`, `budget` |
+| 1. Observability         | Done: trace import, store, coverage, drift, server, web UI, GitHub Action, VS Code   |
+| 2. Testing               | All steps built; real runs on Claude Code; Codex runs pending                        |
+| 3. Editing and library   | Not started                                                                          |
+| 4. Builder and JetBrains | Not started                                                                          |
 
 Progress, open checks and decisions are logged in [`docs/PROGRESS.md`](docs/PROGRESS.md); the
 specification is [`docs/SPEC.md`](docs/SPEC.md) (both in Russian). To build from the sources or
@@ -96,6 +103,16 @@ Common options: `--launch <dir>` (the directory the vendor CLI starts in), `--us
 `--home <dir>` (read the user layer), `--format json` (versioned by `formatVersion`). Exit codes:
 0 ok, 1 findings or failing scenarios, 2 a partial run (a cost limit or Ctrl+C stopped it),
 3 configuration or usage error.
+
+The web UI (`dz ui`, and the VS Code extension) has these screens: **Context** (what each agent
+carries at session start and what of it is used), **Structure** (the whole harness as a
+graph folded into groups: vendor, kind, folders; open a group to see what is inside. It draws
+what each agent loads, may invoke and may delegate to, plugins and file references: orange links
+were used in the sessions, blue ones are set by the config, dashed grey ones are only possible),
+**Usage map** (agents, components in the same groups, sessions; wires and rows coloured from blue to red by the
+tokens they put into contexts or by uses, so the hot spots of the harness stand out; dashed wires
+are dead weight), **Sessions** and one session, **Vendors**,
+**Tests** and **Rules**.
 
 ## Testing a harness
 
@@ -160,7 +177,8 @@ decides. Texts over 8000 characters are not judged. The judge runs the `claude` 
 machine with your own login, in an empty directory with tools off; its cost counts toward the
 limits. `--no-judge` leaves these graders unknown.
 
-`dataset generate` asks the same model, one call per skill, agent or rule of the project layer,
+`rules suggest` asks the same model for a check per rule without one: it sends the text of the rules
+and writes proposals for `rules accept`. `dataset generate` asks it, one call per skill, agent or rule of the project layer,
 for cases that should and should not use it. It sends names and descriptions of skills and
 agents, the text of the rules asked for and up to 200 file paths (no contents; `--no-paths`),
 shows that before it starts, and writes proposals for `dataset accept`.
@@ -195,8 +213,8 @@ shows that before it starts, and writes proposals for `dataset accept`.
   e-mail addresses, and writes proposals to `.daedalyze/proposals/` with a `.gitignore` next to
   them. Nothing enters a dataset until you accept it.
 - No telemetry. Network use is opt-in: `--tokens api` (sends the counted files to the Anthropic
-  count-tokens endpoint), the agent runs and judge votes of `daedalyze run`, and
-  `dataset generate`. Each says what it sends and asks first.
+  count-tokens endpoint), the agent runs and judge votes of `daedalyze run`,
+  `dataset generate` and `rules suggest`. Each says what it sends and asks first.
 - The local server listens on loopback only and requires a one-time session token.
 
 Token counts are local by default (`o200k_base`, an approximation that runs low for Claude).

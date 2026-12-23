@@ -97,7 +97,6 @@ export function MiniCard({
   );
   const props = {
     className: "dz-blade ld-mini",
-    "data-cut": "sm",
     "data-tone": tone,
     style: kindStyle(kind),
     title,

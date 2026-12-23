@@ -1,15 +1,17 @@
 /**
  * The colour theme of the UI. CSS reacts only to `<html data-theme>`; see
- * theme.css, docs/design/calm.md and docs/design/redline.md.
- * - "ide" (the default): the calm look in the colours of the editor theme,
+ * theme.css, docs/design/calm.md and docs/design/daedalyze.md.
+ * - "ide" (the default in an editor): the calm look in the colours of the editor theme,
  *   or of the system's light or dark scheme in the browser.
  * - "light", "dark": the calm look with its own fixed palette.
- * - "redline": black with a red accent, condensed upper-case display type.
+ * - "daedalyze" (the default in the browser): the brand theme, graphite with a red accent and condensed headings.
  */
 
-export const THEMES = ["ide", "light", "dark", "redline"] as const;
+export const THEMES = ["ide", "light", "dark", "daedalyze"] as const;
 export type ThemeName = (typeof THEMES)[number];
+/** In an editor the panel takes its colours; the browser page shows the brand. */
 export const DEFAULT_THEME: ThemeName = "ide";
+export const BROWSER_THEME: ThemeName = "daedalyze";
 
 /** Name of a theme in menus; "ide" says what it follows in this shell. */
 export function themeLabel(theme: ThemeName, host: string): string {
@@ -20,8 +22,8 @@ export function themeLabel(theme: ThemeName, host: string): string {
       return "Light";
     case "dark":
       return "Dark";
-    case "redline":
-      return "Redline";
+    case "daedalyze":
+      return "Daedalyze";
   }
 }
 
@@ -34,8 +36,8 @@ export function themeHint(theme: ThemeName, host: string): string {
       return "Light grey and white, a blue accent";
     case "dark":
       return "Dark grey, a blue accent";
-    case "redline":
-      return "Black with a red accent";
+    case "daedalyze":
+      return "Graphite, a red accent";
   }
 }
 
@@ -44,6 +46,10 @@ export const THEME_KEY = "daedalyze.theme";
 
 export const isTheme = (value: unknown): value is ThemeName =>
   (THEMES as readonly unknown[]).includes(value);
+
+/** A theme from a saved value or a link; "redline" is the old name of "daedalyze". */
+export const toTheme = (value: unknown): ThemeName | undefined =>
+  value === "redline" ? "daedalyze" : isTheme(value) ? value : undefined;
 
 export interface ThemeSources {
   /** Where the bundle runs: in VS Code the extension sets the attribute from its setting. */
@@ -59,13 +65,12 @@ export interface ThemeSources {
 /**
  * The theme at start: `?theme=` first; in VS Code the attribute the extension
  * wrote from `daedalyze.theme`; elsewhere the saved choice, then the
- * attribute; else the default ("ide").
+ * attribute (the page itself says "daedalyze"); else the default of the host.
  */
 export function initialTheme({ host, query, attribute, stored }: ThemeSources): ThemeName {
-  if (isTheme(query)) return query;
-  if (host === "vscode") return isTheme(attribute) ? attribute : DEFAULT_THEME;
-  if (isTheme(stored)) return stored;
-  return isTheme(attribute) ? attribute : DEFAULT_THEME;
+  const fallback = host === "browser" ? BROWSER_THEME : DEFAULT_THEME;
+  const saved = host === "vscode" ? undefined : toTheme(stored);
+  return toTheme(query) ?? saved ?? toTheme(attribute) ?? fallback;
 }
 
 /** Sets the attribute the CSS keys on. */

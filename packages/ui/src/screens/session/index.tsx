@@ -260,7 +260,7 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
     <div className="ss">
       <section className="ss-main" aria-label="Session">
         {back}
-        <Panel cut="lg" className="ss-board" data-outcome={outcome}>
+        <Panel className="ss-board" data-outcome={outcome}>
           <div className="ss-line1">
             <span className="ss-outcome" title={OUTCOME[outcome][1]}>
               {OUTCOME[outcome][0]}

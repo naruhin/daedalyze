@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.1 (2026-12-23)
 
 First public preview.
 
@@ -8,6 +8,7 @@ First public preview.
   weight.
 - Fix queue ranked by token cost, component pages, sessions with a context chart, vendors side
   by side, usage map, command palette.
+- Structure: the whole harness as a graph of agents, skills, instructions, hooks and MCP servers.
 - Components view, findings in the Problems panel, refresh on changes of harness files.
 - Import of local Claude Code and Codex session logs (sizes and digests only).
-- Themes: follow the editor (default), light, dark, Redline.
+- Themes: follow the editor (default), light, dark, Daedalyze.

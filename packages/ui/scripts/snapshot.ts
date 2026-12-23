@@ -240,6 +240,7 @@ async function call(method: string, params?: unknown) {
     "sessions/marks": () => svc.marks(params as never),
     "component/get": () => svc.component(params as never),
     "usage/map": () => svc.usageMap(params as never),
+    "structure/get": () => svc.structure(params as never),
     "tests/get": () => svc.tests(params as never),
     "rules/get": () => svc.rules(params as never),
   }[method];
@@ -276,6 +277,7 @@ for (const s of list.sessions) {
 for (const node of ir.nodes) await call("component/get", { nodeId: node.id });
 await call("usage/map");
 for (const vendor of ir.vendors) await call("usage/map", { vendor });
+await call("structure/get");
 await call("tests/get");
 await call("rules/get");
 await svc.close();

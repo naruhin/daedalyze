@@ -17,8 +17,10 @@ Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS
   link to the exact line.
 - **Sessions.** Imported sessions with their outcome and context growth; a session page with a
   context chart synced to the lanes of agents and tools.
-- **Vendors and usage map.** What differs between Claude Code and Codex in the same repository,
-  and how components are wired.
+- **Structure.** The whole harness as a graph: what each agent loads, may invoke and may delegate
+  to, and which of those links the sessions used.
+- **Usage map.** Agents, components and sessions, coloured by the tokens they cost.
+- **Vendors.** What differs between Claude Code and Codex in the same repository.
 - **Components view** in the activity bar: components by vendor and kind with token counts
   (`≈` marks a local estimate). Click to open the file.
 - **Problems panel.** Lint, budget, log and drift findings next to your other diagnostics.
@@ -33,7 +35,7 @@ without them you see the configuration, with them also what was used.
 - Daedalyze only reads files. It never runs the hooks, plugins or MCP servers of the repository.
 - Session logs are reduced to sizes, digests, tool and skill names and file paths. The text of
   your prompts and of tool results is not stored.
-- Your user-level configuration (`~/.claude`, `~/.codex`) is read only when you turn on
+- Your user-level Claude Code configuration (`~/.claude`) is read only when you turn on
   `daedalyze.userLayer`. Credentials files are never opened.
 
 ## Requirements
@@ -42,12 +44,12 @@ Node.js 22.13 or newer on the `PATH`, or set `daedalyze.nodePath`.
 
 ## Settings
 
-| Setting               | Default | Meaning                                                              |
-| --------------------- | ------- | -------------------------------------------------------------------- |
-| `daedalyze.theme`     | `ide`   | Panel colours: `ide` (follow the editor), `light`, `dark`, `redline` |
-| `daedalyze.userLayer` | `false` | Also read the user layer (`~/.claude`, `~/.codex`)                   |
-| `daedalyze.problems`  | `true`  | Show findings in the Problems panel                                  |
-| `daedalyze.nodePath`  | `""`    | Node.js executable; empty uses `node` on the `PATH`                  |
+| Setting               | Default | Meaning                                                                |
+| --------------------- | ------- | ---------------------------------------------------------------------- |
+| `daedalyze.theme`     | `ide`   | Panel colours: `ide` (follow the editor), `light`, `dark`, `daedalyze` |
+| `daedalyze.userLayer` | `false` | Also read the user layer of Claude Code (`~/.claude`)                  |
+| `daedalyze.problems`  | `true`  | Show findings in the Problems panel                                    |
+| `daedalyze.nodePath`  | `""`    | Node.js executable; empty uses `node` on the `PATH`                    |
 
 Repository settings — budgets, lint rules, vendor drift exceptions — live in
 `.daedalyze/config.yaml`. If it is broken, the analysis stops with the error (see the
@@ -65,4 +67,4 @@ Repository settings — budgets, lint rules, vendor drift exceptions — live in
 `pnpm --filter daedalyze-vscode build` builds the UI bundle, `dist/extension.cjs` and
 `dist/daedalyze.mjs`, and copies the UI to `media/ui/` (`node scripts/build.mjs --skip-ui` reuses
 an existing UI build). `pnpm --filter daedalyze-vscode package` produces a `.vsix`.
-`media/icon.png` is rendered from `media/icon-marketplace.svg`.
+The icons in `media/` come from the brand files in `docs/assets/` of the repository.

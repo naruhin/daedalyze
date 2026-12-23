@@ -17,15 +17,16 @@ export function contentSecurityPolicy(cspSource: string, nonce: string): string 
 }
 
 /** Colour themes of the UI: `<html data-theme>` (packages/ui/src/theme.ts). */
-const UI_THEMES = ["ide", "light", "dark", "redline"] as const;
+const UI_THEMES = ["ide", "light", "dark", "daedalyze"] as const;
 export type UiTheme = (typeof UI_THEMES)[number];
 
 /**
  * The theme for the webview: the setting `daedalyze.theme` when it names a
  * theme, else "ide", the colours of the editor theme (a high-contrast editor
- * theme included).
+ * theme included). "redline" is the name "daedalyze" had in 0.1.0.
  */
 export function resolveTheme(explicit: unknown): UiTheme {
+  if (explicit === "redline") return "daedalyze";
   return (UI_THEMES as readonly unknown[]).includes(explicit) ? (explicit as UiTheme) : "ide";
 }
 

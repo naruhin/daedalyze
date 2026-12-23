@@ -186,7 +186,6 @@ export function CarriedAtStart({
             <Panel
               key={l.nodeId}
               as="button"
-              cut="sm"
               className="ss-card"
               style={kindStyle(l.kind)}
               title={`${kindLabel(l.kind)} · ${l.reason}`}

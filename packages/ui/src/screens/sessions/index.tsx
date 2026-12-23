@@ -112,7 +112,6 @@ function Row({
   return (
     <Panel
       as="button"
-      cut="sm"
       className="sx-row"
       data-row={index}
       data-outcome={outcome}
@@ -316,7 +315,7 @@ export function SessionsScreen() {
 
   const range = rangeText(loaded, day);
   const chart =
-    "The line is the main agent's context per model call, on one log scale for every row; a red dash marks a compaction. Open a row to see what the session did.";
+    "The line is the main agent's context per model call, on one log scale for every row; a dashed upright marks a compaction. Open a row to see what the session did.";
   const loadedNote = partial ? ` (${formatNumber(loaded.length)} loaded)` : "";
   const meta = pages.data
     ? filtered
@@ -380,38 +379,54 @@ export function SessionsScreen() {
     );
   } else {
     body = (
-      <ul
-        ref={listRef}
-        className="sx-list"
-        aria-label={`Sessions, ${sort === "newest" ? "newest first" : "biggest context first"}; ${formatNumber(shown.length)} shown`}
-        style={{ height: rows.getTotalSize() }}
-      >
-        {items.map((item) => {
-          const s = shown[item.index];
-          if (!s) return null;
-          return (
-            <li
-              key={sessionKey(s)}
-              ref={rows.measureElement}
-              data-index={item.index}
-              aria-setsize={shown.length}
-              aria-posinset={item.index + 1}
-              className="sx-item"
-              style={{ transform: `translateY(${item.start - margin}px)` }}
-            >
-              <Row
-                s={s}
-                index={item.index}
-                top={top}
-                skillKind={
-                  s.summary?.topSkill ? skillKind(s.vendor, s.summary.topSkill) : undefined
-                }
-                onKey={onRowKey}
-              />
-            </li>
-          );
-        })}
-      </ul>
+      <>
+        {/* Column names for the eye: each row already says its values in its label. */}
+        <div className="sx-head" aria-hidden="true">
+          <span>Outcome</span>
+          <span>Agent</span>
+          <span>Started</span>
+          <span>Main agent context</span>
+          <span className="sx-kda">
+            <span>Calls</span>
+            <span>Tools</span>
+            <span>Subs</span>
+          </span>
+          <span>Top skill</span>
+          <span>Issues</span>
+        </div>
+        <ul
+          ref={listRef}
+          className="sx-list"
+          aria-label={`Sessions, ${sort === "newest" ? "newest first" : "biggest context first"}; ${formatNumber(shown.length)} shown`}
+          style={{ height: rows.getTotalSize() }}
+        >
+          {items.map((item) => {
+            const s = shown[item.index];
+            if (!s) return null;
+            return (
+              <li
+                key={sessionKey(s)}
+                ref={rows.measureElement}
+                data-index={item.index}
+                aria-setsize={shown.length}
+                aria-posinset={item.index + 1}
+                className="sx-item"
+                style={{ transform: `translateY(${item.start - margin}px)` }}
+              >
+                <Row
+                  s={s}
+                  index={item.index}
+                  top={top}
+                  skillKind={
+                    s.summary?.topSkill ? skillKind(s.vendor, s.summary.topSkill) : undefined
+                  }
+                  onKey={onRowKey}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </>
     );
   }
 

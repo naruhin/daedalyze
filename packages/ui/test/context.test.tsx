@@ -65,7 +65,7 @@ describe("Context screen", () => {
     const transport = fakeTransport();
     renderWith(<ContextScreen />, transport);
     expect(await screen.findByRole("heading", { level: 1, name: "Main agent" })).toBeTruthy();
-    expect(screen.getByText("Claude Code · main agent · loadout")).toBeTruthy();
+    expect(screen.getByText("Claude Code · main agent")).toBeTruthy();
     expect(within(hero()).getByText("195")).toBeTruthy();
     expect(screen.getByText(/your items at session start · \+1 of unknown size/)).toBeTruthy();
     expect(contextGets(transport)).toContainEqual(MAIN);
@@ -144,7 +144,7 @@ describe("Context screen", () => {
     report.report.threshold = { warn: 150, fail: 180 };
     renderWith(<ContextScreen />, fakeTransport({ "context/get": () => report }));
     expect(await screen.findByText(/over the fail limit/)).toBeTruthy();
-    // The tick on the bar and the line under it (Redline sets the tick in capitals with CSS).
+    // The tick on the bar and the line under it.
     expect(screen.getAllByText("warn 150")).toHaveLength(2);
     expect(screen.getAllByText("fail 180")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Set one" })).toBeNull();
@@ -191,7 +191,7 @@ describe("Context screen", () => {
   it("switches items off in the list and shows what a start would save", async () => {
     renderWith(<ContextScreen />, withDeadSkill());
     await items();
-    fireEvent.click(screen.getByRole("radio", { name: "List · what-if" }));
+    fireEvent.click(screen.getByRole("radio", { name: "What-if" }));
     const list = screen.getByRole("list", { name: "Items by tokens at start" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(4);
     // The unknown size cannot be switched off: there is no saving to show.
@@ -247,11 +247,11 @@ describe("Context screen", () => {
     const transport = fakeTransport();
     renderWith(<ContextScreen />, transport);
     await items();
-    fireEvent.click(screen.getByRole("radio", { name: "List · what-if" }));
+    fireEvent.click(screen.getByRole("radio", { name: "What-if" }));
     const rail = screen.getByRole("navigation", { name: "Agents" });
     fireEvent.click(within(rail).getByRole("button", { name: /^code-reviewer, Claude Code/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "code-reviewer" })).toBeTruthy();
-    expect(screen.getByText("Claude Code · subagent · loadout")).toBeTruthy();
+    expect(screen.getByText("Claude Code · subagent")).toBeTruthy();
     expect(screen.getByRole("list", { name: "Items by tokens at start" })).toBeTruthy();
     fireEvent.keyDown(window, { key: "]" });
     expect(await screen.findByRole("heading", { level: 1, name: "Main agent" })).toBeTruthy();
@@ -272,8 +272,10 @@ describe("Context screen", () => {
     expect(within(bench).getByText("release-notes")).toBeTruthy();
     const hooks = screen.getByRole("region", { name: "Hooks" });
     expect(within(hooks).getByText("PreToolUse · Bash")).toBeTruthy();
-    const ghosts = screen.getByRole("region", { name: "Ghosts" });
-    fireEvent.click(within(ghosts).getByRole("button", { name: /^Ghost skill deploy-prod/ }));
+    const ghosts = screen.getByRole("region", { name: "Used, not in config" });
+    fireEvent.click(
+      within(ghosts).getByRole("button", { name: /^skill deploy-prod, not in config/ }),
+    );
     expect(useUi.getState().route).toBe("session");
     expect(useUi.getState().session).toEqual({ vendor: "claude-code", sessionId: "S1" });
   });

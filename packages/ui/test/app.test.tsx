@@ -36,10 +36,18 @@ afterEach(() => {
 const nav = (name: string) => screen.getByRole("link", { name });
 
 describe("App shell", () => {
-  it("shows the repository and the six screens with their counts", async () => {
+  it("shows the repository and the seven screens with their counts", async () => {
     renderWith(<App />);
     expect(await screen.findByText("/w/basic")).toBeTruthy();
-    for (const name of ["Context", "Sessions", "Vendors", "Usage map", "Tests", "Rules"])
+    for (const name of [
+      "Context",
+      "Structure",
+      "Sessions",
+      "Vendors",
+      "Usage map",
+      "Tests",
+      "Rules",
+    ])
       expect(nav(name)).toBeTruthy();
     const describedBy = (el: HTMLElement) =>
       document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent;
@@ -51,22 +59,22 @@ describe("App shell", () => {
     expect(screen.getAllByText("≈ est").length).toBeGreaterThan(0);
   });
 
-  it("moves between screens with the nav, Alt+1…6, Back and Alt+Left", async () => {
+  it("moves between screens with the nav, Alt+1…7, Back and Alt+Left", async () => {
     renderWith(<App />);
     await screen.findByText("/w/basic");
     fireEvent.click(nav("Sessions"));
     expect(useUi.getState().route).toBe("sessions");
     expect(nav("Sessions").getAttribute("aria-current")).toBe("page");
     act(() => {
-      fireEvent.keyDown(window, { key: "4", code: "Digit4", altKey: true });
+      fireEvent.keyDown(window, { key: "5", code: "Digit5", altKey: true });
     });
     expect(useUi.getState().route).toBe("map");
     act(() => {
-      fireEvent.keyDown(window, { key: "6", code: "Digit6", altKey: true });
+      fireEvent.keyDown(window, { key: "7", code: "Digit7", altKey: true });
     });
     expect(useUi.getState().route).toBe("rules");
     act(() => {
-      fireEvent.keyDown(window, { key: "4", code: "Digit4", altKey: true });
+      fireEvent.keyDown(window, { key: "5", code: "Digit5", altKey: true });
     });
     act(() => useUi.getState().showNode("claude-code:agent:project:code-reviewer"));
     // A component is under no nav entry.
@@ -135,8 +143,8 @@ describe("App shell", () => {
     expect(keep.getAttribute("href")).toBe(
       "command:workbench.action.openSettings?%5B%22daedalyze.theme%22%5D",
     );
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Redline" }));
-    expect(useUi.getState().theme).toBe("redline");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Daedalyze" }));
+    expect(useUi.getState().theme).toBe("daedalyze");
   });
 
   it("opens First run at start when no session is imported, unless a place was chosen", async () => {
@@ -246,7 +254,7 @@ describe("fix queue", () => {
 
   it("groups the same ghost of two vendors and ranks rows by impact inside the tiers", () => {
     const rows = buildQueue(findings());
-    const ghost = rows.filter((r) => r.title === "Ghost skill: deploy-prod");
+    const ghost = rows.filter((r) => r.title === "Not in config: skill deploy-prod");
     expect(ghost).toHaveLength(1);
     expect(ghost[0]?.sessions).toHaveLength(2);
     expect(ghost[0]?.vendors.sort()).toEqual(["claude-code", "codex"]);
@@ -254,7 +262,7 @@ describe("fix queue", () => {
     expect(ghost[0]?.detail).toMatch(
       /^Used in 2 sessions \((Codex, Claude Code|Claude Code, Codex)\) but not in your config\.$/,
     );
-    const single = rows.find((r) => r.title.startsWith("Ghost hook"));
+    const single = rows.find((r) => r.title.startsWith("Not in config: hook"));
     expect(single?.detail).toBe("Used in 1 session (Claude Code) but not in your config.");
     expect(rows.every((r) => !r.detail.includes("(s)"))).toBe(true);
     expect(rows.map((r) => r.tier)).toEqual(
@@ -304,7 +312,7 @@ describe("fix queue", () => {
     if (!drift) throw new Error("no drift row");
     expect(rowConcerns(drift, main)).toBe(true);
     expect(rowConcerns(drift, reviewer)).toBe(false);
-    const ghost = rows.find((r) => r.title === "Ghost skill: deploy-prod");
+    const ghost = rows.find((r) => r.title === "Not in config: skill deploy-prod");
     if (!ghost) throw new Error("no ghost row");
     expect(rowConcerns(ghost, { vendor: "codex", agent: null })).toBe(true);
     expect(rowConcerns(ghost, reviewer)).toBe(false);
@@ -314,11 +322,15 @@ describe("fix queue", () => {
     const transport = fakeTransport();
     renderWith(<FixQueue agent={{ vendor: "claude-code", agent: null }} />, transport);
     const tiers = await screen.findAllByRole("heading", { level: 3 });
-    expect(tiers.map((h) => h.textContent)).toEqual(["Broken / ghost", "Drift", "Hygiene"]);
+    expect(tiers.map((h) => h.textContent)).toEqual([
+      "Broken or not in config",
+      "Drift",
+      "Hygiene",
+    ]);
     const rows = () => screen.getAllByRole("article");
     const first = rows()[0] as HTMLElement;
     expect(first.tabIndex).toBe(0);
-    expect(within(first).getByText("Ghost skill: deploy-prod")).toBeTruthy();
+    expect(within(first).getByText("Not in config: skill deploy-prod")).toBeTruthy();
     first.focus();
     fireEvent.keyDown(first, { key: "j" });
     await waitFor(() => expect(document.activeElement).toBe(rows()[1]));
@@ -450,7 +462,7 @@ describe("narrow panel", () => {
     expect(await toggleOf(/^Switch agent: reviewer, Codex \(4 of 4\)$/)).toBeTruthy();
   });
 
-  it("folds the six screens into one menu named after the current screen", async () => {
+  it("folds the seven screens into one menu named after the current screen", async () => {
     renderWith(<App />);
     const trigger = await screen.findByRole("button", { name: /^Screens: Context/ });
     await waitFor(() =>
@@ -465,10 +477,11 @@ describe("narrow panel", () => {
       "Alt+4",
       "Alt+5",
       "Alt+6",
+      "Alt+7",
     ]);
     expect(items[0]?.getAttribute("aria-checked")).toBe("true");
-    expect(items[1]?.textContent).toContain("3 sessions imported");
-    fireEvent.click(items[1] as HTMLElement);
+    expect(items[2]?.textContent).toContain("3 sessions imported");
+    fireEvent.click(items[2] as HTMLElement);
     expect(useUi.getState().route).toBe("sessions");
     expect(await screen.findByRole("button", { name: /^Screens: Sessions/ })).toBeTruthy();
   });
@@ -529,6 +542,7 @@ describe("places", () => {
       { route: "session", session: { vendor: "codex", sessionId: "019a" }, event: 12 },
       { route: "vendors" },
       { route: "map" },
+      { route: "structure" },
       { route: "firstrun" },
       { route: "notfound", missing: "item/x" },
     ];
@@ -540,7 +554,7 @@ describe("places", () => {
 
   it("opens the links of the four-tab UI and names what is missing", () => {
     expect(parsePlace("#tab=overview")).toEqual({ route: "context" });
-    expect(parsePlace("#tab=graph")).toEqual({ route: "map" });
+    expect(parsePlace("#tab=graph")).toEqual({ route: "structure" });
     expect(parsePlace("#tab=graph&node=n1")).toEqual({ route: "item", nodeId: "n1" });
     expect(parsePlace("#tab=sessions&vendor=codex&session=S1")).toEqual({
       route: "session",
@@ -558,7 +572,7 @@ describe("places", () => {
 
   it("maps the focus messages of the VS Code shell to routes", () => {
     applyFocus({ tab: "graph" });
-    expect(useUi.getState().route).toBe("map");
+    expect(useUi.getState().route).toBe("structure");
     applyFocus({ tab: "overview" });
     expect(useUi.getState().route).toBe("context");
     applyFocus({ route: "vendors" });

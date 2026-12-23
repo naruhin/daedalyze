@@ -1,6 +1,6 @@
 /*
- * Sessions history (Loadout "match history"): one chamfered row per session.
- * Colours come from the theme tokens only; glows only in Redline.
+ * Sessions history (Loadout "match history"): one row per session.
+ * Colours come from the theme tokens only.
  */
 .sx-stage {
   max-width: 1480px;
@@ -25,6 +25,10 @@
   margin-left: auto;
   font-size: 11.5px;
   color: var(--dz-muted);
+}
+/* Column names: only the calm layout is a table (calm.css). */
+.sx-head {
+  display: none;
 }
 .sx-list {
   position: relative;
@@ -72,9 +76,6 @@
   margin: -8px 0;
   background: var(--c);
 }
-:root[data-theme="redline"] .sx-stripe {
-  box-shadow: 0 0 10px var(--c);
-}
 .sx-outcome {
   display: inline-flex;
   align-items: center;
@@ -85,9 +86,8 @@
   color: var(--c);
   border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
   background: color-mix(in srgb, var(--c) 10%, transparent);
-  clip-path: polygon(0 0, 100% 0, calc(100% - var(--dz-cut-scale) * 6px) 100%, 0 100%);
 }
-:root:not([data-theme="redline"]) .sx-outcome {
+.sx-outcome {
   border-radius: var(--dz-radius);
 }
 .sx-who b,
@@ -283,43 +283,4 @@
   .sx-hint {
     display: none;
   }
-}
-
-/*
- * Redline skin: the condensed upper-case display type of this screen
- * (the calm base above sets it in the UI font, sentence case).
- */
-:root[data-theme="redline"] .sx-outcome {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .sx-who b,
-:root[data-theme="redline"] .sx-when b {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 17px;
-  line-height: 1.2;
-}
-:root[data-theme="redline"] .sx-kda b {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 19px;
-  line-height: 1.05;
-}
-:root[data-theme="redline"] .sx-peak {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 16px;
-  line-height: 1.1;
-}
-:root[data-theme="redline"] .sx-peak small,
-:root[data-theme="redline"] .sx-kda small {
-  font-family: var(--dz-font);
-  font-weight: 400;
-  font-size: 10.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }

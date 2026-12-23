@@ -133,7 +133,7 @@ export type WebviewMessage =
       session?: { vendor: string; sessionId: string };
     }
   /** The setting `daedalyze.theme` changed (or the editor went high contrast). */
-  | { type: "theme"; theme: "ide" | "light" | "dark" | "redline" };
+  | { type: "theme"; theme: "ide" | "light" | "dark" | "daedalyze" };
 
 export interface VsCodeApi {
   postMessage(message: HostMessage): void;

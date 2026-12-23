@@ -3,7 +3,7 @@
  * The Context screen and the item page (the Loadout prototype): item
  * cards, the ranking with the what-if switch, the treemap, the shelves, the
  * item hero and its tiles. Only --dz-* tokens of theme.css; in the IDE theme
- * the same rules give square, flat surfaces (--dz-cut-scale 0, no glow).
+ * the same rules give upright shapes (--dz-slant 0).
  * Classes start with `ld-` so they never meet the shell's `dz-` classes.
  */
 
@@ -47,7 +47,6 @@
   padding: 1px 8px;
   font-weight: 600;
   font-size: 12px;
-  letter-spacing: var(--dz-track);
   color: var(--dz-bg);
   background: var(--dz-fg-2);
 }
@@ -158,13 +157,6 @@
 .ld-slot[data-big] {
   grid-column: span 2;
 }
-:root[data-theme="redline"] .ld-slot:hover {
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--k) 45%, transparent));
-  transform: translateY(-2px);
-}
-:root[data-theme="redline"] .ld-slot:has(.ld-card:focus-visible) {
-  filter: drop-shadow(0 0 8px var(--dz-glow));
-}
 .ld-card.dz-blade {
   --edge: var(--dz-border-strong);
   display: flex;
@@ -190,9 +182,6 @@
   border-radius: 0 2px 2px 0;
   background: var(--k);
 }
-:root[data-theme="redline"] .ld-rar {
-  box-shadow: 0 0 10px var(--k);
-}
 .ld-ctop {
   display: flex;
   align-items: center;
@@ -217,7 +206,6 @@
   margin-top: 2px;
   font-size: 11px;
   font-weight: 400;
-  letter-spacing: var(--dz-track);
   color: var(--dz-muted);
 }
 .ld-nm {
@@ -322,12 +310,6 @@
   white-space: nowrap;
   color: #1a1400;
   background: var(--dz-warn);
-  clip-path: polygon(
-    0 0,
-    100% 0,
-    calc(100% - var(--dz-cut-scale) * 5px) 100%,
-    calc(var(--dz-cut-scale) * 5px) 100%
-  );
 }
 .ld-flag[data-level="error"] {
   background: var(--dz-error);
@@ -336,7 +318,7 @@
   color: #001522;
   background: var(--dz-info);
 }
-:root:not([data-theme="redline"]) .ld-flag {
+.ld-flag {
   color: var(--dz-bg);
 }
 
@@ -416,7 +398,7 @@
 .ld-rank-bar {
   height: 8px;
   background: var(--dz-badge);
-  transform: skewX(calc(var(--dz-cut-scale) * -18deg));
+  transform: skewX(calc(var(--dz-slant) * -18deg));
 }
 .ld-rank-bar i {
   display: block;
@@ -607,7 +589,6 @@
 .ld-table th {
   font-weight: 600;
   font-size: 11.5px;
-  letter-spacing: var(--dz-track);
   color: var(--dz-muted);
 }
 .ld-table .ld-r {
@@ -735,7 +716,6 @@
   border: 0;
   background: none;
   font-size: 12px;
-  letter-spacing: var(--dz-track);
   color: var(--dz-muted);
   cursor: pointer;
 }
@@ -748,16 +728,6 @@
   grid-template-columns: 116px minmax(0, 1fr);
   gap: 20px;
   padding: 22px 24px;
-}
-:root[data-theme="redline"] .ld-ihero.dz-blade {
-  --edge: color-mix(in srgb, var(--k) 60%, var(--dz-border));
-  --fill:
-    radial-gradient(
-      600px 220px at 0% 0%,
-      color-mix(in srgb, var(--k) 16%, transparent),
-      transparent 70%
-    ),
-    linear-gradient(180deg, #111116, #0b0b0e);
 }
 .ld-iframe {
   display: grid;
@@ -773,17 +743,6 @@
     ),
     var(--dz-input);
   color: var(--k);
-  clip-path: polygon(
-    calc(var(--dz-cut-scale) * 18px) 0,
-    100% 0,
-    100% calc(100% - var(--dz-cut-scale) * 18px),
-    calc(100% - var(--dz-cut-scale) * 18px) 100%,
-    0 100%,
-    0 calc(var(--dz-cut-scale) * 18px)
-  );
-}
-:root[data-theme="redline"] .ld-iframe svg {
-  filter: drop-shadow(0 0 10px var(--k));
 }
 .ld-ikind {
   font-weight: 600;
@@ -967,9 +926,6 @@
   width: 100%;
   background: var(--k);
 }
-:root[data-theme="redline"] .ld-track i {
-  box-shadow: 0 0 8px color-mix(in srgb, var(--k) 50%, transparent);
-}
 .ld-track i[data-zero] {
   height: 6px;
   background: var(--dz-dead);
@@ -1054,7 +1010,7 @@ button.ld-row:focus-visible {
   grid-column: 1 / -1;
   height: 6px;
   background: var(--dz-badge);
-  transform: skewX(calc(var(--dz-cut-scale) * -18deg));
+  transform: skewX(calc(var(--dz-slant) * -18deg));
 }
 .ld-row-bar i {
   display: block;
@@ -1183,210 +1139,6 @@ button.ld-row:focus-visible {
 @media (forced-colors: active) {
   .ld-flag,
   .ld-iframe {
-    clip-path: none;
     border: 1px solid CanvasText;
-  }
-}
-
-/*
- * Redline skin: the condensed upper-case display type of this screen
- * (the calm base above sets it in the UI font, sentence case).
- */
-:root[data-theme="redline"] .ld-wtag {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: var(--dz-track);
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .ld-sav {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 16px;
-}
-:root[data-theme="redline"] .ld-price {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 22px;
-  line-height: 1;
-}
-:root[data-theme="redline"] .ld-price small {
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: var(--dz-track);
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .ld-nm {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 21px;
-  line-height: 1.08;
-  letter-spacing: 0.02em;
-}
-:root[data-theme="redline"] .ld-use[data-tone="dead"] {
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-:root[data-theme="redline"] .ld-offstamp {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .ld-flag {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-}
-:root[data-theme="redline"] .ld-whatif b {
-  font-family: var(--dz-font-display);
-  font-size: 15px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .ld-rank-i {
-  font-family: var(--dz-font-display);
-  font-size: 14px;
-}
-:root[data-theme="redline"] .ld-rank-nm {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 17px;
-}
-:root[data-theme="redline"] .ld-rank-tok {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 16px;
-}
-:root[data-theme="redline"] .ld-keep {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .ld-tm b {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 15px;
-}
-:root[data-theme="redline"] .ld-tm span {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 22px;
-}
-:root[data-theme="redline"] .ld-tm .ld-tm-tiny {
-  font-size: 12px;
-  letter-spacing: 0.1em;
-}
-:root[data-theme="redline"] .ld-table th {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 11.5px;
-  letter-spacing: var(--dz-track);
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .ld-mini > b {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 17px;
-  line-height: 1.1;
-  letter-spacing: 0.02em;
-}
-:root[data-theme="redline"] .ld-mini .ld-mini-r {
-  font-family: var(--dz-font-display);
-  font-size: 15px;
-}
-:root[data-theme="redline"] .ld-back {
-  font-family: var(--dz-font-display);
-  font-size: 12px;
-  letter-spacing: var(--dz-track);
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .ld-ikind {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .ld-ihero h1 {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 40px;
-  line-height: 1;
-  letter-spacing: 0.02em;
-}
-:root[data-theme="redline"] .ld-costlist b {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 24px;
-  line-height: 1.05;
-}
-:root[data-theme="redline"] .ld-ucell b {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 24px;
-  line-height: 1;
-}
-:root[data-theme="redline"] .ld-row-n {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 15px;
-}
-:root[data-theme="redline"] .ld-row-v {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 16px;
-}
-:root[data-theme="redline"] .ld-twin-cx {
-  font-family: var(--dz-font-display);
-  font-size: 12px;
-  letter-spacing: 0.1em;
-}
-
-/* Redline: kind-tinted blades with a glowing full-height rarity edge. */
-:root[data-theme="redline"] .ld-card.dz-blade {
-  --edge: color-mix(in srgb, var(--k) 45%, var(--dz-border));
-  --fill: linear-gradient(
-    165deg,
-    color-mix(in srgb, var(--k) 10%, var(--dz-panel)) 0%,
-    var(--dz-panel) 60%
-  );
-}
-:root[data-theme="redline"] .ld-card.dz-blade:hover {
-  --edge: color-mix(in srgb, var(--k) 70%, var(--dz-border));
-  --fill: linear-gradient(
-    165deg,
-    color-mix(in srgb, var(--k) 16%, var(--dz-raised)) 0%,
-    var(--dz-raised) 60%
-  );
-}
-:root[data-theme="redline"] .ld-card.dz-blade:focus-visible {
-  --edge: var(--dz-accent);
-}
-:root[data-theme="redline"] .ld-rar {
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 4px;
-  border-radius: 0;
-}
-:root[data-theme="redline"] .ld-slot[data-big] .ld-price {
-  font-size: 34px;
-}
-:root[data-theme="redline"] .ld-slot[data-big] .ld-nm {
-  font-size: 28px;
-}
-:root[data-theme="redline"] .ld-capwarn {
-  border-radius: 0;
-}
-
-/* Redline: smaller display titles in narrow panels. */
-@media (max-width: 900px) {
-  :root[data-theme="redline"] .ld-ihero h1 {
-    font-size: 32px;
   }
 }

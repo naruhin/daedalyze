@@ -20,13 +20,15 @@ dz run --dry-run        # plan and cost estimate of running the scenarios
 dz run                  # run them with the real vendor CLI in Docker and grade them
 ```
 
-Only `dz run` calls a model, after showing the plan and the cost estimate and asking for
-confirmation; it runs the vendor CLI in a Docker sandbox on a copy of the repository. Token counts
+Only `dz run`, `dz dataset generate` and `dz rules suggest` call a model. Each first shows what it
+will do and send, and asks for confirmation. `dz run` starts the vendor CLI in a Docker sandbox on a
+copy of the repository. Token counts
 are a local estimate unless you ask for `--tokens api`, which sends the counted files to the
 Anthropic count-tokens endpoint.
 
 Apart from `dz run`, Daedalyze only reads files: it never runs the hooks or MCP servers of the
-repository it analyses. Imported sessions and run results stay in your user cache directory.
+repository it analyses. Imported sessions stay in your user cache directory, run results in
+your user data directory.
 
 Source, issues and documentation: <https://github.com/naruhin/daedalyze>.
 

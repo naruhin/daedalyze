@@ -19,9 +19,6 @@
   border-right: 1px solid var(--dz-border);
   background: var(--dz-panel);
 }
-:root[data-theme="redline"] .dz-boot-left {
-  background: linear-gradient(180deg, rgb(20 6 10 / 0.9), rgb(6 6 8 / 0.95));
-}
 .dz-boot-right {
   padding: 22px 26px 40px;
 }
@@ -34,9 +31,6 @@
 .dz-boot-left h1 em {
   font-style: normal;
   color: var(--dz-accent-text);
-}
-:root[data-theme="redline"] .dz-boot-left h1 em {
-  text-shadow: 0 0 18px var(--dz-glow);
 }
 .dz-boot-lead {
   margin: 10px 0 18px;
@@ -72,14 +66,6 @@
   background: var(--dz-input);
   font-weight: 600;
   font-size: 15px;
-  clip-path: polygon(
-    calc(var(--dz-cut-scale) * 8px) 0,
-    100% 0,
-    100% calc(100% - var(--dz-cut-scale) * 8px),
-    calc(100% - var(--dz-cut-scale) * 8px) 100%,
-    0 100%,
-    0 calc(var(--dz-cut-scale) * 8px)
-  );
 }
 .dz-step[data-state="done"] .dz-step-no {
   color: var(--dz-ok);
@@ -130,7 +116,6 @@
   height: 100%;
   width: 0;
   background: var(--dz-accent);
-  box-shadow: var(--dz-glow-line);
   transition: width 0.25s linear;
 }
 .dz-boot-bar[data-busy] > i {
@@ -228,44 +213,5 @@
   }
   .dz-boot-right {
     padding: 18px 20px 30px;
-  }
-}
-
-/*
- * Redline skin: the condensed upper-case display type of this screen
- * (the calm base above sets it in the UI font, sentence case).
- */
-:root[data-theme="redline"] .dz-boot-left h1 {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 44px;
-  line-height: 0.95;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-step-no {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 20px;
-}
-:root[data-theme="redline"] .dz-step h2 {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 18px;
-  letter-spacing: 0.04em;
-}
-:root[data-theme="redline"] .dz-boot-title {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 42px;
-  line-height: 0.95;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-/* Redline: smaller display titles in narrow panels. */
-@media (max-width: 900px) {
-  :root[data-theme="redline"] .dz-boot-left h1 {
-    font-size: 34px;
   }
 }

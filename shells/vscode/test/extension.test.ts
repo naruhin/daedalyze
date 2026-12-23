@@ -380,11 +380,11 @@ describe("extension", () => {
     });
 
     // A change of the theme setting reaches the open page without a reload.
-    state.settings.theme = "redline";
+    state.settings.theme = "daedalyze";
     for (const listener of state.configListeners) {
       listener({ affectsConfiguration: (key: string) => key === "daedalyze.theme" });
     }
-    expect(panel.posted).toContainEqual({ type: "theme", theme: "redline" });
+    expect(panel.posted).toContainEqual({ type: "theme", theme: "daedalyze" });
     delete state.settings.theme;
     panel.receive({ type: "rpc", id: 1, method: "initialize" });
     await until(() => panel.posted.some((m: { message?: { id?: number } }) => m.message?.id === 1));

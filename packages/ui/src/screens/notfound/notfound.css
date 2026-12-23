@@ -50,7 +50,7 @@
   font-weight: 600;
   font-size: 13.5px;
 }
-:where(:root:not([data-theme="redline"])) .dz-nf-input {
+.dz-nf-input {
   border-color: var(--dz-control-border);
   border-radius: var(--dz-radius);
 }
@@ -58,14 +58,11 @@
   color: var(--dz-muted);
   font-weight: 400;
 }
-/* One focus mark: the red frame with its glow, no second ring. */
+/* One focus mark: the accent frame, no second ring. */
 .dz-nf-input:focus,
 .dz-nf-input:focus-visible {
   outline: none;
   border-color: var(--dz-accent);
-}
-:where(:root[data-theme="redline"]) .dz-nf-input:focus {
-  box-shadow: 0 0 16px -4px var(--dz-glow);
 }
 .dz-nf-input::-webkit-search-cancel-button {
   display: none;
@@ -131,40 +128,4 @@
   white-space: nowrap;
   font-size: 11.5px;
   color: var(--dz-muted);
-}
-
-/*
- * Redline skin: the condensed upper-case display type of this screen
- * (the calm base above sets it in the UI font, sentence case).
- */
-:root[data-theme="redline"] .dz-nf-back {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-nf h1 {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 38px;
-  line-height: 1;
-  text-transform: uppercase;
-}
-:root[data-theme="redline"] .dz-nf-input {
-  font-family: var(--dz-font-display);
-  font-weight: 600;
-  font-size: 18px;
-  letter-spacing: 0.04em;
-}
-:root[data-theme="redline"] .dz-nf-hit b {
-  font-family: var(--dz-font-display);
-  font-weight: 700;
-  font-size: 17px;
-}
-:root[data-theme="redline"] .dz-nf-group {
-  font-family: var(--dz-font-display);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }

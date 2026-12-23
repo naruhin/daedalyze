@@ -1,14 +1,14 @@
 # Documentation
 
-| Document                                   | What it holds                                                                                 |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| [`SPEC.md`](SPEC.md)                       | The specification: IR, adapter contract, vendor semantics, CLI, UI, runner, roadmap (Russian) |
-| [`PROGRESS.md`](PROGRESS.md)               | Implementation log by phase and step, open checks, decisions, newest entry on top (Russian)   |
-| [`TASKS.md`](TASKS.md)                     | Phase 0 tasks after the first run on a real harness (done; kept for the reasoning)            |
-| [`RELEASE.md`](RELEASE.md)                 | How to build and publish the npm packages, the VS Code extension and the GitHub Action        |
-| [`design/calm.md`](design/calm.md)         | The default UI look (themes `ide`, `light`, `dark`)                                           |
-| [`design/redline.md`](design/redline.md)   | The optional Redline skin: tokens, contrast, component rules                                  |
-| [`design/ux-audit.md`](design/ux-audit.md) | UX audit of every screen                                                                      |
+| Document                                     | What it holds                                                                                 |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [`SPEC.md`](SPEC.md)                         | The specification: IR, adapter contract, vendor semantics, CLI, UI, runner, roadmap (Russian) |
+| [`PROGRESS.md`](PROGRESS.md)                 | Implementation log by phase and step, open checks, decisions, newest entry on top (Russian)   |
+| [`TASKS.md`](TASKS.md)                       | Phase 0 tasks after the first run on a real harness (done; kept for the reasoning)            |
+| [`RELEASE.md`](RELEASE.md)                   | How to build and publish the npm packages, the VS Code extension and the GitHub Action        |
+| [`design/calm.md`](design/calm.md)           | The calm UI look, default in editors (themes `ide`, `light`, `dark`)                          |
+| [`design/daedalyze.md`](design/daedalyze.md) | The brand theme, default in the browser: palette, contrast, what makes it recognisable        |
+| [`design/ux-audit.md`](design/ux-audit.md)   | UX audit of every screen                                                                      |
 
 Read `SPEC.md` before changing the IR or the adapter contract.
 

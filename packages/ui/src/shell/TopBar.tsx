@@ -427,7 +427,7 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
  * when there is history, the screens with their counts, the search field
  * that opens the palette, Import logs and Reload (only in the settings menu
  * below 900 px), and the settings menu. The screens fold into a menu of their
- * own below 760 px. In Redline the red line runs under it.
+ * own below 760 px.
  */
 export function TopBar() {
   const init = useRpc("initialize");
@@ -451,7 +451,7 @@ export function TopBar() {
     )
   ) : undefined;
   return (
-    <header className="dz-top dz-redline">
+    <header className="dz-top">
       <button
         type="button"
         className="dz-brand"

@@ -78,6 +78,13 @@ import {
   type SessionStats,
   type SessionsParams,
   type SessionsResult,
+  type StructureAgent,
+  type StructureEnd,
+  type StructureItem,
+  type StructureLink,
+  type StructureLinkType,
+  type StructureParams,
+  type StructureResult,
   type TestsParams,
   type TestsResult,
   type TwinStatus,
@@ -824,6 +831,187 @@ export class HarnessService {
       edges: [...edges.values()]
         .filter((e) => items.has(e.nodeId))
         .sort((a, b) => a.agent.localeCompare(b.agent) || a.nodeId.localeCompare(b.nodeId)),
+    };
+  }
+
+  /**
+   * The harness as a graph: each agent with its own start context, every other
+   * component, and the links between them. Agent links come from the vendor's
+   * context model (what loads at start, which skills, commands and subagents
+   * are listed for the agent to pick); the rest are the IR edges. Uses in the
+   * imported sessions ride on the agent links and the items.
+   */
+  async structure(params: StructureParams = {}): Promise<StructureResult> {
+    const harness = await this.load();
+    const counted = await this.ir({ rules: true });
+    const [reports, index, coverage, counts] = await Promise.all([
+      this.budgets(),
+      this.usage(),
+      this.coverage(),
+      this.vendorSessions(),
+    ]);
+    const wanted = (vendor: string) => !params.vendor || vendor === params.vendor;
+    const rows = rowIndex(coverage);
+
+    const agents: StructureAgent[] = [];
+    const agentOfNode = new Map<string, string>();
+    for (const r of reports) {
+      if (!wanted(r.vendor)) continue;
+      const agent = agentOf(r.report);
+      const node = agentNode(harness, r);
+      const key = agentKey(r.vendor, agent);
+      agents.push({
+        key,
+        vendor: r.vendor,
+        agent,
+        ...(node ? { nodeId: node.id, file: node.source.file } : {}),
+        total: r.report.total,
+        unknown: r.report.unknown.length,
+      });
+      if (node) agentOfNode.set(node.id, key);
+    }
+
+    const byId = new Map(counted.nodes.map((n) => [n.id, n]));
+    const rules = new Map<string, number>();
+    for (const e of counted.edges) {
+      if (e.type === "contains" && byId.get(e.to)?.kind === "rule") {
+        rules.set(e.from, (rules.get(e.from) ?? 0) + 1);
+      }
+    }
+    const items: StructureItem[] = [];
+    for (const node of counted.nodes) {
+      if (node.kind === "rule" || !wanted(node.vendor) || agentOfNode.has(node.id)) continue;
+      const row = rows.get(node.id);
+      items.push({
+        nodeId: node.id,
+        kind: node.kind,
+        name: node.name,
+        vendor: node.vendor,
+        layer: node.layer,
+        load: node.load,
+        file: node.source.file,
+        tokens: node.tokens?.count ?? null,
+        ...(rules.get(node.id) ? { rules: rules.get(node.id) } : {}),
+        ...(node.scope?.paths.length ? { scope: node.scope.paths } : {}),
+        ...(node.kind === "hook"
+          ? { event: node.rawEvent, ...(node.matcher ? { matcher: node.matcher } : {}) }
+          : {}),
+        ...(row && counts.get(node.vendor) ? { usage: lineUsage(row) } : {}),
+      });
+    }
+    const itemIds = new Set(items.map((i) => i.nodeId));
+    const end = (id: string): StructureEnd | undefined => {
+      const agent = agentOfNode.get(id);
+      if (agent) return { agent };
+      return itemIds.has(id) ? { node: id } : undefined;
+    };
+
+    const links = new Map<string, StructureLink>();
+    const linkKey = (type: string, from: StructureEnd, to: StructureEnd) =>
+      `${type}\u0000${JSON.stringify(from)}\u0000${JSON.stringify(to)}`;
+    for (const r of reports) {
+      if (!wanted(r.vendor)) continue;
+      const key = agentKey(r.vendor, agentOf(r.report));
+      const from: StructureEnd = { agent: key };
+      for (const line of r.report.lines) {
+        const to = end(line.nodeId);
+        if (!to || ("agent" in to && to.agent === key)) continue;
+        const kind = byId.get(line.nodeId)?.kind;
+        const type: StructureLinkType =
+          "agent" in to
+            ? "canDelegate"
+            : (kind === "skill" || kind === "command") && line.part !== "full"
+              ? "canInvoke"
+              : "loads";
+        const k = linkKey(type, from, to);
+        const known = links.get(k);
+        if (known) {
+          // One node in several lines of one context: the sizes add up.
+          known.tokens =
+            known.tokens == null || line.tokens === null ? null : known.tokens + line.tokens;
+          continue;
+        }
+        const uses = index.edges.get(`${key}\u0000${line.nodeId}`)?.uses;
+        links.set(k, {
+          type,
+          from,
+          to,
+          part: line.part,
+          reason: line.reason,
+          origin: line.origin,
+          tokens: line.tokens,
+          ...(uses ? { uses } : {}),
+        });
+      }
+    }
+    for (const e of counted.edges) {
+      const from = end(e.from);
+      const to = end(e.to);
+      if (!from || !to) continue;
+      const k = linkKey(e.type, from, to);
+      if (!links.has(k)) links.set(k, { type: e.type, from, to });
+    }
+
+    // The logs: sessions per agent, agents only the logs know, and uses no link explains.
+    for (const a of agents) {
+      const ran = index.agents.get(a.key)?.sessions.size;
+      if (ran) a.sessions = ran;
+    }
+    const agentKeys = new Set(agents.map((a) => a.key));
+    for (const a of index.agents.values()) {
+      if (agentKeys.has(a.key) || !wanted(a.vendor)) continue;
+      agentKeys.add(a.key);
+      agents.push({
+        key: a.key,
+        vendor: a.vendor,
+        agent: a.agent,
+        ...(a.nodeId ? { nodeId: a.nodeId } : {}),
+        total: 0,
+        unknown: 0,
+        sessions: a.sessions.size,
+        ghost: true,
+      });
+    }
+    const linked = new Set(
+      [...links.values()].map((l) => `${JSON.stringify(l.from)}\u0000${JSON.stringify(l.to)}`),
+    );
+    for (const e of index.edges.values()) {
+      if (!agentKeys.has(e.agent)) continue;
+      const to = end(e.nodeId);
+      if (!to || ("agent" in to && to.agent === e.agent)) continue;
+      const from: StructureEnd = { agent: e.agent };
+      if (linked.has(`${JSON.stringify(from)}\u0000${JSON.stringify(to)}`)) continue;
+      links.set(linkKey("used", from, to), { type: "used", from, to, uses: e.uses });
+    }
+
+    const vendors = [...new Set([...agents, ...items].map((x) => x.vendor))].sort();
+    const sessions: Record<string, number> = {};
+    for (const vendor of vendors) {
+      const n = counts.get(vendor);
+      if (n) sessions[vendor] = n;
+    }
+    const endText = (x: StructureEnd) => ("agent" in x ? `a${x.agent}` : `n${x.node}`);
+    return {
+      vendors,
+      agents: agents.sort(
+        (a, b) =>
+          a.vendor.localeCompare(b.vendor) ||
+          Number(a.agent !== null) - Number(b.agent !== null) ||
+          (a.agent ?? "").localeCompare(b.agent ?? ""),
+      ),
+      items: items.sort(
+        (a, b) =>
+          a.vendor.localeCompare(b.vendor) ||
+          a.kind.localeCompare(b.kind) ||
+          a.name.localeCompare(b.name),
+      ),
+      links: [...links.values()].sort(
+        (a, b) =>
+          a.type.localeCompare(b.type) ||
+          endText(a.from).localeCompare(endText(b.from)) ||
+          endText(a.to).localeCompare(endText(b.to)),
+      ),
+      sessions,
     };
   }
 

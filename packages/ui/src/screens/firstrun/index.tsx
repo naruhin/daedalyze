@@ -408,7 +408,7 @@ function Preview({
       <header className="dz-hero">
         <div className="min-w-0">
           <div className="dz-eyebrow">
-            {vendorLabel(current.vendor)} · {agentLabel(current.agent)} · loadout
+            {vendorLabel(current.vendor)} · {agentLabel(current.agent)}
           </div>
           <h2 className="dz-boot-title">{agentLabel(current.agent)}</h2>
           <div className="dz-meta">

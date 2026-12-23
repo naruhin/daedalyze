@@ -3,6 +3,20 @@
 One version covers the npm packages `@daedalyze/*`, the VS Code extension and the GitHub Action.
 The extension keeps its own notes in [`shells/vscode/CHANGELOG.md`](shells/vscode/CHANGELOG.md).
 
+## 0.1.1 (2026-12-23)
+
+- The VS Code extension is published on the VS Code Marketplace.
+- Web UI: a new **Structure** screen, the whole harness as a graph folded into groups by vendor,
+  kind and folder. Links used in the sessions, set by the config and only possible differ in colour
+  and dash. The server has a new method for it, `structure/get`.
+- Web UI: the **Usage map** groups components the same way and colours rows and wires by tokens
+  or by uses.
+- A calmer look: rows instead of cards, new light and dark palettes. The theme `redline` is now
+  `daedalyze`; the old name still works.
+- Fixed: two processes opening a new store at the same time (two editor windows, or the CLI next
+  to one) no longer fail with `database is locked`.
+- New logo and icons.
+
 ## 0.1.1-rc.0 (2026-12-22)
 
 A pre-release that checks publishing from GitHub Actions (npm trusted publishing and

@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <title>Daedalyze</title>
-  <rect width="256" height="256" rx="44" fill="#1f1f1f"/>
-  <g transform="translate(48 70) scale(4.7)">
-    <path d="M10 0h9L9 26H0z" fill="#0078d4"/>
-    <path d="M23 0h9L22 26h-9z" fill="#0078d4" opacity=".55"/>
-    <path d="M0 26.4h34" stroke="#4aa3ef" stroke-width=".5"/>
-  </g>
-</svg>

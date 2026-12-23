@@ -9,5 +9,4 @@ biome.json
 **/*.map
 **/*.ts
 *.vsix
-media/icon-marketplace.svg
 .vscode-test/**

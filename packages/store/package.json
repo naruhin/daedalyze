@@ -1,6 +1,6 @@
 {
   "name": "@daedalyze/store",
-  "version": "0.1.1-rc.0",
+  "version": "0.1.1",
   "description": "Daedalyze store: imported sessions and trace events in SQLite",
   "license": "Apache-2.0",
   "repository": {
