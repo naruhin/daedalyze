@@ -338,7 +338,7 @@ over real harnesses shows that false positives are rare.
 - Semantics are checked against an installed Codex (open check C7), not only the documentation.
 - What Codex cannot provide is named in the UI and the CLI, not shown as zero.
 
-**Done when.** The README has no Codex gap that is not a limit of Codex itself, and phase 2 meets its
+**Done when.** `ADAPTERS.md` has no Codex gap that is not a limit of Codex itself, and phase 2 meets its
 criterion on both vendors.
 
 ### I8. Test runs from the UI

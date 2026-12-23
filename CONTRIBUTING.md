@@ -13,9 +13,40 @@ pnpm dz scan fixtures/basic/repo   # the CLI from the TypeScript sources
 pnpm check                         # typecheck, lint and tests
 ```
 
-The layout of the monorepo and the other commands are in the
-[Development](README.md#development) section of the README. The specification is
-[`docs/SPEC.md`](docs/SPEC.md) and the implementation log [`docs/PROGRESS.md`](docs/PROGRESS.md).
+The packages are listed in the [Development](README.md#development) section of the README. The
+specification is [`docs/SPEC.md`](docs/SPEC.md) and the implementation log
+[`docs/PROGRESS.md`](docs/PROGRESS.md). To add a vendor, read [`docs/ADAPTERS.md`](docs/ADAPTERS.md).
+
+Other commands:
+
+```sh
+pnpm test           # tests only
+pnpm test:update    # rewrite golden output after an intended change, then review the diff
+pnpm schema         # regenerate packages/ir/schema/*.json after an IR change
+pnpm format         # Biome formatting and safe fixes
+pnpm build          # web UI, VS Code extension, GitHub Action bundle
+pnpm build:packages # compile the published packages into dist/ (after pnpm build)
+pnpm release:version X.Y.Z   # one version in every package, the IDE shells and the action
+pnpm tsx scripts/scan.ts <repo> [--launch <dir>] [--user]   # debug dump of the merged IR
+pnpm tsx scripts/log-shape.ts <session id | file.jsonl>     # structure of a session log, no content
+pnpm --filter @daedalyze/ui shot context map --size 1280,800   # screenshots of the demo UI
+```
+
+The images in `docs/assets/screens/` are shots of the demo UI, which holds made-up data only. Never
+use screenshots of a real repository there.
+
+## Fixtures
+
+Each has `repo/` and golden output in `expected/`:
+
+- `basic`: a small repository configured for both vendors.
+- `workspace`: several projects with their own `.claude/` and a fake home directory (`home/`)
+  for the user layer, including decoy files the adapters must never read.
+- `managed`: the managed layer of Claude Code on top of the other layers.
+- `codex-plugins`: plugins of Codex installed in a fake home directory.
+- `custom-spec`, `custom-layouts`, `custom-data`: layouts read by the `custom` adapter.
+- `traces/claude-code`, `traces/codex`: synthetic session logs of each vendor (current and old
+  formats) and the golden events.
 
 ## Before a pull request
 

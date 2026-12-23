@@ -1,7 +1,7 @@
 /**
  * Demo entry: the real bundle on responses recorded from the server on
- * fixtures/basic (test/data/basic.json). For screenshots and UI work without a
- * server. The address opens a place (location.ts):
+ * fixtures/basic (test/data/basic.json). For screenshots, UI work without a
+ * server and the public demo (.github/workflows/pages.yml). The address opens a place (location.ts):
  *   ?route=context&vendor=codex&agent=reviewer   ?route=item&node=<id>
  *   ?route=sessions   ?route=session&vendor=codex&session=<id>&event=3
  *   ?route=live   ?route=live&session=new   ?route=live&vendor=claude-code&session=demo
@@ -27,7 +27,8 @@ import { App } from "./App.tsx";
 import { createQueryClient, TransportContext } from "./api.ts";
 import { type DemoMode, demoAnswer, type Lookup } from "./demoData.ts";
 import { demoLive } from "./demoLive.ts";
-import { parsePlace } from "./location.ts";
+import { syncBrowserHistory } from "./history.ts";
+import { formatPlace, parsePlace } from "./location.ts";
 import { listPage } from "./screens/sessions/list.ts";
 import { useQueueState } from "./shell/queueState.ts";
 import { useUi } from "./store.ts";
@@ -91,6 +92,9 @@ const lookup: Lookup = (method, params) => {
 
 const live = demoLive();
 
+/** The demo is also published on GitHub Pages: say what to do instead. */
+const DEMO_ONLY = "This demo shows sample data. For your own: npx @daedalyze/cli ui";
+
 const transport: Transport = {
   host: "test",
   async request(method, params, signal) {
@@ -104,6 +108,8 @@ const transport: Transport = {
       return demoAnswer(mode, method, params, page, lookup) as never;
     }
     const answer = lookup(method, params);
+    if (method === "trace/import" || method === "workspace/reload")
+      throw new RpcError(-32002, DEMO_ONLY);
     if (answer === undefined) throw new RpcError(-32002, `demo has no answer for ${method}`);
     return demoAnswer(mode, method, params, answer, lookup) as never;
   },
@@ -121,6 +127,11 @@ useUi.getState().setTheme(
 );
 const place = parsePlace(window.location.search);
 if (place) useUi.getState().restore(place);
+// The browser's Back walks through the demo too. The first entry gets its place, to come back to.
+if (window.location.hash === "") {
+  window.history.replaceState(null, "", `#${formatPlace(useUi.getState())}`);
+}
+syncBrowserHistory();
 // Screenshots start from the same queue every time.
 useQueueState.getState().setPersist(false);
 const palette = query.get("palette");

@@ -35,7 +35,6 @@ decision is needed and the work then continues here.
 - Open VSX: an Eclipse account, the `daedalyze` namespace, the `OVSX_PAT` secret; once the namespace is confirmed, trusted publishing and the `OVSX_PUBLISH` variable (`docs/RELEASE.md`).
 - JetBrains Marketplace: 0.1.1 was uploaded by hand on 2026-12-23; it is hidden and in moderation. Left:
   unhide it after approval, screenshots, the `JETBRAINS_TOKEN` secret before the next release.
-- Screenshots in the README.
 
 ### Technical debt (can be done without the maintainer)
 
@@ -136,6 +135,17 @@ npm (the packages need a build) and a run on the user's workspace.
 - Decision: a file read by a custom source and by a vendor stays two nodes. Merging them would make
   `drift` report the component as missing on one side.
 - Budgets of repositories with imports grow, because they were understated before.
+
+## 2026-12-23. README as a front page
+
+- The README shows what the tool does, with screenshots; the reference moved to `CLI.md`, `TESTING.md`,
+  `ADAPTERS.md` and `PRIVACY.md`, the fixtures and the other commands to `CONTRIBUTING.md`.
+- The images in `docs/assets/screens/` come from the demo UI (made-up data, no real repository). Live
+  is marked as not released yet: remove the note with the next release.
+- The demo UI is published to GitHub Pages from `main` (`.github/workflows/pages.yml`). In it the browser's
+  Back works, and importing logs says that the data is a sample.
+- Left: after the first deployment set the repository's homepage to the demo; upload
+  `docs/assets/social-preview.png` in the repository settings (GitHub has no API for it).
 
 ## 2026-12-23. Custom sources: data formats, hooks and MCP servers (I10)
 
