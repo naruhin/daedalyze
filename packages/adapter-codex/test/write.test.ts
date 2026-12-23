@@ -23,12 +23,13 @@ describe("codex write: remove", () => {
     const rule = before.nodes.find((n) => n.kind === "rule" && n.source.file === "AGENTS.md");
     const write = adapter.write;
     if (!write) throw new Error("no write");
-    const edits = await write(
+    const result = await write(
       before,
       { ops: [hook, agent, rule?.id ?? ""].map((id) => ({ op: "remove" as const, id })) },
       { root },
     );
-    await applyFileEdits(root, edits);
+    if ("refused" in result) throw new Error(result.refused[0]?.reason);
+    await applyFileEdits(root, result.edits);
     const after = await adapter.parse({ root }, ["project"]);
     const gone = before.nodes
       .map((n) => n.id)

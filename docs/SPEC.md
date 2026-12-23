@@ -302,7 +302,7 @@ interface HarnessAdapter {
   followTrace?(source: TraceSource, options?: { texts?: boolean; ended?: boolean }): TraceFollower; // events of a growing log; with `texts`, the text of a call next to its event
   traceVersion?: number; // raised when an import fix changes the events of unchanged logs
   run?(scenario: Scenario, sandbox: Sandbox, limits: RunLimits): AsyncIterable<TraceEvent>;
-  write?(ir: HarnessIR, patch: IRPatch, repo: RepoRef): Promise<FileEdit[]>;
+  write?(ir: HarnessIR, patch: IRPatch, repo: RepoRef): Promise<WriteResult>; // file edits, or why the patch is refused
   entitySchemas?(): Record<NodeKind, JSONSchema>; // editor forms
 }
 ```
@@ -319,7 +319,7 @@ interface HarnessAdapter {
 - `followTrace` reads a log while it is written. Every `poll()` yields new and changed events with a constant number `seq`: an event with a known `seq` replaces the earlier one (the decision of a hook comes after its start). The events are those of `importTrace`, reduced in the same way, but without `session.end`; the conformance suite checks this on a growing log. `reset` means that the log was rewritten and everything starts over. With `ended` the log is complete, and there is no need to wait for unfinished parts.
 - `headless` describes the vendor's CLI for a run in the runner's sandbox: the npm package and version, authorization variables, the launch command (`invocation`), allowed hosts, files for an empty home directory and reading of the outcome (`collect`: status, cost, events from the session log, tool inputs, the last answer). The `supports` field says which limits the CLI enforces itself.
 - `run` is a fallback for a vendor that launches itself, without the runner's sandbox.
-- `write` turns an IR patch into minimal file edits that preserve formatting and comments. It does not write files itself. An edit is a replacement of lines (`range`, `newText`) or a deletion of a file. So far there is one operation, `remove` (for ablation); the editor operations will come in phase 3.
+- `write` turns an IR patch into minimal file edits that preserve formatting and comments. It does not write files itself. An edit is a replacement or an insertion of lines (`range`, `newText`), a new file (`create`) or a deletion of a file. The operations are `remove`, `setText`, `setField` and `create` (see "Editing"). What the adapter cannot express it refuses with a reason for each operation; one refused operation refuses the whole patch. So far the adapters do only `remove`, which ablation uses.
 
 ### Base vendors
 
@@ -982,7 +982,18 @@ All four features write to the harness in one way: IR patch → `adapter.write` 
 - Operations: create, rename, delete, move between layers; change the description, model or tool list; enable or disable a hook, an MCP server or a single tool.
 - Before writing, the tool shows the file diff, new lint findings and the context budget delta.
 - Writing preserves formatting and comments. To do this, the parsers work with a concrete syntax tree instead of rebuilding the file.
-- Undo is done with git. The tool warns if the affected files have uncommitted changes.
+- Undo is done with git. The tool warns if an affected file has uncommitted changes or is not in git at all, as `settings.local.json` often is.
+
+The first version writes with four operations: `remove`, `setText`, `setField` (`description`, `tools`, `model`, `paths`; the adapter maps them to the vendor's own fields) and `create` (instruction, rule, skill, agent, command). Hooks and MCP servers can be removed but not created: they run code and need a preview of their own. Rename, move between layers and switches come later as further operations.
+
+How a patch reaches the disk:
+
+1. The adapter turns the patch into file edits. It parses the edited YAML, JSON or TOML again and refuses if anything but the requested value changed.
+2. The preview applies the edits to a temporary copy and compares lint findings and the budget of that copy before and after. Its id is a digest of the affected files before and after.
+3. The user confirms this id. The edits are computed again; if the id differs, because a file changed since, nothing is written and a new preview is needed. There is no way to write without a preview.
+4. The new files are prepared next to the old ones and renamed into place. If a step fails, the files already replaced are restored. A power failure in the middle can still leave a part of the change.
+
+Only files of the project and local layers inside the repository are written; this is checked on the real path. When a file is a symbolic link inside the repository, its target is edited and the link stays.
 
 ### Component library
 
@@ -1201,7 +1212,7 @@ The whole product, except the JetBrains shell, is written in TypeScript in one m
 | Schemas                                   | Zod with export to JSON Schema                                                                                                                |
 | Markdown and frontmatter                  | unified and remark; the `yaml` package in Document mode, which preserves comments                                                             |
 | JSON and JSONC                            | `jsonc-parser`: targeted edits without reformatting                                                                                           |
-| TOML                                      | `smol-toml` for reading; lossless writing is an open question                                                                                 |
+| TOML                                      | `smol-toml` for reading; writing by text edits that are checked by parsing again                                                              |
 | Store                                     | SQLite behind a thin interface: the Node driver in the npm package, `bun:sqlite` in the binary                                                |
 | Server                                    | JSON-RPC 2.0 over stdio (`vscode-jsonrpc`); Hono for HTTP and WebSocket                                                                       |
 | CLI                                       | commander; text, JSON and SARIF output                                                                                                        |
@@ -1307,16 +1318,16 @@ A diamond marks a criterion without which the next phase does not start. The Cop
 
 The main risk of the project is its size: seven groups of features, four vendors and three shells for one author; the protection against it is the release after phase 1 and adapters as an entry point for contributors.
 
-| Risk                                 | What to do about it                                                                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Amount of work                       | Phases 0 and 1 are released as a finished product. The editor and the builder do not start before the public release                  |
-| Vendor formats change every month    | A version range in the adapter, conformance fixtures, a warning about an unverified version                                           |
-| A vendor builds in the same feature  | Rely on what a vendor will not have: several vendors in one report, binding of the config to traces, the project's harness as a whole |
-| Cost of runs                         | An estimate before the start, a hard cap, coverage from logs without runs, selective ablation                                         |
-| Instability of the LLM judge         | Deterministic graders by default; the judge only for short answers, three votes, a pinned model                                       |
-| Session log formats are undocumented | Trace import is declared as an adapter capability; hooks and the streaming output of headless mode as a second source                 |
-| Sandbox on different OSes            | A container as the main path; without it, runs with shell permission are rejected                                                     |
-| Lossless TOML writing                | Targeted text edits by ranges from the parser until there is a reliable library                                                       |
+| Risk                                 | What to do about it                                                                                                                     |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Amount of work                       | Phases 0 and 1 are released as a finished product. The editor and the builder do not start before the public release                    |
+| Vendor formats change every month    | A version range in the adapter, conformance fixtures, a warning about an unverified version                                             |
+| A vendor builds in the same feature  | Rely on what a vendor will not have: several vendors in one report, binding of the config to traces, the project's harness as a whole   |
+| Cost of runs                         | An estimate before the start, a hard cap, coverage from logs without runs, selective ablation                                           |
+| Instability of the LLM judge         | Deterministic graders by default; the judge only for short answers, three votes, a pinned model                                         |
+| Session log formats are undocumented | Trace import is declared as an adapter capability; hooks and the streaming output of headless mode as a second source                   |
+| Sandbox on different OSes            | A container as the main path; without it, runs with shell permission are rejected                                                       |
+| Lossless TOML writing                | Text edits by a scanner of tables (`smol-toml` gives no positions), checked by parsing again; inline tables and dotted keys are refused |
 
 ### Open questions
 

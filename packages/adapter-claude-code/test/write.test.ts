@@ -29,7 +29,9 @@ async function removeAndParse(pick: (ir: HarnessIR) => string, gone: (ir: Harnes
   const id = pick(before);
   const write = adapter.write;
   if (!write) throw new Error("no write");
-  const edits = await write(before, { ops: [{ op: "remove", id }] }, { root });
+  const result = await write(before, { ops: [{ op: "remove", id }] }, { root });
+  if ("refused" in result) throw new Error(result.refused[0]?.reason);
+  const { edits } = result;
   await applyFileEdits(root, edits);
   const after = await adapter.parse({ root }, ["project"]);
   expect(ids(after)).toEqual(ids(before).filter((x) => !gone(before).includes(x)));
@@ -70,8 +72,12 @@ describe("claude-code write: remove", () => {
     const root = copy();
     const ir = await adapter.parse({ root }, ["project"]);
     const server = ir.nodes.find((n) => n.kind === "mcpServer");
-    await expect(
-      adapter.write?.(ir, { ops: [{ op: "remove", id: server?.id ?? "" }] }, { root }),
-    ).rejects.toThrow(/removing a mcpServer is not supported yet/);
+    expect(
+      await adapter.write?.(ir, { ops: [{ op: "remove", id: server?.id ?? "" }] }, { root }),
+    ).toEqual({
+      refused: [
+        { op: 0, reason: expect.stringMatching(/removing a mcpServer is not supported yet/) },
+      ],
+    });
   });
 });

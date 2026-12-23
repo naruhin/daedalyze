@@ -113,6 +113,18 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. M1, step 1: the write contract
+
+- `SPEC.md`, "Editing": the operations of the first version and how a patch reaches the disk.
+- `adapter.write` returns the edits or a list of refusals, one per operation, instead of throwing.
+  The contract has `setText`, `setField` and `create` next to `remove`; both adapters refuse them so far.
+- `FileEdit` can create a file (never over an existing one) and insert lines with an empty range.
+- Ablation uses the new result; its behaviour is the same.
+- Decision: `setField` uses the names of the IR, not those of the vendor, so that fixes (M2) and
+  `dz optimize` (M3) work for every vendor. Hooks and MCP servers are not created by a patch in M1.
+- Left in M1: safe writing (digests, rollback, links, line endings); `setText` and `setField`; `create`
+  and removal from `config.toml`; the preview, the server methods and `dz edit`.
+
 ## 2026-12-23. Claude Code reads AGENTS.md
 
 - `AGENTS.md` and `.claude/AGENTS.md` are read when there is no `CLAUDE.md`, with imports, nested directories

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { type Removal, removalEdits } from "@daedalyze/adapter-kit";
+import { type IRPatch, type Removal, removalEdits } from "@daedalyze/adapter-kit";
 import { type HarnessIR, IR_SCHEMA_VERSION, type IRNode } from "@daedalyze/ir";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -115,7 +115,7 @@ check: { tool_order: { before: "Bash(npm test *)", after: "Bash(git commit *)" }
 /** A Claude-Code-like removal: files, skill directories, rule lines. */
 const adapter = {
   id: "claude-code",
-  write: (ir: HarnessIR, patch: { ops: { op: "remove"; id: string }[] }, r: { root: string }) =>
+  write: (ir: HarnessIR, patch: IRPatch, r: { root: string }) =>
     removalEdits(ir, patch, r, (n): Removal | { cannot: string } =>
       n.kind === "rule"
         ? "lines"
@@ -165,6 +165,11 @@ describe("components to ablate", () => {
     ]);
     await expect(prepareAblation(IR, IR.nodes[6] as IRNode, adapter, { root })).rejects.toThrow(
       /user layer/,
+    );
+    const command = { ...IR.nodes[3], id: "cc:command:x", kind: "command", name: "x" } as IRNode;
+    const ir = { ...IR, nodes: [...IR.nodes, command] };
+    await expect(prepareAblation(ir, command, adapter, { root })).rejects.toThrow(
+      /^cannot remove cc:command:x: no command$/,
     );
   });
 });

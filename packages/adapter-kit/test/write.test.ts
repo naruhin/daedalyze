@@ -1,8 +1,9 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import { describe, expect, it } from "vitest";
-import { applyFileEdits, describeEdit, replaceLines } from "../src/index.ts";
+import { applyFileEdits, describeEdit, removalEdits, replaceLines } from "../src/index.ts";
 
 describe("file edits", () => {
   it("replace or cut lines and keep line endings", () => {
@@ -10,6 +11,9 @@ describe("file edits", () => {
     expect(replaceLines("a\r\nb\r\nc\r\n", [1, 2], "")).toBe("c\r\n");
     expect(replaceLines("a\nb\n", [1, 2], "x\ny\n")).toBe("x\ny\n");
     expect(replaceLines("a\nb", [2, 2], "z")).toBe("a\nz");
+    // An empty range inserts: before a line, and after the last one.
+    expect(replaceLines("a\nb\n", [2, 1], "x\n")).toBe("a\nx\nb\n");
+    expect(replaceLines("a\nb\n", [3, 2], "x\n")).toBe("a\nb\nx\n");
   });
 
   it("apply under a root and refuse paths outside it", async () => {
@@ -20,7 +24,11 @@ describe("file edits", () => {
       await applyFileEdits(root, [
         { file: "b.md", delete: true },
         { file: "a.md", range: [2, 2], newText: "" },
+        { file: "new/c.md", create: "c\n" },
       ]);
+      expect(readFileSync(join(root, "new/c.md"), "utf8")).toBe("c\n");
+      // Creating never overwrites.
+      await expect(applyFileEdits(root, [{ file: "a.md", create: "x" }])).rejects.toThrow(/EEXIST/);
       expect(readFileSync(join(root, "a.md"), "utf8")).toBe("1\n3\n");
       expect(() => readFileSync(join(root, "b.md"))).toThrow();
       await expect(applyFileEdits(root, [{ file: "../x.md", delete: true }])).rejects.toThrow(
@@ -37,5 +45,36 @@ describe("file edits", () => {
     expect(describeEdit({ file: "a.json", range: [1, 9], newText: "{}" })).toBe(
       "rewrite lines 1-9 of a.json",
     );
+    expect(describeEdit({ file: "a.md", create: "x" })).toBe("create a.md");
+    expect(describeEdit({ file: "a.md", range: [4, 3], newText: "x" })).toBe(
+      "insert before line 4 of a.md",
+    );
+  });
+});
+
+describe("a refused patch", () => {
+  const node = (id: string, layer: string) =>
+    ({ id, layer, kind: "rule", source: { file: "a.md", range: [1, 1] } }) as unknown as IRNode;
+  const ir = { nodes: [node("ok", "project"), node("mine", "user")] } as unknown as HarnessIR;
+  const write = (ops: Parameters<typeof removalEdits>[1]["ops"]) =>
+    removalEdits(ir, { ops }, { root: "." }, () => "lines");
+
+  it("names every operation it cannot do and gives no edits", async () => {
+    const result = await write([
+      { op: "remove", id: "ok" },
+      { op: "remove", id: "mine" },
+      { op: "remove", id: "gone" },
+      { op: "setText", id: "ok", text: "x" },
+    ]);
+    expect(result).toEqual({
+      refused: [
+        { op: 1, reason: expect.stringContaining("user layer") },
+        { op: 2, reason: "no component gone in the harness" },
+        { op: 3, reason: expect.stringContaining("not supported yet") },
+      ],
+    });
+    expect(await write([{ op: "remove", id: "ok" }])).toEqual({
+      edits: [{ file: "a.md", range: [1, 1], newText: "" }],
+    });
   });
 });

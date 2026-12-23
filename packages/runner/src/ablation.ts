@@ -3,6 +3,7 @@ import {
   type FileEdit,
   type HarnessAdapter,
   type RepoRef,
+  refusalText,
 } from "@daedalyze/adapter-kit";
 import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import { ruleMatches } from "./rules.ts";
@@ -118,7 +119,9 @@ export async function prepareAblation(
     return { ...base, edits: [], removed: removedBy(ir, node, []), mcpOff: [node.name] };
   }
   if (!adapter.write) throw new Error(`the ${adapter.id} adapter cannot remove components yet`);
-  const edits = await adapter.write(ir, { ops: [{ op: "remove", id: node.id }] }, repo);
+  const result = await adapter.write(ir, { ops: [{ op: "remove", id: node.id }] }, repo);
+  if ("refused" in result) throw new Error(refusalText(result.refused));
+  const { edits } = result;
   return { ...base, edits, removed: removedBy(ir, node, edits), mcpOff: [] };
 }
 
