@@ -1,5 +1,6 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises";
-import { isAbsolute, join, posix, relative, sep } from "node:path";
+import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 
 const IGNORED_DIRS = new Set(["node_modules", ".git", "dist", "build", "coverage"]);
 
@@ -7,8 +8,144 @@ export function toPosix(path: string): string {
   return sep === "/" ? path : path.split(sep).join("/");
 }
 
+// ---------- reading as if a change were written ----------
+
+/** The part of a `FileChange` that reading needs. */
+interface PlannedFile {
+  /** Repo-relative, links resolved. */
+  target: string;
+  /** null: the file, or the link, is deleted. */
+  after: string | null;
+}
+
+class Overlay {
+  readonly files: ReadonlyMap<string, string | null>;
+  private readonly places = new Map<string, Promise<string | null | undefined>>();
+  readonly root: string;
+  constructor(root: string, changes: readonly PlannedFile[]) {
+    this.root = resolve(root);
+    this.files = new Map(changes.map((c) => [c.target, c.after]));
+  }
+
+  /**
+   * The path behind every link on the way to `rel`; null when a deletion is on
+   * it, undefined when it leads out of the repository, where nothing changes.
+   */
+  place(rel: string): Promise<string | null | undefined> {
+    const path = toPosix(relative(this.root, join(this.root, rel)));
+    if (path === "") return Promise.resolve("");
+    if (path === ".." || path.startsWith("../") || isAbsolute(path))
+      return Promise.resolve(undefined);
+    let place = this.places.get(path);
+    if (!place) {
+      place = this.find(path);
+      this.places.set(path, place);
+    }
+    return place;
+  }
+
+  private async find(path: string): Promise<string | null | undefined> {
+    const parent = await this.place(posix.dirname(path));
+    if (typeof parent !== "string") return parent;
+    const at = posix.join(parent, posix.basename(path));
+    if (await this.isGone(at)) return null;
+    const target = await linkOnDisk(this.root, at);
+    if (target === null || target === "missing") return at;
+    if (target === "outside") return undefined;
+    return (await this.isGone(target.file)) ? null : target.file;
+  }
+
+  /** Whether a path, its links resolved, is deleted, or a directory left without files. */
+  async isGone(path: string): Promise<boolean> {
+    return this.files.get(path) === null || (await this.emptied(path));
+  }
+
+  private async emptied(dir: string): Promise<boolean> {
+    const has = (deleted: boolean) =>
+      [...this.files].some(([f, after]) => f.startsWith(`${dir}/`) && (after === null) === deleted);
+    if (!has(true) || has(false)) return false;
+    for (const entry of await readdir(join(this.root, dir), { withFileTypes: true })) {
+      const path = posix.join(dir, entry.name);
+      if (this.files.get(path) === null) continue;
+      if (!entry.isDirectory() || !(await this.emptied(path))) return false;
+    }
+    return true;
+  }
+
+  /** The entries of a directory (`dir` has its links resolved) after the change. */
+  async entries(dir: string, onDisk: readonly Entry[]): Promise<Entry[]> {
+    const found = new Map<string, Entry>();
+    for (const entry of onDisk) {
+      const path = posix.join(dir, entry.name);
+      if (await this.isGone(path)) continue;
+      found.set(entry.name, entry);
+    }
+    const prefix = dir === "" ? "" : `${dir}/`;
+    for (const [file, after] of this.files) {
+      if (after === null || !file.startsWith(prefix)) continue;
+      const [name = "", ...below] = file.slice(prefix.length).split("/");
+      if (!found.has(name)) found.set(name, { name, isDirectory: below.length > 0, isLink: false });
+    }
+    return [...found.values()];
+  }
+
+  has(dir: string): boolean {
+    return [...this.files].some(([f, after]) => after !== null && f.startsWith(`${dir}/`));
+  }
+}
+
+const planned = new AsyncLocalStorage<Overlay>();
+
+/**
+ * Runs `work` with the files under `root` read as if `changes` were written.
+ * Only what is read through this module sees it, which is everything adapters
+ * read of a repository. The disk stays as it is.
+ */
+export function withChanges<T>(
+  root: string,
+  changes: readonly PlannedFile[],
+  work: () => Promise<T>,
+): Promise<T> {
+  return planned.run(new Overlay(root, changes), work);
+}
+
+function overlayOf(root: string): Overlay | undefined {
+  const overlay = planned.getStore();
+  return overlay && overlay.root === resolve(root) ? overlay : undefined;
+}
+
+interface Entry {
+  name: string;
+  isDirectory: boolean;
+  isLink: boolean;
+}
+
+/** Entries of a directory given by its absolute path; none when there is no such directory. */
+async function entriesOf(path: string): Promise<Entry[]> {
+  try {
+    return (await readdir(path, { withFileTypes: true })).map((entry) => ({
+      name: entry.name,
+      isDirectory: entry.isDirectory(),
+      isLink: entry.isSymbolicLink(),
+    }));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    if ((error as NodeJS.ErrnoException).code === "ENOTDIR") return [];
+    throw error;
+  }
+}
+
+// ---------- reading ----------
+
 /** Reads a repo-relative file as text, or returns null when it does not exist. */
 export async function readText(root: string, rel: string): Promise<string | null> {
+  const overlay = overlayOf(root);
+  if (overlay) {
+    const place = await overlay.place(rel);
+    if (place === null) return null;
+    const text = place === undefined ? undefined : overlay.files.get(place);
+    if (text !== undefined) return text;
+  }
   try {
     return await readFile(join(root, rel), "utf8");
   } catch (error) {
@@ -23,16 +160,16 @@ export async function listDir(
   root: string,
   rel: string,
 ): Promise<{ name: string; isDirectory: boolean }[]> {
-  try {
-    const entries = await readdir(join(root, rel), { withFileTypes: true });
-    return entries
-      .map((entry) => ({ name: entry.name, isDirectory: entry.isDirectory() }))
-      .sort((a, b) => a.name.localeCompare(b.name, "en"));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    if ((error as NodeJS.ErrnoException).code === "ENOTDIR") return [];
-    throw error;
+  let entries = await entriesOf(join(root, rel));
+  const overlay = overlayOf(root);
+  if (overlay) {
+    const place = await overlay.place(rel);
+    if (place === null) return [];
+    if (place !== undefined) entries = await overlay.entries(place, entries);
   }
+  return entries
+    .map(({ name, isDirectory }) => ({ name, isDirectory }))
+    .sort((a, b) => a.name.localeCompare(b.name, "en"));
 }
 
 /**
@@ -90,6 +227,17 @@ export type LinkTarget = { file: string; isDirectory: boolean } | "outside" | "m
 
 /** The target of a symlink or junction; null when the path is not a link. */
 export async function linkTarget(root: string, rel: string): Promise<LinkTarget | null> {
+  const target = await linkOnDisk(root, rel);
+  const overlay = overlayOf(root);
+  if (!overlay || target === null || typeof target === "string") return target;
+  const parent = await overlay.place(posix.dirname(toPosix(rel)));
+  if (parent === null) return null;
+  if (parent !== undefined && (await overlay.isGone(posix.join(parent, posix.basename(rel)))))
+    return null;
+  return (await overlay.isGone(target.file)) ? "missing" : target;
+}
+
+async function linkOnDisk(root: string, rel: string): Promise<LinkTarget | null> {
   const path = join(root, rel);
   const entry = await lstat(path).catch(() => null);
   if (!entry?.isSymbolicLink()) return null;
@@ -104,6 +252,14 @@ export async function linkTarget(root: string, rel: string): Promise<LinkTarget 
 
 /** The repo-relative path of a file behind every link on the way to it. */
 export async function realFile(root: string, rel: string): Promise<string> {
+  const overlay = overlayOf(root);
+  if (overlay) {
+    const place = await overlay.place(rel);
+    if (typeof place !== "string") return rel;
+    const exists =
+      overlay.files.has(place) || overlay.has(place) || (await realOf(join(root, place))) !== null;
+    return exists ? place : rel;
+  }
   const [realRoot, real] = [await realOf(root), await realOf(join(root, rel))];
   return realRoot !== null && real !== null && contains(realRoot, real)
     ? toPosix(relative(realRoot, real))
@@ -121,18 +277,28 @@ export async function walkLinked(
   rel: string,
   onUnread: (path: string, reason: "outside" | "missing") => void = () => {},
 ): Promise<string[]> {
+  const overlay = overlayOf(root);
   const realRoot = await realOf(root);
-  const start = await realOf(join(root, rel));
+  let start = await realOf(join(root, rel));
+  if (overlay && realRoot !== null) {
+    const place = await overlay.place(rel);
+    if (place === null) return [];
+    if (start === null && place !== undefined && overlay.has(place)) start = join(realRoot, place);
+  }
   if (realRoot === null || start === null || !contains(realRoot, start)) return [];
 
   const found: string[] = [];
   /** `open` holds the real paths of the directories from the start down to this one. */
   const visit = async (dir: string, real: string, open: readonly string[]): Promise<void> => {
-    for (const entry of await readdir(real, { withFileTypes: true })) {
+    const onDisk = await entriesOf(real);
+    const entries = overlay
+      ? await overlay.entries(toPosix(relative(realRoot, real)), onDisk)
+      : onDisk;
+    for (const entry of entries) {
       const path = dir === "" ? entry.name : posix.join(dir, entry.name);
       let target: string | null = join(real, entry.name);
-      let isDirectory = entry.isDirectory();
-      if (entry.isSymbolicLink()) {
+      let isDirectory = entry.isDirectory;
+      if (entry.isLink) {
         if (IGNORED_DIRS.has(entry.name)) continue;
         target = await realOf(target);
         if (target === null || !contains(realRoot, target)) {
@@ -147,7 +313,12 @@ export async function walkLinked(
       else if (!IGNORED_DIRS.has(entry.name)) await visit(path, target, [...open, target]);
     }
   };
-  if ((await stat(start)).isDirectory()) await visit(rel, start, [start]);
+  const info = await stat(start).catch((error: unknown) => {
+    // A directory the planned change creates.
+    if (overlay) return null;
+    throw error;
+  });
+  if (info?.isDirectory() ?? true) await visit(rel, start, [start]);
   return found.sort((a, b) => a.localeCompare(b, "en"));
 }
 

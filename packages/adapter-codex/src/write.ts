@@ -108,13 +108,13 @@ function field(
   value: EditValue | null,
 ): FieldPlace | { cannot: string } {
   if (node.kind !== "skill" && node.kind !== "agent")
-    return { cannot: `Codex has no ${name} for a ${node.kind}` };
+    return { cannot: `Codex has no ${name} for this kind (${node.kind})` };
   if (name === "description") {
-    if (value === null) return { cannot: `Codex needs the description of a ${node.kind}` };
+    if (value === null) return { cannot: `Codex needs a description to offer the ${node.kind}` };
     return { key: name, edit: node.kind === "skill" ? editFrontmatter : editToml };
   }
   if (name === "model" && node.kind === "agent") return { key: name, edit: editToml };
-  return { cannot: `Codex has no ${name} for a ${node.kind}` };
+  return { cannot: `Codex has no ${name} for this kind (${node.kind})` };
 }
 
 function text(node: IRNode): TextPlace | { cannot: string } {

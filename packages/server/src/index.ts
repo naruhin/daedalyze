@@ -1,3 +1,7 @@
+export * from "./compare.ts";
+export * from "./delta.ts";
+export * from "./edit.ts";
+export * from "./git.ts";
 export * from "./host.ts";
 export * from "./http.ts";
 export * from "./protocol.ts";
@@ -6,6 +10,7 @@ export {
   dispatch,
   handlePayload,
   METHODS,
+  parsePatch,
   type RpcPeer,
   toRpcError,
 } from "./rpc.ts";

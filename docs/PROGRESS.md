@@ -113,6 +113,21 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. M1, step 5: the preview, `edit/preview`, `edit/apply`, `dz edit`
+
+- `server/src/edit.ts`: a patch becomes a preview with diffs, components, lint and drift findings and the
+  budget; `applyEdit` works the patch out again and writes it only if the id is the same.
+- `dz edit` asks in a terminal and takes `--confirm <id>` in a script. There is no way to write without
+  a preview. Control and direction characters of the shown text are made visible.
+- Deviation from the plan: the preview does not copy the repository, which is slow on Windows.
+  `withChanges` in `adapter-kit` lays the changes over what the adapters read. The conformance suite
+  compares this with a parse after a real write, for every edit of the fixtures.
+- The warning about uncommitted files compares the text with the blob of `HEAD`; `git status` is not used,
+  because it can start the filters of a foreign repository.
+- Moved from `cli` to `server`: `compareFindings`, `budgetDelta` and the git helper.
+- VS Code does not pass the two methods on yet; the button and the preview in the UI are M2.
+- Not checked: a session of Claude Code or Codex with files written by the tool; Linux and macOS, until CI.
+
 ## 2026-12-23. M1, step 4: new components, removal from config.toml
 
 - `create` works in both adapters: instructions, rules, skills, agents, and commands in Claude Code. The name

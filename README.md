@@ -184,7 +184,8 @@ Codex can be compared in one repository.
 ## Privacy
 
 - **Local, no telemetry.** The few commands that use the network are opt-in and say what they send.
-- **Read-only.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
+- **Nothing is written unasked.** Only `dz edit` changes the harness, and only the change you confirm.
+- **Nothing is executed.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
   `dz run`; its MCP servers never run.
 - **No prompt text from imported sessions.** Import keeps sizes, digests, names and paths.
 

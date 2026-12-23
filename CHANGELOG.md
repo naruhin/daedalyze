@@ -44,6 +44,10 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   with `AGENTS.md` only now show a Claude Code context; `dz drift` and `dz run` do not add the vendor.
 - New lint rules `sources/*`: globs that match nothing, metadata that is not valid YAML, links that are not
   followed, and directories such as `.ai/` that no source describes.
+- New command `dz edit`: changes the text, description, model, tools or paths of a component, removes it, or
+  creates new ones from a patch file, for Claude Code and Codex. It shows the diff and what changes in
+  findings and tokens, and writes only the change you confirm. Comments and formatting stay.
+- The local server has the methods `edit/preview` and `edit/apply`.
 - Fixed: in the copy of the repository made for a run, absolute links led to the original files. They lead
   into the copy now. Repositories with junctions can be copied on Windows.
 - Fixed: ablation of a skill whose directory is a link removes the link, not the files it leads to.

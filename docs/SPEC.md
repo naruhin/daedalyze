@@ -999,7 +999,7 @@ The first version writes with four operations: `remove`, `setText`, `setField` (
 How a patch reaches the disk:
 
 1. The adapter turns the patch into file edits. It parses the edited YAML, JSON or TOML again and refuses if anything but the requested value changed.
-2. The preview applies the edits to a temporary copy and compares lint findings and the budget of that copy before and after. Its id is a digest of the affected files before and after.
+2. The preview reads the harness once more as if the edits were written (`withChanges` in `adapter-kit`; the disk is not touched) and compares components, lint and drift findings and the budget with those of now. Findings from session logs are not foreseen. Its id is a digest of the affected files before and after.
 3. The user confirms this id. The edits are computed again; if the id differs, because a file changed since, nothing is written and a new preview is needed. There is no way to write without a preview.
 4. The new files are prepared next to the old ones and renamed into place. If a step fails, the files already replaced are restored. A power failure in the middle can still leave a part of the change.
 
@@ -1053,23 +1053,24 @@ The self-improving chain only proposes edits: a person applies them through the 
 
 The `daedalyze` CLI (alias `dz`) is the first interface of the product: everything the UI can do is available as a command with machine-readable output.
 
-| Command                                                    | Purpose                                                                     | Model calls        |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ |
-| `daedalyze scan`                                           | Inventory of components by vendor and layer                                 | no                 |
-| `daedalyze lint`                                           | Static findings; `--deep` adds semantic rules                               | only with `--deep` |
-| `daedalyze budget`                                         | Context composition and threshold checks; `--base <ref>` shows the delta    | no                 |
-| `daedalyze graph`                                          | Graph export to JSON, DOT or Mermaid                                        | no                 |
-| `daedalyze drift`                                          | Differences between vendors                                                 | no                 |
-| `daedalyze report`                                         | `lint`, `budget` and `drift` against the base branch: a pull request report | no                 |
-| `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                              | no                 |
-| `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works      | no                 |
-| `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs             | no                 |
-| `daedalyze dataset mine`, `generate`, `import`, `validate` | Work with datasets                                                          | only `generate`    |
-| `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run  | no                 |
-| `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                            | no                 |
-| `daedalyze run`                                            | Scenario runs; `--runs`, `--vendor`, `--ablate`, `--max-cost`               | yes                |
-| `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                        | no                 |
-| `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                             | no                 |
+| Command                                                    | Purpose                                                                      | Model calls        |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------ |
+| `daedalyze scan`                                           | Inventory of components by vendor and layer                                  | no                 |
+| `daedalyze lint`                                           | Static findings; `--deep` adds semantic rules                                | only with `--deep` |
+| `daedalyze budget`                                         | Context composition and threshold checks; `--base <ref>` shows the delta     | no                 |
+| `daedalyze graph`                                          | Graph export to JSON, DOT or Mermaid                                         | no                 |
+| `daedalyze drift`                                          | Differences between vendors                                                  | no                 |
+| `daedalyze edit <component>`                               | Preview of a change; writes it after a confirmation or with `--confirm <id>` | no                 |
+| `daedalyze report`                                         | `lint`, `budget` and `drift` against the base branch: a pull request report  | no                 |
+| `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                               | no                 |
+| `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works       | no                 |
+| `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs              | no                 |
+| `daedalyze dataset mine`, `generate`, `import`, `validate` | Work with datasets                                                           | only `generate`    |
+| `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run   | no                 |
+| `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                             | no                 |
+| `daedalyze run`                                            | Scenario runs; `--runs`, `--vendor`, `--ablate`, `--max-cost`                | yes                |
+| `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                         | no                 |
+| `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                              | no                 |
 
 ### Exit codes
 
@@ -1166,6 +1167,8 @@ Methods. New methods and optional fields do not change `protocolVersion`; renami
 | `live/events`        | `vendor`, `sessionId`, `cursor?`, `waitMs?` (up to 25,000), `texts?`, `past?`                                                                                                | Events of a running session after `cursor`, bound to the config; without `cursor`, from the start. With `waitMs` the answer waits for news: events, a change of status or the end of the session. `reset`: forget the earlier events; `more`: ask again at once. `texts`: also the text of calls; cursors with and without it differ. `past`: also give a session that has ended, from the log or, without one, from the import; it has `running: false`                                                                                                                                                                                                                                                                                                  |
 | `tests/get`          | `batches?` (up to 1000)                                                                                                                                                      | Scenarios with graders, dataset file errors, batches, coverage as in `coverage --source runs`, the arms of the newest batch with ablation, CLI commands — "Tests"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `rules/get`          | `batches?`, `threshold?` (0–1)                                                                                                                                               | Rule statuses as in `daedalyze rules --format json`, check files, their errors, the `rules suggest` and `run --ablate` commands — "Rules"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `edit/preview`       | `ops`: a patch, up to 100 operations                                                                                                                                         | The preview (`id`, diffs, components, findings, budget) or the refused operations. Writes nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `edit/apply`         | `ops`, `id` of the preview                                                                                                                                                   | The files written. The only method that changes the repository. VS Code does not pass it on until its UI has a preview                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 The texts of prompts and tool results do not get into the store, so a session has no title: the UI names it by vendor, start time, branch and model.
 
@@ -1173,7 +1176,7 @@ The texts of prompts and tool results do not get into the store, so a session ha
 
 Server notifications: `workspace/changed {reason: "reload" | "import"}`, `trace/progress {vendor, done, total}`.
 
-Errors: the JSON-RPC 2.0 codes and our own: `-32001` configuration, `-32002` not found, `-32003` an import is already running, `-32800` request cancelled. Parameters are checked strictly: an extra field is a `-32602` error.
+Errors: the JSON-RPC 2.0 codes and our own: `-32001` configuration, `-32002` not found, `-32003` an import is already running, `-32004` the files changed since the preview, `-32800` request cancelled. Parameters are checked strictly: an extra field is a `-32602` error.
 
 Cache: results live until `workspace/reload` or an import. Before answering about sessions the server checks the session list in the store, so an import from the CLI is visible too. The bound events of all sessions for `usage/map` and `component/get` are computed once per store state. Session totals for `sessions/list` are computed at the first display and kept by session and its import time. `tests/get` and `rules/get` are not cached: the run store is opened on every call, so a run from the CLI is visible at once.
 

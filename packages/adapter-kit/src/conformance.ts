@@ -23,7 +23,7 @@ import type {
   RepoRef,
 } from "./adapter.ts";
 import { type FileChange, resolveEdits, writeChanges } from "./apply.ts";
-import { countLines } from "./fs.ts";
+import { countLines, withChanges } from "./fs.ts";
 import { managedDiskPath } from "./managed.ts";
 import { sortIR } from "./normalize.ts";
 
@@ -237,8 +237,11 @@ export function writeConformanceSuite(
                 continue;
               }
               written.add(`${node.kind}:${"field" in op ? op.field : op.op}`);
+              const parse = () => adapter.parse(repo, layers);
+              const foreseen = await withChanges(root, changes, parse);
               await writeChanges(root, changes);
-              const after = await adapter.parse(repo, layers);
+              const after = await parse();
+              expect(foreseen, `${label}, before it is written`).toEqual(after);
 
               // Rules belong to the text around them.
               const isPart = (n: IRNode) =>
@@ -307,8 +310,10 @@ export function writeConformanceSuite(
             const result = await adapter.write?.(before, { ops: [op] }, repo);
             if (!result || "refused" in result) continue;
             const changes = await resolveEdits(root, result.edits);
+            const foreseen = await withChanges(root, changes, () => adapter.parse(repo, layers));
             await writeChanges(root, changes);
             const after = await adapter.parse(repo, layers);
+            expect(foreseen, `${JSON.stringify(op)}, before it is written`).toEqual(after);
             const known = new Set(before.nodes.map((n) => n.id));
             const added = after.nodes.filter((n) => !known.has(n.id) && !isRuleOfNew(n, changes));
             const label = JSON.stringify(op);

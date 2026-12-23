@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { LintFinding } from "@daedalyze/engine";
+import { compareFindings } from "@daedalyze/server";
 import { afterAll, describe, expect, it } from "vitest";
 import { EXIT, run } from "../src/index.ts";
-import { compareFindings, REPORT_MARKER } from "../src/report.ts";
+import { REPORT_MARKER } from "../src/report.ts";
 
 const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
 const tmp = mkdtempSync(join(tmpdir(), "dz-report-"));

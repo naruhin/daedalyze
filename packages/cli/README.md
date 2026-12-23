@@ -11,6 +11,7 @@ dz scan                 # components by vendor, layer and load mode, with token 
 dz lint                 # static findings; --format text|json|sarif
 dz budget               # what every agent loads at session start; --base main for the change
 dz drift                # components that differ between the vendors of the repository
+dz edit <component>     # change or remove a component: shows the change, writes it once you confirm
 dz trace import         # import local session logs (sizes and digests only, never prompt text)
 dz coverage             # which components the sessions used, and which never
 dz report --base main   # lint, budget change and drift for a pull request (Markdown, JSON, SARIF)
@@ -26,8 +27,9 @@ copy of the repository. Token counts
 are a local estimate unless you ask for `--tokens api`, which sends the counted files to the
 Anthropic count-tokens endpoint.
 
-Apart from `dz run`, Daedalyze only reads files: it never runs the hooks or MCP servers of the
-repository it analyses. Imported sessions stay in your user cache directory, run results in
+`dz edit` is the only command that changes the harness: it shows the change and writes it once you
+confirm. Apart from `dz run`, Daedalyze never runs the hooks of the repository it analyses, and it
+never runs its MCP servers. Imported sessions stay in your user cache directory, run results in
 your user data directory.
 
 Source, issues and documentation: <https://github.com/naruhin/daedalyze>.

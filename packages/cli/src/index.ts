@@ -18,7 +18,7 @@ import {
 } from "@daedalyze/engine";
 import type { HarnessIR } from "@daedalyze/ir";
 import type { Driver, ModelFn } from "@daedalyze/runner";
-import { budgetReports } from "@daedalyze/server";
+import { type BudgetDelta, budgetDelta, budgetReports } from "@daedalyze/server";
 import { cacheDir } from "@daedalyze/store";
 import { Command, CommanderError, Option } from "commander";
 import {
@@ -35,8 +35,8 @@ import {
 } from "./common.ts";
 import { registerDatasetCommands } from "./dataset.ts";
 import { registerRunCommand, type SandboxHooks } from "./dataset-run.ts";
-import { type BudgetDelta, budgetDelta } from "./delta.ts";
 import { registerDriftCommand } from "./drift.ts";
+import { registerEditCommand } from "./edit.ts";
 import { baseTree } from "./git.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
 import { registerLiveCommand } from "./live.ts";
@@ -356,6 +356,7 @@ export function program(
   registerServeCommand(root, io, onExit, { counter: counterFor, saveCounter, ...serve });
   registerLiveCommand(root, io, onExit, { stopped: serve.stopped ?? signals });
   registerDriftCommand(root, io, onExit);
+  registerEditCommand(root, io, onExit);
   registerDatasetCommands(root, io, onExit, hooks.model);
   registerRunCommand(root, io, onExit, hooks.drivers, hooks.sandbox, hooks.model);
   registerRulesCommands(root, io, onExit, hooks.model);

@@ -11,6 +11,12 @@ dz budget [path] --base main # change against a git ref, per vendor, agent and c
 dz drift  [path]             # components that differ between the vendors; --all, --fail-on
 dz graph  [path]             # --format json|dot|mermaid, --rules to include rule nodes
 
+# Change
+dz edit <component> [path] --set model=opus --unset tools   # fields: description, model, tools, paths
+dz edit <component> [path] --text new.md                    # replace the text; - reads standard input
+dz edit <component> [path] --remove
+dz edit [path] --patch patch.json                           # several operations, new components
+
 # Past sessions
 dz trace import [path]       # import Claude Code and Codex session logs of the repository
 dz trace list [path]         # imported sessions, newest first
@@ -44,6 +50,48 @@ dz serve [path]              # local server: HTTP and WebSocket on 127.0.0.1, or
 dz ui [path]                 # the same server, opens the web UI
 dz report [path] --base main # lint, budget change and drift for a pull request; markdown|json, --sarif
 ```
+
+## Editing
+
+`dz edit` shows the diff, the components and findings that come and go, the change in tokens at
+session start, and a warning when git could not undo the edit. Then it asks. In a script nothing is
+asked: the preview ends with an id, and the same command with `--confirm <id>` writes exactly that
+change. If a file changed in between, the id does not fit and nothing is written.
+
+A component is named by its id, its name, `kind:name` or a part of a rule's text; `--vendor` picks one
+when several vendors have it. `--set` takes one item of a list at a time:
+`--set tools=Read --set "tools=Bash(git log *)"`.
+
+A patch file holds operations, which are written together or not at all:
+
+```json
+{
+  "ops": [
+    { "op": "remove", "id": "claude-code:skill:project:old-skill" },
+    { "op": "setText", "id": "claude-code:agent:project:reviewer", "text": "Review the diff." },
+    {
+      "op": "setField",
+      "id": "claude-code:agent:project:reviewer",
+      "field": "tools",
+      "value": null
+    },
+    {
+      "op": "create",
+      "vendor": "codex",
+      "layer": "project",
+      "kind": "skill",
+      "name": "deploy",
+      "fields": { "description": "Deploys the service to staging" },
+      "text": "Run `make deploy`."
+    }
+  ]
+}
+```
+
+`create` makes instructions (the name is the path, such as `.claude/rules/api.md`), skills, agents and
+commands. A rule is created with `"kind": "rule"` and `"in"`, the id of its instruction. What a vendor
+has no place for is refused with the reason, and so are components of custom sources, of the user
+layer and of plugins.
 
 ## Common options
 
