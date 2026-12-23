@@ -1,5 +1,5 @@
-import { readdir, readFile } from "node:fs/promises";
-import { join, posix, sep } from "node:path";
+import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { isAbsolute, join, posix, relative, sep } from "node:path";
 
 const IGNORED_DIRS = new Set(["node_modules", ".git", "dist", "build", "coverage"]);
 
@@ -58,6 +58,62 @@ export async function walk(
     }
   };
   await visit(rel);
+  return found.sort((a, b) => a.localeCompare(b, "en"));
+}
+
+const contains = (dir: string, path: string): boolean => {
+  const rel = relative(dir, path);
+  return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+};
+
+/** The real path behind symlinks and junctions, or null when there is none to read. */
+async function realOf(path: string): Promise<string | null> {
+  try {
+    return await realpath(path);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "";
+    if (["ENOENT", "ENOTDIR", "ELOOP", "EACCES", "EPERM"].includes(code)) return null;
+    throw error;
+  }
+}
+
+/** Whether a repo-relative path leads out of the repository, by `..` or through a link. */
+export async function leavesRepo(root: string, rel: string): Promise<boolean> {
+  const path = join(root, rel);
+  if (!contains(root, path)) return true;
+  const [realRoot, real] = [await realOf(root), await realOf(path)];
+  return realRoot !== null && real !== null && !contains(realRoot, real);
+}
+
+/**
+ * Like `walk`, but follows symlinks and junctions that stay inside the
+ * repository. Files keep the path they are reached by. Links that lead outside,
+ * to nothing, or back to a directory being visited are skipped.
+ */
+export async function walkLinked(root: string, rel: string): Promise<string[]> {
+  const realRoot = await realOf(root);
+  const start = await realOf(join(root, rel));
+  if (realRoot === null || start === null || !contains(realRoot, start)) return [];
+
+  const found: string[] = [];
+  /** `open` holds the real paths of the directories from the start down to this one. */
+  const visit = async (dir: string, real: string, open: readonly string[]): Promise<void> => {
+    for (const entry of await readdir(real, { withFileTypes: true })) {
+      const path = dir === "" ? entry.name : posix.join(dir, entry.name);
+      let target: string | null = join(real, entry.name);
+      let isDirectory = entry.isDirectory();
+      if (entry.isSymbolicLink()) {
+        target = await realOf(target);
+        if (target === null || !contains(realRoot, target)) continue;
+        isDirectory = (await stat(target)).isDirectory();
+        const linked = target;
+        if (isDirectory && open.some((visited) => contains(linked, visited))) continue;
+      }
+      if (!isDirectory) found.push(path);
+      else if (!IGNORED_DIRS.has(entry.name)) await visit(path, target, [...open, target]);
+    }
+  };
+  if ((await stat(start)).isDirectory()) await visit(rel, start, [start]);
   return found.sort((a, b) => a.localeCompare(b, "en"));
 }
 

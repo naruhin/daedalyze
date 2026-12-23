@@ -114,6 +114,28 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. Custom adapter: defects of I10
+
+- `root` and `index.file` outside the repository are a `ConfigError`. `walkLinked` and `leavesRepo` in
+  `adapter-kit` check real paths: links inside the repository are followed, links out of it are not read.
+- A skill in `<name>/SKILL.md` without `name` is called after its directory. This changes the ids of such
+  skills (`SKILL` before).
+- Edge lists accept relative paths and objects; an entry that cannot be read is listed in `ext.unresolved`.
+- A byte order mark no longer hides the frontmatter. Only the `custom` adapter strips it: how Claude Code
+  and Codex treat one is not checked.
+- Tests: the fixture `custom-layouts` and temporary repositories for links and paths outside.
+- Left in I10: findings for silent gaps, other file formats, hooks and MCP servers, the scenarios not
+  checked yet.
+
+## 2026-12-23. Vendor order and a check of custom harnesses
+
+- Decided: a Cursor adapter joins the base set. Order: Codex, custom harnesses, Copilot CLI, Cursor,
+  OpenCode (`BACKLOG.md`, I7, I10–I12, N5). The open question in `SPEC.md` is closed.
+- The `custom` adapter was run on 20 unusual layouts in temporary repositories. Most gaps are silent: lost
+  metadata, wrong names, empty sources; `root: ../shared` reads outside the repository. The results are
+  in I10.
+- Only documentation changed in this step.
+
 ## 2026-12-23. Technical debt: managed layer, Codex plugins, overrides, event search
 
 ### What was done

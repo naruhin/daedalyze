@@ -3,12 +3,14 @@ import {
   asString,
   asStringList,
   CONFIG_FILE,
+  ConfigError,
   countLines,
   type Detection,
   defaultResolveContext,
   type ExtractedRule,
   type HarnessAdapter,
   type LayerSet,
+  leavesRepo,
   lineAt,
   nodeId,
   parseFrontmatter,
@@ -19,7 +21,7 @@ import {
   ruleNodes,
   rulesOf,
   sortIR,
-  walk,
+  walkLinked,
 } from "@daedalyze/adapter-kit";
 import {
   type Edge,
@@ -118,7 +120,13 @@ const isTemplate = (rel: string): boolean =>
 /** Files of a source, each claimed by the first kind and spec whose globs match it. */
 async function collectFiles(repo: RepoRef, source: CustomSource): Promise<Claimed[]> {
   const root = rootOf(source);
-  const all = await walk(repo.root, root, () => true);
+  if (await leavesRepo(repo.root, root)) {
+    throw new ConfigError(
+      CONFIG_FILE,
+      `root "${source.root}" of custom source "${source.id}" leads outside the repository`,
+    );
+  }
+  const all = await walkLinked(repo.root, root);
   const claimed = new Map<string, Claimed>();
   for (const kind of ENTITY_KINDS) {
     for (const spec of source.entities[kind] ?? []) {
@@ -137,6 +145,58 @@ async function collectFiles(repo: RepoRef, source: CustomSource): Promise<Claime
 /** `coding_standards`, `Coding-Standards` and `coding-standards.md` compare equal. */
 const normalizeKey = (value: string): string =>
   value.trim().toLowerCase().replace(/^\.\//, "").replace(/\.md$/, "").replace(/_/g, "-");
+
+/** A skill kept as `<name>/SKILL.md` is known by its directory. */
+const skillDir = (entry: Claimed): string | undefined => {
+  const dir = posix.dirname(entry.file);
+  return entry.kind === "skill" && /^skill\.md$/i.test(posix.basename(entry.file)) && dir !== "."
+    ? dir
+    : undefined;
+};
+
+const defaultName = (entry: Claimed): string => {
+  const dir = skillDir(entry);
+  return dir ? posix.basename(dir) : posix.basename(entry.rel, posix.extname(entry.rel));
+};
+
+/** One entry of an edge list: how to report it, and the names or paths to look it up by. */
+interface Mention {
+  label: string;
+  keys: string[];
+}
+
+const MENTION_FIELDS = ["name", "id", "key", "path", "file"] as const;
+
+/** Entries are strings or objects such as `{ name: x }`. Others stay visible as unresolved. */
+function mentionsOf(value: unknown): Mention[] {
+  if (value === undefined || value === null) return [];
+  const list = Array.isArray(value)
+    ? value
+    : typeof value === "object"
+      ? [value]
+      : (asStringList(value) ?? []);
+  return list.flatMap((item: unknown): Mention[] => {
+    if (item === null) return [];
+    if (typeof item === "string") {
+      const text = item.trim();
+      return text === "" ? [] : [{ label: text, keys: [text] }];
+    }
+    if (typeof item !== "object") return [{ label: String(item), keys: [String(item)] }];
+    const record = item as Record<string, unknown>;
+    const keys = MENTION_FIELDS.flatMap((field) => asString(record[field]) ?? []);
+    return [{ label: keys[0] ?? JSON.stringify(item), keys }];
+  });
+}
+
+/** Files a written path may mean: from the file's directory, the source root, the repository. */
+function pathCandidates(written: string, fromDir: string, root: string): string[] {
+  const path = written.replace(/[#?].*$/, "").replace(/\/$/, "");
+  if (path === "") return [];
+  return [fromDir, root, ""].flatMap((base) => {
+    const full = posix.normalize(posix.join(base, path));
+    return [full, `${full}.md`, `${full}/SKILL.md`];
+  });
+}
 
 /** Kinds an edge type may point at. */
 const TARGET_KINDS: Record<CustomEdgeType, readonly NodeKind[]> = {
@@ -166,11 +226,10 @@ async function parseSource(
   const parsed: Parsed[] = [];
 
   for (const entry of await collectFiles(repo, source)) {
-    const text = (await readText(repo.root, entry.file)) ?? "";
+    // Some editors save a byte order mark, which would hide the frontmatter fence.
+    const text = ((await readText(repo.root, entry.file)) ?? "").replace(/^\uFEFF/, "");
     const { data, yaml, body, bodyStartLine } = parseFrontmatter(text);
-    const name =
-      asString(data[entry.spec.fields.name ?? "name"]) ??
-      posix.basename(entry.rel, posix.extname(entry.rel));
+    const name = asString(data[entry.spec.fields.name ?? "name"]) ?? defaultName(entry);
     parsed.push({ entry, text, data, yaml, body, bodyStartLine, name });
   }
 
@@ -222,6 +281,11 @@ async function parseSource(
     remember(item.name, node);
     remember(posix.basename(item.entry.rel), node);
     remember(item.entry.rel, node);
+    const dir = skillDir(item.entry);
+    if (dir) {
+      remember(posix.basename(dir), node);
+      remember(posix.dirname(item.entry.rel), node);
+    }
   }
   for (const [short, path] of await indexEntries(repo, source)) {
     const rel = path.replace(/^\.\//, "");
@@ -242,15 +306,21 @@ async function parseSource(
     ][]) {
       const fields = Array.isArray(fieldOrFields) ? fieldOrFields : [fieldOrFields];
       for (const field of fields) {
-        for (const value of asStringList(item.data[field]) ?? []) {
-          const candidates = [...(lookup.get(normalizeKey(value)) ?? [])].filter(
-            (target) => TARGET_KINDS[type].includes(target.kind) && target.id !== node.id,
-          );
-          const target = candidates.length === 1 ? candidates[0] : undefined;
+        const fits = (target: IRNode | undefined): target is IRNode =>
+          target !== undefined && TARGET_KINDS[type].includes(target.kind) && target.id !== node.id;
+        const find = (key: string): IRNode | undefined => {
+          const named = [...(lookup.get(normalizeKey(key)) ?? [])].filter(fits);
+          if (named.length === 1) return named[0];
+          return pathCandidates(key, posix.dirname(item.entry.file), root)
+            .map((path) => byFile.get(path))
+            .find(fits);
+        };
+        for (const { label, keys } of mentionsOf(item.data[field])) {
+          const target = keys.map(find).find((found) => found !== undefined);
           if (target) {
             edges.push({ type, from: node.id, to: target.id });
           } else {
-            unresolved[field] = [...(unresolved[field] ?? []), value];
+            unresolved[field] = [...(unresolved[field] ?? []), label];
           }
         }
       }
@@ -350,10 +420,9 @@ function declaredRules(item: Parsed, field: string): ExtractedRule[] {
 async function indexEntries(repo: RepoRef, source: CustomSource): Promise<[string, string][]> {
   if (!source.index) return [];
   const root = rootOf(source);
-  const text = await readText(
-    repo.root,
-    root === "" ? source.index.file : `${root}/${source.index.file}`,
-  );
+  const file = root === "" ? source.index.file : `${root}/${source.index.file}`;
+  if (await leavesRepo(repo.root, file)) return [];
+  const text = await readText(repo.root, file);
   if (text === null) return [];
   let data: unknown;
   try {

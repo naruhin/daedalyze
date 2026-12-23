@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import { CONFIG_FILE, ConfigError, type DaedalyzeConfig } from "@daedalyze/adapter-kit";
 import { z } from "zod";
 
@@ -35,32 +36,47 @@ const OneOrMany = z
 export const ENTITY_KINDS = ["agent", "skill", "command", "instruction", "document"] as const;
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
-export const CustomSource = z.strictObject({
-  adapter: z.literal("custom"),
-  /** Becomes the `vendor` of every node; part of node ids, so no `:`. */
-  id: z
-    .string()
-    .regex(/^[a-z0-9][a-z0-9._-]*$/, "lowercase letters, digits, '.', '_' and '-' only"),
-  /** Repo-relative directory the globs are relative to. */
-  root: z.string().min(1).default("."),
-  entities: z.strictObject({
-    agent: OneOrMany.optional(),
-    skill: OneOrMany.optional(),
-    command: OneOrMany.optional(),
-    instruction: OneOrMany.optional(),
-    document: OneOrMany.optional(),
-  }),
-  /** Optional manifest that maps short names to paths. */
-  index: z
-    .strictObject({
-      /** Path relative to the source root. */
-      file: z.string().min(1),
-      /** Top-level key holding the entries: a map `name -> path | {pathField}` or a list. */
-      entries: z.string().min(1),
-      pathField: z.string().min(1).default("path"),
-    })
-    .optional(),
-});
+/** Whether a repo-relative path climbs out of the repository, with either kind of slash. */
+const climbsOut = (path: string): boolean =>
+  /^\.\.(\/|$)/.test(posix.normalize(path.replace(/\\/g, "/")));
+
+const OUTSIDE = "leads outside the repository";
+
+export const CustomSource = z
+  .strictObject({
+    adapter: z.literal("custom"),
+    /** Becomes the `vendor` of every node; part of node ids, so no `:`. */
+    id: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9._-]*$/, "lowercase letters, digits, '.', '_' and '-' only"),
+    /** Repo-relative directory the globs are relative to. */
+    root: z
+      .string()
+      .min(1)
+      .refine((path) => !climbsOut(path), OUTSIDE)
+      .default("."),
+    entities: z.strictObject({
+      agent: OneOrMany.optional(),
+      skill: OneOrMany.optional(),
+      command: OneOrMany.optional(),
+      instruction: OneOrMany.optional(),
+      document: OneOrMany.optional(),
+    }),
+    /** Optional manifest that maps short names to paths. */
+    index: z
+      .strictObject({
+        /** Path relative to the source root. */
+        file: z.string().min(1),
+        /** Top-level key holding the entries: a map `name -> path | {pathField}` or a list. */
+        entries: z.string().min(1),
+        pathField: z.string().min(1).default("path"),
+      })
+      .optional(),
+  })
+  .refine((source) => !source.index || !climbsOut(`${source.root}/${source.index.file}`), {
+    message: OUTSIDE,
+    path: ["index", "file"],
+  });
 export type CustomSource = z.infer<typeof CustomSource>;
 
 /** The `custom` entries of `sources`, validated. Throws `ConfigError` on a bad entry. */

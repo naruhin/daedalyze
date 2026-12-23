@@ -1,0 +1,14 @@
+sources:
+  - adapter: custom
+    id: team-spec
+    root: .team
+    entities:
+      agent:
+        files: ["agents/*.md"]
+        edges:
+          canInvoke: skills
+          references: reads
+      skill:
+        files: ["skills/*/SKILL.md"]
+      document:
+        files: ["docs/*.md"]

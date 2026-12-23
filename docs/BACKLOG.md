@@ -1,0 +1,534 @@
+# Feature backlog
+
+Proposed features by priority, each with a short specification. [`SPEC.md`](SPEC.md) stays the source
+of truth for behaviour, [`PROGRESS.md`](PROGRESS.md) for what is done. Written on 2026-12-23.
+
+**The aim of the next stage:** close the loop "find a problem → fix it → show that nothing got worse".
+The tool diagnoses well today, but every fix is made by hand.
+
+## How to use this list
+
+- **Must have**: without it the loop does not close, or a new user does not see the value.
+- **Important**: clear value, but the product works without it.
+- **Nice to have**: take it when the tiers above are done or users ask for it.
+- **Size** is relative: S is one package, M is several packages, L needs steps of its own.
+- **Spec** says whether `SPEC.md` covers the feature. For "partly" and "new", amend `SPEC.md` first.
+- A finished task gets state "Done" here and an entry in `PROGRESS.md`.
+
+Every task also has to meet the common conditions: `pnpm check` is green, tests cover the new
+behaviour, vendor semantics stay in the adapters, and no prompt or result text enters the store.
+
+## Overview
+
+| ID  | Feature                               | Priority     | Size | Spec                 | Depends on | State       |
+| --- | ------------------------------------- | ------------ | ---- | -------------------- | ---------- | ----------- |
+| M1  | Safe writing to the harness           | Must have    | L    | Partly (Editing)     | —          | Not started |
+| M2  | Fixes from the Fix queue              | Must have    | M    | Partly (Editing)     | M1         | Not started |
+| M3  | `dz optimize`                         | Must have    | L    | New                  | M1         | Not started |
+| M4  | "What matters now" on the home screen | Must have    | M    | New                  | —          | Not started |
+| M5  | Session names people can tell apart   | Must have    | M    | New                  | —          | Not started |
+| M6  | Summary from `dz` without arguments   | Must have    | S    | New                  | M4         | Not started |
+| I1  | Transfer between vendors              | Important    | L    | Partly (phase 3)     | M1         | Not started |
+| I2  | Compaction forecast                   | Important    | M    | New                  | —          | Not started |
+| I3  | Session notifications                 | Important    | M    | New                  | I2 in part | Not started |
+| I4  | Hints outside the Live screen         | Important    | M    | Partly (Live)        | —          | Not started |
+| I5  | Automatic refresh in the browser      | Important    | M    | New                  | —          | Not started |
+| I6  | More security lint rules              | Important    | M    | Partly (Static lint) | —          | Not started |
+| I7  | Codex on a par with Claude Code       | Important    | L    | Partly               | —          | Not started |
+| I8  | Test runs from the UI                 | Important    | L    | Partly (Screens)     | I9         | Not started |
+| I9  | `dz doctor`                           | Important    | S    | New                  | —          | Not started |
+| I10 | Custom harnesses in any layout        | Important    | L    | Partly (`custom`)    | —          | In progress |
+| I11 | Copilot CLI adapter                   | Important    | L    | Yes                  | M1         | Not started |
+| I12 | Cursor adapter                        | Important    | L    | Partly (vendors)     | M1         | Not started |
+| N1  | Trends over time                      | Nice to have | M    | New                  | —          | Not started |
+| N2  | Automatic import of new logs          | Nice to have | S    | New                  | —          | Not started |
+| N3  | Explanations of terms in place        | Nice to have | S    | New                  | —          | Not started |
+| N4  | Token counts with a sense of scale    | Nice to have | S    | New                  | —          | Not started |
+| N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Not started |
+
+**Suggested order:** M1 → M2 → M4 → M5 → M6 → M3, then I4, I5 and I9 as smaller tasks between the
+large ones. M4–M6 do not need M1 and can go first if a quick visible result matters more.
+
+**Order of vendors:** I7 (Codex) → I10 (custom harnesses) → I11 (Copilot CLI) → I12 (Cursor) → N5
+(OpenCode). New adapters start after M1, because M1 changes the adapter contract. The defects listed in
+I10 need nothing else and can be fixed at any time.
+
+---
+
+## Must have
+
+### M1. Safe writing to the harness
+
+**Problem.** `adapter.write` knows one operation, `remove`, and its edits are applied only to a copy of
+the repository, for ablation. Nothing can change the real harness.
+
+**Scope**
+
+- New patch operations: replace the text of a component, set or delete a metadata field, create a
+  component. An adapter refuses, with a reason, what it cannot express.
+- A preview: the file diff, new and resolved lint findings, and the change of the context budget.
+- Applying a previewed change to the working tree, from the server and the CLI.
+- Fill the gaps of `remove`: agents and hooks in Codex `config.toml`.
+
+**Requirements**
+
+- Nothing is written without a preview and a confirmation of that exact preview.
+- If a file changed after the preview, the write is refused and a new preview is offered.
+- Only project and local layers are written. Paths that leave the repository, also through symlinks,
+  are refused.
+- Comments, formatting and line endings outside the edited part stay as they were.
+- A change to several files is applied as a whole or not at all.
+- The user is warned when an affected file has uncommitted changes; undo is done with git.
+
+**Done when**
+
+- Parse → write → parse gives no unintended difference on all fixtures for both vendors.
+- Tests cover a stale preview, a path outside the repository, CRLF files and a failure halfway.
+
+**Out of scope.** Editor forms for every entity, the component library, the canvas.
+
+### M2. Fixes from the Fix queue
+
+**Problem.** A finding explains what is wrong and recommends a fix, but the user has to make it.
+
+**Scope**
+
+- A finding may carry one or more fixes: a title, a patch, and whether the fix is mechanical or needs
+  the user's input.
+- First fixes: remove a component that is never used, remove a duplicated rule, add a missing
+  description (the user types it), repair an unresolved reference when there is one clear candidate.
+- A **Fix** button in the queue and on the component page, opening the preview of M1.
+- `dz lint --fix`: shows the diff of the mechanical fixes and asks before writing.
+
+**Requirements**
+
+- "Never used" is offered as a removal only with enough imported sessions; the preview states how many.
+- Without a safe fix there is no button, only the recommendation as today.
+- After writing, the queue refreshes and the finding disappears without a manual reload.
+
+**Done when**
+
+- Each of the first fixes has a test that applies it and checks that its finding is gone and no new
+  finding of level `error` appears.
+- The whole flow works from the keyboard, in the browser and in the IDE shells.
+
+### M3. `dz optimize`
+
+**Problem.** The what-if switches on the Context screen show what one component costs. The user still
+has to decide which ones to change, and cannot see whether the behaviour suffers.
+
+**Scope**
+
+- `dz optimize [path]` prints a plan ranked by tokens saved per session start. Proposals: remove what
+  is never used, load instructions conditionally where the vendor supports it, move long instructions
+  that are rarely needed into a skill.
+- Each proposal has its saving, its evidence, its risk and the resulting patch.
+- `--apply` goes through the preview of M1. `--verify` runs the scenarios before and after in the
+  sandbox and compares the scores.
+- `--format json`, versioned by `formatVersion`.
+
+**Requirements**
+
+- The plan needs no model and no network. `--verify` shows a cost estimate and asks, like `dz run`.
+- Facts and estimates are told apart with the existing origins `observed` and `computed`.
+- Components that logs cannot prove unused (gaps in hook logs, few sessions) are listed as unknown,
+  never proposed for removal.
+- The total takes overlapping proposals into account.
+
+**Done when**
+
+- On a fixture with known dead weight the plan names exactly those components, and the promised saving
+  equals the difference `dz budget` reports after applying it.
+- `--verify` reports a lower score as a regression with exit code 1.
+
+### M4. "What matters now" on the home screen
+
+**Problem.** The UI has eight main screens and a Fix queue ordered by technical tiers. A new user does
+not know where to start.
+
+**Scope**
+
+- Three to five statements at the top of the Context screen, in plain language, each with one action.
+  Examples: "4 skills were never used in 32 sessions and cost 6,100 tokens at every start", "A hook
+  blocked 7 calls in the last session".
+- Sources: findings, dead weight, drift, recent sessions, rule statuses.
+- The ranking is a pure function in shared code, so that M6 gives the same result.
+
+**Requirements**
+
+- It summarises the Fix queue and does not become a second one: each statement leads to the queue,
+  a component, a session or a rule.
+- No sessions imported: the first statement offers the import. Nothing wrong: it says so.
+- A dismissed finding does not come back as a statement.
+
+**Done when**
+
+- Tests cover the ranking for an empty, a healthy and a troubled harness.
+- The block fits at 420 px without horizontal scrolling and is readable by a screen reader.
+
+### M5. Session names people can tell apart
+
+**Problem.** A session is titled by vendor, start time, branch and model. Sessions of one day look the
+same. Prompt text is not stored on purpose, so it cannot be the title.
+
+**Scope**
+
+- A generated name from stored facts: the area of the changed files, the most used skill, the number of
+  subagents, the duration. Example: "Edits in `packages/ui` · 3 subagents · 42 min".
+- The user can rename and pin a session. Pinned sessions come first.
+- The names appear in Sessions, on the session page, in the palette, in Live and in `dz trace list`.
+
+**Requirements**
+
+- Names come from paths and counts only, never from prompts, replies or tool inputs.
+- Vendor, time, branch and model remain visible as a second line.
+- Custom names and pins live in the user data directory: `store.sqlite` is a cache that can be deleted.
+
+**Done when**
+
+- Tests cover sessions with edits, with reads only, without file paths and with one prompt.
+- Custom names survive deleting the cache and importing again.
+
+### M6. Summary from `dz` without arguments
+
+**Problem.** `dz` alone prints the help, which says nothing about the user's repository.
+
+**Scope**
+
+- In a repository with a harness: vendors, component counts, tokens at start of the main agent per
+  vendor, up to three statements from M4 and one suggested next command.
+- Without a harness: what was looked for, and how to start.
+
+**Requirements**
+
+- It only reads: no import, no network, no model.
+- `dz --help` is unchanged. When the output is not a terminal, `dz` keeps printing the help, so scripts
+  do not break.
+
+**Done when**
+
+- Tests cover a repository with two vendors, one without a harness, and output to a pipe.
+
+---
+
+## Important
+
+### I1. Transfer between vendors
+
+**Problem.** `dz drift` finds what differs between vendors, but the user has to carry it over by hand.
+
+**Scope**
+
+- "Copy to Codex / Claude Code" for skills, rules and instructions, on the Vendors screen and in the
+  CLI. Agents and MCP servers come second.
+- The preview of M1, plus a list of what has no equivalent in the target vendor.
+
+**Requirements**
+
+- Losses are always named before writing; a field is never dropped silently.
+- An existing component is not overwritten without showing the diff against it.
+- Each adapter maps to and from the IR; no adapter knows another vendor.
+
+**Done when.** After a transfer without losses, `dz drift` no longer reports the component.
+
+### I2. Compaction forecast
+
+**Problem.** Live shows the size of the context, but not how close it is to a compaction.
+
+**Scope**
+
+- An estimate of the tokens left for the main agent, on the Live screen and in `dz live`.
+- The threshold is learned from past compactions of the same vendor and model.
+
+**Requirements**
+
+- The log does not hold the window size, so the value is marked as an estimate and shows how many
+  compactions it is based on.
+- With too few compactions nothing is shown instead of a guess.
+- Compactions started by the user do not count toward the threshold, where the log tells them apart.
+
+**Done when.** The error is measured on real sessions and recorded in `PROGRESS.md` before the
+feature is on by default.
+
+### I3. Session notifications
+
+**Problem.** The user has to keep the Live screen open to notice that a session needs them.
+
+**Scope**
+
+- Notifications "finished its turn", "ended" and, with I2, "close to a compaction".
+- Browser notifications and the native ones of VS Code and JetBrains.
+
+**Requirements**
+
+- Off by default, switched on per event type.
+- The text has the session name and the event, no commands and no prompt text.
+- At most one notification per event; none while that session is on screen.
+- "Waits for a permission" is not in this task: the log does not show it. It needs the opt-in hooks of
+  Live step 4.
+
+**Done when.** Tests cover the change from busy to idle, the end of a session and repeated status
+reads without a second notification.
+
+### I4. Hints outside the Live screen
+
+**Problem.** Hints (files read again, repeated failures, heavy results) exist only on the Live screen.
+
+**Scope**
+
+- Move the hint rules out of the UI into a shared package without DOM dependencies.
+- Show them on the session page, in `dz live` and in `dz trace show`.
+- Thresholds in `.daedalyze/config.yaml`; today's constants are the defaults.
+
+**Done when.** The same session gives the same hints in all places, and a wrong threshold in the config
+is reported with its path.
+
+### I5. Automatic refresh in the browser
+
+**Problem.** The VS Code and JetBrains shells watch the harness files. In the browser the user has to
+press Reload.
+
+**Scope**
+
+- `dz ui` and `dz serve` watch the files the adapters read and send `workspace/changed`.
+- A short note after a change: "CLAUDE.md changed, +320 tokens at start".
+
+**Requirements**
+
+- Only harness files are watched, not the whole repository. Bursts of changes are merged.
+- The selected agent, filters and scroll position survive a refresh.
+- `--no-watch` switches it off. If watching fails, Reload keeps working and the UI says so.
+- The shells do not reload twice.
+
+**Done when.** Tests cover a change, a new file, a deletion and an editor that saves by renaming.
+
+### I6. More security lint rules
+
+**Problem.** Lint already finds hooks that run remote scripts and secrets in the config. Other risky
+settings go unnoticed.
+
+**Scope**
+
+- Unrestricted shell permissions.
+- MCP servers started from a package without a pinned version.
+- MCP servers reached over plain HTTP at an address that is not local.
+- Hooks that run a script missing from the repository.
+
+**Requirements**
+
+- Stable codes under `security/`, a level, a file and line, and a recommendation.
+- They work offline, can be switched off in the config and appear in SARIF.
+- Secrets never appear in a message.
+
+**Done when.** Each rule has a positive and a negative test for every vendor it applies to, and a run
+over real harnesses shows that false positives are rare.
+
+### I7. Codex on a par with Claude Code
+
+**Problem.** The tool promises any vendor, but several features work fully only with Claude Code.
+
+**Steps**
+
+1. Real scenario runs on Codex (open check C1; needs a key with quota).
+2. The Codex user layer beyond plugins, `.codex/` of intermediate directories, managed requirements.
+3. Live for running Codex sessions (Live step 4).
+
+**Requirements**
+
+- Semantics are checked against an installed Codex (open check C7), not only the documentation.
+- What Codex cannot provide is named in the UI and the CLI, not shown as zero.
+
+**Done when.** The README has no Codex gap that is not a limit of Codex itself, and phase 2 meets its
+criterion on both vendors.
+
+### I8. Test runs from the UI
+
+**Problem.** The Tests and Rules screens show commands to copy; the user has to go to a terminal.
+
+**Scope**
+
+- Start chosen scenarios from the Tests screen, with the plan, the cost estimate and a cost limit.
+- Progress by scenario, cancelling, and results on the same screen.
+
+**Requirements**
+
+- Nothing starts without a confirmation that shows the estimate and the limit.
+- Keys come from the server's environment. The UI never asks for, shows or stores them; when one is
+  missing it says which variable to set.
+- Cancelling stops the containers; finished runs are kept.
+- One batch at a time per repository. Reloading the page does not lose the running batch.
+
+**Done when.** The flow is tested with the fake vendor, including a cancel, the cost limit and a lost
+connection.
+
+### I9. `dz doctor`
+
+**Problem.** A first `dz run` can fail for reasons outside the harness: Docker, keys, versions.
+
+**Scope**
+
+- Checks: Node version, Docker, credentials for each vendor, vendor CLIs, session logs, store access,
+  validity of `.daedalyze/config.yaml`.
+- Each line: ok, warning or problem, and what to do about it. `--format json`.
+
+**Requirements**
+
+- It changes nothing, uses no network and never prints the value of a key.
+- What only `dz run` needs is a warning, not a problem.
+
+**Done when.** Every check has a test for its failure and its advice.
+
+### I10. Custom harnesses in any layout
+
+**Problem.** A team on any vendor can have a harness of its own: a neutral directory such as `.ai/`, its
+own file formats, a generator that writes the vendor files. The `custom` adapter covers one family of
+layouts, Markdown files with frontmatter in one directory. Outside it, the adapter often returns a
+wrong or empty result without saying so.
+
+**What a check of the adapter on 2026-12-23 showed** (temporary repositories, `detect` and `parse`):
+
+| Scenario                                                       | Result of the check                                               | State |
+| -------------------------------------------------------------- | ----------------------------------------------------------------- | ----- |
+| No `custom` entry in the config                                | Nothing is found, and nothing hints that a config is needed       | Open  |
+| `skills/foo/SKILL.md` without `name`                           | The skill is called `SKILL`; with two of them, `skills/foo/SKILL` | Fixed |
+| An edge to such a skill by its directory name (`foo`)          | Unresolved                                                        | Fixed |
+| Agents in YAML, TOML or JSON files                             | A node named after the file; `name` and `description` are lost    | Open  |
+| Several entities in one file (`agents.yaml` with a list)       | One node for the whole file                                       | Open  |
+| Hooks and MCP servers in the team's own files                  | Cannot be described, the config is rejected                       | Open  |
+| A nested frontmatter field (`meta.role`)                       | Ignored silently                                                  | Open  |
+| Broken YAML in the frontmatter                                 | Ignored silently, the fields are empty                            | Open  |
+| A file with a BOM                                              | The frontmatter is not read                                       | Fixed |
+| A glob that matches nothing (a typo)                           | The source is empty, without a warning                            | Open  |
+| An entity directory that is a symlink or junction              | One node for the directory, its files are not read                | Fixed |
+| `root: ../shared`                                              | Files outside the repository are read                             | Fixed |
+| An edge as a path relative to the file (`../docs/d.md`)        | Unresolved                                                        | Fixed |
+| An edge list of objects (`[{ name: s }]`)                      | Dropped, not even listed as unresolved                            | Fixed |
+| `root: .claude`, the same files as a vendor adapter            | Two nodes for one file, one per vendor                            | Open  |
+| Several `.ai/` directories in a monorepo, one source with `**` | Works, names are told apart by path                               | —     |
+
+**Steps**
+
+1. Turn the table into fixtures and tests, one per row, and add the scenarios not checked yet:
+   - vendor files generated from a neutral source, by copying or by a script;
+   - a neutral file pulled in by the vendor's own means: an `@` import, a hook, a symlink;
+   - a custom harness next to each supported vendor, and next to several at once;
+   - a user-level custom harness in the home directory, and a launch from a nested directory;
+   - budget, lint, drift, coverage and ablation on custom nodes, not only `parse`.
+2. Done on 2026-12-23. Fix the defects: names from the directory for `SKILL.md`, BOM, linked directories,
+   relative paths and objects in edge lists, a `root` that leaves the repository. Left for the findings
+   of this task: a link that leads outside the repository is skipped without a message.
+3. Extend the format: YAML, TOML and JSON entities, several entities per file, nested fields, hooks and
+   MCP servers.
+4. Say which vendors use a source and how its files reach them. Today every node is `instructed`, and
+   `dz budget` has no report for custom sources.
+5. `dz doctor` (I9) proposes a `custom` entry when it sees a likely directory without one.
+
+**Requirements**
+
+- Nothing fails silently: an empty glob, unreadable metadata and an unresolved name give a finding with
+  the file and the reason.
+- A file that belongs to a vendor and to a custom source is counted once.
+- Files are only read. A generator or a script of the harness is never executed.
+- Links and `root` do not lead outside the repository, except for an explicitly declared user layer.
+- What cannot be described, such as a harness written in code (LangGraph, an agent SDK), is named in the
+  documentation as a limit.
+- Existing configs keep working unchanged.
+
+**Done when.** Every scenario above has a fixture and either gives the right IR or a finding that says
+what is not supported; the documentation has an example config for each supported layout.
+
+### I11. Copilot CLI adapter
+
+**Problem.** Copilot is among the most used coding agents, and the tool does not read its harness.
+
+**Steps**
+
+1. `detect`, `parse` and `resolveContext`: instructions, agents, skills, `.github/hooks/*.json`, MCP.
+2. Import of sessions from `~/.copilot/session-state/<id>/events.jsonl`. The format is not an official
+   API, so the adapter names the checked versions.
+3. Headless runs, after the open question in `SPEC.md` is answered.
+
+**Requirements**
+
+- The target is Copilot CLI. What only VS Code or the cloud agent supports is not shown as active.
+- A custom harness next to it works as in I10.
+
+**Done when.** It passes the conformance suite without incompatible changes to the IR.
+
+### I12. Cursor adapter
+
+**Problem.** Cursor has rules, skills, subagents and hooks of its own, and also reads `.claude/` and
+`.codex/` directories. A user cannot see which components it gets from where.
+
+**Steps**
+
+1. `detect`, `parse` and `resolveContext`: `.cursor/rules/*.mdc`, `AGENTS.md`, `.cursor/skills/`,
+   `.agents/skills/`, `.cursor/agents/`, `.cursor/hooks.json`, MCP.
+2. Skills and subagents taken from the directories of other vendors, with the order of precedence.
+3. Research: where sessions are stored and how stable the format is; whether the headless CLI is enough
+   for `run`. Traces and runs are planned only after that.
+
+**Requirements**
+
+- Semantics are checked against an installed Cursor, not only the documentation.
+- Rules set in the Cursor app or the team dashboard are not in the repository; the UI says so.
+- A custom harness next to it works as in I10.
+
+**Done when.** Statics pass the conformance suite without incompatible changes to the IR, and the
+research result is written in `SPEC.md`.
+
+---
+
+## Nice to have
+
+### N1. Trends over time
+
+- **Scope:** weekly charts of tokens at start, failures, denials, compactions and used components, with
+  marks for commits that changed the harness.
+- **Requirements:** weeks with few sessions are marked; the UI speaks of a change after a commit, not of
+  its cause.
+- **Done when:** a user can compare the sessions before and after a harness commit.
+
+### N2. Automatic import of new logs
+
+- **Scope:** a setting that imports new session logs when the UI opens.
+- **Requirements:** off until the user agrees once; runs in the background; only this repository's logs.
+- **Done when:** opening the UI with new logs updates the sessions without blocking a screen.
+
+### N3. Explanations of terms in place
+
+- **Scope:** one sentence and an example for load mode, drift, dead weight, ablation, layer and origin,
+  shown at the term.
+- **Requirements:** works with the keyboard and on touch; the texts live in one file.
+- **Done when:** each of these terms is explained on every screen that uses it.
+
+### N4. Token counts with a sense of scale
+
+- **Scope:** next to a component's tokens, its share of the context at start and its rank.
+- **Requirements:** no share of the model's window while the window size is unknown.
+- **Done when:** Context, the component page and `dz budget` show the same shares.
+
+### N5. OpenCode adapter
+
+- **Scope:** `detect`, `parse` and `resolveContext` first; sessions (SQLite) and headless runs later.
+  Hooks are plugin code: they are listed, never executed.
+- **Requirements:** a custom harness next to it works as in I10.
+- **Done when:** it passes the conformance suite without incompatible changes to the IR. A good entry
+  point for outside contributors.
+
+---
+
+## Deferred
+
+Planned in `SPEC.md`, but not before the must-have tier is finished and users ask for them:
+
+- The component library and registries, editor forms for every entity (phase 3).
+- Blueprints and the workflow canvas (phase 4).
+- Antigravity CLI, the successor of Gemini CLI. Windsurf, Cline and Amazon Q: through a `custom` source or
+  a contributed adapter.
+
+## Not tracked here
+
+Releasing the finished work, publishing to the marketplaces and open manual checks are in the "State"
+section of [`PROGRESS.md`](PROGRESS.md). Before the next release, Live still has to be checked by hand
+in the VS Code and JetBrains panels.
