@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { Finding, SessionsResult } from "@daedalyze/server/protocol";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ContextScreen } from "../src/screens/context/index.tsx";
 import { resetLoadout } from "../src/screens/context/state.ts";
@@ -138,5 +138,23 @@ describe("What matters now", () => {
     await waitFor(() =>
       expect(document.activeElement?.getAttribute("data-row")).toContain("budget/always-loaded"),
     );
+  });
+
+  it("keeps the focus in the page when the drawer closes and its statement is gone", async () => {
+    renderWith(
+      <main id="dz-main">
+        <ContextScreen />
+      </main>,
+      fakeTransport(answers([over("claude-code")])),
+    );
+    const button = (await statements()).getByRole("button", { name: "Show in the fix queue" });
+    button.focus();
+    act(() => useUi.getState().setQueueOpen(true));
+    const row = document.querySelector<HTMLElement>("#dz-fix-queue [data-row]") as HTMLElement;
+    fireEvent.keyDown(row, { key: "d" });
+    await waitFor(() => expect(button.isConnected).toBe(false));
+    (document.activeElement as HTMLElement | null)?.blur();
+    act(() => useUi.getState().setQueueOpen(false));
+    await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"));
   });
 });

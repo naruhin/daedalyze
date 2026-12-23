@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { useUi } from "../store.ts";
+import { rescueFocus } from "./focus.ts";
 import { useQueueState } from "./queueState.ts";
 
 /** The scrolling element of the right rail, for lists in it that virtualize. */
@@ -82,6 +83,8 @@ function useDrawerFocus(
       if (isDrawer(drawer)) (target?.(drawer) ?? drawer).focus({ preventScroll: true });
     } else if (opener.current instanceof HTMLElement) {
       if (opener.current.isConnected) opener.current.focus({ preventScroll: true });
+      // Gone meanwhile, e.g. a statement whose findings were dismissed in the drawer.
+      else rescueFocus();
       opener.current = null;
     }
   }, [open, drawer, target]);
