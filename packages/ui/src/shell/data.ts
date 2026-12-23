@@ -5,7 +5,7 @@ import { useRpc } from "../api.ts";
 import { type NamedNode, nodeDisplayName } from "../labels.ts";
 import { type ContextRef, useUi } from "../store.ts";
 import { buildQueue, type QueueRow } from "./queueModel.ts";
-import { useQueueState } from "./queueState.ts";
+import { dismissalKey, useQueueState } from "./queueState.ts";
 
 /** Readable names of the nodes of `workspace/ir` by id (hooks as `PreToolUse · ^Bash$`). */
 export function useNodeNames(): (nodeId: string) => string | undefined {
@@ -63,7 +63,10 @@ export function useQueueRows(): {
     () => buildQueue(findings.data?.findings ?? [], nameOf),
     [findings.data, nameOf],
   );
-  const rows = useMemo(() => all.filter((r) => !dismissed.has(r.id)), [all, dismissed]);
+  const rows = useMemo(
+    () => all.filter((r) => !dismissed.has(dismissalKey(r.id))),
+    [all, dismissed],
+  );
   return {
     rows,
     all,

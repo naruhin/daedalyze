@@ -124,6 +124,7 @@ export function Button({
   className = "",
   title,
   "aria-label": ariaLabel,
+  "aria-describedby": describedBy,
   "aria-keyshortcuts": keyShortcuts,
 }: {
   children: ReactNode;
@@ -135,6 +136,7 @@ export function Button({
   className?: string;
   title?: string;
   "aria-label"?: string;
+  "aria-describedby"?: string;
   "aria-keyshortcuts"?: string;
 }) {
   const look =
@@ -146,6 +148,7 @@ export function Button({
       type="button"
       title={title}
       aria-label={ariaLabel}
+      aria-describedby={describedBy}
       aria-keyshortcuts={keyShortcuts}
       aria-pressed={pressed}
       disabled={disabled}

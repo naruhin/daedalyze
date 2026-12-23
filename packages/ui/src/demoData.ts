@@ -152,6 +152,7 @@ function deadFindings(lookup: Lookup): Finding[] {
     nodeId: DEAD_NODE,
     ...(node ? { location: node.source } : {}),
     sessions: [],
+    searched: sessions,
     impact: { tokens, per: "session", sessions },
     fixes: [
       {

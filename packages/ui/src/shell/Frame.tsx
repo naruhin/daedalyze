@@ -8,6 +8,8 @@ import {
   useState,
 } from "react";
 import { useUi } from "../store.ts";
+import { rescueFocus } from "./focus.ts";
+import { useQueueState } from "./queueState.ts";
 
 /** The scrolling element of the right rail, for lists in it that virtualize. */
 export const RailScrollContext = createContext<HTMLElement | null>(null);
@@ -38,10 +40,21 @@ function showQueueHere(): boolean {
  * later, once a palette or menu that ran it has closed.
  */
 export function openQueue(): void {
+  whenQueueShows(() => {});
+}
+
+/** As `openQueue`, then focuses the first row with one of `codes`, of `level` if there is one. */
+export function openQueueAt(codes: readonly string[], level: string): void {
+  // The filter could hide the row.
+  whenQueueShows(() => useQueueState.setState({ scope: "all", wanted: { codes, level } }));
+}
+
+function whenQueueShows(then: () => void): void {
   if (!document.getElementById("dz-fix-queue")) useUi.getState().showContext();
   let frames = 0;
   const wait = () => {
-    if (!showQueueHere() && ++frames < QUEUE_WAIT_FRAMES) requestAnimationFrame(wait);
+    if (showQueueHere()) then();
+    else if (++frames < QUEUE_WAIT_FRAMES) requestAnimationFrame(wait);
   };
   requestAnimationFrame(wait);
 }
@@ -70,6 +83,8 @@ function useDrawerFocus(
       if (isDrawer(drawer)) (target?.(drawer) ?? drawer).focus({ preventScroll: true });
     } else if (opener.current instanceof HTMLElement) {
       if (opener.current.isConnected) opener.current.focus({ preventScroll: true });
+      // Gone meanwhile, e.g. a statement whose findings were dismissed in the drawer.
+      else rescueFocus();
       opener.current = null;
     }
   }, [open, drawer, target]);

@@ -115,6 +115,7 @@ describe("findings", () => {
     const { findings } = await svc.findings();
     const never = findings.find((f) => f.code === "trace/never-used" && f.nodeId === SKILL);
     expect(never?.impact).toEqual({ tokens, per: "session", sessions: 6 });
+    expect(never?.searched).toBe(6);
     const budget = findings.find((f) => f.code === "budget/always-loaded");
     expect(budget?.impact).toEqual({ tokens: report.report.total - 10, per: "session" });
   });

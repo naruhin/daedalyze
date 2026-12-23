@@ -1,6 +1,7 @@
 /**
  * Context (home): the loadout of one agent, as in the Loadout prototype.
  * The agent rail at the left, the Fix queue at the right, and in the middle:
+ * what matters now in the whole harness, then
  * the agent's total at session start, the capacity bar (items by kind, dead
  * weight hatched, unknown sizes as `?` slots, warn/fail limits, the vendor
  * base in "vs first call"), the stat tiles, the items as Cards, List · what-if
@@ -44,6 +45,7 @@ import {
   StatTile,
 } from "../../ui/index.ts";
 import { useSessionsList } from "../sessions/state.ts";
+import { Highlights } from "./Highlights.tsx";
 import {
   CONFIG_FILE,
   day,
@@ -97,6 +99,7 @@ export function ContextScreen() {
       label={agent ? `Context of ${agentLabel(agent.agent)}` : "Context"}
     >
       <div className="dz-stage ld-stage">
+        {!error && !isPending && !missing && <Highlights agent={agent} />}
         {error ? (
           <ErrorView error={error} />
         ) : isPending ? (
@@ -485,10 +488,6 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
             </>
           }
         />
-      </div>
-
-      <div className="ld-qtop">
-        <FixQueue agent={agent} limit={3} heading="To fix" />
       </div>
 
       <section aria-labelledby="ld-items" className="ld-sec">
