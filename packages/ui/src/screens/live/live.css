@@ -679,3 +679,8 @@
   text-underline-offset: 2px;
   font-variant-numeric: tabular-nums;
 }
+
+/* The part of the context that is still free before a compaction. */
+.lv-bar .lv-room {
+  background: var(--dz-border);
+}

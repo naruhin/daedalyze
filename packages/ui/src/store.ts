@@ -136,6 +136,8 @@ export interface UiState extends Place {
   shortcuts: boolean;
   /** The Live feed shows commands, patterns and URLs of calls; off until switched on. */
   liveCommands: boolean;
+  /** Notices about running sessions while the user looks elsewhere; off until switched on. */
+  liveNotices: boolean;
   /** Browser: the editor whose links open files; `none` copies the path. */
   editor: EditorName;
   /** The place was set by the user or a link: the start rule (first run) no longer applies. */
@@ -172,6 +174,7 @@ export interface UiState extends Place {
   setRailOpen(open: boolean): void;
   setShortcuts(on: boolean): void;
   setLiveCommands(on: boolean): void;
+  setLiveNotices(on: boolean): void;
   setEditor(editor: EditorName): void;
 
   /** @deprecated Old screens: a tab name of the four-tab UI, mapped to a route. */
@@ -205,6 +208,7 @@ function subjectOf(p: Place): string {
 
 const SHORTCUTS_KEY = "daedalyze.shortcuts";
 const LIVE_COMMANDS_KEY = "daedalyze.live.commands";
+const LIVE_NOTICES_KEY = "daedalyze.live.notices";
 
 function storedSwitch(key: string, standard: boolean): boolean {
   try {
@@ -253,6 +257,7 @@ export const useUi = create<UiState>((set, get) => {
     railOpen: false,
     shortcuts: storedSwitch(SHORTCUTS_KEY, true),
     liveCommands: storedSwitch(LIVE_COMMANDS_KEY, false),
+    liveNotices: storedSwitch(LIVE_NOTICES_KEY, false),
     editor: storedEditor(),
     placed: false,
     navigate: go,
@@ -300,6 +305,10 @@ export const useUi = create<UiState>((set, get) => {
       storeSwitch(LIVE_COMMANDS_KEY, liveCommands);
       set({ liveCommands });
     },
+    setLiveNotices: (liveNotices) => {
+      storeSwitch(LIVE_NOTICES_KEY, liveNotices);
+      set({ liveNotices });
+    },
     setEditor: (editor) => {
       saveEditor(editor);
       set({ editor });
@@ -323,6 +332,7 @@ export function applyFocus(message: {
   const ui = useUi.getState();
   const route = routeOfTab(message.route ?? message.tab ?? "");
   if (message.nodeId) ui.showNode(message.nodeId);
+  else if (message.session && route === "live") ui.showLive(message.session);
   else if (message.session) ui.showSession(message.session);
   else if (route) ui.showScreen(route);
 }

@@ -99,6 +99,7 @@ export function resetUi(): void {
     railOpen: false,
     shortcuts: true,
     liveCommands: false,
+    liveNotices: false,
     editor: "none",
     placed: false,
   });
