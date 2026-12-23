@@ -12,8 +12,12 @@ The extension keeps its own notes in [`shells/vscode/CHANGELOG.md`](shells/vscod
   skill, MCP server or subagent and back, nodes grow with the tokens they added, failures, denials
   and compactions have effects of their own. Next to it: what the context is made of, a feed with
   the tokens of every call, and the components by tokens.
+- Live gives every group of subagents a node and a colour of its own, with the name of each run
+  around it; the phases of a workflow are groups.
 - Live can show the command, search pattern or URL of each call: **Show commands**, off by default.
   Known kinds of secrets and home paths are cut out, and the text is never stored.
+- Fixed: agents started by a Claude Code workflow were missing from imported sessions, with all their
+  calls and tokens. Sessions already imported are read again on the next import.
 - Server: new methods `live/list` and `live/events`.
 
 ## 0.1.1 (2026-12-23)

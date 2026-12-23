@@ -32,15 +32,18 @@ import {
   agentState,
   type Call,
   contextParts,
+  isActive,
   isQuiet,
   type LiveNode,
   type NodeKey,
   openCalls,
+  type Run,
+  runsAround,
   shownNodes,
   shownRun,
 } from "./model.ts";
-import { type Anim, ease, progress, Stage } from "./stage.ts";
-import { shortPath } from "./text.ts";
+import { type Anim, ease, orbits, progress, ringsOf, Stage } from "./stage.ts";
+import { shortPath, tintOf } from "./text.ts";
 
 interface Props {
   feed: LiveFeed;
@@ -58,6 +61,8 @@ interface LiveColors extends Colors {
   error: string;
   warn: string;
   parts: Record<string, string>;
+  /** Of a node: that of its kind, or an agent's own once it works. */
+  of: (node: LiveNode) => string;
   dark: boolean;
 }
 
@@ -94,6 +99,10 @@ function liveColors(el: HTMLElement, ctx: CanvasRenderingContext2D | null): Live
     parts: Object.fromEntries(
       Object.entries(PART_TOKEN).map(([key, name]) => [key, v(name, base.muted)]),
     ),
+    of: (node) =>
+      node.tint === undefined
+        ? base.kind(node.kind)
+        : tintOf(node.tint, (name) => v(name, base.fg)),
     dark,
   };
 }
@@ -105,6 +114,16 @@ export function radiusOf(node: LiveNode, context: number | undefined): number {
     return node.main ? Math.min(26 + grown, 56) : Math.min(14 + grown, 40);
   }
   return Math.min(11 + Math.sqrt(node.tokens / 1000) * 2.6, 36);
+}
+
+/** Rings beyond the first that the dots of so many runs need. */
+const haloRings = (runs: number): number => ringsOf(runs) - 1;
+
+/** Room for the runs around an agent and their names. */
+function haloOf(runs: readonly Run[], r: number): number | undefined {
+  if (runs.length === 0) return undefined;
+  const longest = Math.max(...runs.map((run) => Math.min(run.name?.length ?? 0, 16)));
+  return r + 22 + haloRings(runs.length) * RING_GAP + longest * 5.8;
 }
 
 /** The label of a node; of a path its end, which tells one file from another. */
@@ -152,6 +171,10 @@ function curve(from: SimNode, to: SimNode): { a: Point; c: Point; b: Point } {
 
 /** Pause between frames while the only motion is that of waiting. */
 const AMBIENT_MS = 33;
+/** Names around one agent; more would lie on each other, and the panel lists them. */
+const NAMES = 24;
+/** Between two rings of runs around an agent, in pixels of the screen. */
+const RING_GAP = 10;
 
 export function LiveCanvas(props: Props) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -346,6 +369,11 @@ export function LiveCanvas(props: Props) {
       if (!p) continue;
       const to = radiusOf(n, shownRun(model, n.key, session, clock)?.context);
       const step = still || !s.placed ? to - p.r : (to - p.r) * 0.1;
+      const halo = haloOf(runsAround(model, n.key, session, clock), to);
+      if (halo !== p.halo) {
+        p.halo = halo;
+        if (halo !== undefined) s.sim.reheat(0.3);
+      }
       if (Math.abs(to - p.r) > 0.2) {
         p.r += step;
         moving = true;
@@ -521,9 +549,11 @@ export function LiveCanvas(props: Props) {
       const lit = s.lit.get(n.key) ?? 1;
       const dim = focus !== undefined && focus !== n.key && !touches(focus, n.key);
       const alpha = (0.38 + 0.62 * lit) * (dim ? 0.35 : 1);
-      const color = c.kind(n.kind);
+      const color = c.of(n);
       const own =
         n.kind === "agent" ? agentState(model, n.key, session, clock) : { state: "off", runs: 0 };
+      const rings = haloRings(runsAround(model, n.key, session, clock).length) * RING_GAP;
+      const named = s.sim.get(n.key)?.halo !== undefined;
       const works = own.state === "thinking" || own.state === "calling";
       const active = waits.has(n.key) || works;
 
@@ -566,7 +596,54 @@ export function LiveCanvas(props: Props) {
           from = to;
         }
         ctx.lineCap = "round";
-        if (own.state === "thinking") {
+        const around = runsAround(model, n.key, session, clock);
+        if (around.length > 0) {
+          // A dot per run, on a place it keeps: full while it thinks, a ring while a call
+          // runs, small and faint once it has ended. Its name stands outside.
+          const places = orbits(around.length);
+          const names = n.key === focus ? around.length : own.runs;
+          const outer = r + (14 + rings) * px;
+          around.forEach((run, i) => {
+            const { ring: at, turn } = places[i] as { ring: number; turn: number };
+            const angle = (turn - 0.25) * Math.PI * 2;
+            const going = isActive(run, session, clock);
+            const calls = going && run.pending.size > 0;
+            if (going) ambient = true;
+            const beat = still || !going ? 1 : 1 + 0.16 * Math.sin(now / 300 + i * 1.7);
+            const d = r + (14 + at * RING_GAP) * px;
+            ctx.globalAlpha = alpha * (going ? 1 : 0.4);
+            ctx.beginPath();
+            ctx.arc(
+              p.x + Math.cos(angle) * d,
+              p.y + Math.sin(angle) * d,
+              (going ? (around.length > 14 ? 3.7 : 4.6) * beat : 2.6) * px,
+              0,
+              Math.PI * 2,
+            );
+            ctx.fillStyle = calls ? c.bg : color;
+            ctx.fill();
+            if (calls) {
+              ctx.strokeStyle = color;
+              ctx.lineWidth = 1.8 * px;
+              ctx.stroke();
+            }
+            // Ended runs give up their names for the ones that go on, unless asked for.
+            if (!run.name || names > NAMES || !(going || n.key === focus)) return;
+            const text = clip(run.name, 16);
+            labels.push(() => {
+              const left = Math.cos(angle) < -1e-6;
+              ctx.save();
+              ctx.globalAlpha = (dim ? 0.3 : 1) * (going ? 0.95 : 0.55);
+              ctx.translate(p.x, p.y);
+              ctx.rotate(left ? angle + Math.PI : angle);
+              ctx.textAlign = left ? "right" : "left";
+              ctx.font = `${10.5 * px}px ${c.font}`;
+              ctx.fillStyle = c.fg2;
+              label(ctx, text, (left ? -1 : 1) * (outer + 9 * px), 3.5 * px, c.bg, px);
+              ctx.restore();
+            });
+          });
+        } else if (own.state === "thinking") {
           // Three dots on an orbit.
           ambient = true;
           ctx.fillStyle = color;
@@ -599,11 +676,13 @@ export function LiveCanvas(props: Props) {
       const marks: [string, string][] = [];
       if (n.errors > 0) marks.push([`✕${n.errors}`, c.error]);
       if (n.denied > 0) marks.push([`⊘${n.denied}`, c.warn]);
-      if (own.runs > 1) marks.push([`×${own.runs}`, c.fg]);
+      if (own.runs > 1 && !named) marks.push([`×${own.runs}`, c.fg]);
       if (marks.length > 0) {
         labels.push(() => {
-          let mx = p.x + r * 0.72;
-          const my = p.y - r * 0.72 - 2 * px;
+          // Beside the dots of parallel runs, not on them.
+          const out = named ? (16 + rings) * px : 0;
+          let mx = p.x + r * 0.72 + out;
+          const my = p.y - r * 0.72 - 2 * px - out;
           ctx.font = `700 ${11 * px}px ${c.font}`;
           ctx.textAlign = "left";
           for (const [text, tone] of marks) {
@@ -614,7 +693,7 @@ export function LiveCanvas(props: Props) {
           }
         });
       }
-      const name = nameOf(n);
+      const name = named && own.runs > 1 ? `${nameOf(n)} ×${own.runs}` : nameOf(n);
       const context = shownRun(model, n.key, session, clock)?.context;
       const sub =
         n.kind === "agent"
@@ -631,7 +710,7 @@ export function LiveCanvas(props: Props) {
         ctx.textAlign = "center";
         ctx.font = `${n.kind === "agent" ? "600 " : ""}${12 * px}px ${c.font}`;
         ctx.fillStyle = n.kind === "agent" || n.key === focus ? c.fg : c.fg2;
-        const top = p.y + r + (n.kind === "agent" ? 22 : 15) * px;
+        const top = p.y + r + (n.kind === "agent" ? (named ? 32 : 22) + rings : 15) * px;
         label(ctx, name, p.x, top, c.bg, px);
         if (!sub) return;
         ctx.font = `600 ${11 * px}px ${c.font}`;
@@ -663,6 +742,10 @@ export function LiveCanvas(props: Props) {
     const { c, px, still, glow, ring } = tools;
     const t = progress(a, now);
     const kindOf = (key: NodeKey) => s.props.feed.model.nodes.get(key)?.kind ?? "tool";
+    const tone = (key: NodeKey) => {
+      const n = s.props.feed.model.nodes.get(key);
+      return n ? c.of(n) : c.kind("tool");
+    };
 
     if (a.kind === "out" || a.kind === "back") {
       if (still) return;
@@ -675,7 +758,7 @@ export function LiveCanvas(props: Props) {
       const kind = kindOf(out ? a.to : a.from);
       const failed = a.kind === "back" && a.status !== "ok";
       const color = !failed
-        ? c.kind(kind)
+        ? tone(out ? a.to : a.from)
         : a.kind === "back" && a.status === "denied"
           ? c.warn
           : c.error;
@@ -704,7 +787,7 @@ export function LiveCanvas(props: Props) {
 
     const node = s.sim.get(a.node);
     if (!node) return;
-    const color = c.kind(kindOf(a.node));
+    const color = tone(a.node);
     const gone = 1 - t;
     switch (a.kind) {
       case "ring":
@@ -800,11 +883,11 @@ export function LiveCanvas(props: Props) {
     if (s.sim.nodes.length === 0) return undefined;
     let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
     for (const n of s.sim.nodes) {
-      const half = Math.max(n.r, n.hw ?? 0);
+      const half = Math.max(n.r, n.hw ?? 0, n.halo ?? 0);
       x0 = Math.min(x0, n.x - half);
       x1 = Math.max(x1, n.x + half);
-      y0 = Math.min(y0, n.y - n.r - 12);
-      y1 = Math.max(y1, n.y + n.r + LABEL_H + 14);
+      y0 = Math.min(y0, n.y - Math.max(n.r + 12, n.halo ?? 0));
+      y1 = Math.max(y1, n.y + Math.max(n.r + LABEL_H + 14, n.halo ?? 0));
     }
     const fit = Math.min(
       (s.size.w - 56) / Math.max(x1 - x0, 1),

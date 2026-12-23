@@ -9,6 +9,7 @@ import {
   type JsonLine,
   type MinedPrompt,
   type RepoRef,
+  type RunName,
   readJsonLines,
   type TraceSource,
   type TraceSourceOptions,
@@ -194,15 +195,31 @@ async function sessionFiles(dir: string): Promise<string[]> {
     .sort();
 }
 
-/** Subagent logs of a session in both on-disk layouts. */
+const AGENT_LOG = /^agent-.+\.jsonl$/;
+const JOURNAL = "journal.jsonl";
+
+/** The journal of a workflow run: which of its agents have ended. Not a log of an agent. */
+export const isJournal = (file: string): boolean => basename(file) === JOURNAL;
+
+/**
+ * Subagent logs of a session in both on-disk layouts. The agents of a workflow
+ * have a directory per run, `subagents/workflows/<run id>`, with a journal.
+ */
 export async function subagentFiles(main: string, sessionId: string): Promise<string[]> {
   const dir = dirname(main);
   const nested = join(dir, sessionId, "subagents");
   const files = (await listNames(nested))
-    .filter((e) => !e.isDirectory && /^agent-.+\.jsonl$/.test(e.name))
+    .filter((e) => !e.isDirectory && AGENT_LOG.test(e.name))
     .map((e) => join(nested, e.name));
+  const workflows = join(nested, "workflows");
+  for (const run of await listNames(workflows)) {
+    if (!run.isDirectory) continue;
+    for (const e of await listNames(join(workflows, run.name)))
+      if (!e.isDirectory && (AGENT_LOG.test(e.name) || e.name === JOURNAL))
+        files.push(join(workflows, run.name, e.name));
+  }
   for (const e of await listNames(dir)) {
-    if (e.isDirectory || !/^agent-.+\.jsonl$/.test(e.name)) continue;
+    if (e.isDirectory || !AGENT_LOG.test(e.name)) continue;
     const header = await sessionHeader(join(dir, e.name));
     if (header?.sessionId === sessionId) files.push(join(dir, e.name));
   }
@@ -272,6 +289,8 @@ function usageFields(u: Json) {
 
 export interface AgentRun {
   type: string;
+  /** Name of the workflow it stands for. */
+  name?: string;
   path: string[];
   turn: number | undefined;
 }
@@ -282,10 +301,14 @@ export class SessionLinks {
   readonly agentCalls = new Map<string, AgentRun & { callId: string }>();
   /** Subagent runs by agent id, learned from the tool results of agent calls. */
   readonly agentRuns = new Map<string, AgentRun>();
+  /** Workflow calls by run id, learned from their results. */
+  readonly workflows = new Map<string, AgentRun>();
 
   /** The call that started the subagent of a log, once a log read before it has shown it. */
-  runOf(agentId: string, meta: Json | undefined): AgentRun | undefined {
-    return this.agentRuns.get(agentId) ?? this.agentCalls.get(str(meta?.toolUseId) ?? "");
+  runOf(log: PendingLog): AgentRun | undefined {
+    const callId = str(log.meta?.toolUseId);
+    if (callId) return this.agentRuns.get(log.id) ?? this.agentCalls.get(callId);
+    return this.agentRuns.get(log.id) ?? this.workflows.get(log.workflow ?? "");
   }
 }
 
@@ -298,6 +321,8 @@ interface LogFile {
   child: boolean;
   /** Turn the subagent was started in. */
   turn?: number | undefined;
+  /** Started by a workflow: no call of its own names it, so its log tells that it was started. */
+  spawned?: { agent: string; agentId: string; path: string[]; name: RunName };
 }
 
 /** A user line that names a command; whether it is a prompt depends on the line after it. */
@@ -333,6 +358,8 @@ export interface TextListener {
   prompt?: (prompt: { turn: number; ts: string; text: string }) => void;
   /** What a call was asked to do; only for `followTrace` with `texts`. */
   call?: (event: TraceEvent, text: string) => void;
+  /** What a started subagent is called; only for `followTrace`. */
+  run?: (event: TraceEvent, name: RunName) => void;
 }
 
 export class LogReader {
@@ -350,6 +377,8 @@ export class LogReader {
   private lastTs: string | undefined;
   /** A command line at the end of what was read: its meaning depends on the next line. */
   private held: Line | undefined;
+  private spawn: TraceEvent | undefined;
+  private ended = false;
 
   constructor(
     private readonly log: LogFile,
@@ -391,6 +420,36 @@ export class LogReader {
    * written) a command line at the end waits for the line after it.
    */
   read(next: readonly Line[], more = false): void {
+    this.readLines(next, more);
+    const { spawned } = this.log;
+    const first = this.events[0];
+    if (!spawned || this.spawn || !first?.source) return;
+    // The first lines carry the time of the request, not of the start.
+    const { agent, agentId, path } = spawned;
+    this.spawn = this.event("agent.spawned", first.ts, path, this.log.turn, first.source, {
+      agent,
+      agentId,
+    });
+    this.events.unshift(this.events.pop() as TraceEvent);
+    this.texts.run?.(this.spawn, spawned.name);
+  }
+
+  /** The workflow has the result of this agent; nothing more comes in its log. */
+  end(): void {
+    const { spawned } = this.log;
+    const last = this.events.at(-1);
+    if (!spawned || !this.spawn || !last?.source || this.ended) return;
+    this.ended = true;
+    const { agent, agentId, path } = spawned;
+    const durationMs = Date.parse(last.ts) - Date.parse(this.spawn.ts);
+    this.event("agent.returned", last.ts, path, this.log.turn, last.source, {
+      agent,
+      agentId,
+      ...(durationMs >= 0 ? { durationMs } : {}),
+    });
+  }
+
+  private readLines(next: readonly Line[], more: boolean): void {
     const { file, path, child } = this.log;
     const lines = this.held ? [this.held, ...next] : [...next];
     this.held = undefined;
@@ -848,7 +907,9 @@ export class LogReader {
     } else if (AGENT_TOOLS.has(name)) {
       const type = str(input?.subagent_type) ?? "general-purpose";
       this.links.agentCalls.set(callId, { type, path, turn, callId });
-      this.event("agent.spawned", ts, path, turn, source, { agent: type, callId });
+      const spawn = this.event("agent.spawned", ts, path, turn, source, { agent: type, callId });
+      const named = str(input?.name) ?? str(input?.description);
+      if (named) this.texts.run?.(spawn, { name: named });
     } else {
       const mcp = parseMcpTool(name);
       if (mcp) this.event("mcp.call", ts, path, turn, source, { ...mcp, callId });
@@ -897,9 +958,20 @@ export class LogReader {
       status,
       resultBytes: contentBytes(result.content),
     });
+    const info = obj(entry.toolUseResult);
+    const workflow = tool === "Workflow" ? str(info?.runId) : undefined;
+    // A resumed run keeps its id: its agents stay where they were first started.
+    if (workflow && !this.links.workflows.has(workflow)) {
+      const name = str(info?.workflowName);
+      this.links.workflows.set(workflow, {
+        type: "workflow-subagent",
+        path,
+        turn,
+        ...(name ? { name } : {}),
+      });
+    }
     const call = this.links.agentCalls.get(callId);
     if (!call) return;
-    const info = obj(entry.toolUseResult);
     const agentId = str(info?.agentId);
     const returned = int(obj(info?.usage)?.output_tokens);
     const durationMs = num(info?.totalDurationMs);
@@ -1041,13 +1113,30 @@ export interface PendingLog {
   file: string;
   id: string;
   meta: Json | undefined;
+  /** Run id of the workflow it belongs to. */
+  workflow?: string;
 }
 
-export const pendingLog = async (file: string): Promise<PendingLog> => ({
-  file,
-  id: /agent-(.+)\.jsonl$/.exec(basename(file))?.[1] ?? basename(file),
-  meta: await readMeta(file),
-});
+const workflowOf = (file: string): string | undefined => {
+  const dir = dirname(file);
+  return basename(dirname(dir)) === "workflows" ? basename(dir) : undefined;
+};
+
+/** The agents whose results a journal has. */
+export const endedAgents = (journal: readonly Line[]): string[] =>
+  journal.flatMap(({ entry }) =>
+    entry.type === "result" && typeof entry.agentId === "string" ? [entry.agentId] : [],
+  );
+
+export const pendingLog = async (file: string): Promise<PendingLog> => {
+  const workflow = workflowOf(file);
+  return {
+    file,
+    id: /agent-(.+)\.jsonl$/.exec(basename(file))?.[1] ?? basename(file),
+    meta: await readMeta(file),
+    ...(workflow ? { workflow } : {}),
+  };
+};
 
 /**
  * Reader of a subagent log, placed under the agent that started it. Without
@@ -1062,6 +1151,14 @@ export function subagentReader(
   texts?: TextListener,
 ): LogReader {
   const type = str(log.meta?.agentType) ?? run?.type ?? "agent";
+  const byWorkflow = run !== undefined && run === links.workflows.get(log.workflow ?? "");
+  const label = str(log.meta?.description);
+  const group = str(log.meta?.workflowPhase) ?? run?.name;
+  const name: RunName = {
+    ...(label ? { name: label } : {}),
+    // The same phase of another workflow run is another group.
+    ...(group ? { group: { id: `${log.workflow}/${group}`, name: group } } : {}),
+  };
   return new LogReader(
     {
       sessionId,
@@ -1069,6 +1166,7 @@ export function subagentReader(
       path: [...(run?.path ?? [MAIN]), `${type}#${log.id}`],
       child: true,
       turn: run?.turn,
+      ...(byWorkflow ? { spawned: { agent: type, agentId: log.id, path: run.path, name } } : {}),
     },
     links,
     texts,
@@ -1093,20 +1191,23 @@ export async function* importTrace(source: TraceSource): AsyncIterable<TraceEven
   // which for nested agents is in another subagent log.
   const pending = await Promise.all(
     source.files
-      .filter((f) => f !== source.path)
+      .filter((f) => f !== source.path && !isJournal(f))
       .map(async (file) => ({ log: await pendingLog(file), lines: await readLines(file) })),
   );
+  const journals = await Promise.all(source.files.filter(isJournal).map(readLines));
+  const ended = new Set(journals.flatMap(endedAgents));
   const place = (item: (typeof pending)[number], run: AgentRun | undefined) => {
     const reader = subagentReader(sessionId, item.log, run, links);
     reader.read(item.lines);
     readers.push(reader);
+    if (ended.has(item.log.id)) reader.end();
   };
   let progress = true;
   while (pending.length > 0 && progress) {
     progress = false;
     for (let i = 0; i < pending.length; i++) {
       const item = pending[i];
-      const run = item && links.runOf(item.log.id, item.log.meta);
+      const run = item && links.runOf(item.log);
       if (!run) continue;
       place(item, run);
       pending.splice(i, 1);

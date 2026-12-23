@@ -205,6 +205,17 @@ export interface LiveSession {
   source?: TraceSource;
 }
 
+/**
+ * What a session calls one of its subagent runs. Written by the model, like the
+ * title of a session: show it, never store it.
+ */
+export interface RunName {
+  /** What the run was started for, in a few words. */
+  name?: string;
+  /** Runs started together for one purpose: a phase of a workflow. */
+  group?: { id: string; name: string };
+}
+
 /** An event of a followed session. The same `seq` again replaces the event sent before. */
 export interface FollowedEvent {
   seq: number;
@@ -214,6 +225,8 @@ export interface FollowedEvent {
    * asked to do, as logged. Not part of the event, so it cannot get into a store.
    */
   text?: string;
+  /** On `agent.spawned`, when the log names the run. Not part of the event either. */
+  run?: RunName;
 }
 
 export interface FollowOptions {

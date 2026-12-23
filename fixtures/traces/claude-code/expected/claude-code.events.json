@@ -2100,5 +2100,321 @@
       "origin": "observed",
       "refs": []
     }
+  ],
+  "S5.jsonl": [
+    {
+      "type": "session.start",
+      "ts": "2026-12-05T10:00:00Z",
+      "sessionId": "S5",
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5.jsonl",
+        "line": 1
+      },
+      "from": "log",
+      "vendorVersion": "2.1.357",
+      "model": "claude-opus-5-5",
+      "cwd": "/w/basic",
+      "gitBranch": "main"
+    },
+    {
+      "type": "prompt.submitted",
+      "ts": "2026-12-05T10:00:00Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5.jsonl",
+        "line": 1
+      },
+      "bytes": 17
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-05T10:00:01Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5.jsonl",
+        "line": 2
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 10,
+      "outputTokens": 40,
+      "cachedTokens": 100,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-05T10:00:01Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5.jsonl",
+        "line": 2
+      },
+      "callId": "tu_flow",
+      "tool": "Workflow",
+      "inputDigest": "sha256:ecaf29db32b2abd4336b09d14f5692766ce8941c2328bba6b7bd37750b2b162b"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-05T10:00:02Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5.jsonl",
+        "line": 3
+      },
+      "callId": "tu_flow",
+      "tool": "Workflow",
+      "status": "ok",
+      "resultBytes": 22
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-05T10:00:03Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5.jsonl",
+        "line": 4
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 10,
+      "outputTokens": 8,
+      "cachedTokens": 300,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "agent.spawned",
+      "ts": "2026-12-05T10:00:04Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5/subagents/workflows/wf_f1x7-5e5/agent-f10w01.jsonl",
+        "line": 2
+      },
+      "agent": "workflow-subagent",
+      "agentId": "f10w01"
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-05T10:00:04Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "workflow-subagent#f10w01"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5/subagents/workflows/wf_f1x7-5e5/agent-f10w01.jsonl",
+        "line": 2
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 10,
+      "outputTokens": 20,
+      "cachedTokens": 500,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-05T10:00:04Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "workflow-subagent#f10w01"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5/subagents/workflows/wf_f1x7-5e5/agent-f10w01.jsonl",
+        "line": 2
+      },
+      "callId": "tu_grep5",
+      "tool": "Grep",
+      "inputDigest": "sha256:2152f661e686d1f1a2a0752ecf4cfb1eef6a1113b385dd6bef0ad7b96fb7f47c"
+    },
+    {
+      "type": "tool.result",
+      "ts": "2026-12-05T10:00:05Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "workflow-subagent#f10w01"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5/subagents/workflows/wf_f1x7-5e5/agent-f10w01.jsonl",
+        "line": 3
+      },
+      "callId": "tu_grep5",
+      "tool": "Grep",
+      "status": "ok",
+      "resultBytes": 16
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-05T10:00:07Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "workflow-subagent#f10w01"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5/subagents/workflows/wf_f1x7-5e5/agent-f10w01.jsonl",
+        "line": 4
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 10,
+      "outputTokens": 30,
+      "cachedTokens": 600,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "agent.returned",
+      "ts": "2026-12-05T10:00:07Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5/subagents/workflows/wf_f1x7-5e5/agent-f10w01.jsonl",
+        "line": 4
+      },
+      "agent": "workflow-subagent",
+      "agentId": "f10w01",
+      "durationMs": 3000
+    },
+    {
+      "type": "agent.spawned",
+      "ts": "2026-12-05T10:00:08Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5/subagents/workflows/wf_f1x7-5e5/agent-f10w02.jsonl",
+        "line": 2
+      },
+      "agent": "code-reviewer",
+      "agentId": "f10w02"
+    },
+    {
+      "type": "model.call",
+      "ts": "2026-12-05T10:00:08Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "code-reviewer#f10w02"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5/subagents/workflows/wf_f1x7-5e5/agent-f10w02.jsonl",
+        "line": 2
+      },
+      "model": "claude-opus-5-5",
+      "inputTokens": 10,
+      "outputTokens": 15,
+      "cachedTokens": 500,
+      "cacheWriteTokens": 0
+    },
+    {
+      "type": "tool.call",
+      "ts": "2026-12-05T10:00:08Z",
+      "sessionId": "S5",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "code-reviewer#f10w02"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "S5/subagents/workflows/wf_f1x7-5e5/agent-f10w02.jsonl",
+        "line": 2
+      },
+      "callId": "tu_read5",
+      "tool": "Read",
+      "inputDigest": "sha256:99992332f6a550315240ae4e96b7673a54ad70c161284e1de8ab2aa270e84524",
+      "paths": [
+        "/w/basic/src/api/users.ts"
+      ]
+    },
+    {
+      "type": "session.end",
+      "ts": "2026-12-05T10:00:08Z",
+      "sessionId": "S5",
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "claude-code",
+      "origin": "observed",
+      "refs": []
+    }
   ]
 }

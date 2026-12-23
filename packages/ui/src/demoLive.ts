@@ -13,7 +13,7 @@ import type {
 type FeedEvent = LiveEventsResult["events"][number];
 type Event = FeedEvent["event"];
 /** An event without what every event of the sample shares. */
-type Step = { path?: string[]; text?: string; [field: string]: unknown };
+type Step = { path?: string[]; text?: string; run?: FeedEvent["run"]; [field: string]: unknown };
 
 const VENDOR = "claude-code";
 const ID = "demo";
@@ -24,6 +24,9 @@ const AGENT = "claude-code:agent:project:code-reviewer";
 const MCP = "claude-code:mcpServer:project:tracker";
 const GUARD = "claude-code:hook:project:PreToolUse:Bash:0.0";
 const RULES = "claude-code:instruction:project:.claude/rules/api.md";
+
+const WRITE = { id: "wf/write", name: "Write the jokes" };
+const VOTE = { id: "wf/vote", name: "Vote" };
 
 /** Milliseconds between two steps while it plays. */
 const STEP_MS = 650;
@@ -156,6 +159,34 @@ function script(): Step[][] {
   call("Read", 8000, { file: "/w/basic/src/api/users.ts" });
   out.push([{ type: "prompt.submitted", bytes: 90 }]);
   out.push([{ type: "skill.invoked", skill: "release-notes", by: "user", refs: [COMMAND] }]);
+  // A workflow: many runs of one agent at once, which end one after another.
+  const NAMES =
+    "Taxi driver,Night guard,Barista,Old sailor,The cat,Plumber,Teacher,Robot,Chess coach,Postman,Beekeeper,Dentist,Astronaut,Librarian,Magician,Grandmother,Goalkeeper,Baker,Detective,Tour guide".split(
+      ",",
+    );
+  const flow = [...NAMES, "Judge A", "Judge B", "Judge C"].map((name, i) => ({
+    agentId: `w${i}`,
+    run: { name, group: i < NAMES.length ? WRITE : VOTE },
+  }));
+  const FLOW = "workflow-subagent";
+  call("Workflow", 900);
+  out.push(
+    flow.flatMap(({ agentId, run }) => {
+      const path = ["main", `${FLOW}#${agentId}`];
+      const size = 9000 + agentId.length * 400;
+      return [
+        { type: "agent.spawned", agent: FLOW, agentId, run },
+        reply(200, path, size),
+        ...(Number(agentId.slice(1)) % 3 === 0
+          ? []
+          : [{ type: "tool.call", tool: "WebSearch", callId: `f-${agentId}`, path }]),
+      ];
+    }),
+  );
+  for (let i = 0; i < flow.length; i += 4)
+    out.push(
+      flow.slice(i, i + 4).map(({ agentId }) => ({ type: "agent.returned", agent: FLOW, agentId })),
+    );
   call("Bash", 5000, { text: "git diff --stat" });
   call("Edit", 700, { file: "/w/basic/CHANGELOG.md" });
   out.push([reply(900)]);
@@ -170,10 +201,11 @@ export function demoLive(now = Date.now()) {
   const events = groups.flatMap((group, i) => {
     const at =
       i < groups.live ? now - (groups.live - i) * 20_000 : now + (i - groups.live + 1) * STEP_MS;
-    return group.map(({ path, text, ...step }) => ({
+    return group.map(({ path, text, run, ...step }) => ({
       at,
       seq: ++seq,
       text,
+      run,
       event: {
         ts: new Date(at).toISOString(),
         sessionId: ID,
@@ -228,6 +260,7 @@ export function demoLive(now = Date.now()) {
               seq: e.seq,
               event: e.event,
               ...(params.texts && e.text ? { text: e.text } : {}),
+              ...(e.run ? { run: e.run } : {}),
             })),
             more: false,
           });

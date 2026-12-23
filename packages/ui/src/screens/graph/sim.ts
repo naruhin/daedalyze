@@ -18,6 +18,8 @@ export interface SimNode {
   hw?: number;
   /** Height of that label, when it has more than one line. */
   lh?: number;
+  /** Radius of what stands around the circle; others keep out of it. */
+  halo?: number;
   x: number;
   y: number;
   vx: number;
@@ -190,6 +192,9 @@ export class Simulation {
         b.y += y * share;
       }
     };
+    // Out of a halo a node keeps with half its label too.
+    const room = (n: SimNode, other: SimNode) =>
+      n.halo ?? (other.halo === undefined ? n.r : Math.max(n.r, (n.hw ?? 0) * 0.6));
     for (let i = 0; i < nodes.length; i++) {
       const a = nodes[i] as SimNode;
       for (let j = i + 1; j < nodes.length; j++) {
@@ -197,7 +202,7 @@ export class Simulation {
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const d = Math.hypot(dx, dy) || 1e-3;
-        const min = a.r + b.r + 12;
+        const min = room(a, b) + room(b, a) + 12;
         if (d < min) move(a, b, (dx / d) * (min - d), (dy / d) * (min - d));
         if (!a.hw || !b.hw) continue;
         const ox = Math.max(a.r, a.hw) + Math.max(b.r, b.hw) + 8 - Math.abs(dx);

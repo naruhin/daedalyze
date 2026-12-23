@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { HarnessAdapter, LiveSession, RepoRef, TraceFollower } from "@daedalyze/adapter-kit";
+import type {
+  HarnessAdapter,
+  LiveSession,
+  RepoRef,
+  RunName,
+  TraceFollower,
+} from "@daedalyze/adapter-kit";
 import { bindEvents } from "@daedalyze/engine";
 import type { TraceEvent } from "@daedalyze/ir";
 import { callText } from "./call-text.ts";
@@ -37,11 +43,14 @@ interface Followed {
   epoch: string;
   rev: number;
   /** By `seq`, in the order of their last change. */
-  events: Map<number, { rev: number; event: TraceEvent; text?: string }>;
+  events: Map<number, { rev: number; event: TraceEvent; text?: string; run?: RunName }>;
   readAt: number;
   reading?: Promise<void>;
   askedAt: number;
 }
+
+/** Longest name of a subagent run or of a group of them. */
+const NAME = 60;
 
 const infoOf = (vendor: string, s: LiveSession): LiveSessionInfo => ({
   vendor,
@@ -189,6 +198,10 @@ export class LiveSessions {
     if (batch.events.length === 0) return;
     const home = homeOf(harness);
     const paths = { root: harness.repo.root, home: this.home ?? homedir() };
+    const named = ({ name, group }: RunName): RunName => ({
+      ...(name ? { name: callText(name, paths, NAME) } : {}),
+      ...(group ? { group: { id: group.id, name: callText(group.name, paths, NAME) } } : {}),
+    });
     const { events } = bindEvents(
       harness.ir,
       batch.events.map((e) => e.event),
@@ -198,13 +211,14 @@ export class LiveSessions {
         builtins: builtinsByVendor(),
       },
     );
-    batch.events.forEach(({ seq, text }, i) => {
+    batch.events.forEach(({ seq, text, run }, i) => {
       // Deleted first: a changed event moves to the end of the map.
       entry.events.delete(seq);
       entry.events.set(seq, {
         rev: ++entry.rev,
         event: events[i] as TraceEvent,
         ...(entry.texts && text ? { text: callText(text, paths) } : {}),
+        ...(run ? { run: named(run) } : {}),
       });
     });
   }
@@ -219,13 +233,13 @@ export class LiveSessions {
     const events: LiveEventsResult["events"] = [];
     let last = entry.rev;
     let more = false;
-    for (const [seq, { rev, event, text }] of entry.events) {
+    for (const [seq, { rev, event, text, run }] of entry.events) {
       if (rev <= after) continue;
       if (events.length === PAGE) {
         more = true;
         break;
       }
-      events.push({ seq, event, ...(text ? { text } : {}) });
+      events.push({ seq, event, ...(text ? { text } : {}), ...(run ? { run } : {}) });
       last = rev;
     }
     return {

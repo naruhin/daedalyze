@@ -11,12 +11,15 @@ import {
   JsonlTail,
   type LiveSession,
   type RepoRef,
+  type RunName,
   type TraceFollower,
   type TraceSource,
 } from "@daedalyze/adapter-kit";
 import type { TraceEvent } from "@daedalyze/ir";
 import {
   encodeProjectDir,
+  endedAgents,
+  isJournal,
   LogReader,
   listNames,
   MAIN,
@@ -182,10 +185,16 @@ class SessionFollower {
   private startChanged = false;
   private readonly logs: FollowedLog[] = [];
   private waiting: WaitingLog[] = [];
+  /** Of workflow runs; they tell which agents have ended. */
+  private readonly journals: JsonlTail[] = [];
+  /** Agents by id whose workflow has their result; their logs are read once more first. */
+  private ended = new Set<string>();
+  private readonly byAgent = new Map<string, LogReader>();
   private readonly files = new Set<string>();
   private readonly seqs = new Map<TraceEvent, number>();
   /** Texts of calls; empty unless they are asked for. */
   private readonly texts = new Map<TraceEvent, string>();
+  private readonly names = new Map<TraceEvent, RunName>();
   private readonly listener: TextListener;
 
   constructor(
@@ -193,7 +202,10 @@ class SessionFollower {
     private readonly sessionId: string,
     options: FollowOptions,
   ) {
-    this.listener = options.texts ? { call: (event, text) => this.texts.set(event, text) } : {};
+    this.listener = {
+      run: (event, name) => this.names.set(event, name),
+      ...(options.texts ? { call: (event, text) => this.texts.set(event, text) } : {}),
+    };
     this.follow(
       new JsonlTail(source.path),
       new LogReader(
@@ -233,7 +245,15 @@ class SessionFollower {
       if (log === this.logs[0]) this.open(lines);
       log.reader.read(lines, true);
     }
+    for (const id of this.ended) {
+      const reader = this.byAgent.get(id);
+      if (!reader) continue;
+      reader.end();
+      this.ended.delete(id);
+    }
     await this.placeSubagents();
+    for (const tail of this.journals)
+      for (const id of endedAgents(await this.lines(tail))) this.ended.add(id);
 
     // Nothing below fails: an error above leaves what was read for the next poll.
     if (this.start && this.startChanged) send(this.start);
@@ -251,7 +271,8 @@ class SessionFollower {
       .sort(([a], [b]) => a - b)
       .map(([seq, event]) => {
         const text = this.texts.get(event);
-        return { seq, event: { ...event }, ...(text ? { text } : {}) };
+        const run = this.names.get(event);
+        return { seq, event: { ...event }, ...(text ? { text } : {}), ...(run ? { run } : {}) };
       });
   }
 
@@ -271,6 +292,10 @@ class SessionFollower {
     for (const file of await subagentFiles(this.source.path, this.sessionId)) {
       if (this.files.has(file)) continue;
       this.files.add(file);
+      if (isJournal(file)) {
+        this.journals.push(new JsonlTail(file));
+        continue;
+      }
       this.waiting.push({
         tail: new JsonlTail(file),
         log: await pendingLog(file),
@@ -289,13 +314,16 @@ class SessionFollower {
       progress = false;
       const left: WaitingLog[] = [];
       for (const item of this.waiting) {
-        const run = this.links.runOf(item.log.id, item.log.meta);
-        if (!run && item.polls < PLACE_POLLS) {
+        const run = this.links.runOf(item.log);
+        // The meta file of a workflow's agent says what it is and which group it is in.
+        const unnamed = item.log.workflow !== undefined && !item.log.meta;
+        if ((!run || unnamed) && item.polls < PLACE_POLLS) {
           left.push(item);
           continue;
         }
         const reader = subagentReader(this.sessionId, item.log, run, this.links, this.listener);
         reader.read(item.lines, true);
+        this.byAgent.set(item.log.id, reader);
         this.follow(item.tail, reader);
         // The import learns the id from the agent's result, which is still to come.
         const callId = item.log.meta?.toolUseId;

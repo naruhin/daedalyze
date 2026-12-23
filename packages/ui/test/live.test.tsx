@@ -15,12 +15,21 @@ import {
   type Effect,
   type FeedEvent,
   LiveModel,
+  type NodeKey,
   openCalls,
+  runsAround,
   shownNodes,
   shownRun,
 } from "../src/screens/live/model.ts";
-import { BACK_MS, OUT_MS, Stage } from "../src/screens/live/stage.ts";
-import { callLine, duration, repoPath, rowText, shortPath } from "../src/screens/live/text.ts";
+import { BACK_MS, OUT_MS, orbits, Stage } from "../src/screens/live/stage.ts";
+import {
+  callLine,
+  duration,
+  repoPath,
+  rowText,
+  shortPath,
+  tintOf,
+} from "../src/screens/live/text.ts";
 import { useUi } from "../src/store.ts";
 import { RpcError } from "../src/transport.ts";
 import { fakeTransport, recorded, renderWith, resetUi } from "./fake.tsx";
@@ -271,6 +280,68 @@ describe("LiveModel", () => {
     expect(agentState(m, MAIN, session({ running: false }), now).state).toBe("off");
   });
 
+  it("shows runs that no call of their own started, and lets each go when it ends", () => {
+    const m = model();
+    const at = (id: string) => ["main", `workflow-subagent#${id}`];
+    const spawn = (agentId: string) => ({
+      type: "agent.spawned",
+      agent: "workflow-subagent",
+      agentId,
+    });
+    m.fold(
+      log([
+        call("w", "Workflow"),
+        result("w", "Workflow", 900),
+        spawn("1"),
+        reply(9000, 10, { agentPath: at("1") }),
+        spawn("2"),
+        reply(9000, 10, { agentPath: at("2") }),
+        call("s", "WebSearch", { agentPath: at("2") }),
+      ]),
+    );
+    const key = "a:claude-code:agent:workflow-subagent";
+    const now = T0 + 9000;
+    expect(m.nodes.get(key)).toMatchObject({ kind: "agent", uses: 2 });
+    expect(m.edges.get(`${MAIN}>${key}`)).toMatchObject({ uses: 2 });
+    expect(runsAround(m, key, session(), now).map((r) => r.pending.size)).toEqual([0, 1]);
+    m.fold(log([{ ...spawn("1"), type: "agent.returned" }], 8));
+    expect(agentState(m, key, session(), now)).toEqual({ state: "calling", runs: 1 });
+  });
+
+  it("gives every group of runs a node, a colour and the names of its runs", () => {
+    const m = model();
+    const start = (agentId: string, name: string, phase: string, from: number, agent = "worker") =>
+      log(
+        [
+          { type: "agent.spawned", agent, agentId },
+          reply(9000, 10, { agentPath: ["main", `${agent}#${agentId}`] }),
+        ],
+        from,
+      ).map((e, i) =>
+        i === 0 ? { ...e, run: { name, group: { id: `w/${phase}`, name: phase } } } : e,
+      );
+    m.fold([
+      ...start("1", "Cat", "Write", 1),
+      ...start("2", "Dog", "Write", 3),
+      ...start("3", "Judge", "Vote", 5),
+      // An agent of the config stays its component, whatever it works for.
+      ...start("4", "Check", "Vote", 7, "code-reviewer"),
+    ]);
+    const agents = [...m.nodes.values()].filter((n) => n.kind === "agent" && n.tint !== undefined);
+    expect(agents.map((n) => [n.label, n.uses, n.tint])).toEqual(
+      expect.arrayContaining([
+        ["Write", 2, 0],
+        ["Vote", 1, 1],
+        ["code-reviewer", 1, 2],
+      ]),
+    );
+    expect(agents).toHaveLength(3);
+    const write = agents.find((n) => n.label === "Write")?.key as NodeKey;
+    expect(runsAround(m, write, session(), T0).map((r) => r.name)).toEqual(["Cat", "Dog"]);
+    expect(m.nodes.get(REVIEWER)?.tint).toBe(2);
+    expect(new Set([0, 1, 7, 8, 16].map((t) => tintOf(t))).size).toBe(5);
+  });
+
   it("counts failures and denials apart, and lets go of calls without a result", () => {
     const m = model();
     m.fold(
@@ -329,6 +400,14 @@ describe("Stage", () => {
     expect(stage.reached("t:Read", OUT_MS + 5)).toBe(true);
     stage.at(OUT_MS + BACK_MS * 4);
     expect(stage.busy).toBe(false);
+  });
+
+  it("stands every run of an agent on a place of its own", () => {
+    for (const runs of [2, 16, 21, 45]) {
+      const places = orbits(runs).map(({ ring, turn }) => `${ring}:${turn.toFixed(4)}`);
+      expect(new Set(places).size).toBe(runs);
+    }
+    expect(Math.max(...orbits(45).map((o) => o.ring))).toBe(2);
   });
 
   it("gives failures and denials a shape of their own", () => {

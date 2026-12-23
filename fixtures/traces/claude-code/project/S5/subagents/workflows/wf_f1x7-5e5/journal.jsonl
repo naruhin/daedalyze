@@ -1,0 +1,4 @@
+{"type":"launched","inputSha256":"00"}
+{"type":"started","key":"v1:a","agentId":"f10w01","label":"S5 private label","phase":"Find"}
+{"type":"result","key":"v1:a","agentId":"f10w01","result":{"text":"S5 private answer"}}
+{"type":"started","key":"v1:b","agentId":"f10w02","label":"S5 private label","phase":"Check"}

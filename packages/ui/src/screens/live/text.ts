@@ -46,6 +46,16 @@ export function shortPath(path: string, max = 30): string {
 export const callTokens = (call: Call): string =>
   call.tokens === undefined ? "" : `${call.measured ? "" : "≈"}${shortTokens(call.tokens)}`;
 
+const TINTS = 8;
+
+/** The colour of a working agent; from the ninth on a paler round of the same ones. */
+export function tintOf(tint: number, read = (name: string) => `var(${name})`): string {
+  const color = read(`--dz-agent-${(tint % TINTS) + 1}`);
+  const round = Math.floor(tint / TINTS) % 3;
+  if (round === 0) return color;
+  return `color-mix(in srgb, ${color} ${round === 1 ? 58 : 34}%, ${read("--dz-fg")})`;
+}
+
 /** What a call is: its tool, and the component it goes to when that says more. */
 export function callText(model: LiveModel, call: Call, root: string | undefined): [string, string] {
   const target = model.nodes.get(call.target);

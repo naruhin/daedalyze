@@ -690,6 +690,11 @@ export interface LiveEventsResult {
      * known secrets and home paths. To be shown, not stored.
      */
     text?: string;
+    /**
+     * On `agent.spawned`: what the session calls the run, and the runs it belongs
+     * with (a phase of a workflow). Like the title of a session: shown, not stored.
+     */
+    run?: { name?: string; group?: { id: string; name: string } };
   }[];
   /** More events are ready: ask again at once. */
   more: boolean;

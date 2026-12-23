@@ -41,6 +41,30 @@ const WORDS_MS = 1500;
 /** More at once is only noise: older ones make room. */
 const MAX_ALIVE = 90;
 
+/** Runs of an agent on one ring around it. */
+const RING = 20;
+
+/** Rings that so many runs need. */
+export const ringsOf = (runs: number): number => Math.max(Math.ceil(runs / RING), 1);
+
+/** Part of the circle the runs stand on; the label of the node is under it. */
+const ARC = 0.72;
+
+/**
+ * Where the runs of an agent stand: on rings around it, evenly filled and open
+ * at the bottom. `turn` counts from the top, -0.5 to 0.5.
+ */
+export function orbits(runs: number): { ring: number; turn: number }[] {
+  const rings = ringsOf(runs);
+  return Array.from({ length: runs }, (_, i) => {
+    const ring = i % rings;
+    const on = Math.ceil((runs - ring) / rings);
+    // Rings are shifted against each other, so that dots do not stand in rays.
+    const at = (Math.floor(i / rings) + 0.5 + (ring % 2 ? 0.25 : rings > 1 ? -0.25 : 0)) / on;
+    return { ring, turn: (at - 0.5) * ARC };
+  });
+}
+
 export class Stage {
   private anims: Anim[] = [];
   /** When the flight out of a call ends; its result waits for it. */

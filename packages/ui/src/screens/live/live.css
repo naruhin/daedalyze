@@ -370,28 +370,10 @@
 .lv-feed em {
   margin-right: 6px;
   font-style: normal;
-  color: var(--dz-kind-agent);
+  color: var(--dz-fg-2);
 }
 .lv-feed em::after {
   content: " ›";
-}
-/* The command of a call: under it, over the whole width, two lines at most. */
-.lv-feed button:has(> code) {
-  flex-wrap: wrap;
-  row-gap: 1px;
-}
-.lv-feed code {
-  display: -webkit-box;
-  flex: 0 0 100%;
-  overflow: hidden;
-  padding-left: 22px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font-family: var(--dz-mono);
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--dz-muted);
-  overflow-wrap: anywhere;
 }
 .lv-row-text {
   flex: 1;
@@ -454,6 +436,78 @@
 }
 .lv-feed [data-tone="warn"] small {
   color: var(--dz-warn);
+}
+
+/* The colour of a subagent, as on the canvas; hollow while a call runs. */
+.lv-tint {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border: 2px solid var(--tint);
+  border-radius: 50%;
+  background: var(--tint);
+}
+.lv-tint[data-calls] {
+  background: none;
+}
+.lv-runs {
+  max-height: 220px;
+  margin: 10px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  font-size: 13px;
+  scrollbar-width: thin;
+}
+.lv-runs li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+}
+.lv-runs li:not([data-going]) {
+  color: var(--dz-muted);
+}
+.lv-runs li:not([data-going]) .lv-tint {
+  opacity: 0.45;
+}
+.lv-runs span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-runs small {
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.lv-runs b {
+  min-width: 48px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The command of a call: under it, over the whole width, two lines at most. */
+.lv-feed button:has(> code) {
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+.lv-feed code {
+  display: -webkit-box;
+  flex: 0 0 100%;
+  overflow: hidden;
+  padding-left: 22px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--dz-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dz-muted);
+  overflow-wrap: anywhere;
 }
 
 /* Next to the canvas the list fills the height it has. */

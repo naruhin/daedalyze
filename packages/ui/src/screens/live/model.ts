@@ -59,6 +59,8 @@ export interface LiveNode {
   /** IR node, for its page. */
   nodeId?: string;
   main?: true;
+  /** Agents that worked: their number among them, from 0, which gives them a colour. */
+  tint?: number;
   /** In context from the start of the session (instructions). */
   loaded?: true;
   uses: number;
@@ -90,6 +92,8 @@ export interface Edge {
 export interface Run {
   key: string;
   agent: NodeKey;
+  /** What the session calls it: `Fix the login`. */
+  name?: string;
   parent?: string;
   /** Tokens of its last request; `undefined` before the first one and after a compaction. */
   context: number | undefined;
@@ -125,6 +129,8 @@ export interface Row {
   kind: RowKind;
   ts: string;
   agent: NodeKey;
+  /** The run it belongs to, by key. */
+  run?: string;
   node?: NodeKey;
   call?: Call;
   /** What the line says besides its nodes. */
@@ -180,6 +186,9 @@ export class LiveModel {
 
   readonly mainKey: NodeKey;
   private readonly items = new Map<string, StructureItem>();
+  /** What the session calls its subagent runs, by the vendor's id of the run. */
+  private readonly names = new Map<string, NonNullable<FeedEvent["run"]>>();
+  private tints = 0;
   private readonly agentByNode = new Map<string, { key: NodeKey; label: string }>();
   /** Results since the last reply of a run, and whether something else came in between. */
   private readonly since = new Map<string, { calls: Call[]; other: boolean; output: number }>();
@@ -222,6 +231,9 @@ export class LiveModel {
     const sorted = [...events].sort(
       (a, b) => a.event.ts.localeCompare(b.event.ts) || a.seq - b.seq,
     );
+    for (const { event, run } of sorted)
+      if (run && event.type === "agent.spawned" && event.agentId)
+        this.names.set(event.agentId, run);
     for (const item of sorted) this.take(item, effects);
     // A call shows after its whole batch: the log names its skill or server right behind it.
     return effects;
@@ -234,7 +246,7 @@ export class LiveModel {
     if (!this.lastAt || e.ts > this.lastAt) this.lastAt = e.ts;
     run.lastAt = e.ts;
     const row = (kind: RowKind, rest: Partial<Row> = {}) =>
-      this.row({ id: `${seq}`, kind, ts: e.ts, agent, ...rest });
+      this.row({ id: `${seq}`, kind, ts: e.ts, agent, run: run.key, ...rest });
     switch (e.type) {
       case "session.start":
         this.model ??= e.model;
@@ -299,7 +311,7 @@ export class LiveModel {
       }
       case "agent.spawned": {
         const call = e.callId ? this.calls.get(e.callId) : undefined;
-        const target = this.agentNode(e.agent, e.refs);
+        const target = this.runNode(e.agent, e.agentId, e.refs);
         if (call) this.aim(call, target);
         else {
           this.use(target, e.ts);
@@ -544,10 +556,13 @@ export class LiveModel {
     if (!run) {
       const last = path.at(-1) as string;
       const name = last.split("#")[0] as string;
-      const agent = path.length === 1 ? this.mainKey : this.agentNode(name, []).key;
+      const id = last.includes("#") ? last.slice(last.lastIndexOf("#") + 1) : undefined;
+      const agent = path.length === 1 ? this.mainKey : this.runNode(name, id, []).key;
+      const called = id ? this.names.get(id)?.name : undefined;
       run = {
         key,
         agent,
+        ...(called ? { name: called } : {}),
         ...(path.length > 1 ? { parent: path.slice(0, -1).join("/") } : {}),
         context: undefined,
         base: undefined,
@@ -613,6 +628,21 @@ export class LiveModel {
     return undefined;
   }
 
+  /**
+   * The node of a run: its agent of the config, else the group it was started
+   * in, else its type. Working agents get their colours in the order they start.
+   */
+  private runNode(type: string, id: string | undefined, refs: readonly string[]): LiveNode {
+    const group = id ? this.names.get(id)?.group : undefined;
+    const known = refs.length > 0 || this.nodes.get(`a:${this.vendor}:agent:${type}`)?.nodeId;
+    const node =
+      group && !known
+        ? this.put(`a:${this.vendor}:group:${group.id}`, "agent", group.name)
+        : this.agentNode(type, refs);
+    if (!node.main) node.tint ??= this.tints++;
+    return node;
+  }
+
   private agentNode(name: string, refs: readonly string[]): LiveNode {
     for (const id of refs) {
       const agent = this.agentByNode.get(id);
@@ -660,6 +690,22 @@ export function isActive(run: Run, session: LiveSessionInfo | undefined, now: nu
   if (run.parent === undefined) return true;
   if (run.returned) return false;
   return run.pending.size > 0 || now - Date.parse(run.lastAt) < QUIET_MS;
+}
+
+/** Runs of one agent that are all shown; of more only those that go on. */
+const RUNS = 40;
+
+/** The runs to show around an agent, each on a place it keeps; none for a lone run without a name. */
+export function runsAround(
+  model: LiveModel,
+  key: NodeKey,
+  session: LiveSessionInfo | undefined,
+  now: number,
+): Run[] {
+  if (key === model.mainKey) return [];
+  const all = [...model.runs.values()].filter((r) => r.agent === key);
+  if (all.length < 2 && !all[0]?.name) return [];
+  return all.length > RUNS ? all.filter((r) => isActive(r, session, now)) : all;
 }
 
 /** What an agent does now, over all its runs. */

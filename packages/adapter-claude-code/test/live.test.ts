@@ -192,6 +192,31 @@ describe("followTrace", () => {
     ]);
   });
 
+  it("tells the names and groups of subagent runs next to their start", async () => {
+    const t = setup();
+    const f = followTrace({ path: t.log("s1"), sessionId: "s1", files: [t.log("s1")] });
+    const launch = { toolUseResult: { runId: "wf_1", workflowName: "Contest" } };
+    t.write(
+      t.log("s1"),
+      reply("m1", [call("t1", "Agent", { description: "Taxi driver" }), call("t2", "Workflow")]),
+      result("t2", {}, launch),
+    );
+    const dir = join(dirname(t.log("s1")), "s1", "subagents", "workflows", "wf_1");
+    const agent = (id: string, meta: object) => {
+      t.write(join(dir, `agent-${id}.jsonl`), reply(`m-${id}`, []));
+      writeFileSync(join(dir, `agent-${id}.meta.json`), JSON.stringify(meta));
+    };
+    agent("a", { agentType: "workflow-subagent", description: "The cat", workflowPhase: "Write" });
+    agent("b", { agentType: "workflow-subagent", description: "Judge" });
+    const { events } = await f.poll();
+    expect(events.flatMap((e) => (e.run ? [e.run] : []))).toEqual([
+      { name: "Taxi driver" },
+      { name: "The cat", group: { id: "wf_1/Write", name: "Write" } },
+      { name: "Judge", group: { id: "wf_1/Contest", name: "Contest" } },
+    ]);
+    expect(JSON.stringify(events.map((e) => e.event))).not.toMatch(/Taxi|cat"|Judge|Contest/);
+  });
+
   it("gives the text of calls next to the events, and only when asked", async () => {
     const t = setup();
     const source = { path: t.log("s1"), sessionId: "s1", files: [t.log("s1")] };

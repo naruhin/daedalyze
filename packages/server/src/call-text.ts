@@ -39,7 +39,11 @@ const bashPath = (path: string | undefined): string | undefined =>
  * addresses and the user's paths, cut to a length for the screen. Secrets go
  * first, so that a cut cannot leave half of one. It knows common forms only.
  */
-export function callText(text: string, paths: { root?: string; home?: string } = {}): string {
+export function callText(
+  text: string,
+  paths: { root?: string; home?: string } = {},
+  max = MAX,
+): string {
   let out = text.slice(0, READ);
   for (const [re, by] of SECRETS) out = out.replace(re, by);
   const root = bashPath(paths.root);
@@ -48,5 +52,5 @@ export function callText(text: string, paths: { root?: string; home?: string } =
   if (root || home)
     out = redact(out, { ...(root ? { root } : {}), ...(home ? { home } : {}) }).text;
   out = out.replace(/\s+/g, " ").trim();
-  return out.length > MAX ? `${out.slice(0, MAX - 1).trimEnd()}…` : out;
+  return out.length > max ? `${out.slice(0, max - 1).trimEnd()}…` : out;
 }

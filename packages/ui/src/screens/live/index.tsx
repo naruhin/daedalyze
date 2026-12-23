@@ -7,7 +7,7 @@
  */
 import type { LiveSessionInfo, SessionRef } from "@daedalyze/server/protocol";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useRpc, useTransport } from "../../api.ts";
 import { formatNumber, plural, shortId, shortTokens } from "../../format.ts";
 import { kindLabel, vendorLabel } from "../../labels.ts";
@@ -31,11 +31,13 @@ import {
   type NodeKey,
   openCalls,
   type Row,
+  runsAround,
   shownNodes,
   shownRun,
 } from "./model.ts";
 import {
   callLine,
+  callText,
   callTokens,
   clock,
   duration,
@@ -43,6 +45,7 @@ import {
   rowText,
   STATE_TEXT,
   shortPath,
+  tintOf,
 } from "./text.ts";
 import "../graph/graph.css";
 import "./live.css";
@@ -572,7 +575,11 @@ function NodeDetails({
       <div className="dz-sd-head">
         <div className="min-w-0">
           <div className="dz-sd-kind">
-            <KindIcon kind={node.kind} size={15} />
+            {node.tint === undefined ? (
+              <KindIcon kind={node.kind} size={15} />
+            ) : (
+              <i className="lv-tint" style={{ "--tint": tintOf(node.tint) } as CSSProperties} />
+            )}
             {node.main ? "Main agent" : isAgent ? "Subagent" : kindLabel(node.kind)}
           </div>
           <h2>{node.label}</h2>
@@ -637,6 +644,7 @@ function NodeDetails({
         )}
       </dl>
       {isAgent && <ContextPanel feed={feed} nodeKey={node.key} now={now} />}
+      {isAgent && <RunList feed={feed} node={node} now={now} />}
       {(node.nodeId || node.main) && (
         <div className="dz-sd-actions">
           <Button size="sm" onClick={onOpen}>
@@ -645,6 +653,36 @@ function NodeDetails({
         </div>
       )}
     </section>
+  );
+}
+
+/** The runs of a subagent by name, those that go on first: the dots around its node. */
+function RunList({ feed, node, now }: { feed: LiveFeed; node: LiveNode; now: number }) {
+  const { model, session } = feed;
+  const runs = runsAround(model, node.key, session, now);
+  if (runs.length === 0) return null;
+  const rows = runs.map((run) => ({ run, going: isActive(run, session, now) }));
+  rows.sort((a, b) => Number(b.going) - Number(a.going));
+  return (
+    <ul className="lv-runs" aria-label={`Runs of ${node.label}`}>
+      {rows.map(({ run, going }) => {
+        const call = [...run.pending].map((id) => model.calls.get(id)).find(Boolean);
+        return (
+          <li key={run.key} data-going={going ? "" : undefined}>
+            <i
+              className="lv-tint"
+              data-calls={going && call ? "" : undefined}
+              style={{ "--tint": tintOf(node.tint ?? 0) } as CSSProperties}
+            />
+            <span>{run.name ?? shortId(run.key.slice(run.key.lastIndexOf("#") + 1))}</span>
+            <small>
+              {!going ? "done" : call ? callText(model, call, undefined)[0] : "thinking"}
+            </small>
+            <b>{shortTokens(run.context)}</b>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -704,6 +742,8 @@ function FeedList({
         const { call } = row;
         const target = row.node ? model.nodes.get(row.node) : undefined;
         const agent = model.nodes.get(row.agent);
+        // The name of the run where it has one: twenty of a kind are told apart by it.
+        const who = (row.run && model.runs.get(row.run)?.name) || agent?.label || "";
         const tone =
           call?.status === "error" ? "error" : call?.status === "denied" ? "warn" : row.tone;
         const status = !call
@@ -724,19 +764,31 @@ function FeedList({
             <button
               type="button"
               onClick={() => onSelect(row.node ?? row.agent)}
-              title={[clock(row.ts), agent?.label, name, text, call?.text]
+              title={[
+                clock(row.ts),
+                agent?.label,
+                who === agent?.label ? "" : who,
+                name,
+                text,
+                call?.text,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             >
               <KindIcon kind={ROW_ICON[row.kind] ?? target?.kind ?? "tool"} size={14} />
               <span className="lv-row-text">
-                {agent && !agent.main && <em>{agent.label}</em>}
+                {agent && !agent.main && (
+                  <em>
+                    <i
+                      className="lv-tint"
+                      style={{ "--tint": tintOf(agent.tint ?? 0) } as CSSProperties}
+                    />
+                    {who}
+                  </em>
+                )}
                 <b>{name}</b>{" "}
                 {row.call?.path
-                  ? shortPath(
-                      text,
-                      agent && !agent.main ? Math.max(30 - agent.label.length, 14) : 30,
-                    )
+                  ? shortPath(text, agent && !agent.main ? Math.max(28 - who.length, 14) : 30)
                   : text}
               </span>
               <span className="lv-row-num">
@@ -816,6 +868,7 @@ function Legend() {
       <span>size = tokens added to the context; an agent: its context</span>
       <span>✕ failed</span>
       <span>⊘ denied</span>
+      <span>dots around an agent = its runs, hollow while a call runs</span>
       <span>dashed = not used yet</span>
       <span>≈ = estimate until the next reply shows the growth</span>
     </div>
