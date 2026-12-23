@@ -2,3 +2,4 @@
 .kotlin/
 .intellijPlatform/
 build/
+local.properties

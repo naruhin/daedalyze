@@ -117,6 +117,16 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. Repository cleanup
+
+- Removed: `docs/TASKS.md` (the phase 0 tasks, all done) and `docs/design/ux-audit.md` (a one-time
+  audit; its open items are in "Technical debt"). Older entries below still name them; the texts are
+  in the git history.
+- Removed from `docs/assets/`: the favicon, `pluginIcon*` and the 256 px VS Code icon. They were
+  byte-for-byte copies of the files in `packages/ui/public/`, `shells/jetbrains` and `shells/vscode/media/`.
+- `.gitignore` also covers secrets (`.env`), logs, personal editor and agent settings. Fixtures are
+  exempt from these patterns.
+
 ## 2026-12-23. CI on macOS runs on an Intel machine
 
 - On 2026-12-22 and 23, 8 of 13 `check (macos-latest)` jobs were cancelled after 15 minutes without
