@@ -197,8 +197,12 @@
     height: calc(var(--dz-gheight) + 36px);
   }
 }
-.lv-side > .dz-seg {
-  justify-self: start;
+.lv-side-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 .lv-context h2 {
   margin: 0;
@@ -370,6 +374,24 @@
 }
 .lv-feed em::after {
   content: " ›";
+}
+/* The command of a call: under it, over the whole width, two lines at most. */
+.lv-feed button:has(> code) {
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+.lv-feed code {
+  display: -webkit-box;
+  flex: 0 0 100%;
+  overflow: hidden;
+  padding-left: 22px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--dz-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dz-muted);
+  overflow-wrap: anywhere;
 }
 .lv-row-text {
   flex: 1;

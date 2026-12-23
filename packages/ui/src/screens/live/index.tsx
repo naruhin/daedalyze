@@ -35,7 +35,7 @@ import {
   shownRun,
 } from "./model.ts";
 import {
-  callText,
+  callLine,
   callTokens,
   clock,
   duration,
@@ -263,7 +263,8 @@ function Session({
   target: SessionRef;
   structure: Parameters<typeof useLiveFeed>[1];
 }) {
-  const feed = useLiveFeed(target, structure);
+  const commands = useUi((s) => s.liveCommands);
+  const feed = useLiveFeed(target, structure, commands);
   const { model, session, phase } = feed;
   const now = useNow(phase === "following" || phase === "loading");
   const [selected, setSelected] = useState<NodeKey>();
@@ -386,16 +387,28 @@ function Session({
           ) : (
             <ContextPanel feed={feed} nodeKey={model.mainKey} now={now} />
           )}
-          <Segmented<Side>
-            label="Details"
-            size="sm"
-            value={side}
-            options={[
-              { value: "feed", label: "Feed" },
-              { value: "nodes", label: "By tokens" },
-            ]}
-            onChange={setSide}
-          />
+          <div className="lv-side-head">
+            <Segmented<Side>
+              label="Details"
+              size="sm"
+              value={side}
+              options={[
+                { value: "feed", label: "Feed" },
+                { value: "nodes", label: "By tokens" },
+              ]}
+              onChange={setSide}
+            />
+            {side === "feed" && (commands || phase !== "ended") && (
+              <Button
+                kind="secondary"
+                size="sm"
+                title="Commands, search patterns and URLs of the calls. Known secrets are cut out; nothing is stored."
+                onClick={() => ui().setLiveCommands(!commands)}
+              >
+                {commands ? "Hide commands" : "Show commands"}
+              </Button>
+            )}
+          </div>
           {side === "feed" ? (
             <FeedList feed={feed} node={node?.key} now={now} onSelect={setSelected} />
           ) : (
@@ -422,7 +435,7 @@ function StateLine({ feed, now }: { feed: LiveFeed; now: number }) {
     status = state === "idle" ? "idle" : "busy";
     text =
       state === "calling" && call
-        ? `Running ${callText(model, call, root).filter(Boolean).join(" ")}`
+        ? `Running ${callLine(model, call, root)}`
         : state === "idle"
           ? model.totals.replies === 0
             ? "Work has not started yet"
@@ -711,7 +724,9 @@ function FeedList({
             <button
               type="button"
               onClick={() => onSelect(row.node ?? row.agent)}
-              title={[clock(row.ts), agent?.label, name, text].filter(Boolean).join(" · ")}
+              title={[clock(row.ts), agent?.label, name, text, call?.text]
+                .filter(Boolean)
+                .join(" · ")}
             >
               <KindIcon kind={ROW_ICON[row.kind] ?? target?.kind ?? "tool"} size={14} />
               <span className="lv-row-text">
@@ -735,6 +750,7 @@ function FeedList({
                 )}
                 <small>{status}</small>
               </span>
+              {call?.text && <code>{call.text}</code>}
             </button>
           </li>
         );

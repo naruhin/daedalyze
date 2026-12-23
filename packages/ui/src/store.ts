@@ -133,6 +133,8 @@ export interface UiState extends Place {
   railOpen: boolean;
   /** Single-key shortcuts (`/`, `[`, `]`) are on; they can be switched off (WCAG 2.1.4). */
   shortcuts: boolean;
+  /** The Live feed shows commands, patterns and URLs of calls; off until switched on. */
+  liveCommands: boolean;
   /** The place was set by the user or a link: the start rule (first run) no longer applies. */
   placed: boolean;
 
@@ -166,6 +168,7 @@ export interface UiState extends Place {
   /** Opens or closes the agent rail drawer; opening it closes the Fix queue drawer. */
   setRailOpen(open: boolean): void;
   setShortcuts(on: boolean): void;
+  setLiveCommands(on: boolean): void;
 
   /** @deprecated Old screens: a tab name of the four-tab UI, mapped to a route. */
   setTab(tab: LegacyTab | Route): void;
@@ -197,12 +200,22 @@ function subjectOf(p: Place): string {
 }
 
 const SHORTCUTS_KEY = "daedalyze.shortcuts";
+const LIVE_COMMANDS_KEY = "daedalyze.live.commands";
 
-function storedShortcuts(): boolean {
+function storedSwitch(key: string, standard: boolean): boolean {
   try {
-    return globalThis.localStorage?.getItem(SHORTCUTS_KEY) !== "off";
+    const value = globalThis.localStorage?.getItem(key);
+    return value === "on" || (value !== "off" && standard);
   } catch {
-    return true;
+    return standard;
+  }
+}
+
+function storeSwitch(key: string, on: boolean): void {
+  try {
+    globalThis.localStorage?.setItem(key, on ? "on" : "off");
+  } catch {
+    // Storage blocked: the choice lasts until the page reloads.
   }
 }
 
@@ -234,7 +247,8 @@ export const useUi = create<UiState>((set, get) => {
     palette: { open: false, query: "" },
     queueOpen: false,
     railOpen: false,
-    shortcuts: storedShortcuts(),
+    shortcuts: storedSwitch(SHORTCUTS_KEY, true),
+    liveCommands: storedSwitch(LIVE_COMMANDS_KEY, false),
     placed: false,
     navigate: go,
     showScreen: (route) => go({ route }),
@@ -274,12 +288,12 @@ export const useUi = create<UiState>((set, get) => {
     setQueueOpen: (queueOpen) => set(queueOpen ? { queueOpen, railOpen: false } : { queueOpen }),
     setRailOpen: (railOpen) => set(railOpen ? { railOpen, queueOpen: false } : { railOpen }),
     setShortcuts: (shortcuts) => {
-      try {
-        globalThis.localStorage?.setItem(SHORTCUTS_KEY, shortcuts ? "on" : "off");
-      } catch {
-        // Storage blocked: the choice lasts until the page reloads.
-      }
+      storeSwitch(SHORTCUTS_KEY, shortcuts);
       set({ shortcuts });
+    },
+    setLiveCommands: (liveCommands) => {
+      storeSwitch(LIVE_COMMANDS_KEY, liveCommands);
+      set({ liveCommands });
     },
     setTab: (tab) => go({ route: routeOfTab(tab) ?? "context" }),
     selectNode: (nodeId) => set({ nodeId }),

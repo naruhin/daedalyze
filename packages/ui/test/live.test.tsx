@@ -20,7 +20,7 @@ import {
   shownRun,
 } from "../src/screens/live/model.ts";
 import { BACK_MS, OUT_MS, Stage } from "../src/screens/live/stage.ts";
-import { duration, repoPath, rowText, shortPath } from "../src/screens/live/text.ts";
+import { callLine, duration, repoPath, rowText, shortPath } from "../src/screens/live/text.ts";
 import { useUi } from "../src/store.ts";
 import { RpcError } from "../src/transport.ts";
 import { fakeTransport, recorded, renderWith, resetUi } from "./fake.tsx";
@@ -406,6 +406,45 @@ describe("LiveFeed", () => {
     expect(effects).toEqual(["result"]);
   });
 
+  it("does not play history that comes again in several answers", () => {
+    const feed = feedOf(() => Promise.reject(new Error("unused")));
+    feed.take(batch(log([call("a", "Read")]), { reset: true }));
+    const seen: number[] = [];
+    feed.onEffects((e) => seen.push(e.length));
+    feed.take(batch(log([call("a", "Read")]), { reset: true, more: true }));
+    feed.take(batch(log([call("b", "Read")], 2), { more: true }));
+    feed.take(batch(log([call("c", "Read")], 3)));
+    feed.take(batch(log([call("d", "Read")], 4)));
+    expect(seen).toEqual([0, 0, 0, 1]);
+  });
+
+  it("asks for commands from the start, and forgets them when they are switched off", async () => {
+    const asked: LiveEventsParams[] = [];
+    const feed = feedOf(async (params) => {
+      asked.push(params);
+      const [event] = log([call("a", "Bash")]) as [FeedEvent];
+      return batch([params.texts ? { ...event, text: "git status" } : event], {
+        reset: true,
+        session: session({ running: false }),
+      });
+    });
+    const { signal } = new AbortController();
+    await feed.run(signal);
+    expect(feed.model.calls.get("a")?.text).toBeUndefined();
+    feed.setTexts(true);
+    await feed.run(signal);
+    expect(feed.model.calls.get("a")?.text).toBe("git status");
+    feed.setTexts(false);
+    // At once, before the server answers.
+    expect(feed.model.calls.get("a")?.text).toBeUndefined();
+    await feed.run(signal);
+    expect(asked.map((p) => [p.cursor, p.texts])).toEqual([
+      [undefined, undefined],
+      [undefined, true],
+      [undefined, undefined],
+    ]);
+  });
+
   it("asks with the cursor, tries again after a failure and stops at the end", async () => {
     const asked: LiveEventsParams[] = [];
     const feed = feedOf(async (params) => {
@@ -454,6 +493,22 @@ describe("Live texts", () => {
   });
 });
 
+describe("Commands of calls", () => {
+  it("follow the path or the component of the call, cut to a line", () => {
+    const m = model();
+    const withText = (events: FeedEvent[], text: string) => events.map((e) => ({ ...e, text }));
+    m.fold([
+      ...log([call("a", "Bash")]),
+      ...withText(log([call("b", "Grep", { paths: ["/w/basic/src"] })], 2), "TODO"),
+      ...withText(log([call("c", "Bash")], 3), "x".repeat(300)),
+    ]);
+    const lines = [...m.calls.values()].map((c) => callLine(m, c, "/w/basic"));
+    expect(lines.slice(0, 2)).toEqual(["Bash", "Grep src TODO"]);
+    expect(lines[2]).toMatch(/^Bash x+…$/);
+    expect(lines[2]).toHaveLength(90);
+  });
+});
+
 describe("Live screen", () => {
   const events = log([
     { type: "prompt.submitted", bytes: 10 },
@@ -472,7 +527,12 @@ describe("Live screen", () => {
       "live/events": (p) => {
         const params = p as LiveEventsParams;
         if (params.cursor) return new Promise(() => {});
-        return { session: session(), cursor: "c", reset: true, events, more: false };
+        const texts = events.map((e) =>
+          params.texts && e.event.type === "tool.call" && e.event.tool === "Bash"
+            ? { ...e, text: "pnpm test" }
+            : e,
+        );
+        return { session: session(), cursor: "c", reset: true, events: texts, more: false };
       },
     });
     return { fake, state };
@@ -507,6 +567,27 @@ describe("Live screen", () => {
     expect(screen.getByRole("link", { name: "Live" }).getAttribute("href")).toBe(
       "#/live/claude-code/L1",
     );
+  });
+
+  it("shows commands only after they are switched on, and remembers it", async () => {
+    const { fake } = transport([session()]);
+    const asked = () =>
+      fake.requests
+        .filter((r) => r.method === "live/events")
+        .map((r) => (r.params as LiveEventsParams).texts);
+    act(() => useUi.getState().showLive({ vendor: VENDOR, sessionId: "L1" }));
+    renderWith(<App />, fake);
+    const show = await screen.findByRole("button", { name: "Show commands" });
+    await screen.findByRole("list", { name: "Feed, newest first" });
+    expect(screen.queryByText(/pnpm test/)).toBeNull();
+    expect(asked()).not.toContain(true);
+    fireEvent.click(show);
+    await screen.findByText(/pnpm test/);
+    expect(localStorage.getItem("daedalyze.live.commands")).toBe("on");
+    fireEvent.click(screen.getByRole("button", { name: "Hide commands" }));
+    await waitFor(() => expect(screen.queryByText(/pnpm test/)).toBeNull());
+    await waitFor(() => expect(asked().at(-1)).toBeUndefined());
+    expect(localStorage.getItem("daedalyze.live.commands")).toBe("off");
   });
 
   it("waits for a new session and follows it without a history entry", async () => {

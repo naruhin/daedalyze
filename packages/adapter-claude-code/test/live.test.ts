@@ -192,6 +192,47 @@ describe("followTrace", () => {
     ]);
   });
 
+  it("gives the text of calls next to the events, and only when asked", async () => {
+    const t = setup();
+    const source = { path: t.log("s1"), sessionId: "s1", files: [t.log("s1")] };
+    t.write(
+      t.log("s1"),
+      reply("m1", [
+        call("t1", "Bash", { command: "git status\nls", description: "Look around" }),
+        call("t2", "Grep", { pattern: "TODO", path: "src" }),
+        call("t3", "Edit", { file_path: "/repo/a.ts", old_string: "private words" }),
+        call("t4", "mcp__db__query", { sql: "private words" }),
+        call("t5", "Agent", { description: "Review it", prompt: "private words" }),
+      ]),
+    );
+    const child = join(dirname(t.log("s1")), "s1", "subagents", "agent-a1.jsonl");
+    t.write(child, reply("m2", [call("t6", "WebFetch", { url: "https://example.com" })]));
+    writeFileSync(child.replace(/jsonl$/, "meta.json"), JSON.stringify({ toolUseId: "t5" }));
+    const read = async (options?: { texts?: boolean }) => {
+      const { events } = await followTrace(source, options).poll();
+      return {
+        json: JSON.stringify(events),
+        inEvents: JSON.stringify(events.map((e) => e.event)),
+        texts: events.flatMap(({ event, text }) =>
+          text === undefined ? [] : [["callId" in event ? event.callId : event.type, text]],
+        ),
+      };
+    };
+    const asked = await read({ texts: true });
+    expect(asked.texts).toEqual([
+      ["t1", "git status\nls"],
+      ["t2", "TODO"],
+      ["t5", "Review it"],
+      ["t6", "https://example.com"],
+    ]);
+    expect(asked.json).not.toContain("private words");
+    expect(asked.inEvents).not.toContain("git status");
+    const plain = await read();
+    expect(plain.texts).toEqual([]);
+    expect(plain.inEvents).toBe(asked.inEvents);
+    expect(plain.json).not.toContain("git status");
+  });
+
   it("starts over when the log is rewritten", async () => {
     const t = setup();
     const f = follow(t.log("s1"));

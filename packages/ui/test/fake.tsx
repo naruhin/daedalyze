@@ -98,6 +98,7 @@ export function resetUi(): void {
     queueOpen: false,
     railOpen: false,
     shortcuts: true,
+    liveCommands: false,
     placed: false,
   });
 }

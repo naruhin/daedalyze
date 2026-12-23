@@ -8,8 +8,8 @@
  * its bytes, so at first its tokens are an estimate; the next reply of the
  * same agent tells how much the context grew, and the growth less the reply
  * before is what the results in between really took. Several results share it
- * by their bytes; an image, which has no size in the log, takes the rest. A prompt or a loaded file in between hides it: the estimate
- * stays.
+ * by their bytes; an image, which has no size in the log, takes the rest. A
+ * prompt or a loaded file in between hides it: the estimate stays.
  */
 import type {
   LiveEventsResult,
@@ -36,6 +36,8 @@ export interface Call {
   target: NodeKey;
   tool: string;
   path?: string;
+  /** Its command, pattern or URL; only when the reader asked to see them. */
+  text?: string;
   ts: string;
   /** Absent while it runs; `lost`: the session went on without a result. */
   status?: CallStatus;
@@ -220,12 +222,12 @@ export class LiveModel {
     const sorted = [...events].sort(
       (a, b) => a.event.ts.localeCompare(b.event.ts) || a.seq - b.seq,
     );
-    for (const { seq, event } of sorted) this.take(seq, event, effects);
+    for (const item of sorted) this.take(item, effects);
     // A call shows after its whole batch: the log names its skill or server right behind it.
     return effects;
   }
 
-  private take(seq: number, e: LiveEvent, effects: Effect[]): void {
+  private take({ seq, event: e, text }: FeedEvent, effects: Effect[]): void {
     const run = this.run(e);
     const { agent } = run;
     this.startedAt ??= e.ts;
@@ -269,6 +271,7 @@ export class LiveModel {
         break;
       case "tool.call": {
         const call = this.open(run, e);
+        if (text) call.text = text;
         row("call", { call, node: call.target });
         effects.push({ type: "call", call });
         break;

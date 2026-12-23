@@ -261,7 +261,11 @@ export function traceConformanceSuite(
           const poll = async () => {
             const batch = await follower.poll();
             expect(batch.reset).toBe(false);
-            for (const { seq, event } of batch.events) events.set(seq, event);
+            for (const item of batch.events) {
+              // Nobody asked for the text of calls.
+              expect(item).not.toHaveProperty("text");
+              events.set(item.seq, item.event);
+            }
           };
           await poll();
           for (const file of source.files) {

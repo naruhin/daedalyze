@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
   asObject,
   type FollowBatch,
+  type FollowOptions,
   homeDirOf,
   isPathUnder,
   type JsonLine,
@@ -26,6 +27,7 @@ import {
   SessionStart,
   subagentFiles,
   subagentReader,
+  type TextListener,
   traceSources,
 } from "./trace.ts";
 
@@ -182,14 +184,23 @@ class SessionFollower {
   private waiting: WaitingLog[] = [];
   private readonly files = new Set<string>();
   private readonly seqs = new Map<TraceEvent, number>();
+  /** Texts of calls; empty unless they are asked for. */
+  private readonly texts = new Map<TraceEvent, string>();
+  private readonly listener: TextListener;
 
   constructor(
     private readonly source: TraceSource,
     private readonly sessionId: string,
+    options: FollowOptions,
   ) {
+    this.listener = options.texts ? { call: (event, text) => this.texts.set(event, text) } : {};
     this.follow(
       new JsonlTail(source.path),
-      new LogReader({ sessionId, file: source.path, path: [MAIN], child: false }, this.links),
+      new LogReader(
+        { sessionId, file: source.path, path: [MAIN], child: false },
+        this.links,
+        this.listener,
+      ),
     );
   }
 
@@ -236,7 +247,12 @@ class SessionFollower {
       log.reader.changed.clear();
     }
     // Copies: a later poll may change the reader's events.
-    return [...out].sort(([a], [b]) => a - b).map(([seq, event]) => ({ seq, event: { ...event } }));
+    return [...out]
+      .sort(([a], [b]) => a - b)
+      .map(([seq, event]) => {
+        const text = this.texts.get(event);
+        return { seq, event: { ...event }, ...(text ? { text } : {}) };
+      });
   }
 
   /** The start event; its model is only known with the first reply. */
@@ -278,7 +294,7 @@ class SessionFollower {
           left.push(item);
           continue;
         }
-        const reader = subagentReader(this.sessionId, item.log, run, this.links);
+        const reader = subagentReader(this.sessionId, item.log, run, this.links, this.listener);
         reader.read(item.lines, true);
         this.follow(item.tail, reader);
         // The import learns the id from the agent's result, which is still to come.
@@ -293,10 +309,10 @@ class SessionFollower {
 }
 
 /** Follows the transcript of a session and of its subagents. */
-export function followTrace(source: TraceSource): TraceFollower {
+export function followTrace(source: TraceSource, options: FollowOptions = {}): TraceFollower {
   const sessionId = source.sessionId;
   if (!sessionId) throw new Error("followTrace needs the session id");
-  let current = new SessionFollower(source, sessionId);
+  let current = new SessionFollower(source, sessionId, options);
   let reset = false;
   return {
     async poll() {
@@ -305,7 +321,7 @@ export function followTrace(source: TraceSource): TraceFollower {
         events = await current.poll();
       } catch (error) {
         if (!(error instanceof Rewritten)) throw error;
-        current = new SessionFollower(source, sessionId);
+        current = new SessionFollower(source, sessionId, options);
         reset = true;
         events = await current.poll();
       }

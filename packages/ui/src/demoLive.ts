@@ -13,7 +13,7 @@ import type {
 type FeedEvent = LiveEventsResult["events"][number];
 type Event = FeedEvent["event"];
 /** An event without what every event of the sample shares. */
-type Step = { path?: string[]; [field: string]: unknown };
+type Step = { path?: string[]; text?: string; [field: string]: unknown };
 
 const VENDOR = "claude-code";
 const ID = "demo";
@@ -53,13 +53,22 @@ function script(): Step[][] {
       with?: Step[];
       path?: string[];
       between?: Step[][];
+      /** Its command or pattern. */
+      text?: string;
     } = {},
   ) => {
     const callId = `c${++calls}`;
     const own = more.path ? { path: more.path } : {};
     out.push([
       reply(120 + ((calls * 137) % 600), more.path, more.path ? 9000 + calls * 700 : undefined),
-      { type: "tool.call", tool, callId, ...own, ...(more.file ? { paths: [more.file] } : {}) },
+      {
+        type: "tool.call",
+        tool,
+        callId,
+        ...own,
+        ...(more.file ? { paths: [more.file] } : {}),
+        ...(more.text ? { text: more.text } : {}),
+      },
       ...(more.with ?? []).map((s) => ({ ...s, callId, ...own })),
     ]);
     for (const group of more.between ?? []) out.push(group);
@@ -89,9 +98,10 @@ function script(): Step[][] {
       refs: [RULES],
     },
   ]);
-  call("Grep", 5100);
+  call("Grep", 5100, { text: "session\\.(verify|refresh)", file: "/w/basic/src" });
   call("Read", 31_000, { file: "/w/basic/src/api/session.ts" });
   call("Bash", 2100, {
+    text: "git log --oneline -5 -- src/api/session.ts",
     with: [
       {
         type: "hook.fired",
@@ -106,27 +116,28 @@ function script(): Step[][] {
     with: [{ type: "skill.invoked", skill: "security-checklist", by: "model", refs: [SKILL] }],
   });
   call("Edit", 900, { file: "/w/basic/src/api/session.ts" });
-  call("Bash", 14_800, { status: "error" });
+  call("Bash", 14_800, { status: "error", text: "pnpm test -- session" });
   call("Read", 22_000, { file: "/w/basic/test/session.test.ts" });
   call("mcp__tracker__search", 12_500, {
     with: [{ type: "mcp.call", server: "tracker", tool: "search", refs: [MCP] }],
   });
-  call("WebFetch", 300, { status: "denied" });
+  call("WebFetch", 300, { status: "denied", text: "https://example.com/docs/sessions" });
   const live = out.length;
   call("Agent", 5200, {
+    text: "Review the session check",
     with: [{ type: "agent.spawned", agent: "code-reviewer", agentId: "a1", refs: [AGENT] }],
     between: (() => {
       const main = out.length;
       call("Read", 11_000, { file: "/w/basic/src/api/users.ts", path: SUB });
-      call("Grep", 3000, { path: SUB });
-      call("Bash", 6000, { path: SUB, status: "error" });
+      call("Grep", 3000, { path: SUB, text: "verifySession" });
+      call("Bash", 6000, { path: SUB, status: "error", text: "pnpm typecheck" });
       call("Read", 26_000, { file: "/w/basic/src/api/session.ts", path: SUB });
       return out.splice(main);
     })(),
   });
   call("Edit", 1200, { file: "/w/basic/src/api/session.ts" });
-  call("Bash", 41_000);
-  call("WebFetch", 200, { status: "denied" });
+  call("Bash", 41_000, { text: "SESSION_SECRET=[REDACTED] pnpm test --reporter verbose" });
+  call("WebFetch", 200, { status: "denied", text: "https://example.com/changelog" });
   call("Read", 64_000, { file: "/w/basic/docs/architecture.md" });
   out.push([
     {
@@ -137,7 +148,7 @@ function script(): Step[][] {
       refs: [GUARD],
     },
   ]);
-  call("Bash", 2600, { status: "error" });
+  call("Bash", 2600, { status: "error", text: "git push origin main" });
   out.push([
     { type: "context.compacted", tokensBefore: context, tokensAfter: 24_000, trigger: "auto" },
   ]);
@@ -145,7 +156,7 @@ function script(): Step[][] {
   call("Read", 8000, { file: "/w/basic/src/api/users.ts" });
   out.push([{ type: "prompt.submitted", bytes: 90 }]);
   out.push([{ type: "skill.invoked", skill: "release-notes", by: "user", refs: [COMMAND] }]);
-  call("Bash", 5000);
+  call("Bash", 5000, { text: "git diff --stat" });
   call("Edit", 700, { file: "/w/basic/CHANGELOG.md" });
   out.push([reply(900)]);
   return Object.assign(out, { live });
@@ -159,9 +170,10 @@ export function demoLive(now = Date.now()) {
   const events = groups.flatMap((group, i) => {
     const at =
       i < groups.live ? now - (groups.live - i) * 20_000 : now + (i - groups.live + 1) * STEP_MS;
-    return group.map(({ path, ...step }) => ({
+    return group.map(({ path, text, ...step }) => ({
       at,
       seq: ++seq,
+      text,
       event: {
         ts: new Date(at).toISOString(),
         sessionId: ID,
@@ -212,7 +224,11 @@ export function demoLive(now = Date.now()) {
             session: params.sessionId === ID ? demo() : info(params.sessionId, { started: false }),
             cursor: String(news.at(-1)?.seq ?? after),
             reset: params.cursor === undefined,
-            events: news.map((e) => ({ seq: e.seq, event: e.event })),
+            events: news.map((e) => ({
+              seq: e.seq,
+              event: e.event,
+              ...(params.texts && e.text ? { text: e.text } : {}),
+            })),
             more: false,
           });
         }

@@ -57,6 +57,12 @@ export function callText(model: LiveModel, call: Call, root: string | undefined)
   return [toolShort(call.tool), ""];
 }
 
+/** A call in one short line, with the start of its command when commands are shown. */
+export function callLine(model: LiveModel, call: Call, root: string | undefined): string {
+  const line = [...callText(model, call, root), call.text].filter(Boolean).join(" ");
+  return line.length > 90 ? `${line.slice(0, 89).trimEnd()}…` : line;
+}
+
 /** A line of the feed as its name and what it says about it. */
 export function rowText(model: LiveModel, row: Row, root: string | undefined): [string, string] {
   const label = (key: NodeKey | undefined) => (key ? (model.nodes.get(key)?.label ?? "") : "");

@@ -312,6 +312,29 @@ const commandOf = (entry: Json): string | undefined =>
  * already made can still change (a hook's decision arrives after its run);
  * `changed` collects those.
  */
+/** The input field that says what a call does; the inputs of other tools are not shown. */
+const INPUT_TEXT = new Map([
+  ["Bash", "command"],
+  ["PowerShell", "command"],
+  ["Monitor", "command"],
+  ["Grep", "pattern"],
+  ["Glob", "pattern"],
+  ["WebFetch", "url"],
+  ["WebSearch", "query"],
+  ["ToolSearch", "query"],
+  ["Skill", "args"],
+  ["Agent", "description"],
+  ["Task", "description"],
+]);
+
+/** Texts a reader gives out besides its events, which hold none. */
+export interface TextListener {
+  /** The text of each prompt; only for `minePrompts`. */
+  prompt?: (prompt: { turn: number; ts: string; text: string }) => void;
+  /** What a call was asked to do; only for `followTrace` with `texts`. */
+  call?: (event: TraceEvent, text: string) => void;
+}
+
 export class LogReader {
   readonly events: TraceEvent[] = [];
   /** Events changed after they were made; a follower empties it. */
@@ -331,8 +354,7 @@ export class LogReader {
   constructor(
     private readonly log: LogFile,
     private readonly links: SessionLinks,
-    /** Receives the text of each prompt; only `minePrompts` passes it. */
-    private readonly onPrompt?: (prompt: { turn: number; ts: string; text: string }) => void,
+    private readonly texts: TextListener = {},
   ) {
     this.turn = log.turn;
   }
@@ -430,7 +452,7 @@ export class LogReader {
           const opened = (turn ?? 0) + 1;
           this.turn = opened;
           this.event("prompt.submitted", ts, at, opened, source, { bytes: contentBytes(content) });
-          this.onPrompt?.({ turn: opened, ts, text: promptText(content, command) });
+          this.texts.prompt?.({ turn: opened, ts, text: promptText(content, command) });
           if (command)
             this.event("skill.invoked", ts, at, opened, source, { skill: command, by: "user" });
           break;
@@ -799,12 +821,14 @@ export class LogReader {
   ): void {
     this.toolNames.set(callId, name);
     const paths = toolPaths(input);
-    this.event("tool.call", ts, path, turn, source, {
+    const event = this.event("tool.call", ts, path, turn, source, {
       callId,
       tool: name,
       inputDigest: digest(input),
       ...(paths ? { paths } : {}),
     });
+    const text = this.texts.call && str(input?.[INPUT_TEXT.get(name) ?? ""]);
+    if (text) this.texts.call?.(event, text);
     if (name === "Skill") {
       const skill = str(input?.skill) ?? str(input?.command);
       if (skill)
@@ -960,7 +984,7 @@ export async function* minePrompts(source: TraceSource): AsyncIterable<MinedProm
   const reader = new LogReader(
     { sessionId, file: source.path, path: [MAIN], child: false },
     new SessionLinks(),
-    (p) => prompts.push({ sessionId, ...p }),
+    { prompt: (p) => prompts.push({ sessionId, ...p }) },
   );
   reader.read(lines);
   yield* prompts;
@@ -1035,6 +1059,7 @@ export function subagentReader(
   log: PendingLog,
   run: AgentRun | undefined,
   links: SessionLinks,
+  texts?: TextListener,
 ): LogReader {
   const type = str(log.meta?.agentType) ?? run?.type ?? "agent";
   return new LogReader(
@@ -1046,6 +1071,7 @@ export function subagentReader(
       turn: run?.turn,
     },
     links,
+    texts,
   );
 }
 

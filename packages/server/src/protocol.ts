@@ -669,6 +669,8 @@ export interface LiveEventsParams extends SessionRef {
   cursor?: string;
   /** Wait this long for news before an empty response; at most 25 000. Default 0. */
   waitMs?: number;
+  /** Also send what the calls were asked to do (`text`); its cursors are separate. Default off. */
+  texts?: boolean;
 }
 
 export interface LiveEventsResult {
@@ -680,7 +682,15 @@ export interface LiveEventsResult {
    * New and changed events; a known `seq` replaces the event sent before.
    * Subagents write their own logs: order by `ts` for a timeline.
    */
-  events: { seq: number; event: TraceEvent }[];
+  events: {
+    seq: number;
+    event: TraceEvent;
+    /**
+     * Only with `texts`: the command, pattern or URL of a `tool.call`, one line without
+     * known secrets and home paths. To be shown, not stored.
+     */
+    text?: string;
+  }[];
   /** More events are ready: ask again at once. */
   more: boolean;
 }

@@ -4,13 +4,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { HarnessAdapter, LiveSession, RepoRef, TraceFollower } from "@daedalyze/adapter-kit";
 import { bindEvents } from "@daedalyze/engine";
 import type { TraceEvent } from "@daedalyze/ir";
+import { callText } from "./call-text.ts";
 import { ADAPTERS, builtinsByVendor, type Harness, homeOf } from "./host.ts";
 import type {
   LiveEventsParams,
   LiveEventsResult,
   LiveListResult,
   LiveSessionInfo,
-  SessionRef,
 } from "./protocol.ts";
 
 /** How often a followed log is read while somebody waits for its events. */
@@ -31,11 +31,13 @@ interface Followed {
   infoRev: number;
   statusAt: number;
   follower?: TraceFollower;
+  /** The texts of calls are read and sent too; held apart, only while somebody asks for them. */
+  texts: boolean;
   /** Names one run of revisions; a new one makes every cursor given out before start over. */
   epoch: string;
   rev: number;
   /** By `seq`, in the order of their last change. */
-  events: Map<number, { rev: number; event: TraceEvent }>;
+  events: Map<number, { rev: number; event: TraceEvent; text?: string }>;
   readAt: number;
   reading?: Promise<void>;
   askedAt: number;
@@ -108,11 +110,12 @@ export class LiveSessions {
     }
   }
 
-  private async entry(ref: SessionRef): Promise<Followed | undefined> {
+  private async entry(ref: LiveEventsParams): Promise<Followed | undefined> {
     const now = Date.now();
     for (const [key, e] of this.followed)
       if (now - e.askedAt > FORGET_MS) this.followed.delete(key);
-    const key = `${ref.vendor}\u0000${ref.sessionId}`;
+    const texts = ref.texts === true;
+    const key = [ref.vendor, ref.sessionId, texts].join("\u0000");
     const known = this.followed.get(key);
     if (known) {
       known.askedAt = now;
@@ -127,7 +130,8 @@ export class LiveSessions {
       info: infoOf(adapter.id, session),
       infoRev: 0,
       statusAt: now,
-      ...(session.source ? { follower: adapter.followTrace?.(session.source) } : {}),
+      ...(session.source ? { follower: adapter.followTrace?.(session.source, { texts }) } : {}),
+      texts,
       epoch: randomUUID(),
       rev: 0,
       events: new Map(),
@@ -169,7 +173,10 @@ export class LiveSessions {
         entry.info = info;
         entry.infoRev = ++entry.rev;
       }
-      if (session?.source) entry.follower ??= entry.adapter.followTrace?.(session.source);
+      if (session?.source) {
+        const { texts } = entry;
+        entry.follower ??= entry.adapter.followTrace?.(session.source, { texts });
+      }
     }
     if (!entry.follower) return;
     // Loaded first: a config that cannot be read must not cost events already taken.
@@ -181,6 +188,7 @@ export class LiveSessions {
     }
     if (batch.events.length === 0) return;
     const home = homeOf(harness);
+    const paths = { root: harness.repo.root, home: this.home ?? homedir() };
     const { events } = bindEvents(
       harness.ir,
       batch.events.map((e) => e.event),
@@ -190,10 +198,14 @@ export class LiveSessions {
         builtins: builtinsByVendor(),
       },
     );
-    batch.events.forEach(({ seq }, i) => {
+    batch.events.forEach(({ seq, text }, i) => {
       // Deleted first: a changed event moves to the end of the map.
       entry.events.delete(seq);
-      entry.events.set(seq, { rev: ++entry.rev, event: events[i] as TraceEvent });
+      entry.events.set(seq, {
+        rev: ++entry.rev,
+        event: events[i] as TraceEvent,
+        ...(entry.texts && text ? { text: callText(text, paths) } : {}),
+      });
     });
   }
 
@@ -207,13 +219,13 @@ export class LiveSessions {
     const events: LiveEventsResult["events"] = [];
     let last = entry.rev;
     let more = false;
-    for (const [seq, { rev, event }] of entry.events) {
+    for (const [seq, { rev, event, text }] of entry.events) {
       if (rev <= after) continue;
       if (events.length === PAGE) {
         more = true;
         break;
       }
-      events.push({ seq, event });
+      events.push({ seq, event, ...(text ? { text } : {}) });
       last = rev;
     }
     return {

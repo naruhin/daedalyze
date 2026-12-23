@@ -121,6 +121,7 @@ useQueueState.getState().setPersist(false);
 const palette = query.get("palette");
 if (palette !== null) useUi.getState().openPalette(palette === "1" ? "" : palette);
 if (query.get("queue") === "open") useUi.getState().setQueueOpen(true);
+if (query.get("commands") === "on") useUi.setState({ liveCommands: true });
 if (query.get("rail") === "open") useUi.getState().setRailOpen(true);
 
 const root = document.getElementById("root");

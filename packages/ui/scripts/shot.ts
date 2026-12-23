@@ -5,6 +5,7 @@
  * (old tab names still open). Queries add place and demo flags (demo.tsx):
  * `--query node=<id>`, `--query vendor=codex --query session=<id>`,
  * `--query theme=ide`, `--query palette=1`, `--query queue=open`, `--query rail=open`,
+ * `--query commands=on` (Live with the commands of its calls),
  * `--query empty=sessions` (nothing imported), `--query sample=dead` (a sample
  * with dead weight, a crossed budget and findings with impact).
  * `--overflow` also prints what sticks out past the right edge of the viewport

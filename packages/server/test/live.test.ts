@@ -40,19 +40,20 @@ function setup() {
     })}\n`;
   const log = join(logs, "s1.jsonl");
   const prompt = () => appendFileSync(log, line("user", { message: { content: "private words" } }));
-  const skill = (name: string) =>
+  const call = (name: string, input: object) =>
     appendFileSync(
       log,
       line("assistant", {
         message: {
           id: `m${n}`,
           model: "claude-x",
-          content: [{ type: "tool_use", id: `t${n}`, name: "Skill", input: { skill: name } }],
+          content: [{ type: "tool_use", id: `t${n}`, name, input }],
           usage: { input_tokens: 1, output_tokens: 1 },
         },
       }),
     );
-  return { repo, home, log, service, status, prompt, skill, end: () => rmSync(entry) };
+  const skill = (name: string) => call("Skill", { skill: name });
+  return { repo, home, log, service, status, prompt, call, skill, end: () => rmSync(entry) };
 }
 const types = (r: LiveEventsResult) => r.events.map((e) => e.event.type);
 
@@ -92,6 +93,27 @@ describe("live sessions", () => {
     // Another client starts from the beginning and sees every event once.
     const other = await t.service.liveEvents(ref);
     expect(other.events.map((e) => e.seq).sort()).toEqual([0, 1, 2, 3, 4]);
+    await t.service.close();
+  });
+
+  it("sends the text of calls only to who asks, without secrets", async () => {
+    const t = setup();
+    t.prompt();
+    t.call("Bash", { command: `cd ${t.repo} &&\n  DB_PASSWORD=hunter22 ./deploy` });
+    const plain = await t.service.liveEvents(ref);
+    expect(JSON.stringify(plain)).not.toContain("deploy");
+    const asked = await t.service.liveEvents({ ...ref, texts: true });
+    expect(asked.events.flatMap((e) => e.text ?? [])).toEqual([
+      "cd ./ && DB_PASSWORD=[REDACTED] ./deploy",
+    ]);
+    expect(JSON.stringify(asked)).not.toMatch(/hunter22|private words/);
+    // A cursor of the one is not a cursor of the other: switching starts over.
+    const { cursor } = asked;
+    expect(await t.service.liveEvents({ ...ref, cursor })).toMatchObject({ reset: true });
+    expect(await t.service.liveEvents({ ...ref, cursor, texts: true })).toMatchObject({
+      reset: false,
+      events: [],
+    });
     await t.service.close();
   });
 

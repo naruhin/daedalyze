@@ -38,6 +38,9 @@ export class LiveFeed {
 
   private readonly events = new Map<number, FeedEvent>();
   private cursor: string | undefined;
+  private texts = false;
+  /** The answers up to `more: false` are history sent again, not news. */
+  private behind = false;
   private version = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly renders = new Set<() => void>();
@@ -71,6 +74,21 @@ export class LiveFeed {
     this.tell([]);
   }
 
+  /**
+   * Ask for the commands of calls, or no longer. Taken away they are gone from
+   * here at once; asked for, they come with the whole session, so `run` has to
+   * start again.
+   */
+  setTexts(texts: boolean): void {
+    if (texts === this.texts) return;
+    this.texts = texts;
+    this.cursor = undefined;
+    if (texts) return;
+    for (const [seq, { text: _, ...item }] of this.events) this.events.set(seq, item);
+    this.rebuild();
+    this.tell([]);
+  }
+
   private rebuild(): void {
     this.model = new LiveModel(this.structure, this.ref.vendor);
     this.model.fold([...this.events.values()]);
@@ -90,6 +108,7 @@ export class LiveFeed {
             sessionId: this.ref.sessionId,
             ...(this.cursor ? { cursor: this.cursor } : {}),
             ...(this.phase === "following" ? { waitMs: WAIT_MS } : {}),
+            ...(this.texts ? { texts: true } : {}),
           },
           signal,
         );
@@ -121,7 +140,8 @@ export class LiveFeed {
   /** Takes one answer in. Public for tests. */
   take(batch: LiveEventsResult): void {
     // What happened before attaching is shown as it stands, not played.
-    const live = this.phase === "following" && !batch.reset;
+    const live = this.phase === "following" && !batch.reset && !this.behind;
+    this.behind = batch.more && !live;
     this.session = batch.session;
     this.cursor = batch.cursor;
     if (batch.reset) this.events.clear();
@@ -174,8 +194,8 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Follows a session while the component is mounted. */
-export function useLiveFeed(ref: SessionRef, structure: StructureResult): LiveFeed {
+/** Follows a session while the component is mounted; `texts`: with the commands of its calls. */
+export function useLiveFeed(ref: SessionRef, structure: StructureResult, texts: boolean): LiveFeed {
   const transport = useTransport();
   const { vendor, sessionId } = ref;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new structure goes to the same feed
@@ -185,10 +205,11 @@ export function useLiveFeed(ref: SessionRef, structure: StructureResult): LiveFe
   );
   useEffect(() => feed.setStructure(structure), [feed, structure]);
   useEffect(() => {
+    feed.setTexts(texts);
     const stop = new AbortController();
     void feed.run(stop.signal);
     return () => stop.abort();
-  }, [feed]);
+  }, [feed, texts]);
   useSyncExternalStore(feed.subscribe, feed.getVersion);
   return feed;
 }

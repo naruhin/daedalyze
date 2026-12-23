@@ -85,6 +85,7 @@ const PARAMS: Record<Method, z.ZodType> = {
       ...sessionRef,
       cursor: z.string().max(100).optional(),
       waitMs: count(MAX_WAIT_MS).optional(),
+      texts: z.boolean().optional(),
     })
     .strict(),
   "tests/get": z

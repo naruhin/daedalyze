@@ -209,6 +209,19 @@ export interface LiveSession {
 export interface FollowedEvent {
   seq: number;
   event: TraceEvent;
+  /**
+   * Only with `FollowOptions.texts`, on calls that have one: what the call was
+   * asked to do, as logged. Not part of the event, so it cannot get into a store.
+   */
+  text?: string;
+}
+
+export interface FollowOptions {
+  /**
+   * Also give the text of calls: a shell command, a search pattern, a URL. It
+   * may hold secrets; the caller cuts them out, shows it and stores nothing.
+   */
+  texts?: boolean;
 }
 
 export interface FollowBatch {
@@ -471,8 +484,9 @@ export interface HarnessAdapter {
   /**
    * Follows a session log. The events are those of `importTrace` with the same
    * reductions, in the order they become known and without `session.end`.
+   * The text of calls comes next to them, and only when it is asked for.
    */
-  followTrace?(source: TraceSource): TraceFollower;
+  followTrace?(source: TraceSource, options?: FollowOptions): TraceFollower;
   /**
    * Prompts the user typed in the main agent of one session, numbered by turn
    * as `importTrace` numbers them. Injected context, tool results, subagent
