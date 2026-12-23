@@ -113,6 +113,25 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. M1, step 3: texts and fields
+
+- `setText` and `setField` work in both adapters. Claude Code: the text of rules, instructions, skills,
+  agents and commands; `description`, `model`, the `tools` of an agent, the `paths` of a rules file.
+  Codex: the text of rules, instructions, skills and agents, the `description` of skills and agents,
+  the `model` of an agent.
+- `adapter-kit/src/metadata.ts` edits frontmatter in place: comments, quotes and the style of lists stay.
+  `adapter-codex/src/toml.ts` finds TOML statements with a scanner of its own. Every edit is parsed again
+  and refused when anything else would read differently.
+- Refused with a reason, among others: a comment inside the replaced value, invalid YAML, deleting a
+  description the vendor needs, two operations on the same lines, `allowed-tools` as a list of tools
+  (it grants permissions).
+- `writeConformanceSuite`: parse, write and parse again on every component of the fixtures with a harness
+  of the vendor, with LF and CRLF. A value that is already there changes no file.
+- A rule gets a new id with a new text, because its id is a digest of the text. In `strict` mode a text
+  that no longer reads as a requirement is not a rule any more; the preview will show both.
+- Removing `CLAUDE.md` makes Claude Code read `AGENTS.md`: such an ablation compares two instructions.
+- Left: `capabilities.write` stays false until `create` works.
+
 ## 2026-12-23. M1, step 2: safe writing
 
 - `adapter-kit/src/apply.ts`: `resolveEdits` works out what every file holds before and after,

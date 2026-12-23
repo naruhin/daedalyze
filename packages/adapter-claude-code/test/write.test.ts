@@ -1,8 +1,9 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { applyFileEdits } from "@daedalyze/adapter-kit";
+import { applyFileEdits, type IRPatchOp } from "@daedalyze/adapter-kit";
+import { writeConformanceSuite } from "@daedalyze/adapter-kit/conformance";
 import type { HarnessIR } from "@daedalyze/ir";
 import { afterEach, describe, expect, it } from "vitest";
 import { adapter } from "../src/index.ts";
@@ -79,5 +80,120 @@ describe("claude-code write: remove", () => {
         { op: 0, reason: expect.stringMatching(/removing a mcpServer is not supported yet/) },
       ],
     });
+  });
+});
+
+/** Parse, write, parse again on every fixture with a harness of this vendor. */
+const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
+const AGENT = ["agent:setText", "agent:description", "agent:model", "agent:tools", "agent:remove"];
+for (const [name, writes] of [
+  [
+    "basic",
+    [
+      ...AGENT,
+      ...["rule", "instruction", "skill", "command"].flatMap((k) => [
+        `${k}:setText`,
+        `${k}:remove`,
+      ]),
+      "instruction:paths",
+      "skill:description",
+      "command:model",
+      "hook:remove",
+    ],
+  ],
+  ["managed", [...AGENT, "skill:setText", "command:setText"]],
+  ["workspace", ["rule:setText", "instruction:setText", "skill:description"]],
+] as const)
+  writeConformanceSuite(adapter, { fixture: join(fixtures, name), writes });
+
+describe("claude-code write: text and fields", () => {
+  async function apply(files: Record<string, string>, pick: string, ...ops: object[]) {
+    const root = mkdtempSync(join(tmpdir(), "dz-write-"));
+    copies.push(root);
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      writeFileSync(join(root, file), text);
+    }
+    const ir = await adapter.parse({ root }, ["project"]);
+    const id = ir.nodes.find((n) => n.id.includes(pick))?.id ?? pick;
+    const patch = { ops: ops.map((op) => ({ id, ...op }) as IRPatchOp) };
+    const result = await adapter.write?.(ir, patch, { root });
+    if (!result) throw new Error("no write");
+    if ("refused" in result) return result.refused.map((r) => r.reason).join("; ");
+    await applyFileEdits(root, result.edits);
+    return readFileSync(join(root, Object.keys(files)[0] ?? ""), "utf8");
+  }
+  const set = (field: string, value: unknown) => ({ op: "setField", field, value });
+
+  it("writes tools the way the file has them", async () => {
+    const file = ".claude/agents/a.md";
+    const agent = (tools: string) => ({
+      [file]: `---\nname: a\ndescription: d\n${tools}---\nBody\n`,
+    });
+    const tools = async (old: string, value: unknown) =>
+      (await apply(agent(old), ":agent:", set("tools", value))).split("\n").slice(3, -3).join("\n");
+    expect(await tools("tools: Read, Grep # few\n", ["Read", "Bash"])).toBe(
+      "tools: Read, Bash # few",
+    );
+    expect(await tools("tools: [Read, Grep]\n", ["Bash"])).toBe("tools: [Bash]");
+    expect(await tools("", ["Read", "Bash"])).toBe("tools: Read, Bash");
+    // A comma inside a rule of Bash would split it.
+    expect(await tools("tools: Read\n", ["Bash(a, b)"])).toBe("tools:\n  - Bash(a, b)");
+    expect(await tools("tools:\n  - Read # why\n  # soon gone\n  - Grep\n", ["Bash", "Read"])).toBe(
+      "tools:\n  - Bash\n  - Read # why",
+    );
+  });
+
+  it("limits a rules file to paths and back, relative to its directory", async () => {
+    const files = { "app/.claude/rules/r.md": "- Never skip.\n" };
+    const at = "app/.claude/rules";
+    const scoped = await apply(files, at, set("paths", ["app/src/**", "app/*.ts"]));
+    expect(scoped).toBe('---\npaths:\n  - src/**\n  - "*.ts"\n---\n- Never skip.\n');
+    expect(await apply({ "app/.claude/rules/r.md": scoped }, at, set("paths", null))).toBe(
+      "- Never skip.\n",
+    );
+    expect(await apply(files, at, set("paths", ["src/**"]))).toMatch(/always inside app\//);
+  });
+
+  it("does several things to one file at once", async () => {
+    const files = {
+      ".claude/agents/a.md": "---\nname: a\ndescription: d # keep\n---\n\nOld\n",
+    };
+    expect(
+      await apply(
+        files,
+        ":agent:",
+        { op: "setText", text: "New" },
+        set("description", "e: f"),
+        set("model", "opus"),
+      ),
+    ).toBe('---\nname: a\ndescription: "e: f" # keep\nmodel: opus\n---\n\nNew\n');
+  });
+
+  it("refuses with a reason", async () => {
+    const claude = { "CLAUDE.md": "- Never a.\n- Never b.\n" };
+    const agent = { ".claude/agents/a.md": "---\nname: a\ndescription: d\n---\nB\n" };
+    const text = (value: string) => ({ op: "setText", text: value });
+    expect(await apply(claude, ":instruction:", set("paths", ["x"]))).toMatch(/only files of/);
+    expect(await apply(claude, ":instruction:", set("description", "x"))).toMatch(/no description/);
+    expect(await apply(claude, ":rule:", text("a\n\n- b"))).toMatch(/not one list item/);
+    expect(await apply(claude, ":rule:", text(" "))).toMatch(/empty/);
+    expect(await apply(claude, ":rule:", text("Never c"), { op: "remove" })).toMatch(
+      /operations 1 and 2 change the same lines/,
+    );
+    expect(await apply(agent, ":agent:", text("x"), { op: "remove" })).toMatch(
+      /deleted by the same/,
+    );
+    expect(await apply(agent, ":agent:", set("description", null))).toMatch(/needs a description/);
+    expect(await apply(agent, ":agent:", set("tools", "Read"))).toMatch(/takes a list/);
+    expect(await apply(agent, ":agent:", set("tools", []))).toMatch(/delete the field/);
+    expect(await apply(agent, ":agent:", set("model", "a\nb"))).toMatch(/line break/);
+    const bad = { ".claude/agents/a.md": "---\nname: [a\n---\nB\n" };
+    expect(await apply(bad, ":agent:", set("model", "opus"))).toMatch(/not valid YAML/);
+  });
+
+  it("removes a component named twice once", async () => {
+    const claude = { "CLAUDE.md": "- Never a.\n- Never b.\n" };
+    expect(await apply(claude, ":rule:", { op: "remove" }, { op: "remove" })).toBe("- Never b.\n");
   });
 });

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import { describe, expect, it } from "vitest";
-import { applyFileEdits, describeEdit, removalEdits, replaceLines } from "../src/index.ts";
+import { applyFileEdits, describeEdit, patchEdits, replaceLines } from "../src/index.ts";
 
 describe("file edits", () => {
   it("replace or cut lines and keep line endings", () => {
@@ -56,10 +56,16 @@ describe("file edits", () => {
 
 describe("a refused patch", () => {
   const node = (id: string, layer: string) =>
-    ({ id, layer, kind: "rule", source: { file: "a.md", range: [1, 1] } }) as unknown as IRNode;
+    ({
+      id,
+      layer,
+      vendor: "v",
+      kind: "rule",
+      source: { file: "a.md", range: [1, 1] },
+    }) as unknown as IRNode;
   const ir = { nodes: [node("ok", "project"), node("mine", "user")] } as unknown as HarnessIR;
-  const write = (ops: Parameters<typeof removalEdits>[1]["ops"]) =>
-    removalEdits(ir, { ops }, { root: "." }, () => "lines");
+  const write = (ops: Parameters<typeof patchEdits>[1]["ops"]) =>
+    patchEdits(ir, { ops }, { root: "." }, { vendor: "v", remove: () => "lines" });
 
   it("names every operation it cannot do and gives no edits", async () => {
     const result = await write([

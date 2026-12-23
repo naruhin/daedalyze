@@ -1,19 +1,23 @@
 import { dirname } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type { HarnessIR, HookNode, IRNode } from "@daedalyze/ir";
 import { applyEdits, type JSONPath, modify } from "jsonc-parser";
 import type {
+  EditField,
+  EditValue,
   FileEdit,
   IRPatch,
-  IRPatchOp,
   RepoRef,
   WriteRefusal,
   WriteResult,
 } from "./adapter.ts";
-import { linkTarget, readText, walk } from "./fs.ts";
+import { parseFrontmatter } from "./frontmatter.ts";
+import { countLines, linkTarget, readText, walk } from "./fs.ts";
+import { editBody, editRule, type MetadataChange, type TextEdit } from "./metadata.ts";
 
 /**
- * Mechanics of `HarnessAdapter.write` shared by the adapters: what to remove
- * for a node is the adapter's decision, turning it into file edits is not.
+ * Mechanics of `HarnessAdapter.write` shared by the adapters: where a
+ * thing is kept is the adapter's decision, turning it into file edits is not.
  * `apply.ts` brings the edits to the disk.
  */
 
@@ -35,36 +39,95 @@ export function eventMapPath(hook: HookNode): JSONPath | null {
   return [hook.rawEvent, Number(m[1]), "hooks", Number(m[2])];
 }
 
-const UNSUPPORTED: Record<Exclude<IRPatchOp["op"], "remove">, string> = {
-  setText: "changing the text of a component is not supported yet",
-  setField: "changing the metadata of a component is not supported yet",
-  create: "creating a component is not supported yet",
-};
-
 /** Lines for people: the reasons a patch was refused. */
 export const refusalText = (refused: readonly WriteRefusal[]): string =>
   refused.map((r) => r.reason).join("\n");
 
+/** Where the text of a component is: its list item, the Markdown body of its file, or a key of its metadata. */
+export type TextPlace = "lines" | "body" | FieldPlace;
+
+/** A key of the metadata of a component's file, and what writes such keys in that format. */
+export interface FieldPlace extends Omit<MetadataChange, "value"> {
+  edit: (text: string, change: MetadataChange) => TextEdit;
+  /** The value as the vendor stores it. Default: as given. */
+  value?: string | readonly string[] | null;
+}
+
+type Cannot = { cannot: string };
+
+/** What the operations of a patch mean in the files of one vendor. */
+export interface PatchRules {
+  vendor: string;
+  remove(node: IRNode): Removal | Cannot | Promise<Removal | Cannot>;
+  text?(node: IRNode): TextPlace | Cannot;
+  field?(node: IRNode, field: EditField, value: EditValue | null): FieldPlace | Cannot;
+}
+
+/** Why a value cannot be written into a field, whatever the vendor; null when it can. */
+function wrongValue(field: EditField, value: EditValue | null): string | null {
+  if (value === null) return null;
+  const isList = field === "tools" || field === "paths";
+  if (isList !== Array.isArray(value)) return isList ? "it takes a list" : "it takes a text";
+  const items = typeof value === "string" ? [value] : value;
+  if (items.length === 0 || items.some((item) => typeof item !== "string" || item.trim() === ""))
+    return "the value is empty; delete the field instead";
+  if (field !== "description" && items.some((item) => /[\r\n]/.test(item)))
+    return "the value has a line break";
+  return null;
+}
+
+const toLf = (text: string) => text.replace(/\r\n/g, "\n");
+const trimmed = (value: EditValue): EditValue =>
+  typeof value === "string" ? toLf(value).trim() : value.map((item) => item.trim());
+
+/** Lines of a file one operation is about, and the edit it makes there. */
+interface Claim {
+  op: number;
+  file: string;
+  lines: [number, number];
+  edit: FileEdit | null;
+}
+
+const overlap = (a: [number, number], b: [number, number]): boolean => {
+  const empty = (r: [number, number]) => r[1] < r[0];
+  if (empty(a) && empty(b)) return false;
+  // An insertion before line n is inside a range that has both n - 1 and n.
+  if (empty(a)) return b[0] < a[0] && a[0] <= b[1];
+  if (empty(b)) return a[0] < b[0] && b[0] <= a[1];
+  return a[0] <= b[1] && b[0] <= a[1];
+};
+
 /**
- * File edits for a patch of `remove` operations; other operations are
- * refused. `how` answers for each node, or gives the reason it cannot be
- * removed. Only components of the project and local layers can be removed:
- * the others live outside the repository.
+ * File edits for a patch. `rules` says where each thing is in the vendor's
+ * files, or gives the reason it cannot be changed. Only components of the
+ * project and local layers can be changed: the others live outside the
+ * repository.
  */
-export async function removalEdits(
+export async function patchEdits(
   ir: HarnessIR,
   patch: IRPatch,
   repo: RepoRef,
-  how: (node: IRNode) => Removal | { cannot: string } | Promise<Removal | { cannot: string }>,
+  rules: PatchRules,
 ): Promise<WriteResult> {
   const refused: WriteRefusal[] = [];
   const deleted = new Set<string>();
-  const cuts: { file: string; range: [number, number] }[] = [];
   const json = new Map<string, JSONPath[]>();
+  const claims: Claim[] = [];
+  /** Files whose metadata changes: the text before, and with the changes so far. */
+  const metadata = new Map<string, { op: number; before: string; after: string }>();
+  const texts = new Map<string, string | null>();
+  const textOf = async (file: string): Promise<string | null> => {
+    if (!texts.has(file)) {
+      const text = await readText(repo.root, file);
+      texts.set(file, text === null ? null : toLf(text));
+    }
+    return texts.get(file) ?? null;
+  };
+
   for (const [index, op] of patch.ops.entries()) {
     const refuse = (reason: string) => refused.push({ op: index, reason });
-    if (op.op !== "remove") {
-      refuse(UNSUPPORTED[op.op]);
+    if (op.op === "create") {
+      refuse("creating a component is not supported yet");
       continue;
     }
     const node = ir.nodes.find((n) => n.id === op.id);
@@ -72,40 +135,131 @@ export async function removalEdits(
       refuse(`no component ${op.id} in the harness`);
       continue;
     }
+    if (node.vendor !== rules.vendor) {
+      refuse(`${node.id} belongs to ${node.vendor}, not to ${rules.vendor}`);
+      continue;
+    }
     if (node.layer !== "project" && node.layer !== "local") {
       refuse(
-        `${node.id} is in the ${node.layer} layer: only project and local components can be removed`,
+        `${node.id} is in the ${node.layer} layer: only project and local components can be ${op.op === "remove" ? "removed" : "changed"}`,
       );
       continue;
     }
-    const removal = await how(node);
-    if (typeof removal === "object" && "cannot" in removal) {
-      refuse(`cannot remove ${node.id}: ${removal.cannot}`);
+    const { file } = node.source;
+
+    if (op.op === "remove") {
+      const removal = await rules.remove(node);
+      if (typeof removal === "object" && "cannot" in removal) {
+        refuse(`cannot remove ${node.id}: ${removal.cannot}`);
+      } else if (removal === "file") deleted.add(file);
+      else if (removal === "dir") {
+        const dir = dirname(file).replace(/\\/g, "/");
+        if (dir === "." || dir === "") {
+          refuse(`cannot remove ${node.id}: it is not in a directory of its own`);
+          continue;
+        }
+        // A linked directory goes by its link: what it leads to may serve others.
+        if (await linkTarget(repo.root, dir)) deleted.add(dir);
+        else {
+          for (const path of await walk(repo.root, dir, () => true)) deleted.add(path);
+          deleted.add(file);
+        }
+      } else if (removal === "lines") {
+        const lines = node.source.range;
+        claims.push({ op: index, file, lines, edit: { file, range: lines, newText: "" } });
+      } else json.set(file, [...(json.get(file) ?? []), removal.json]);
       continue;
     }
-    if (removal === "file") deleted.add(node.source.file);
-    else if (removal === "dir") {
-      const dir = dirname(node.source.file).replace(/\\/g, "/");
-      if (dir === "." || dir === "") {
-        refuse(`cannot remove ${node.id}: it is not in a directory of its own`);
-        continue;
-      }
-      // A linked directory goes by its link: what it leads to may serve others.
-      if (await linkTarget(repo.root, dir)) deleted.add(dir);
-      else {
-        for (const file of await walk(repo.root, dir, () => true)) deleted.add(file);
-        deleted.add(node.source.file);
-      }
-    } else if (removal === "lines") cuts.push({ file: node.source.file, range: node.source.range });
-    else json.set(node.source.file, [...(json.get(node.source.file) ?? []), removal.json]);
+
+    const what = op.op === "setText" ? "the text" : op.field;
+    const cannot = (reason: string) => refuse(`cannot change ${what} of ${node.id}: ${reason}`);
+    const wrong =
+      op.op === "setField"
+        ? wrongValue(op.field, op.value)
+        : op.text.trim() === ""
+          ? "the new text is empty; remove the component instead"
+          : null;
+    if (wrong) {
+      cannot(wrong);
+      continue;
+    }
+    const value =
+      op.op === "setText" ? toLf(op.text) : op.value === null ? null : trimmed(op.value);
+    const place =
+      op.op === "setText"
+        ? rules.text?.(node)
+        : rules.field?.(node, op.field, value as EditValue | null);
+    if (!place) {
+      cannot("it is not supported yet");
+      continue;
+    }
+    if (typeof place === "object" && "cannot" in place) {
+      cannot(place.cannot);
+      continue;
+    }
+    const before = await textOf(file);
+    if (before === null) {
+      cannot(`${file} does not exist`);
+      continue;
+    }
+
+    if (typeof place === "object") {
+      const state = metadata.get(file) ?? { op: index, before, after: before };
+      const { edit, value: stored = value, ...rest } = place;
+      const after = edit(state.after, { ...rest, value: stored });
+      if (typeof after !== "string") cannot(after.cannot);
+      else metadata.set(file, { ...state, after });
+      continue;
+    }
+    if (place === "lines") {
+      const lines = node.source.range;
+      const same = (text: string) => text.replace(/\s+/g, " ").trim();
+      if (node.kind === "rule" && same(node.text) === same(value as string)) continue;
+      const after = editRule(before, lines, value as string);
+      if (typeof after !== "string") cannot(after.cannot);
+      else claims.push({ op: index, file, lines, edit: changedLines(file, before, after) });
+      continue;
+    }
+    const after = editBody(before, value as string);
+    if (typeof after !== "string") cannot(after.cannot);
+    else {
+      const from = parseFrontmatter(before).bodyStartLine;
+      const lines: [number, number] = [from, Math.max(from, countLines(before))];
+      claims.push({ op: index, file, lines, edit: changedLines(file, before, after) });
+    }
   }
-  if (refused.length > 0) return { refused };
+
+  for (const [file, { op, before, after }] of metadata) {
+    const edit = changedLines(file, before, after);
+    if (edit && "range" in edit) claims.push({ op, file, lines: edit.range, edit });
+  }
+  const accepted: Claim[] = [];
+  for (const claim of claims.sort((a, b) => a.op - b.op)) {
+    const cut = claim.edit && "range" in claim.edit && claim.edit.newText === "";
+    const gone = [...deleted].some((path) => isAt(claim.file, path));
+    if (gone && patch.ops[claim.op]?.op === "remove") continue;
+    if (gone) {
+      refused.push({ op: claim.op, reason: `${claim.file} is deleted by the same patch` });
+      continue;
+    }
+    const other = accepted.find((c) => c.file === claim.file && overlap(c.lines, claim.lines));
+    if (!other) accepted.push(claim);
+    // The same component named twice goes once.
+    else if (!(cut && isDeepStrictEqual(other.edit, claim.edit)))
+      refused.push({
+        op: claim.op,
+        reason: `operations ${other.op + 1} and ${claim.op + 1} change the same lines of ${claim.file}`,
+      });
+  }
+  if (refused.length > 0) return { refused: refused.sort((a, b) => a.op - b.op) };
+
   const edits: FileEdit[] = [...deleted].sort().map((file) => ({ file, delete: true as const }));
-  // Bottom-up, so the line numbers of the earlier cuts still hold.
-  const kept = cuts
-    .filter((c) => !deleted.has(c.file))
-    .sort((a, b) => a.file.localeCompare(b.file) || b.range[0] - a.range[0]);
-  for (const c of kept) edits.push({ file: c.file, range: c.range, newText: "" });
+  // Bottom-up, so the line numbers of the earlier edits still hold.
+  const at = (c: Claim) => (c.edit && "range" in c.edit ? c.edit.range : c.lines);
+  accepted.sort(
+    (a, b) => a.file.localeCompare(b.file) || at(b)[0] - at(a)[0] || at(b)[1] - at(a)[1],
+  );
+  for (const { edit } of accepted) if (edit) edits.push(edit);
   for (const [file, paths] of json) {
     if (deleted.has(file)) continue;
     const before = await readText(repo.root, file);
@@ -121,6 +275,9 @@ export async function removalEdits(
   }
   return { edits };
 }
+
+/** Whether `file` is `path`, or lies in it. */
+const isAt = (file: string, path: string) => file === path || file.startsWith(`${path}/`);
 
 const FORMAT = { insertSpaces: true, tabSize: 2 };
 

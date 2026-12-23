@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { applyFileEdits } from "@daedalyze/adapter-kit";
+import { writeConformanceSuite } from "@daedalyze/adapter-kit/conformance";
 import { afterEach, describe, expect, it } from "vitest";
 import { adapter } from "../src/index.ts";
 
@@ -40,3 +41,20 @@ describe("codex write: remove", () => {
     ).toEqual([{ matcher: "^Bash$", hooks: [] }]);
   });
 });
+
+/** Parse, write, parse again on every fixture with a harness of this vendor. */
+const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
+for (const [name, writes] of [
+  [
+    "basic",
+    [
+      ...["rule", "instruction", "skill", "agent"].flatMap((k) => [`${k}:setText`, `${k}:remove`]),
+      "skill:description",
+      "agent:description",
+      "agent:model",
+      "hook:remove",
+    ],
+  ],
+  ["codex-plugins", []],
+] as const)
+  writeConformanceSuite(adapter, { fixture: join(fixtures, name), writes });

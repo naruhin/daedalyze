@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { type IRPatch, type Removal, removalEdits } from "@daedalyze/adapter-kit";
+import { type IRPatch, patchEdits, type Removal } from "@daedalyze/adapter-kit";
 import { type HarnessIR, IR_SCHEMA_VERSION, type IRNode } from "@daedalyze/ir";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -126,15 +126,17 @@ check: { tool_order: { before: "Bash(npm test *)", after: "Bash(git commit *)" }
 const adapter = {
   id: "claude-code",
   write: (ir: HarnessIR, patch: IRPatch, r: { root: string }) =>
-    removalEdits(ir, patch, r, (n): Removal | { cannot: string } =>
-      n.kind === "rule"
-        ? "lines"
-        : n.kind === "skill"
-          ? "dir"
-          : n.kind === "instruction"
-            ? "file"
-            : { cannot: `no ${n.kind}` },
-    ),
+    patchEdits(ir, patch, r, {
+      vendor: "claude-code",
+      remove: (n): Removal | { cannot: string } =>
+        n.kind === "rule"
+          ? "lines"
+          : n.kind === "skill"
+            ? "dir"
+            : n.kind === "instruction"
+              ? "file"
+              : { cannot: `no ${n.kind}` },
+    }),
 };
 
 describe("components to ablate", () => {

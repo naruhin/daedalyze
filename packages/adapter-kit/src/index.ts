@@ -9,6 +9,7 @@ export * from "./ids.ts";
 export * from "./jsonl.ts";
 export * from "./links.ts";
 export * from "./managed.ts";
+export * from "./metadata.ts";
 export * from "./normalize.ts";
 export * from "./overrides.ts";
 export * from "./redact.ts";
