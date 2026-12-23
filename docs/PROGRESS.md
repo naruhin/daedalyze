@@ -117,6 +117,13 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. CI on macOS runs on an Intel machine
+
+- On 2026-12-22 and 23, 8 of 13 `check (macos-latest)` jobs were cancelled after 15 minutes without
+  running a step: GitHub had no free macOS arm64 machine. The code was not the cause.
+- `.github/workflows/ci.yml`: `macos-26-intel` instead of `macos-latest`. The cost: CI does not test on
+  Apple Silicon. Return to `macos-latest` when GitHub has enough arm64 machines.
+
 ## 2026-12-23. Documentation in English
 
 - `docs/SPEC.md`, `docs/PROGRESS.md`, `docs/TASKS.md` and `docs/design/*.md` are translated from Russian;
