@@ -91,8 +91,7 @@ function findAgent(ir: HarnessIR, name: string): AgentNode | undefined {
  * the file that imports them.
  *
  * Not modelled: imports of the user and managed layers, auto memory (MEMORY.md), the listing budget
- * of 1% of the context window, `claudeMdExcludes`, AGENTS.md read by Claude
- * Code when no CLAUDE.md exists.
+ * of 1% of the context window, `claudeMdExcludes`.
  */
 export function resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[] {
   if (at.phase !== "session-start") return defaultResolveContext(ir, at);

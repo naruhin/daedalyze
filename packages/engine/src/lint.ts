@@ -311,9 +311,11 @@ export const LINT_RULES: readonly LintRule[] = [
             recommendation:
               reason === "shadowed"
                 ? "The override file in the same directory replaces it; merge the two or delete one."
-                : reason === "empty"
-                  ? "Delete the empty file or write the guidance into it."
-                  : "It only applies when the session starts in or below its directory; move shared guidance up.",
+                : reason === "setting"
+                  ? "The settings leave only managed instructions on; change the setting or delete the file."
+                  : reason === "empty"
+                    ? "Delete the empty file or write the guidance into it."
+                    : "It only applies when the session starts in or below its directory; move shared guidance up.",
           },
         ];
       });

@@ -45,6 +45,7 @@ import {
   type PluginNode,
 } from "@daedalyze/ir";
 import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser";
+import { instructionMode, keepManagedOnly } from "./agents-md.ts";
 import { resolveContext } from "./context.ts";
 import { headless } from "./headless.ts";
 import { addImports } from "./imports.ts";
@@ -86,6 +87,8 @@ const DEFAULT_LAYERS: LayerSet = ["project", "local"];
  *   commands are not documented to load and are not read.
  * - `settings.json`, `settings.local.json` and `.mcp.json` are read from the
  *   launch directory only.
+ * - `AGENTS.md` stands in for a missing `CLAUDE.md`, unless the user or managed
+ *   settings choose otherwise (see `agents-md.ts`).
  * - The user layer is `~/.claude`: CLAUDE.md, rules, skills, agents, commands,
  *   hooks of settings.json, enabled plugins of every settings layer.
  * - With the user layer, `~/.claude.json` is read only for MCP servers of the
@@ -261,7 +264,11 @@ async function detect(repo: RepoRef): Promise<Detection | null> {
   for (const dir of [".claude/agents", ".claude/skills", ".claude/rules", ".claude/commands"]) {
     if ((await listDir(repo.root, dir)).length > 0) files.push(dir);
   }
-  return files.length > 0 ? { vendor: VENDOR, files } : null;
+  if (files.length > 0) return { vendor: VENDOR, files };
+  // Without files of its own Claude Code reads AGENTS.md (since 2.1.277).
+  return (await readText(repo.root, "AGENTS.md")) === null
+    ? null
+    : { vendor: VENDOR, files: ["AGENTS.md"], borrowed: true };
 }
 
 /** Collects nodes and edges of one parse. */
@@ -283,6 +290,8 @@ interface Source {
 }
 
 const MEMORY = /(?:^|\/)CLAUDE(?:\.local)?\.md$/;
+/** Read instead of or next to CLAUDE.md, see `agents-md.ts`. */
+const AGENTS = /^(?!(?:.*\/)?\.agents\/)(?:.*\/)?AGENTS\.md$/;
 const IN_CLAUDE_DIR = /^(?:(.*)\/)?\.claude\/(rules|skills|agents|commands)\/(.+)$/;
 
 /** `apps/web:deploy` for a skill of `apps/web`, plain `deploy` at the root. */
@@ -313,7 +322,11 @@ async function projectFiles(repo: RepoRef, diagnostics: SourceDiagnostic[]): Pro
   const files: string[] = [];
   const lost = (file: string, target: "outside" | "missing") =>
     diagnostics.push(unreadLink(VENDOR, file, target));
-  for (const path of await walk(repo.root, "", (p) => MEMORY.test(p) || AREA.test(p))) {
+  for (const path of await walk(
+    repo.root,
+    "",
+    (p) => MEMORY.test(p) || AGENTS.test(p) || AREA.test(p),
+  )) {
     const [, area, inner = ""] = AREA.exec(path) ?? [];
     const target = AREA.test(path) ? await linkTarget(repo.root, path) : null;
     if (target === null) {
@@ -355,13 +368,28 @@ async function collect(repo: RepoRef, layers: LayerSet): Promise<Sink> {
     memory.push({ source, node: addInstruction(sink, source, load, paths) });
   const skillFiles = new Set<string>();
 
+  /** `.claude/CLAUDE.md` belongs to the directory that holds `.claude/`. */
+  const ownerOf = (file: string): string => {
+    const dir = posix.dirname(file).replace(/(?:^|\/)\.claude$/, "");
+    return dir === "." ? "" : dir;
+  };
+  const mode = await instructionMode(repo, VENDOR, wants);
+  const withMemory = files.filter((file) => MEMORY.test(file)).map(ownerOf);
+  const hasMemory = withMemory.some((owner) => placeOf(owner, launch) === "on-path");
+  /** Whether AGENTS.md of a directory is read; a CLAUDE.md of the user's own counts too. */
+  const readsAgents = (owner: string): boolean =>
+    mode === "claude-md-and-agents-md" ||
+    (mode === "claude-md-or-agents-md" && !hasMemory && !withMemory.includes(owner));
+  const memoryFiles = new Set<string>();
+  for (const file of files) {
+    if (MEMORY.test(file)) memoryFiles.add(await realFile(repo.root, file));
+  }
+
   for (const file of files) {
     if (MEMORY.test(file)) {
       const layer: Layer = file.endsWith("CLAUDE.local.md") ? "local" : "project";
       if (!wants(layer)) continue;
-      // `.claude/CLAUDE.md` belongs to the directory that holds `.claude/`.
-      const dir = posix.dirname(file).replace(/(?:^|\/)\.claude$/, "");
-      const owner = dir === "." ? "" : dir;
+      const owner = ownerOf(file);
       const place = placeOf(owner, launch);
       if (place === "aside") continue;
       const source = await read(file, layer);
@@ -371,8 +399,21 @@ async function collect(repo: RepoRef, layers: LayerSet): Promise<Sink> {
       continue;
     }
 
+    if (!wants("project")) continue;
     const match = IN_CLAUDE_DIR.exec(file);
-    if (!match || !wants("project")) continue;
+    if (!match) {
+      if (!AGENTS.test(file)) continue;
+      const owner = ownerOf(file);
+      const place = placeOf(owner, launch);
+      if (place === "aside" || !readsAgents(owner)) continue;
+      // A CLAUDE.md that is a link to this file has brought it in already.
+      if (memoryFiles.has(await realFile(repo.root, file))) continue;
+      const source = await read(file, "project");
+      if (!source) continue;
+      if (place === "on-path") remember(source, "always");
+      else remember(source, "conditional", [`${owner}/**`]);
+      continue;
+    }
     const owner = match[1] ?? "";
     const area = match[2] as "rules" | "skills" | "agents" | "commands";
     const inner = match[3] ?? "";
@@ -463,6 +504,7 @@ async function collect(repo: RepoRef, layers: LayerSet): Promise<Sink> {
     )
       node.load = "never";
   }
+  if (mode === "managed-only") keepManagedOnly(sink.nodes);
   if (policy) applyManagedPolicy(policy, sink.nodes, sink.edges);
   sink.edges.push(...overrideEdges(sink.nodes));
   return sink;

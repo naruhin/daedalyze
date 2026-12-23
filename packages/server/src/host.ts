@@ -66,6 +66,8 @@ export interface LoadedPart {
   adapter: HarnessAdapter;
   ir: HarnessIR;
   files: string[];
+  /** See `Detection.borrowed`. */
+  borrowed?: true;
 }
 
 export interface Harness {
@@ -111,7 +113,12 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
     if (adapter.diagnose) diagnostics.push(...(await adapter.diagnose(repo)));
     const detection = await adapter.detect(repo);
     if (!detection) continue;
-    parts.push({ adapter, ir: await adapter.parse(repo, layers), files: detection.files });
+    parts.push({
+      adapter,
+      ir: await adapter.parse(repo, layers),
+      files: detection.files,
+      ...(detection.borrowed ? { borrowed: true } : {}),
+    });
   }
   const merged = parts.length > 0 ? mergeIR(parts.map((part) => part.ir)) : emptyIR();
   return {
@@ -209,7 +216,10 @@ export async function budgetReports(
 // ---------- drift ----------
 
 export function driftReport(harness: Harness): Promise<DriftReport> {
-  return drift(harness.ir, new SourceReader(harness.repo), {
+  // A vendor that only borrows another one's files has nothing to keep in line.
+  const borrowed = new Set(harness.parts.filter((p) => p.borrowed).flatMap((p) => p.ir.vendors));
+  const ir = { ...harness.ir, nodes: harness.ir.nodes.filter((n) => !borrowed.has(n.vendor)) };
+  return drift(ir, new SourceReader(harness.repo), {
     config: driftConfig(harness.config),
     kinds: kindsByVendor(),
   });

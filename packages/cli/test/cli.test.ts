@@ -784,3 +784,42 @@ describe("a custom harness in one data file", () => {
     expect(unreferenced).toEqual([".team/agents/tester.toml", ".team/agents/writer.json"]);
   });
 });
+
+describe("a repository with AGENTS.md only", () => {
+  const dir = join(tmp, "agents-only");
+  mkdirSync(join(dir, ".agents/skills/review"), { recursive: true });
+  mkdirSync(join(dir, ".daedalyze/scenarios"), { recursive: true });
+  writeFileSync(join(dir, "AGENTS.md"), "- Never skip tests.\n");
+  writeFileSync(
+    join(dir, ".agents/skills/review/SKILL.md"),
+    "---\nname: review\ndescription: Checks a change before a merge.\n---\nx\n",
+  );
+
+  it("shows what Claude Code reads, without comparing the two vendors", async () => {
+    const scan = await daedalyze("scan", dir, "--tokens", "off");
+    expect(scan.stdout).toContain("claude-code [claude-code]: 2 nodes, reads AGENTS.md of another");
+    const budget = JSON.parse((await daedalyze("budget", dir, "--format", "json")).stdout);
+    expect(JSON.stringify(budget)).toContain("claude-code:instruction:project:AGENTS.md");
+    const drift = JSON.parse((await daedalyze("drift", dir, "--format", "json")).stdout);
+    expect(JSON.stringify(drift)).not.toContain("claude-code");
+  });
+
+  it("plans paid runs on Claude Code only when asked", async () => {
+    writeFileSync(
+      join(dir, ".daedalyze/scenarios/hello.yaml"),
+      "prompt: Say hello\nexpect:\n  - regex: hello\n",
+    );
+    const plan = async (...more: string[]) => {
+      let stderr = "";
+      const code = await run(
+        ["run", dir, "--dry-run", "--run-store", join(tmp, "agents.sqlite"), ...more],
+        { stdout: () => {}, stderr: (text) => (stderr += text) },
+        { drivers: {} },
+      );
+      expect(code).toBe(EXIT.ok);
+      return /1 scenarios on (.*)/.exec(stderr)?.[1];
+    };
+    expect(await plan()).toMatch(/^codex\b(?!.*claude-code)/);
+    expect(await plan("--vendor", "claude-code")).toMatch(/^claude-code\b(?!.*codex)/);
+  });
+});

@@ -309,7 +309,7 @@ interface HarnessAdapter {
 
 ### What each method does
 
-- `detect` finds the vendor's files and the version of the installed CLI.
+- `detect` finds the vendor's files and the version of the installed CLI. `borrowed` says that the vendor only reads files written for another one.
 - `parse` builds the IR from the files of all layers. Harness code is not executed.
 - `diagnose` reports what left no node behind: a glob without files, metadata that cannot be parsed, a link that is not followed, a directory nothing describes. It is called also when `detect` finds nothing. `lint` turns each code into a rule `sources/<code>`. The `custom` adapter reports all four codes, Claude Code and Codex the links and imports that are not read.
 - `resolveContext` answers what reaches the context of a given agent at a given point: session start, work with a file by path, a skill invocation. All the semantics of loading and precedence live here.
@@ -381,7 +381,9 @@ Not implemented and still to be done:
 
 `@path` imports of the project and local memory files are instructions of their own with the load mode of the file that imports them (four hops, code spans and fences skipped; if several files import one, the strongest mode counts). An import from outside the repository loads only after an approval that the repository does not show: it is reported and not counted. Links are followed where the documentation says so: `.claude/skills`, `.claude/rules` and skill folders in `.agents/skills`, inside the repository; other links are reported (`sources/unread-link`).
 
-Not modeled yet: imports of the user and managed layers, `AGENTS.md` read by Claude Code when there is no `CLAUDE.md`, the `MEMORY.md` auto memory, the skill list budget (1% of the context window in Claude Code, 2% in Codex; the size of the model's window is needed), `claudeMdExcludes`, the global `~/.codex/AGENTS.md`, `allow_implicit_invocation` and `skills.config` in Codex, `enabled_tools`/`disabled_tools`, truncation of nested Claude Code files loaded on demand (40,000 / 150,000 characters).
+Claude Code reads `AGENTS.md` (since 2.1.277) when no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` is in the launch directory or above it; in a directory below, when that directory has none either. The setting `instructionFiles` of the user or managed settings can ask for both files, for `CLAUDE.md` only or for managed instructions only; without `--user` the default is assumed. A repository whose only file for Claude Code is `AGENTS.md` is detected as `borrowed`: its context is computed, but `drift` leaves the vendor out and `dz run` uses it only with `--vendor`.
+
+Not modeled yet: imports of the user and managed layers, the `MEMORY.md` auto memory, the skill list budget (1% of the context window in Claude Code, 2% in Codex; the size of the model's window is needed), `claudeMdExcludes`, the global `~/.codex/AGENTS.md`, `allow_implicit_invocation` and `skills.config` in Codex, `enabled_tools`/`disabled_tools`, truncation of nested Claude Code files loaded on demand (40,000 / 150,000 characters).
 
 ### Claude Code session logs (`importTrace`)
 

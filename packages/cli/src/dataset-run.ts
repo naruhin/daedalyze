@@ -426,7 +426,11 @@ export function registerRunCommand(
         }
         if (scenarios.length === 0) throw new UsageError("no scenarios to run");
 
-        const vendors = harness.parts.map((p) => p.adapter.id).filter((id) => id !== "custom");
+        // Runs cost money: a vendor that only borrows files of another one runs on request.
+        const vendors = harness.parts
+          .filter((p) => !p.borrowed || p.adapter.id === options.vendor)
+          .map((p) => p.adapter.id)
+          .filter((id) => id !== "custom");
         const ablations = new Map<string, Ablation>();
         for (const query of options.ablate ?? []) {
           const found = resolveComponents(

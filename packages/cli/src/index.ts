@@ -80,7 +80,10 @@ function scanText(harness: Harness, ir: HarnessIR): string {
   }
   for (const part of harness.parts) {
     const nodes = ir.nodes.filter((node) => part.ir.vendors.includes(node.vendor));
-    out.push("", `${part.adapter.id} [${part.ir.vendors.join(", ")}]: ${nodes.length} nodes`);
+    out.push(
+      "",
+      `${part.adapter.id} [${part.ir.vendors.join(", ")}]: ${nodes.length} nodes${part.borrowed ? `, reads ${part.files.join(", ")} of another vendor` : ""}`,
+    );
     const groups = new Map<string, { count: number; tokens: number }>();
     for (const node of nodes) {
       const key = `${node.kind} (${node.load})`;

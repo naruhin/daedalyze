@@ -114,6 +114,16 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. Claude Code reads AGENTS.md
+
+- `AGENTS.md` and `.claude/AGENTS.md` are read when there is no `CLAUDE.md`, with imports, nested directories
+  and the `instructionFiles` setting of the user and managed settings. Semantics from the documentation, not
+  checked in a session; a session of a version before 2.1.277 does not read them.
+- Decision: a repository with `AGENTS.md` only is detected for Claude Code, but as `borrowed`. Otherwise every
+  Codex repository would get a list of what is "missing" in Claude Code, and `dz run` would start paid runs on
+  a second vendor.
+- The test of a `CLAUDE.md` that is a link to `AGENTS.md` is skipped on Windows, where file links need rights.
+
 ## 2026-12-23. Neutral sources next to vendors: imports, links, copies (I10)
 
 - Trying generated, linked, imported and overlapping harnesses through the CLI showed gaps in the vendor
@@ -126,7 +136,6 @@ npm (the packages need a build) and a run on the user's workspace.
 - Decision: a file read by a custom source and by a vendor stays two nodes. Merging them would make
   `drift` report the component as missing on one side.
 - Budgets of repositories with imports grow, because they were understated before.
-- Left: Claude Code reads `AGENTS.md` when there is no `CLAUDE.md` (since 2.1.277), which is not modelled.
 
 ## 2026-12-23. Custom sources: data formats, hooks and MCP servers (I10)
 

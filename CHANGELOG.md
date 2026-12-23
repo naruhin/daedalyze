@@ -35,6 +35,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   and MCP servers. See `docs/custom-harness.md`.
 - Claude Code: files imported with `@path` count towards the context, and links to skills and rules are
   followed. Budgets of repositories that use them grow. Codex: links to skill folders are followed.
+- Claude Code: `AGENTS.md` is read when there is no `CLAUDE.md`, as the CLI does since 2.1.277. Repositories
+  with `AGENTS.md` only now show a Claude Code context; `dz drift` and `dz run` do not add the vendor.
 - New lint rules `sources/*`: globs that match nothing, metadata that is not valid YAML, links that are not
   followed, and directories such as `.ai/` that no source describes.
 

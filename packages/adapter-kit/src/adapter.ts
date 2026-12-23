@@ -32,6 +32,12 @@ export interface Detection {
   vendor: string;
   /** Repo-relative files that made the adapter recognise the vendor. */
   files: string[];
+  /**
+   * Nothing here is written for this vendor: it only reads files of another one.
+   * Its context can be computed, but it is not taken for a vendor the
+   * repository supports: `drift` and scenario runs leave it out unless asked.
+   */
+  borrowed?: true;
   /** Version of the vendor CLI, when it is installed and was asked. */
   cliVersion?: string;
 }
