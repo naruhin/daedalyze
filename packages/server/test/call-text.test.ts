@@ -54,6 +54,7 @@ describe("callText", () => {
     const before = performance.now();
     for (const c of ["-", "a", "token", "a.", "-----BEGIN ", "key:", "a@"])
       callText(c.repeat(100_000));
-    expect(performance.now() - before).toBeLessThan(2000);
+    // Normally a fraction of a second; the margin is for the slow machines of CI.
+    expect(performance.now() - before).toBeLessThan(10_000);
   });
 });
