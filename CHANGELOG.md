@@ -5,6 +5,7 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 ## Unreleased
 
+- Fixed: findings dismissed in the Fix queue came back after the next import of sessions.
 - New option `dz lint --fix`: shows the fixes that leave nothing to decide as one change and writes it once
   you confirm, or with `--confirm <id>` in a script.
 - Web UI: **Fix** in the Fix queue and on the page of a component (key `F`). It shows the change of the

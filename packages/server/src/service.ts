@@ -545,7 +545,7 @@ export class HarnessService {
       tokens ? { tokens, per: "session" } : undefined;
     const findings: Finding[] = [];
     /** What fixes are worked out from besides the finding itself. */
-    const basis = new Map<Finding, Pick<FixableFinding, "searched" | "field">>();
+    const basis = new Map<Finding, Pick<FixableFinding, "field">>();
     for (const f of lint(harness.ir, lintConfig(harness.config), harness.diagnostics)) {
       // A duplicate costs its own size again at every start it is loaded at.
       const impact =
@@ -605,6 +605,7 @@ export class HarnessService {
         recommendation: f.recommendation,
         ...(f.nodeId ? { nodeId: f.nodeId } : {}),
         ...(f.source ? { location: f.source } : {}),
+        ...(f.searched !== undefined ? { searched: f.searched } : {}),
         sessions: f.sessions.flatMap((sessionId) => {
           const vendor = vendorOf.get(sessionId);
           const eventIndex = f.eventIndex?.[sessionId];
@@ -623,7 +624,6 @@ export class HarnessService {
           : {}),
       };
       findings.push(finding);
-      basis.set(finding, { searched: f.searched });
     }
     for (const f of drift.findings) {
       findings.push({

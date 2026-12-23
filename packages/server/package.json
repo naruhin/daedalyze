@@ -15,6 +15,7 @@
     ".": "./src/index.ts",
     "./protocol": "./src/protocol.ts",
     "./event-search": "./src/event-search.ts",
+    "./highlights": "./src/highlights.ts",
     "./visible": "./src/visible.ts"
   },
   "files": [
@@ -34,6 +35,10 @@
       "./event-search": {
         "types": "./dist/event-search.d.ts",
         "default": "./dist/event-search.js"
+      },
+      "./highlights": {
+        "types": "./dist/highlights.d.ts",
+        "default": "./dist/highlights.js"
       },
       "./visible": {
         "types": "./dist/visible.d.ts",

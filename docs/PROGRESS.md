@@ -116,6 +116,19 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-24. M4, step 1: the ranking of "What matters now"
+
+- `packages/server/src/highlights.ts`: `highlights(input)` turns findings, the newest session and rule
+  statuses into one to five statements with a target. Pure, exported as `@daedalyze/server/highlights`;
+  nothing shows it yet.
+- Fixed: a dismissed finding came back after an import, because the key held the counts of its message.
+  Kept dismissals are converted on load (`dismissalKey`).
+- `Finding.searched`: the sessions a never-used component was looked for in. A new optional field.
+- Deviation from the backlog: hooks are judged over all sessions, by `trace/hook-blocks`; the totals of a
+  session do not count blocked hook runs.
+- Checked: tests for no sessions, a healthy and a troubled harness, unknown sizes and two vendors.
+- Left: the block on the Context screen (step 2), the check in a browser (step 3).
+
 ## 2026-12-24. M2, step 5: references of custom sources. M2 is done
 
 - New patch operation `relink {id, field, from, to}`. The `custom` adapter takes it for the frontmatter of

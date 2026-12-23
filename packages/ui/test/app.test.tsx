@@ -17,7 +17,7 @@ import { formatPlace, formatPlaceQuery, parsePlace } from "../src/location.ts";
 import { FixQueue } from "../src/shell/FixQueue.tsx";
 import { matchEntries, type PaletteEntry } from "../src/shell/Palette.tsx";
 import { buildQueue, rowConcerns, sortQueue } from "../src/shell/queueModel.ts";
-import { DISMISSED_KEY, useQueueState } from "../src/shell/queueState.ts";
+import { DISMISSED_KEY, dismissalKey, useQueueState } from "../src/shell/queueState.ts";
 import { applyFocus, type Place, useUi } from "../src/store.ts";
 import { RpcError } from "../src/transport.ts";
 import { fakeTransport, openSettings, recorded, renderWith, resetUi } from "./fake.tsx";
@@ -316,6 +316,29 @@ describe("fix queue", () => {
       origin: "est",
     });
     expect(sortQueue(ranked, "severity")[0]?.level).toBe("warn");
+  });
+
+  it("keeps a dismissal when only the counts of its message change", () => {
+    const never = (sessions: string, name = "deploy-2") =>
+      dismissalKey(
+        buildQueue([
+          {
+            source: "trace",
+            code: "trace/never-used",
+            level: "info",
+            message: `skill ${name} was not used in any of ${sessions}`,
+            nodeId: `claude-code:skill:project:${name}`,
+            location: { file: `.claude/skills/${name}/SKILL.md`, range: [1, 9] },
+          },
+        ])[0]?.id ?? "",
+      );
+    expect(never("24 sessions")).toBe(never("1,025 sessions"));
+    expect(never("1 session")).toBe(never("2 sessions"));
+    expect(never("24 sessions")).not.toBe(never("24 sessions", "deploy-3"));
+    // Kept from before the counts were left out: the same key again.
+    const key = never("24 sessions");
+    expect(dismissalKey(key)).toBe(key);
+    expect(key).toContain("deploy-2/SKILL.md:1|");
   });
 
   it("filters rows by agent", () => {
