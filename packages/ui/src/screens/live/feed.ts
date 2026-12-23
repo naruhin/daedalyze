@@ -27,7 +27,8 @@ const NOT_FOUND = -32002;
 /** `gone`: it did not run when it was asked for. */
 export type FeedPhase = "loading" | "following" | "ended" | "gone";
 
-export type EffectListener = (effects: readonly Effect[]) => void;
+/** `jump`: what is shown is another moment; animations of the last one are over. */
+export type EffectListener = (effects: readonly Effect[], jump?: boolean) => void;
 
 export class LiveFeed {
   model: LiveModel;
@@ -35,6 +36,12 @@ export class LiveFeed {
   phase: FeedPhase = "loading";
   /** The last request failed; it is tried again. */
   error: Error | undefined;
+  /** It had ended when it was asked for. */
+  past = false;
+  /** Grows with every event taken in. */
+  changes = 0;
+  /** Grows when the events so far are others: sent again, with commands or without. */
+  generation = 0;
 
   private readonly events = new Map<number, FeedEvent>();
   private cursor: string | undefined;
@@ -60,6 +67,21 @@ export class LiveFeed {
   };
   readonly getVersion = (): number => this.version;
 
+  /** More of the history is on its way: what is here so far is only its beginning. */
+  get partial(): boolean {
+    return this.behind;
+  }
+
+  /** Every event so far, in no order. */
+  all(): Iterable<FeedEvent> {
+    return this.events.values();
+  }
+
+  /** A model of the same components before the first event. */
+  blank(): LiveModel {
+    return new LiveModel(this.structure, this.ref.vendor);
+  }
+
   /** Calls `listener` for every batch, also one that has nothing to animate. */
   onEffects(listener: EffectListener): () => void {
     this.effects.add(listener);
@@ -70,6 +92,7 @@ export class LiveFeed {
   setStructure(structure: StructureResult): void {
     if (structure === this.structure) return;
     this.structure = structure;
+    this.generation += 1;
     this.rebuild();
     this.tell([]);
   }
@@ -85,6 +108,7 @@ export class LiveFeed {
     this.cursor = undefined;
     if (texts) return;
     for (const [seq, { text: _, ...item }] of this.events) this.events.set(seq, item);
+    this.generation += 1;
     this.rebuild();
     this.tell([]);
   }
@@ -106,6 +130,7 @@ export class LiveFeed {
           {
             vendor: this.ref.vendor,
             sessionId: this.ref.sessionId,
+            past: true,
             ...(this.cursor ? { cursor: this.cursor } : {}),
             ...(this.phase === "following" ? { waitMs: WAIT_MS } : {}),
             ...(this.texts ? { texts: true } : {}),
@@ -142,9 +167,14 @@ export class LiveFeed {
     // What happened before attaching is shown as it stands, not played.
     const live = this.phase === "following" && !batch.reset && !this.behind;
     this.behind = batch.more && !live;
+    if (!this.session) this.past = !batch.session.running;
     this.session = batch.session;
     this.cursor = batch.cursor;
-    if (batch.reset) this.events.clear();
+    if (batch.reset) {
+      this.events.clear();
+      this.generation += 1;
+    }
+    if (batch.events.length > 0) this.changes += 1;
     const changed = batch.events.some((e) => this.events.has(e.seq));
     for (const e of batch.events) this.events.set(e.seq, e);
     let effects: Effect[] = [];

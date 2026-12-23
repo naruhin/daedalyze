@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Live: a running Claude Code session on the graph of its harness, with every call and its tokens.
+- Live: past sessions can be replayed on the same graph, with pause, rewind and speed.
 
 ## 0.1.1 (2026-12-23)
 

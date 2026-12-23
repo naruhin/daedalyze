@@ -16,6 +16,10 @@ The extension keeps its own notes in [`shells/vscode/CHANGELOG.md`](shells/vscod
   around it; the phases of a workflow are groups.
 - Live can show the command, search pattern or URL of each call: **Show commands**, off by default.
   Known kinds of secrets and home paths are cut out, and the text is never stored.
+- Sessions can be replayed on the Live graph: **Replay** on the page of a session, or one of the recent
+  sessions on the Live screen. Pause, drag to any moment, step between prompts, failures and
+  compactions, and choose the speed. A running session can be paused, wound back and brought to the
+  present again.
 - Fixed: agents started by a Claude Code workflow were missing from imported sessions, with all their
   calls and tokens. Sessions already imported are read again on the next import.
 - Server: new methods `live/list` and `live/events`.

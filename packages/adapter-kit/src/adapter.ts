@@ -235,6 +235,8 @@ export interface FollowOptions {
    * may hold secrets; the caller cuts them out, shows it and stores nothing.
    */
   texts?: boolean;
+  /** The session has ended: nothing more is written, so wait for nothing. */
+  ended?: boolean;
 }
 
 export interface FollowBatch {

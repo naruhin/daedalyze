@@ -5,6 +5,7 @@
  *   ?route=context&vendor=codex&agent=reviewer   ?route=item&node=<id>
  *   ?route=sessions   ?route=session&vendor=codex&session=<id>&event=3
  *   ?route=live   ?route=live&session=new   ?route=live&vendor=claude-code&session=demo
+ *   ?route=live&vendor=claude-code&session=demo-past
  *   ?route=vendors   ?route=map   ?route=firstrun   ?route=notfound&missing=x
  * Live plays a made-up session (demoLive.ts).
  * (old `?tab=…` links still open). `?theme=ide|light|dark|daedalyze` picks the theme, else

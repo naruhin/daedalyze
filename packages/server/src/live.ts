@@ -17,6 +17,7 @@ import type {
   LiveEventsResult,
   LiveListResult,
   LiveSessionInfo,
+  SessionRef,
 } from "./protocol.ts";
 
 /** How often a followed log is read while somebody waits for its events. */
@@ -30,6 +31,9 @@ const PAGE = 5000;
 /** Longest wait of one `live/events` call. */
 export const MAX_WAIT_MS = 25_000;
 
+/** Reads of the log of an ended session: subagents of subagents and ends come with later ones. */
+const PAST_READS = 4;
+
 interface Followed {
   adapter: HarnessAdapter;
   info: LiveSessionInfo;
@@ -39,6 +43,8 @@ interface Followed {
   follower?: TraceFollower;
   /** The texts of calls are read and sent too; held apart, only while somebody asks for them. */
   texts: boolean;
+  /** Not running when it was asked for: read once, to its end. */
+  past: boolean;
   /** Names one run of revisions; a new one makes every cursor given out before start over. */
   epoch: string;
   rev: number;
@@ -79,6 +85,8 @@ export class LiveSessions {
     private readonly harness: () => Promise<Harness>,
     /** Home directory with the vendor logs; default: the user's home. */
     private readonly home?: string,
+    /** Imported events of a session, bound to the harness; `undefined`: not imported. */
+    private readonly imported?: (ref: SessionRef) => Promise<readonly TraceEvent[] | undefined>,
   ) {}
 
   /** The harness changed: events have to be bound to it again. */
@@ -126,13 +134,20 @@ export class LiveSessions {
     const texts = ref.texts === true;
     const key = [ref.vendor, ref.sessionId, texts].join("\u0000");
     const known = this.followed.get(key);
-    if (known) {
+    // Asked for from the start again, a past session may have been resumed since.
+    if (known && !(known.past && !ref.cursor)) {
       known.askedAt = now;
       return known;
     }
     const adapter = ADAPTERS.find((a) => a.id === ref.vendor);
     const session = await this.find(adapter, ref.sessionId);
+    if (adapter && !session && ref.past) {
+      const past = await this.past(adapter, ref, texts);
+      if (past) this.followed.set(key, past);
+      return past;
+    }
     if (!adapter || !session) return undefined;
+    if (known?.past) this.followed.delete(key);
     // Another call for the same session may have been faster.
     const made = this.followed.get(key) ?? {
       adapter,
@@ -141,6 +156,7 @@ export class LiveSessions {
       statusAt: now,
       ...(session.source ? { follower: adapter.followTrace?.(session.source, { texts }) } : {}),
       texts,
+      past: false,
       epoch: randomUUID(),
       rev: 0,
       events: new Map(),
@@ -149,6 +165,57 @@ export class LiveSessions {
     };
     this.followed.set(key, made);
     return made;
+  }
+
+  /** A session that has ended: from its log while there is one, else as it was imported. */
+  private async past(
+    adapter: HarnessAdapter,
+    ref: SessionRef,
+    texts: boolean,
+  ): Promise<Followed | undefined> {
+    const repo = await this.repo();
+    const source = adapter.followTrace
+      ? (await adapter.traceSources?.(repo))?.find((s) => s.sessionId === ref.sessionId)
+      : undefined;
+    const stored = source ? undefined : await this.imported?.(ref);
+    if (!source && !stored) return undefined;
+    const now = Date.now();
+    const entry: Followed = {
+      adapter,
+      info: {
+        vendor: adapter.id,
+        sessionId: ref.sessionId,
+        cwd: repo.root,
+        running: false,
+        status: "unknown",
+        via: "log",
+        started: true,
+      },
+      infoRev: 0,
+      statusAt: now,
+      texts,
+      past: true,
+      epoch: randomUUID(),
+      rev: 0,
+      events: new Map(),
+      readAt: 0,
+      askedAt: now,
+    };
+    if (source) {
+      entry.follower = adapter.followTrace?.(source, { texts, ended: true });
+      for (let i = 0; i < PAST_READS; i++) await this.take(entry);
+      entry.follower = undefined;
+    } else
+      stored?.forEach((event, seq) => {
+        entry.events.set(seq, { rev: ++entry.rev, event });
+      });
+    const start = [...entry.events.values()].find((e) => e.event.type === "session.start")?.event;
+    if (start?.type === "session.start") {
+      entry.info.startedAt = start.ts;
+      if (start.cwd) entry.info.cwd = start.cwd;
+      if (start.vendorVersion) entry.info.vendorVersion = start.vendorVersion;
+    }
+    return entry;
   }
 
   private async find(
@@ -187,6 +254,11 @@ export class LiveSessions {
         entry.follower ??= entry.adapter.followTrace?.(session.source, { texts });
       }
     }
+    await this.take(entry);
+  }
+
+  /** Takes in what the log has more than before. */
+  private async take(entry: Followed): Promise<void> {
     if (!entry.follower) return;
     // Loaded first: a config that cannot be read must not cost events already taken.
     const harness = await this.harness();

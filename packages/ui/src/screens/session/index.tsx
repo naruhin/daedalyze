@@ -126,6 +126,7 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
   const selectEvent = useUi((s) => s.selectEvent);
   const showScreen = useUi((s) => s.showScreen);
   const showSession = useUi((s) => s.showSession);
+  const showLive = useUi((s) => s.showLive);
   const { item, newer, older } = useNeighbours(session);
 
   const marks = marksQuery.data;
@@ -251,6 +252,13 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
           onClick={() => older && showSession({ vendor: older.vendor, sessionId: older.sessionId })}
         >
           Older ›
+        </Button>
+        <Button
+          size="sm"
+          title="Play the session from its start on the graph of the harness"
+          onClick={() => showLive({ vendor: s.vendor, sessionId: s.sessionId })}
+        >
+          Replay
         </Button>
       </span>
     </div>

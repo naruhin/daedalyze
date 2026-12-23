@@ -86,6 +86,7 @@ const PARAMS: Record<Method, z.ZodType> = {
       cursor: z.string().max(100).optional(),
       waitMs: count(MAX_WAIT_MS).optional(),
       texts: z.boolean().optional(),
+      past: z.boolean().optional(),
     })
     .strict(),
   "tests/get": z

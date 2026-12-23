@@ -48,8 +48,9 @@ const REGISTRY_FILE = /^(\d+)\.json$/;
 const RECENT_LOG_MS = 2 * 60_000;
 /** Process ids start over after a boot; the clock may be adjusted meanwhile. */
 const BOOT_SLACK_MS = 60_000;
-/** Polls a subagent log waits for the call that started it. */
+/** Polls a subagent log waits for the call that started it; of an ended session, one more. */
 const PLACE_POLLS = 20;
+const PLACE_POLLS_ENDED = 2;
 
 const text = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined;
@@ -196,12 +197,14 @@ class SessionFollower {
   private readonly texts = new Map<TraceEvent, string>();
   private readonly names = new Map<TraceEvent, RunName>();
   private readonly listener: TextListener;
+  private readonly patience: number;
 
   constructor(
     private readonly source: TraceSource,
     private readonly sessionId: string,
     options: FollowOptions,
   ) {
+    this.patience = options.ended ? PLACE_POLLS_ENDED : PLACE_POLLS;
     this.listener = {
       run: (event, name) => this.names.set(event, name),
       ...(options.texts ? { call: (event, text) => this.texts.set(event, text) } : {}),
@@ -317,7 +320,7 @@ class SessionFollower {
         const run = this.links.runOf(item.log);
         // The meta file of a workflow's agent says what it is and which group it is in.
         const unnamed = item.log.workflow !== undefined && !item.log.meta;
-        if ((!run || unnamed) && item.polls < PLACE_POLLS) {
+        if ((!run || unnamed) && item.polls < this.patience) {
           left.push(item);
           continue;
         }

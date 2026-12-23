@@ -27,7 +27,6 @@ import {
   transparent,
 } from "../graph/draw.ts";
 import { hash01, LABEL_H, type SimNode, Simulation } from "../graph/sim.ts";
-import type { LiveFeed } from "./feed.ts";
 import {
   agentState,
   type Call,
@@ -42,11 +41,21 @@ import {
   shownNodes,
   shownRun,
 } from "./model.ts";
-import { type Anim, ease, orbits, progress, ringsOf, Stage } from "./stage.ts";
+import type { View } from "./player.ts";
+import {
+  type Anim,
+  ease,
+  type LabelBox,
+  legible,
+  orbits,
+  progress,
+  ringsOf,
+  Stage,
+} from "./stage.ts";
 import { shortPath, tintOf } from "./text.ts";
 
 interface Props {
-  feed: LiveFeed;
+  feed: View;
   selected: NodeKey | undefined;
   onSelect: (key: NodeKey | undefined) => void;
   /** Double click: the page of a component. */
@@ -218,8 +227,15 @@ export function LiveCanvas(props: Props) {
     const before = new Map(s.sim.nodes.map((n) => [n.key, n]));
     const owner = new Map<string, NodeKey>();
     for (const e of model.edges.values()) if (!owner.has(e.to)) owner.set(e.to, e.from);
+    // A tool of twenty agents hangs on twenty springs: each pulls the less, or
+    // together they drag it through everything into the middle.
+    const degree = new Map<string, number>();
+    for (const e of model.edges.values())
+      for (const key of [e.from, e.to]) degree.set(key, (degree.get(key) ?? 0) + 1);
+    const pull = (from: string, to: string) =>
+      0.9 / Math.max(Math.min(degree.get(from) ?? 1, degree.get(to) ?? 1), 1);
     const main = model.mainKey;
-    const now = Date.now();
+    const now = s.props.feed.clock();
     s.sim.set(
       nodes.map((n): SimNode => {
         const old = before.get(n.key);
@@ -239,7 +255,11 @@ export function LiveCanvas(props: Props) {
         };
       }),
       [
-        ...[...model.edges.values()].map((e) => ({ source: e.from, target: e.to, strength: 0.9 })),
+        ...[...model.edges.values()].map((e) => ({
+          source: e.from,
+          target: e.to,
+          strength: pull(e.from, e.to),
+        })),
         ...nodes
           .filter((n) => !n.main && !owner.has(n.key))
           .map((n) => ({ source: main, target: n.key, strength: 0.5 })),
@@ -264,8 +284,9 @@ export function LiveCanvas(props: Props) {
     s.lit.clear();
     s.shape = "";
     s.placed = false;
-    const off = feed.onEffects((effects) => {
+    const off = feed.onEffects((effects, jump) => {
       const now = performance.now();
+      if (jump) s.stage.clear();
       // What happened while nobody looked is not played afterwards.
       if (!document.hidden) {
         s.stage.play(
@@ -360,7 +381,7 @@ export function LiveCanvas(props: Props) {
     const now = performance.now();
     const still = calm();
     const { model, session } = s.props.feed;
-    const clock = Date.now();
+    const clock = s.props.feed.clock();
     let moving = false;
 
     // Nodes grow and light up softly.
@@ -407,7 +428,7 @@ export function LiveCanvas(props: Props) {
     const ambient = draw(now, clock, still);
     if (moving || s.drag || (s.stage.busy && !still)) s.frame = requestAnimationFrame(loop);
     // Waiting and thinking go on for minutes: half the frames are enough for them.
-    else if (ambient && !still) s.timer = setTimeout(wake, AMBIENT_MS);
+    else if (ambient && !still && !s.props.feed.frozen) s.timer = setTimeout(wake, AMBIENT_MS);
     // Lights of reduced motion go out by themselves.
     else if (s.stage.busy) s.timer = setTimeout(wake, Math.max(s.stage.until - now, 16));
   }
@@ -481,6 +502,10 @@ export function LiveCanvas(props: Props) {
     }
 
     // Links the session went along: wider with the tokens that came back.
+    /** Agents that work now, and the main one: the links of others step back. */
+    const working = new Set<NodeKey>([model.mainKey]);
+    for (const run of model.runs.values())
+      if (isActive(run, session, clock)) working.add(run.agent);
     for (const e of model.edges.values()) {
       const from = s.sim.get(e.from);
       const to = s.sim.get(e.to);
@@ -489,7 +514,9 @@ export function LiveCanvas(props: Props) {
       const open = waiting.some((call) => call.agent === e.from && call.target === e.to);
       const near = focus === e.from || focus === e.to;
       const lit = s.lit.get(e.to) ?? 1;
-      ctx.globalAlpha = (focus && !near ? 0.12 : near || open ? 0.95 : 0.5) * Math.max(lit, 0.2);
+      ctx.globalAlpha =
+        (focus && !near ? 0.12 : near || open ? 0.95 : working.has(e.from) ? 0.5 : 0.16) *
+        Math.max(lit, 0.2);
       ctx.strokeStyle = e.errors > 0 && e.errors >= e.uses / 2 ? c.error : c.link.used;
       ctx.lineWidth = Math.min(1.2 + Math.sqrt(e.tokens / 1000) * 0.45, 6) * px;
       ctx.beginPath();
@@ -537,6 +564,7 @@ export function LiveCanvas(props: Props) {
       for (const a of anims) if (a.kind === "shatter") shaken.set(a.node, progress(a, now));
     }
     const labels: (() => void)[] = [];
+    const names: (LabelBox & { paint: () => void })[] = [];
     for (const n of s.nodes) {
       const at = s.sim.get(n.key);
       if (!at) continue;
@@ -705,19 +733,32 @@ export function LiveCanvas(props: Props) {
             : "";
       const visible = k >= 0.5 || lit > 0.5 || n.key === focus;
       if (!visible) continue;
-      labels.push(() => {
+      const top = p.y + r + (n.kind === "agent" ? (named ? 32 : 22) + rings : 15) * px;
+      const paint = () => {
         ctx.globalAlpha = (dim ? 0.3 : 1) * (0.55 + 0.45 * lit);
         ctx.textAlign = "center";
         ctx.font = `${n.kind === "agent" ? "600 " : ""}${12 * px}px ${c.font}`;
         ctx.fillStyle = n.kind === "agent" || n.key === focus ? c.fg : c.fg2;
-        const top = p.y + r + (n.kind === "agent" ? (named ? 32 : 22) + rings : 15) * px;
         label(ctx, name, p.x, top, c.bg, px);
         if (!sub) return;
         ctx.font = `600 ${11 * px}px ${c.font}`;
         ctx.fillStyle = c.muted;
         label(ctx, sub, p.x, top + 13 * px, c.bg, px);
+      };
+      // Zoomed out, labels keep their size and would lie on each other.
+      names.push({
+        x: at.x,
+        y: top - 10 * px,
+        w: name.length * 6.2 * px,
+        h: (sub ? 26 : 13) * px,
+        rank:
+          (n.key === focus ? 8 : focus !== undefined && !dim ? 4 : 0) +
+          (n.main ? 2 : n.kind === "agent" ? 1 : 0) +
+          n.tokens / (n.tokens + 50_000),
+        paint,
       });
     }
+    for (const { paint } of legible(names)) paint();
     for (const paint of labels) paint();
 
     for (const a of anims) effect(ctx, a, now, { c, px, still, glow, ring });

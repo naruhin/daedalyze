@@ -671,6 +671,11 @@ export interface LiveEventsParams extends SessionRef {
   waitMs?: number;
   /** Also send what the calls were asked to do (`text`); its cursors are separate. Default off. */
   texts?: boolean;
+  /**
+   * Also a session that does not run: its log, or the imported events when the log
+   * is gone or the vendor's sessions cannot be followed. Default off.
+   */
+  past?: boolean;
 }
 
 export interface LiveEventsResult {

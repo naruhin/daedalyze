@@ -3,10 +3,11 @@ import type {
   LiveEventsParams,
   LiveEventsResult,
   LiveSessionInfo,
+  SessionsResult,
   StructureResult,
 } from "@daedalyze/server/protocol";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
 import { LiveFeed } from "../src/screens/live/feed.ts";
 import {
@@ -21,7 +22,17 @@ import {
   shownNodes,
   shownRun,
 } from "../src/screens/live/model.ts";
-import { BACK_MS, OUT_MS, orbits, Stage } from "../src/screens/live/stage.ts";
+import { marksOf, playTime } from "../src/screens/live/PlayerBar.tsx";
+import {
+  countAt,
+  Player,
+  placeAt,
+  reelOf,
+  speedFor,
+  timeAt,
+  WAIT_MS,
+} from "../src/screens/live/player.ts";
+import { BACK_MS, legible, OUT_MS, orbits, Stage } from "../src/screens/live/stage.ts";
 import {
   callLine,
   duration,
@@ -410,6 +421,12 @@ describe("Stage", () => {
     expect(Math.max(...orbits(45).map((o) => o.ring))).toBe(2);
   });
 
+  it("lets labels give way that would lie on a more important one", () => {
+    const at = (id: string, x: number, rank: number) => ({ id, x, y: 0, w: 40, h: 13, rank });
+    const kept = legible([at("small", 10, 0.2), at("agent", 0, 1), at("far", 60, 0)]);
+    expect(kept.map((l) => l.id)).toEqual(["agent", "far"]);
+  });
+
   it("gives failures and denials a shape of their own", () => {
     const m = model();
     const stage = new Stage();
@@ -555,6 +572,176 @@ describe("LiveFeed", () => {
   });
 });
 
+describe("Player", () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** One event at each second given. */
+  const at = (steps: [number, Record<string, unknown>][]): FeedEvent[] =>
+    steps.map(([s, step], i) => {
+      const [item] = log([step], i + 1) as [FeedEvent];
+      const ts = new Date(T0 + s * 1000).toISOString();
+      return { ...item, event: { ...item.event, ts } as FeedEvent["event"] };
+    });
+  const story = at([
+    [0, { type: "prompt.submitted", bytes: 10 }],
+    [1, reply(10_000, 100)],
+    [1, call("a", "Read")],
+    [2, result("a", "Read", 2300)],
+    // The user was away for an hour.
+    [3602, { type: "prompt.submitted", bytes: 10 }],
+    [3603, call("b", "Bash")],
+    [3604, result("b", "Bash", 10, "error")],
+  ]);
+  const made = (running: boolean) => {
+    const feed = new LiveFeed(
+      { request: () => Promise.reject(new Error("unused")) } as never,
+      { vendor: VENDOR, sessionId: "L1" },
+      structure(),
+    );
+    const take = (events: FeedEvent[], more: Partial<LiveEventsResult> = {}) =>
+      feed.take({
+        session: session({ running }),
+        cursor: "c",
+        reset: false,
+        events,
+        more: false,
+        ...more,
+      });
+    const player = new Player(feed);
+    const seen: [string[], boolean][] = [];
+    player.onEffects((e, jump) => seen.push([e.map((x) => x.type), !!jump]));
+    const stop = player.connect();
+    return { feed, take, player, seen, stop };
+  };
+
+  it("cuts long waits short and keeps the time of the log", () => {
+    const reel = reelOf([...story].reverse());
+    expect(reel.events.map((e) => e.seq)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(reel.places).toEqual([0, 1000, 1000, 2000, 2000 + WAIT_MS, 6000, 7000]);
+    expect(reel.moments.map((m) => [m.at, m.kind])).toEqual([
+      [0, "prompt"],
+      [5000, "prompt"],
+      [7000, "error"],
+    ]);
+    expect([countAt(reel, 0), countAt(reel, 1000), countAt(reel, 9000)]).toEqual([1, 3, 7]);
+    // Half of the wait on the bar is half an hour of the clock.
+    expect(timeAt(reel, 3500)).toBe(T0 + 1802_000);
+    expect(placeAt(reel, T0 + 1802_000)).toBe(3500);
+    expect(timeAt(reelOf([]), 5)).toBe(0);
+    expect([60_000, 1_000_000, 1e9].map(speedFor)).toEqual([1, 10, 100]);
+  });
+
+  it("plays a past session from its start and stops at its end", () => {
+    vi.useFakeTimers();
+    const { take, player, seen, stop } = made(false);
+    take(story, { reset: true });
+    expect(player).toMatchObject({ playing: true, edge: false, place: 0, speed: 1 });
+    expect(player.model.totals.calls).toBe(0);
+    vi.advanceTimersByTime(1100);
+    expect(player.model.totals.calls).toBe(1);
+    expect(player.session).toMatchObject({ running: true, status: "busy" });
+    vi.advanceTimersByTime(1500);
+    // The next thing is a prompt: it waited for the user.
+    expect(player.session?.status).toBe("idle");
+    vi.advanceTimersByTime(10_000);
+    expect(player).toMatchObject({ playing: false, place: 7000 });
+    expect(player.session?.running).toBe(false);
+    expect(player.model.totals).toMatchObject({ calls: 2, errors: 1 });
+    expect(seen.flatMap(([types]) => types)).toEqual([
+      "reply",
+      "call",
+      "result",
+      "prompt",
+      "call",
+      "result",
+    ]);
+    player.play();
+    expect(player).toMatchObject({ playing: true, place: 0 });
+    stop();
+    vi.advanceTimersByTime(5000);
+    expect(player.place).toBe(0);
+  });
+
+  it("shows any moment as it stood, without playing what led to it", () => {
+    vi.useFakeTimers();
+    const { take, player, seen } = made(false);
+    take(story, { reset: true });
+    player.pause();
+    seen.length = 0;
+    player.seek(6500);
+    expect(player.model.totals).toMatchObject({ calls: 2, errors: 0 });
+    player.seek(500);
+    expect(player.model.totals.calls).toBe(0);
+    expect(seen).toEqual([
+      [[], true],
+      [[], true],
+    ]);
+    expect(player.frozen).toBe(true);
+    player.jump(1);
+    expect(player.place).toBe(5000);
+    player.jump(1);
+    expect(player.place).toBe(7000);
+    player.jump(-1);
+    player.jump(-1);
+    expect(player.place).toBe(0);
+  });
+
+  it("leaves a running session, misses nothing meanwhile and comes back", () => {
+    vi.useFakeTimers();
+    const { feed, take, player, seen } = made(true);
+    take(story.slice(0, 4), { reset: true });
+    expect(player.edge).toBe(true);
+    expect(player.model).toBe(feed.model);
+    player.pause();
+    expect(player).toMatchObject({ edge: false, place: 2000 });
+    take(story.slice(4));
+    expect(feed.model.totals.calls).toBe(2);
+    expect(player.model.totals.calls).toBe(1);
+    expect(player.place).toBe(2000);
+    seen.length = 0;
+    player.setSpeed(10);
+    player.play();
+    vi.advanceTimersByTime(1000);
+    // It has caught up with what runs now.
+    expect(player).toMatchObject({ edge: true, playing: false });
+    expect(player.model).toBe(feed.model);
+    take(log([call("c", "Grep")], 8));
+    expect(seen.at(-1)).toEqual([["call"], false]);
+  });
+
+  it("keeps the moment when the history is sent again with commands", () => {
+    vi.useFakeTimers();
+    const { take, player } = made(false);
+    take(story, { reset: true });
+    player.pause();
+    player.seek(6500);
+    const texts = story.map((e) => (e.seq === 6 ? { ...e, text: "pnpm test" } : e));
+    take(texts.slice(0, 3), { reset: true, more: true });
+    expect(player.place).toBe(6500);
+    take(texts.slice(3));
+    expect(player.place).toBe(6500);
+    expect(player.model.calls.get("b")?.text).toBe("pnpm test");
+    expect(player.playing).toBe(false);
+  });
+
+  it("marks the worst of several moments at one place", () => {
+    const reel = {
+      ...reelOf([]),
+      length: 1600,
+      moments: [
+        { at: 0, kind: "prompt" as const },
+        { at: 801, kind: "error" as const },
+        { at: 802, kind: "denied" as const },
+      ],
+    };
+    expect(marksOf(reel)).toEqual([
+      { at: 0, kind: "prompt" },
+      { at: 0.5, kind: "error" },
+    ]);
+    expect([0, 61_000, 3_723_000].map(playTime)).toEqual(["0:00", "1:01", "1:02:03"]);
+  });
+});
+
 describe("Live texts", () => {
   it("writes durations and paths", () => {
     expect([400, 12_300, 245_000, 7_800_000].map(duration)).toEqual([
@@ -697,6 +884,43 @@ describe("Live screen", () => {
     renderWith(<App />, fake);
     await screen.findByText("No session is running here");
     act(() => useUi.getState().showLive({ vendor: VENDOR, sessionId: "gone" }));
-    await screen.findByText("This session is not running");
+    await screen.findByText("This session was not found");
+  });
+
+  it("plays a session that has ended, from its page or the list", async () => {
+    const asked: LiveEventsParams[] = [];
+    const item = recorded<SessionsResult>("sessions/list").sessions[0];
+    const ref = { vendor: item?.vendor ?? "", sessionId: item?.sessionId ?? "" };
+    const fake = fakeTransport({
+      "live/list": () => ({ vendors: [VENDOR], sessions: [] }),
+      "live/events": (p) => {
+        asked.push(p as LiveEventsParams);
+        const ended = session({ ...ref, running: false, status: "unknown", via: "log" });
+        return { session: ended, cursor: "c", reset: true, events, more: false };
+      },
+    });
+    useUi.getState().showLive();
+    renderWith(<App />, fake);
+    const list = await screen.findByRole("region", { name: "Replay a session" });
+    fireEvent.click(within(list).getAllByRole("button")[0] as HTMLElement);
+    expect(useUi.getState().live).toEqual(ref);
+    await screen.findByText("sessions · replay");
+    expect(asked[0]).toMatchObject({ ...ref, past: true });
+
+    const bar = await screen.findByRole("region", { name: "Playback" });
+    expect(within(bar).queryByRole("button", { name: "Live" })).toBeNull();
+    fireEvent.click(within(bar).getByRole("button", { name: "Pause" }));
+    await within(bar).findByRole("button", { name: "Play" });
+    // To the end by the slider: the failure is there, and it can start again.
+    fireEvent.change(within(bar).getByRole("slider"), { target: { value: "6000" } });
+    await within(bar).findByRole("button", { name: "Play again" });
+    const feed = screen.getByRole("list", { name: "Feed, newest first" });
+    expect(within(feed).getAllByRole("button")).toHaveLength(3);
+    fireEvent.change(within(bar).getByRole("slider"), { target: { value: "0" } });
+    await waitFor(() => expect(within(feed).getAllByRole("button")).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "Session page" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Replay" }));
+    expect(useUi.getState().route).toBe("live");
   });
 });

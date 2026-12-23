@@ -117,6 +117,35 @@ describe("live sessions", () => {
     await t.service.close();
   });
 
+  it("gives an ended session only when asked for a past one, from its log or the import", async () => {
+    const t = setup();
+    t.prompt();
+    t.call("Agent", { description: "Look around", subagent_type: "reviewer" });
+    t.end();
+    await expect(t.service.liveEvents(ref)).rejects.toMatchObject({ code: ErrorCodes.NotFound });
+    const past = await t.service.liveEvents({ ...ref, past: true });
+    expect(past.session).toMatchObject({ running: false, started: true });
+    expect(past.session.startedAt).toBeTruthy();
+    expect(types(past)).toContain("agent.spawned");
+    expect(past.events.flatMap((e) => e.run ?? [])).toEqual([{ name: "Look around" }]);
+    expect(past.more).toBe(false);
+    // Resumed: the same request follows it again.
+    t.status("busy");
+    expect((await t.service.liveEvents({ ...ref, past: true })).session.running).toBe(true);
+    t.end();
+    // Without its log the imported events are left, which have no names.
+    await t.service.importTraces();
+    rmSync(t.log);
+    await t.service.reload();
+    const stored = await t.service.liveEvents({ ...ref, past: true });
+    expect(types(stored)).toContain("agent.spawned");
+    expect(stored.events.some((e) => e.run)).toBe(false);
+    await expect(
+      t.service.liveEvents({ ...ref, sessionId: "nope", past: true }),
+    ).rejects.toMatchObject({ code: ErrorCodes.NotFound });
+    await t.service.close();
+  });
+
   it("starts over for a cursor from before a reload", async () => {
     const t = setup();
     t.prompt();

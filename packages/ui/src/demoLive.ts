@@ -17,6 +17,8 @@ type Step = { path?: string[]; text?: string; run?: FeedEvent["run"]; [field: st
 
 const VENDOR = "claude-code";
 const ID = "demo";
+/** The same sample as a session of yesterday that has ended. */
+const PAST = "demo-past";
 const SUB = ["main", "code-reviewer#a1"];
 const SKILL = "claude-code:skill:project:security-checklist";
 const COMMAND = "claude-code:command:project:release-notes";
@@ -246,6 +248,28 @@ export function demoLive(now = Date.now()) {
     }),
     async events(params: LiveEventsParams, signal?: AbortSignal): Promise<LiveEventsResult> {
       const after = params.cursor === undefined ? 0 : Number(params.cursor);
+      if (params.sessionId === PAST) {
+        const day = 24 * 60 * 60_000;
+        const at = (ms: number) => new Date(ms - day).toISOString();
+        return structuredClone({
+          session: info(PAST, {
+            running: false,
+            status: "unknown",
+            via: "log",
+            startedAt: at(events[0]?.at ?? now),
+          }),
+          cursor: String(events.at(-1)?.seq),
+          reset: params.cursor === undefined,
+          events: (params.cursor === undefined ? events : []).map((e) => ({
+            seq: e.seq,
+            // Slower than the running one: its steps are for the eye.
+            event: { ...e.event, ts: at(now + (e.at - now) * (e.at > now ? 8 : 1)) },
+            ...(params.texts && e.text ? { text: e.text } : {}),
+            ...(e.run ? { run: e.run } : {}),
+          })),
+          more: false,
+        });
+      }
       const own = params.sessionId === ID ? events : [];
       const deadline = Date.now() + (params.waitMs ?? 0);
       for (;;) {

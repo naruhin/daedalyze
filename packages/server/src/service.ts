@@ -231,7 +231,18 @@ export class HarnessService {
 
   constructor(private readonly options: ServiceOptions) {
     this.counter = options.counter ?? localCounter();
-    this.live = new LiveSessions(() => this.load(), options.logsHome);
+    this.live = new LiveSessions(
+      () => this.load(),
+      options.logsHome,
+      async (ref) => {
+        try {
+          return (await this.bound(ref)).events.map(({ index: _, ...event }) => event);
+        } catch (error) {
+          if (error instanceof RpcError && error.code === ErrorCodes.NotFound) return undefined;
+          throw error;
+        }
+      },
+    );
   }
 
   /** Subscribes to `workspace/changed`; returns the unsubscribe function. */
@@ -1079,7 +1090,7 @@ export class HarnessService {
     return this.live.list();
   }
 
-  /** Events of a running session after the cursor; see `LiveEventsParams.waitMs`. */
+  /** Events of a running session (with `past` also of an ended one) after the cursor; see `LiveEventsParams.waitMs`. */
   async liveEvents(params: LiveEventsParams, signal?: AbortSignal): Promise<LiveEventsResult> {
     const result = await this.live.events(params, signal);
     if (!result)

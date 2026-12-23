@@ -3,14 +3,16 @@
  * harness. Without a session the running ones are listed, with a wait for the
  * next one; with it the canvas shows every call as it is logged, next to it
  * the context, the feed and the components by tokens. It only watches: the
- * session cannot be controlled from here, and nothing of it is stored.
+ * session cannot be controlled from here, and nothing of it is stored. A
+ * session that has ended is played from its start on the same screen; one that
+ * runs can be paused, wound back and brought to the present again.
  */
 import type { LiveSessionInfo, SessionRef } from "@daedalyze/server/protocol";
 import { useQuery } from "@tanstack/react-query";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useRpc, useTransport } from "../../api.ts";
 import { formatNumber, plural, shortId, shortTokens } from "../../format.ts";
-import { kindLabel, vendorLabel } from "../../labels.ts";
+import { kindLabel, sessionTitle, shortDateTime, vendorLabel } from "../../labels.ts";
 import { useUi } from "../../store.ts";
 import {
   Button,
@@ -21,7 +23,8 @@ import {
   OriginTag,
   Segmented,
 } from "../../ui/index.ts";
-import { type LiveFeed, useLiveFeed } from "./feed.ts";
+import { durationOf, formatDuration } from "../sessions/list.ts";
+import { useLiveFeed } from "./feed.ts";
 import { LiveCanvas, PART_TOKEN } from "./LiveCanvas.tsx";
 import {
   agentState,
@@ -35,6 +38,8 @@ import {
   shownNodes,
   shownRun,
 } from "./model.ts";
+import { PlayerBar } from "./PlayerBar.tsx";
+import { usePlayer, type View } from "./player.ts";
 import {
   callLine,
   callText,
@@ -95,11 +100,22 @@ function Page({ children }: { children: ReactNode }) {
   );
 }
 
-function Hero({ title, meta, actions }: { title: string; meta: ReactNode; actions?: ReactNode }) {
+function Hero({
+  title,
+  meta,
+  actions,
+  replay,
+}: {
+  title: string;
+  meta: ReactNode;
+  actions?: ReactNode;
+  /** A session that has ended. */
+  replay?: boolean;
+}) {
   return (
     <header className="dz-hero">
       <div className="min-w-0">
-        <div className="dz-eyebrow">sessions · live</div>
+        <div className="dz-eyebrow">sessions · {replay ? "replay" : "live"}</div>
         <h1 tabIndex={-1}>{title}</h1>
         <div className="dz-meta max-w-[110ch]">{meta}</div>
       </div>
@@ -185,7 +201,51 @@ function Picker() {
           ))}
         </ul>
       )}
+      <Recent running={sessions} />
     </Page>
+  );
+}
+
+/** Imported sessions to play again. */
+const RECENT = 5;
+
+function Recent({ running }: { running: readonly LiveSessionInfo[] }) {
+  const showLive = useUi((s) => s.showLive);
+  const showScreen = useUi((s) => s.showScreen);
+  const recent = useRpc("sessions/list", { limit: RECENT + running.length });
+  const live = new Set(running.map(keyOf));
+  const sessions = (recent.data?.sessions ?? []).filter((s) => !live.has(keyOf(s)));
+  if (sessions.length === 0) return null;
+  return (
+    <section className="lv-recent" aria-label="Replay a session">
+      <h2>Replay a session</h2>
+      <p>Played from its start on the same graph.</p>
+      <ul className="lv-sessions">
+        {sessions.slice(0, RECENT).map((s) => (
+          <li key={keyOf(s)}>
+            <button
+              type="button"
+              className="lv-session"
+              onClick={() => showLive({ vendor: s.vendor, sessionId: s.sessionId })}
+            >
+              <i className="lv-dot" aria-hidden="true" />
+              <span className="lv-session-main">
+                <b>{sessionTitle(s)}</b>
+                <small>
+                  {vendorLabel(s.vendor)} · {shortId(s.sessionId)}
+                </small>
+              </span>
+              <span className="lv-session-side">
+                <small>{formatDuration(durationOf(s))}</small>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Button kind="text" size="sm" onClick={() => showScreen("sessions")}>
+        All sessions
+      </Button>
+    </section>
   );
 }
 
@@ -268,8 +328,12 @@ function Session({
 }) {
   const commands = useUi((s) => s.liveCommands);
   const feed = useLiveFeed(target, structure, commands);
-  const { model, session, phase } = feed;
-  const now = useNow(phase === "following" || phase === "loading");
+  const player = usePlayer(feed);
+  const { model, session, phase } = player;
+  const { past } = feed;
+  // The seconds of a wait; while it is played the player renders.
+  useNow(player.edge && (phase === "following" || phase === "loading"));
+  const now = player.clock();
   const [selected, setSelected] = useState<NodeKey>();
   const [side, setSide] = useState<Side>("feed");
   const [quiet, setQuiet] = useState(true);
@@ -282,8 +346,8 @@ function Session({
         <Hero title="Live" meta={`${vendorLabel(target.vendor)} session ${target.sessionId}`} />
         <EmptyState
           icon="live"
-          title="This session is not running"
-          hint="It has ended, or it runs in another repository. Import the logs to see an ended session."
+          title="This session was not found"
+          hint="It does not run in this repository, and neither its log nor an import of it is here."
           actions={
             <>
               <Button onClick={() => ui().showLive()}>Running sessions</Button>{" "}
@@ -306,17 +370,19 @@ function Session({
     else if (n?.main) ui().showContext({ vendor: target.vendor, agent: null });
   };
   const start = session?.startedAt ?? model.startedAt;
-  const until = phase === "ended" && model.lastAt ? Date.parse(model.lastAt) : now;
+  const until = player.edge && phase === "ended" && model.lastAt ? Date.parse(model.lastAt) : now;
   return (
     <Page>
       <Hero
+        replay={past}
         title={session ? titleOf(session) : `Session ${shortId(target.sessionId)}`}
         meta={
           <>
-            <StateLine feed={feed} now={now} />
+            <StateLine feed={player} now={now} />
             <span className="lv-facts">
               {[
                 vendorLabel(target.vendor),
+                past && start ? shortDateTime(start) : undefined,
                 model.model,
                 start ? duration(until - Date.parse(start)) : undefined,
               ]
@@ -326,19 +392,26 @@ function Session({
           </>
         }
         actions={
-          <Button kind="secondary" onClick={() => ui().showLive()}>
-            Running sessions
-          </Button>
+          <>
+            {past && (
+              <Button kind="secondary" onClick={() => ui().showSession(target)}>
+                Session page
+              </Button>
+            )}
+            <Button kind="secondary" onClick={() => ui().showLive()}>
+              Running sessions
+            </Button>
+          </>
         }
       />
-      {phase === "ended" && <Ended target={target} startedAt={start} />}
+      {phase === "ended" && !past && <Ended target={target} startedAt={start} />}
       {feed.error && (
         <p className="lv-note" role="status">
           <span className="dz-glyph" data-level="warn" aria-hidden="true" /> No answer from the
           server, trying again: {feed.error.message}
         </p>
       )}
-      <Totals feed={feed} now={now} />
+      <Totals feed={player} now={now} />
       <div className="lv-body">
         <div className="lv-graph">
           <div className="lv-tools">
@@ -368,7 +441,7 @@ function Session({
             <Loading what="the session" />
           ) : (
             <LiveCanvas
-              feed={feed}
+              feed={player}
               selected={node?.key}
               onSelect={setSelected}
               onOpen={openPage}
@@ -376,19 +449,20 @@ function Session({
               fit={fit}
             />
           )}
+          {phase !== "loading" && <PlayerBar player={player} />}
           <Legend />
         </div>
         <aside className="lv-side" aria-label="Session details">
           {node ? (
             <NodeDetails
-              feed={feed}
+              feed={player}
               node={node}
               now={now}
               onOpen={() => openPage(node.key)}
               onClose={() => setSelected(undefined)}
             />
           ) : (
-            <ContextPanel feed={feed} nodeKey={model.mainKey} now={now} />
+            <ContextPanel feed={player} nodeKey={model.mainKey} now={now} />
           )}
           <div className="lv-side-head">
             <Segmented<Side>
@@ -401,7 +475,7 @@ function Session({
               ]}
               onChange={setSide}
             />
-            {side === "feed" && (commands || phase !== "ended") && (
+            {side === "feed" && (
               <Button
                 kind="secondary"
                 size="sm"
@@ -413,9 +487,9 @@ function Session({
             )}
           </div>
           {side === "feed" ? (
-            <FeedList feed={feed} node={node?.key} now={now} onSelect={setSelected} />
+            <FeedList feed={player} node={node?.key} now={now} onSelect={setSelected} />
           ) : (
-            <NodeList feed={feed} selected={node?.key} onSelect={setSelected} />
+            <NodeList feed={player} selected={node?.key} onSelect={setSelected} />
           )}
         </aside>
       </div>
@@ -424,12 +498,12 @@ function Session({
 }
 
 /** What the session does now, in words: the same the canvas shows around the main agent. */
-function StateLine({ feed, now }: { feed: LiveFeed; now: number }) {
+function StateLine({ feed, now }: { feed: View; now: number }) {
   const { model, session, phase } = feed;
   const root = useRpc("initialize").data?.root;
   let status: string = "busy";
   let text = "Connecting";
-  if (phase === "ended") {
+  if (session && !session.running) {
     status = "off";
     text = "Ended";
   } else if (session) {
@@ -475,7 +549,7 @@ function Ended({ target, startedAt }: { target: SessionRef; startedAt: string | 
   );
 }
 
-function Totals({ feed, now }: { feed: LiveFeed; now: number }) {
+function Totals({ feed, now }: { feed: View; now: number }) {
   const { model, session } = feed;
   const t = model.totals;
   const main = shownRun(model, model.mainKey, session, now);
@@ -503,7 +577,7 @@ function Totals({ feed, now }: { feed: LiveFeed; now: number }) {
   );
 }
 
-function ContextPanel({ feed, nodeKey, now }: { feed: LiveFeed; nodeKey: NodeKey; now: number }) {
+function ContextPanel({ feed, nodeKey, now }: { feed: View; nodeKey: NodeKey; now: number }) {
   const { model, session } = feed;
   const run = shownRun(model, nodeKey, session, now);
   const node = model.nodes.get(nodeKey);
@@ -560,7 +634,7 @@ function NodeDetails({
   onOpen,
   onClose,
 }: {
-  feed: LiveFeed;
+  feed: View;
   node: LiveNode;
   now: number;
   onOpen: () => void;
@@ -657,7 +731,7 @@ function NodeDetails({
 }
 
 /** The runs of a subagent by name, those that go on first: the dots around its node. */
-function RunList({ feed, node, now }: { feed: LiveFeed; node: LiveNode; now: number }) {
+function RunList({ feed, node, now }: { feed: View; node: LiveNode; now: number }) {
   const { model, session } = feed;
   const runs = runsAround(model, node.key, session, now);
   if (runs.length === 0) return null;
@@ -705,7 +779,7 @@ function FeedList({
   now,
   onSelect,
 }: {
-  feed: LiveFeed;
+  feed: View;
   /** Only the lines of this node. */
   node: NodeKey | undefined;
   now: number;
@@ -820,7 +894,7 @@ function NodeList({
   selected,
   onSelect,
 }: {
-  feed: LiveFeed;
+  feed: View;
   selected: NodeKey | undefined;
   onSelect: (key: NodeKey) => void;
 }) {
