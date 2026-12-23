@@ -14,8 +14,9 @@ pnpm check                         # typecheck, lint and tests
 ```
 
 The packages are listed in the [Development](README.md#development) section of the README. The
-specification is [`docs/SPEC.md`](docs/SPEC.md) and the implementation log
-[`docs/PROGRESS.md`](docs/PROGRESS.md). To add a vendor, read [`docs/ADAPTERS.md`](docs/ADAPTERS.md).
+specification is [`docs/SPEC.md`](docs/SPEC.md), the state of the work
+[`docs/PROGRESS.md`](docs/PROGRESS.md), the implementation log
+[`docs/progress/`](docs/progress/README.md). To add a vendor, read [`docs/ADAPTERS.md`](docs/ADAPTERS.md).
 
 Other commands:
 
