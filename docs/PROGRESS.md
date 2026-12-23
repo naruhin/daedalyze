@@ -115,6 +115,17 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-24. The release workflow in jobs with separate rights
+
+- `release.yml` was one job, so dependencies and tests ran with the right to publish. Now `check`, `build` and
+  `jetbrains` only read; `npm`, `vscode-marketplaces`, `jetbrains-marketplace` and `github` publish, each with
+  its own rights. The table is in `RELEASE.md`.
+- `release:publish --packed` publishes ready tarballs and runs on Node.js alone, without `node_modules`.
+- The packages are installed and run (`smoke:packages`) before anything is published.
+- All actions are pinned by commit, npm by version. The release uses no caches.
+- Not checked: the workflow as a whole, it runs only on a tag. An `-rc` tag covers everything except the
+  marketplaces.
+
 ## 2026-12-24. At most 10 test workers; check C6 is closed
 
 - `vitest.config.ts`: `maxWorkers` is at most 10. On a machine with 28 threads the default made 6 to 21

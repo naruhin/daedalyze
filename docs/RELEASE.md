@@ -72,8 +72,27 @@ Before a release, check the newest IDE: `./gradlew verifyPlugin -PverifyAlso=<ve
    the `.vsix` and the plugin's `.zip` attached. A version with a suffix (`0.2.0-rc.1`) goes to the npm
    tag `next` and does not move the major tag.
 
-A failed release can be run again: versions already in the registry are skipped. Only the JetBrains step,
-the last one, fails on a version it already has.
+A failed release can be run again with **Re-run failed jobs**: versions already in the registry are
+skipped. Only `jetbrains-marketplace` fails on a version it already has.
+
+### Jobs of the workflow
+
+| Job                     | Does                                                              | Rights             |
+| ----------------------- | ----------------------------------------------------------------- | ------------------ |
+| `check`                 | The tag against the version, `pnpm check`                         | read               |
+| `build`                 | Packs the npm packages and the `.vsix`, installs and runs them    | read               |
+| `jetbrains`             | Tests and packages the plugin                                     | read               |
+| `npm`                   | Publishes the tarballs of `build`; installs no dependencies       | `id-token`         |
+| `vscode-marketplaces`   | Publishes the `.vsix` of `build`; installs only `vsce` and `ovsx` | `id-token`         |
+| `jetbrains-marketplace` | Builds the plugin again and uploads it                            | the secret's token |
+| `github`                | The major tag, the GitHub release with the `.vsix` and the `.zip` | `contents: write`  |
+
+Nothing is published unless the first three pass. After `npm` the rest are independent: a marketplace
+that is down does not stop the others. Trusted publishers are bound to the file name `release.yml` and to no
+environment, so neither may change without changing them on npm, the Marketplace and Open VSX.
+
+Actions are pinned by commit; Dependabot moves the pins. The version of npm is pinned in the `npm` job
+and is moved by hand.
 
 ## First release (manual, once)
 
@@ -95,7 +114,8 @@ the GitHub release and the `v0` tag of the action; the npm step skips what is al
   web UI into `packages/cli/ui`, the root `LICENSE` into every package (ignored by git).
 - `pnpm release:publish`: for each package in `scripts/published.ts`, in dependency order,
   `pnpm pack` (swaps `workspace:*` for the version, applies `publishConfig`) and `npm publish` of
-  the tarball. Extra flags go to `npm publish` (`--dry-run`, `--otp=…`).
+  the tarball. Extra flags go to `npm publish` (`--dry-run`, `--otp=…`). `--packed` takes the tarballs
+  already in `.release/`.
 
 ## Action
 
