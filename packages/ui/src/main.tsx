@@ -7,7 +7,7 @@ import { syncBrowserHistory } from "./history.ts";
 import { useQueueState } from "./shell/queueState.ts";
 import { applyFocus, useUi } from "./store.ts";
 import { initialTheme, storedTheme, toTheme } from "./theme.ts";
-import { detectTransport, type WebviewMessage } from "./transport.ts";
+import { detectTransport, inEditor, type WebviewMessage } from "./transport.ts";
 import "./theme.css";
 import "./calm.css";
 import "./brand.css";
@@ -24,7 +24,7 @@ useUi.getState().setTheme(
   }),
 );
 
-// Messages of the VS Code extension: open a screen at an item (tree view,
+// Messages of the IDE shell: open a screen at an item (tree view,
 // CodeLens, Problems), or follow a change of the theme setting.
 window.addEventListener("message", (event: MessageEvent<WebviewMessage>) => {
   const message = event.data;
@@ -34,11 +34,12 @@ window.addEventListener("message", (event: MessageEvent<WebviewMessage>) => {
     if (theme) ui.setTheme(theme);
     return;
   }
+  if (message?.type === "palette") ui.openPalette();
   if (message?.type === "focus") applyFocus(message);
 });
 
-// Dismissed rows of the Fix queue are kept in the browser; in VS Code they last for the panel.
-useQueueState.getState().setPersist(transport.host !== "vscode");
+// Dismissed rows of the Fix queue are kept in the browser; in an IDE they last for the panel.
+useQueueState.getState().setPersist(!inEditor(transport.host));
 
 // In the browser the place lives in the URL hash and the browser history:
 // a reload keeps it, a link opens it, the browser Back returns like Alt+←.

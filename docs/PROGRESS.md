@@ -1,1766 +1,1851 @@
-# Журнал реализации
+# Implementation log
 
-Промежуточные результаты по фазам спецификации. Каждая запись: что сделано, как проверено,
-решения и отклонения от плана, что осталось. Новые записи добавляются сверху.
+Interim results by phase of the specification. Each entry says what was done, how it was checked,
+the decisions and deviations from the plan, and what is left. New entries are added at the top.
 
-## Состояние на 2026-12-23
+## State as of 2026-12-23
 
-Фаза 0 закрыта. Фаза 1 закрыта, кроме публикации. Фаза 2: шаги 1–4 готовы; шаги 5 и 6 готовы
-в коде и проверены реальным прогоном на Claude Code (Codex ждёт ключа с квотой); шаг 7 готов
-и проверен реальными вызовами на Claude Code; шаги 8 и 9 готовы и проверены; шаг 10 готов.
-Критерий фазы на Claude Code выполнен (повторяемость, потолок стоимости); не хватает прогонов на
-Codex. Технический долг закрыт, кроме пунктов ниже. `pnpm check`: 719 тестов,
-13 старых предупреждений Biome. Код в публичном репозитории GitHub, ветка `main`; релиз 0.1.0
-опубликован в npm, 0.1.1 подготовлен.
+Phase 0 is closed. Phase 1 is closed except for publishing. Phase 2: steps 1–4 are done; steps 5 and
+6 are done in code and checked with a real run on Claude Code (Codex is waiting for a key with quota);
+step 7 is done and checked with real calls on Claude Code; steps 8 and 9 are done and checked; step 10
+is done. The phase criterion is met on Claude Code (repeatability, cost cap); runs on Codex are
+missing. The technical debt is closed except for the items below. `pnpm check`: 721 tests,
+13 old Biome warnings. The code is in a public GitHub repository, branch `main`; releases 0.1.0
+and 0.1.1 are published to npm, extension 0.1.1 to the VS Code Marketplace.
 
-### Открытые проверки
+### Open checks
 
-Критерий фазы 1 (`trace import` и `coverage` на реальном workspace) выполнен 2026-12-20.
-Пункты, которые нельзя закрыть тестами в репозитории: нужны реальные данные, деньги, аккаунты
-или ручная проверка. `[сопр.]` — делает сопровождающий, `[вместе]` — нужно его решение,
-дальше работа здесь.
+The phase 1 criterion (`trace import` and `coverage` on a real workspace) was met on 2026-12-20.
+These items cannot be closed by tests in the repository: they need real data, money, accounts
+or a manual check. `[maint.]` means the maintainer does it, `[together]` means the maintainer's
+decision is needed and the work then continues here.
 
-| #   | Проверка                                                                                                                                             | Кто    | Откуда           |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------- |
-| П1  | Первый реальный прогон: Claude Code пройден 2026-12-22 (оценка 1.00, $0.09, мок MCP связан с харнессом). Осталось: Codex, нужен ключ OpenAI с квотой | вместе | Фаза 2, шаги 5–6 |
-| П2  | `dataset grade` на реальной сессии: сценарий в `.daedalyze/scenarios/` своего репозитория                                                            | сопр.  | Фаза 2, шаг 2    |
-| П3  | `dataset mine` на реальных логах: качество предложений, вырезание секретов                                                                           | сопр.  | Фаза 2, шаг 3    |
-| П4  | Повторный импорт сессий Codex 0.166 после исправления промптов: у сессии `01a1a6fb…` ожидается 3 промпта                                             | сопр.  | Фаза 1           |
-| П5  | `Ctrl+K` в панели VS Code доходит до палитры, а не перехватывается аккордом редактора                                                                | сопр.  | Фаза 1, шаг 7    |
-| П6  | GitHub Action на настоящем репозитории GitHub                                                                                                        | сопр.  | Фаза 1, шаг 8    |
-| П7  | Сверка семантики Codex (слои, доверие к проекту) с установленным Codex, а не только с документацией                                                  | вместе | Фаза 0           |
+| #   | Check                                                                                                                                                   | Who      | From               |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------ |
+| C1  | First real run: Claude Code passed on 2026-12-22 (score 1.00, $0.09, the MCP mock is bound to the harness). Left: Codex, needs an OpenAI key with quota | together | Phase 2, steps 5–6 |
+| C2  | `dataset grade` on a real session: a scenario in `.daedalyze/scenarios/` of the maintainer's own repository                                             | maint.   | Phase 2, step 2    |
+| C3  | `dataset mine` on real logs: quality of the proposals, secret redaction                                                                                 | maint.   | Phase 2, step 3    |
+| C4  | Re-import of Codex 0.166 sessions after the prompt fix: session `01a1a6fb…` should have 3 prompts                                                       | maint.   | Phase 1            |
+| C5  | `Ctrl+K` in the VS Code panel reaches the palette and is not intercepted by an editor chord                                                             | maint.   | Phase 1, step 7    |
+| C6  | GitHub Action on a real GitHub repository                                                                                                               | maint.   | Phase 1, step 8    |
+| C7  | Codex semantics (layers, project trust) compared with an installed Codex, not only with the documentation                                               | together | Phase 0            |
 
-### Публикация (нужны аккаунты сопровождающего)
+### Publishing (needs the maintainer's accounts)
 
-- Первая публикация расширения в VS Code Marketplace: издатель `daedalyze` и trusted publishing
-  настроены, нужен тег `v0.1.1`.
-- Open VSX: аккаунт, namespace, секрет `OVSX_PAT`.
-- Скриншоты в README.
+- Open VSX: an Eclipse account, the `daedalyze` namespace, the `OVSX_PAT` secret; once the namespace is confirmed, trusted publishing and the `OVSX_PUBLISH` variable (`docs/RELEASE.md`).
+- JetBrains Marketplace: 0.1.1 was uploaded by hand on 2026-12-23; it is hidden and in moderation. Left:
+  unhide it after approval, screenshots, the `JETBRAINS_TOKEN` secret before the next release.
+- Screenshots in the README.
 
-### Технический долг (можно делать без сопровождающего)
+### Technical debt (can be done without the maintainer)
 
-- UX-аудит, [server]: `workspace/open` (открыть файл в редакторе из браузера; сначала оценка
-  безопасности), `text` в `sessions/events`, `eventIndex` в находках трейса.
-- Совпадение имён в разных слоях (`overrides`) не строится: какой слой побеждает, у вендоров
-  разное, адаптеры это пока не описывают.
-- Плагины Codex и managed-слой Claude Code не читаются.
+- UX audit, [server]: `workspace/open` (open a file in the editor from the browser; a security
+  assessment comes first), `text` in `sessions/events`, `eventIndex` in trace findings.
+- Name matches across layers (`overrides`) are not built: which layer wins differs between vendors,
+  and the adapters do not describe it yet.
+- Codex plugins and the managed layer of Claude Code are not read.
 
-## Фаза 2. Порядок работ
+## Phase 2. Order of work
 
-Состав фазы из раздела «Roadmap» спецификации. Порядок: сначала то, что работает без вызовов
-модели и без исполнения агентов, затем раннер, затем всё, что тратит деньги.
+The phase contents come from the "Roadmap" section of the specification. The order: first what works
+without model calls and without executing agents, then the runner, then everything that costs money.
 
-| #   | Шаг                                                                                                                                                                              | Модель | Состояние                            |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------ |
-| 1   | Формат сценария, датасеты в `.daedalyze/scenarios/`, `dataset validate`                                                                                                          | нет    | Готово                               |
-| 2   | Детерминированные грейдеры над трейсом: `tool_used`, `tool_order`, `skill_invoked`, `agent_spawned`, `hook_fired`, `instruction_loaded`, `regex`, `file_exists`, `budget`, `not` | нет    | Готово                               |
-| 3   | `dataset import` (JSONL, CSV) и `dataset mine` (промпты из логов, дубли, вырезание секретов, подтверждение)                                                                      | нет    | Готово                               |
-| 4   | Ядро раннера: копия репозитория, план прогонов, оценка стоимости, `--max-cost`, N прогонов, результаты в хранилище; проверяется на фейковом вендоре                              | нет    | Готово                               |
-| 5   | Драйверы Claude Code и Codex в Docker: headless-запуск, `allow_tools`, закрытая сеть, белый список окружения, подтверждение доверия                                              | да     | Готово; на Codex ждёт ключа с квотой |
-| 6   | Моки MCP: ответы из файла или из записи прошлого вызова                                                                                                                          | да     | Готово; на Codex ждёт ключа с квотой |
-| 7   | Грейдер `judge` (три голоса, закреплённая модель) и `dataset generate`                                                                                                           | да     | Готово                               |
-| 8   | Проверки правил в `.daedalyze/rules/` и статусы правил                                                                                                                           | частью | Готово, проверено реальным `suggest` |
-| 9   | Выборочная абляция: компонент отключается в копии репозитория                                                                                                                    | да     | Готово, проверено реальным прогоном  |
-| 10  | Отчёт покрытия «сценарий × компонент», сравнение вендоров; экраны «Тесты» и «Правила»                                                                                            | нет    | Готово                               |
+| #   | Step                                                                                                                                                                           | Model  | State                                       |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ------------------------------------------- |
+| 1   | Scenario format, datasets in `.daedalyze/scenarios/`, `dataset validate`                                                                                                       | no     | Done                                        |
+| 2   | Deterministic graders over the trace: `tool_used`, `tool_order`, `skill_invoked`, `agent_spawned`, `hook_fired`, `instruction_loaded`, `regex`, `file_exists`, `budget`, `not` | no     | Done                                        |
+| 3   | `dataset import` (JSONL, CSV) and `dataset mine` (prompts from logs, duplicates, secret redaction, confirmation)                                                               | no     | Done                                        |
+| 4   | Runner core: copy of the repository, run plan, cost estimate, `--max-cost`, N runs, results in the store; checked on a fake vendor                                             | no     | Done                                        |
+| 5   | Claude Code and Codex drivers in Docker: headless launch, `allow_tools`, closed network, environment allowlist, trust confirmation                                             | yes    | Done; on Codex waiting for a key with quota |
+| 6   | MCP mocks: responses from a file or from a recording of a past call                                                                                                            | yes    | Done; on Codex waiting for a key with quota |
+| 7   | The `judge` grader (three votes, pinned model) and `dataset generate`                                                                                                          | yes    | Done                                        |
+| 8   | Rule checks in `.daedalyze/rules/` and rule statuses                                                                                                                           | partly | Done, checked with a real `suggest`         |
+| 9   | Selective ablation: a component is disabled in the copy of the repository                                                                                                      | yes    | Done, checked with a real run               |
+| 10  | "Scenario × component" coverage report, vendor comparison; the Tests and Rules screens                                                                                         | no     | Done                                        |
 
-Критерий готовности фазы: повторный прогон одного датасета даёт доли в пределах заданного
-разброса; потолок стоимости останавливает прогон; сценарии исполняются на Claude Code и Codex.
+Phase criterion: a repeated run of the same dataset gives rates within the set spread; the cost cap
+stops a run; scenarios execute on Claude Code and Codex.
 
-Решения на старте:
+Decisions at the start:
 
-- Код фазы — в новом пакете `packages/runner` (сценарии, грейдеры, раннер, абляция), как в
-  структуре репозитория спецификации. Он зависит только от `ir` и `adapter-kit`.
-- Трейсы не хранят аргументы тулов (только дайджест и пути). Грейдер с шаблоном аргумента
-  (`Bash(npm test *)`) по импортированным логам даёт «неизвестно», а не «провал». Для своих
-  прогонов раннер держит аргументы в памяти на время оценки и не сохраняет их.
-- На машине разработки есть Docker 29, Claude Code 2.1 и Codex 0.166: песочница строится на
-  контейнере, как требует спецификация. Первые настоящие прогоны (шаг 5) тратят деньги и
-  запускаются только после подтверждения сопровождающего.
-- Грейдер `script` (код пользователя) откладывается до ответа на открытый вопрос спецификации
-  об изоляции.
+- The code of the phase goes into a new package, `packages/runner` (scenarios, graders, runner,
+  ablation), as in the repository layout of the specification. It depends only on `ir` and `adapter-kit`.
+- Traces do not store tool arguments (only a digest and paths). On imported logs, a grader with an
+  argument pattern (`Bash(npm test *)`) gives "unknown", not "failed". For its own runs the runner
+  keeps the arguments in memory while grading and does not save them.
+- The development machine has Docker 29, Claude Code 2.1 and Codex 0.166: the sandbox is built on a
+  container, as the specification requires. The first real runs (step 5) cost money and start only
+  after the maintainer confirms.
+- The `script` grader (user code) is postponed until the specification's open question about
+  isolation is answered.
 
-## Фаза 1. Порядок работ
+## Phase 1. Order of work
 
-Состав фазы из раздела «Roadmap» спецификации, в порядке, в котором он перечислен:
+The phase contents come from the "Roadmap" section of the specification, in the order listed there:
 
-| #   | Шаг                                              | Состояние                                    |
-| --- | ------------------------------------------------ | -------------------------------------------- |
-| 1   | `importTrace` для Claude Code                    | Готово, на синтетической фикстуре            |
-| 2   | `importTrace` для Codex                          | Готово, на синтетической фикстуре            |
-| 3   | Хранилище                                        | Готово: `packages/store`, `node:sqlite`      |
-| 4   | Связка конфига с трейсами; `coverage`            | Готово: `bindEvents`, `coverage`, CLI        |
-| 5   | `budget --base`, `drift`                         | Готово                                       |
-| 6   | Сервер                                           | Готово: `packages/server`, `daedalyze serve` |
-| 7   | Расширение VS Code и веб-UI (редизайн «Loadout») | Готово, кроме публикации                     |
-| 8   | GitHub Action                                    | Готово: `action/`, `daedalyze report`        |
+| #   | Step                                              | State                                      |
+| --- | ------------------------------------------------- | ------------------------------------------ |
+| 1   | `importTrace` for Claude Code                     | Done, on a synthetic fixture               |
+| 2   | `importTrace` for Codex                           | Done, on a synthetic fixture               |
+| 3   | Store                                             | Done: `packages/store`, `node:sqlite`      |
+| 4   | Binding of the config to traces; `coverage`       | Done: `bindEvents`, `coverage`, CLI        |
+| 5   | `budget --base`, `drift`                          | Done                                       |
+| 6   | Server                                            | Done: `packages/server`, `daedalyze serve` |
+| 7   | VS Code extension and web UI ("Loadout" redesign) | Done except for publishing                 |
+| 8   | GitHub Action                                     | Done: `action/`, `daedalyze report`        |
 
-Критерий готовности фазы: на реальном харнессе отчёт показывает неиспользуемые компоненты по
-логам; расширение опубликовано в VS Code Marketplace и OpenVSX.
+Phase criterion: on a real harness the report shows unused components based on the logs; the
+extension is published to the VS Code Marketplace and OpenVSX.
 
-## Фаза 0. Порядок работ
+## Phase 0. Order of work
 
-Порядок из раздела «Roadmap» спецификации:
+The order from the "Roadmap" section of the specification:
 
-| #   | Шаг                                                           | Состояние                   |
-| --- | ------------------------------------------------------------- | --------------------------- |
-| 1   | `parse` для Claude Code и Codex на общем тестовом репозитории | Готово (scaffold)           |
-| 2   | Схема IR и conformance-фикстуры                               | Готово, IR 0.2.0            |
-| 3   | `resolveContext` вендоров и статический бюджет                | Готово                      |
-| 4   | Базовый линт без вызовов модели                               | Готово: 10 правил, SARIF    |
-| 5   | CLI `daedalyze`: `scan`, `lint`, `budget`, `graph`            | Готово, без `budget --base` |
+| #   | Step                                                          | State                         |
+| --- | ------------------------------------------------------------- | ----------------------------- |
+| 1   | `parse` for Claude Code and Codex on a shared test repository | Done (scaffold)               |
+| 2   | IR schema and conformance fixtures                            | Done, IR 0.2.0                |
+| 3   | Vendor `resolveContext` and the static budget                 | Done                          |
+| 4   | Basic lint without model calls                                | Done: 10 rules, SARIF         |
+| 5   | The `daedalyze` CLI: `scan`, `lint`, `budget`, `graph`        | Done, without `budget --base` |
 
-Критерий готовности фазы: оба адаптера проходят conformance на общих фикстурах; второй адаптер не
-потребовал несовместимых изменений IR; пакеты опубликованы в npm.
+Phase criterion: both adapters pass conformance on the shared fixtures; the second adapter did not
+require incompatible IR changes; the packages are published to npm.
 
-Все пять шагов фазы 0 закрыты. До критерия готовности не хватает публикации в npm (нужна сборка
-пакетов) и прогона на рабочем пространстве пользователя.
-
----
-
-## 2026-12-23. Фирменная тема Daedalyze вместо Redline
-
-- Redline переработана и переименована: `redline` → `daedalyze`. Ушли свечение, штриховка фона,
-  срезанные углы, капс с разрядкой; остались красный, Barlow Condensed, наклон логотипа и карточки
-  компонентов на Context. Описание — `docs/design/daedalyze.md`.
-- Раскладка строками (`calm.css`) теперь общая для всех тем. Тема целиком в `src/brand.css`;
-  разделы «Redline skin» в CSS экранов удалены, как и свойство `cut` у `Panel`.
-- Старое имя `redline` принимается: сохранённый выбор в браузере, `?theme=`, настройка VS Code.
-  В списке значений настройки его нет, поэтому VS Code подчеркнёт старое значение в settings.json.
-- По умолчанию: в веб-интерфейсе `daedalyze`, в расширении IDE `ide` (цвета редактора).
-- Не проверено: панель в самом VS Code.
+All five steps of phase 0 are closed. Two things are missing for the phase criterion: publishing to
+npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
-## 2026-12-23. Спокойный вид: строки вместо карточек
+## 2026-12-23. CI on macOS runs on an Intel machine
 
-- Обзор и редизайн по скиллу `design-taste-frontend`. Новый файл `packages/ui/src/calm.css`:
-  Context, страница компонента, Sessions, Vendors, рельс агентов и очередь исправлений в темах
-  `ide`, `light`, `dark`. Правила — `docs/design/calm.md`, «Строки вместо карточек».
-- Разметка: названия колонок в Sessions, подсказка клавиш под очередью, квадратная эмблема агента
-  (восьмиугольник остался в Redline), виды списка Details / What-if / Treemap, без слова «loadout»
-  в надзаголовках и «Empty slot» в Vendors.
-- Исправлено: мёртвый груз был синим, как ссылка; текст Sessions называл синюю черту красной.
-- Затем то же для страницы сессии и Карты использования (только стили); «Ghost» в очереди и
-  на Context заменено на «Not in config». В тёмной теме стала видна сетка таймлайна.
-- Структура оставлена как есть.
-- Темы в духе macOS: новая палитра `light` и `dark` (она же запасная для `ide`), кнопки и чипы
-  заливкой, сегменты с приподнятым пунктом, текущая вкладка — серая пилюля, полупрозрачные меню
-  и палитра команд. Redline не менялся. Не проверено: высококонтрастные темы в самом VS Code.
+- On 2026-12-22 and 23, 8 of 13 `check (macos-latest)` jobs were cancelled after 15 minutes without
+  running a step: GitHub had no free macOS arm64 machine. The code was not the cause.
+- `.github/workflows/ci.yml`: `macos-26-intel` instead of `macos-latest`. The cost: CI does not test on
+  Apple Silicon. Return to `macos-latest` when GitHub has enough arm64 machines.
 
----
+## 2026-12-23. Documentation in English
 
-## 2026-12-23. «Структура»: виды связей цветом и новый вид графа
+- `docs/SPEC.md`, `docs/PROGRESS.md`, `docs/TASKS.md` and `docs/design/*.md` are translated from Russian;
+  the other Markdown files were already in English. The Russian text is in the git history. The open
+  checks П1–П7 are now C1–C7.
+- Russian stays only where it is data: the words that rule selection matches on.
+- The "Stack and repository layout" table in the specification, split in two by a list, is whole again.
+- Checked: headings, lists, tables, inline code, numbers and links compared with the originals by a
+  script; `pnpm check`.
 
-### Сделано
+## 2026-12-23. JetBrains plugin and Open VSX preparation
 
-- **Связи по степени определённости** (`screens/graph/links.ts`, `relationOf`), цвет и штрих вместе:
-  - `used` — оранжевая сплошная: по связи ходили импортированные сессии (вызовы скиллов, команд и
-    субагентов, сработавшие хуки, обращения к MCP). Сюда же входят связи `used`, которых нет в
-    конфиге: раньше граф их не рисовал, и команды с хуками висели отдельно;
-  - `set` — синяя сплошная: так задано конфигом (загрузка на старте, ссылка на файл, состав плагина);
-  - `can` — серая пунктирная с открытой стрелкой: модель может вызвать или делегировать, сессии
-    этого ещё не делали;
-  - точечная линия — документация вендора не говорит точно (раньше — пунктир).
-- Между двумя видимыми узлами — по линии на каждый вид (`ShownLink.strands`), поэтому у свёрнутой
-  группы видно и вызванное, и возможное. Фильтр связей стал легендой: штрих и название; без
-  «Used in sessions» связь показывается так, как её описывает конфиг.
-- **Вид графа:** иконка вида в узле, у группы двойное кольцо и число, главный агент залит; тонкие
-  дуги (до 2,6 px) с узким наконечником набирают цвет к цели и обходят чужие узлы; области групп —
-  плавные формы без углов и прямых сторон (`blob`: опорная функция оболочки, сглаженная по углу); сетка точек
-  показывает сдвиг и зум; остальное плавно гаснет при фокусе; по использованным связям узла в фокусе
-  бегут точки (не при `prefers-reduced-motion`); подсказка у линии говорит, что это за связь; когда
-  связей много, неиспользованные бледнеют.
-- **Раскладка** учитывает ширину подписей и форму холста, раздвигает соседние группы, чтобы области
-  не пересекались (`partGroups`), связи между вендорами почти не тянут; вид вписывает области с именами целиком.
-  Выбор раскрытой группы подсвечивает её содержимое (раньше гасло всё).
-- Режим `usage` в `hierarchy.ts` и `GraphCanvas.tsx` удалён: его заменила «Карта использования».
+The JetBrains shell belongs to phase 4; it was done earlier at the maintainer's request. The workflow
+builder (blueprints, canvas) has not been started.
 
-### Проверка
+### What was done
 
-- `graph.test.tsx`: виды связей на данных `basic`, фильтр `used`, линии свёрнутой группы, текст
-  подсказки, подписи без наложений, контур области без углов, группы не пересекаются, легенда-фильтр.
-- Скриншоты: `basic` с логами (светлая, тёмная, Redline; фокус, группа, подсказка) и синтетический
-  харнесс на 747 элементов до 212 связей на экране.
+- `shells/jetbrains/` (Kotlin, IntelliJ Platform Gradle Plugin 2.20.1, IDE 2025.3.1+): a window with the
+  web UI on JCEF, an inspection with findings, log import with progress and cancellation, re-reading on
+  file changes, settings (theme, user layer, path to Node), server restart after a crash.
+- UI: the `jetbrains` host, the `settings` and `palette` messages; the `ide` theme takes the IDE colors
+  through the same `--vscode-*` variables.
+- The plugin version (`gradle.properties`) changes together with the others; a test checks this.
+- Release: the `.vsix` and `.zip` are built before the npm publish and are always attached to the GitHub
+  release. Open VSX goes by token or trusted publishing, with `ovsx` pinned in the dependencies; JetBrains
+  Marketplace goes by `JETBRAINS_TOKEN`. Re-running a release does not fail on an existing GitHub release.
+- CI: the `jetbrains` job (tests, Node download, build, Plugin Verifier).
 
-### Решения
+### How it was checked
 
-- Три вида, а не цвет на каждый тип: цвета узлов уже заняты видами компонентов, а тип виден в
-  подсказке и в панели. Оранжевый и синий различимы при дальтонизме, штрих дублирует цвет.
+- Plugin tests: the protocol, the process on the real server bundle (errors, crash, broken `config.yaml`,
+  stop), paths, the inspection in text and Markdown, the Node download.
+- Live IDEA 2025.3.1 on Windows: the panel, dark theme colors, import, the palette, opening a file from the
+  panel, blocking of external navigation and network, restart of a killed server, a finding disappearing
+  after an edit.
+- Plugin Verifier: compatible with 2025.3.1 and 2026.3.2.
 
-## 2026-12-23. Экран «Структура» (граф) и «Карта использования» с группами и тепловой шкалой
+### Decisions and deviations from the spec
 
-Граф всего харнесса, а не только его использования. Экран «Граф» фазы 1 был удалён при
-редизайне «Loadout»: с React Flow и ELK бандл весил 2,84 МБ, а рёбер почти не было («14 components ·
-0 links» в UX-аудите), потому что адаптеры строили только `contains` и `references`. Первая версия
-этой записи (колонки по видам на SVG) на реальном workspace с сотнями файлов спецификации давала
-нечитаемую кашу связей. Поэтому граф свёрнут в группы. Вторая версия сливала структуру и
-использование в один граф с двумя режимами; режим использования на графе не показывал, где
-харнесс тратит токены и что вызывали сессии. Итог: «Структура» — граф в духе Obsidian,
-«Карта использования» — снова три колонки, но с теми же группами и тепловой шкалой.
+- Instead of a separate engine binary, Node from `PATH` or a downloaded one: a 3.5 MB archive instead of
+  a build for each platform. The specification is updated.
+- The lower bound is 2025.3.1: since 2026.2 JCEF is a separate plugin, and the module to depend on,
+  `com.intellij.modules.jcef`, appeared in this version.
 
-### Сделано
+### What is left
 
-- **Метод `structure/get`** (`vendor?`). Агенты со своим контекстом на старте (главный и
-  субагенты), остальные компоненты без правил (число правил у файла), связи. Связи агентов
-  берутся из модели контекста вендора (`resolveContext` через отчёты бюджета), поэтому
-  семантика вендора остаётся в адаптере:
-  - `loads` — в контексте агента на старте, с частью (`full`, `name` у MCP без схем) и токенами;
-  - `canInvoke` — скилл или команда в списке для выбора (`metadata` или `name`);
-  - `canDelegate` — субагент, описание которого видит агент.
-    У каждой связи источник (`computed` или `unknown`: например, видит ли субагент список
-    скиллов, документация Claude Code не говорит) и число использований из логов. Остальные связи —
-    рёбра IR как есть: `contains` от плагина, `references`, а у пользовательской спецификации и
-    `canInvoke`/`canDelegate` между её агентами и скиллами.
-  - Из логов: у агентов число сессий; агенты, которых нет в конфиге (`ghost`); связи `used` для
-    пар «агент → компонент» с использованиями, которых нет среди связей конфига.
-- **Пункт техдолга «неявные рёбра `canDelegate`/`canInvoke` в адаптерах» закрыт иначе.** Эти
-  связи уже вычисляет `resolveContext`; копия в IR разошлась бы с ним. IR не менялся.
-- **Иерархия групп** (`screens/graph/hierarchy.ts`, общая для обоих экранов): вендор → вид
-  (агенты, команды, скиллы, инструкции, документы, MCP, хуки, плагины) → папки. Общий префикс
-  папок вида отбрасывается, цепочка папок с одной подпапкой сливается (`a/b`), папка с одним
-  файлом — сам файл, вид до шести элементов — без папок, компоненты плагина — в группе
-  `plugin <имя>`. Сначала раскрыто столько групп (в ширину от корня), сколько помещается в
-  бюджет строк или узлов.
-- **Экран «Структура»** (`#/structure`, `Alt+2`; старая ссылка `tab=graph` ведёт сюда):
-  - сначала 16 узлов; группа раскрывается двойным кликом, стрелкой в дереве слева или кнопкой в
-    панели; связи свёрнутой группы суммируются в одну линию на пару видимых узлов;
-  - вид Obsidian: canvas, силовая раскладка (`screens/graph/sim.ts`: отталкивание, пружины,
-    притяжение к центру своей группы и слабее — к центрам объемлющих групп, без наложений,
-    детерминированный старт от хэша ключа), зум колесом, панорама, перетаскивание узла,
-    наведение подсвечивает соседей; раскрытая группа обведена пунктирным кругом с подписью;
-    вид следует за раскладкой, пока его не сдвинули; цвета из токенов `--dz-*`;
-  - агенты только из логов на графе не рисуются;
-  - панель деталей группы и компонента, переход по связи; дерево групп слева и таблица — путь
-    для клавиатуры и экранных читалок; canvas для них скрыт; фильтры: слои, виды связей.
-- **Экран «Карта использования»** (`#/map`, `Alt+5`): снова три колонки агенты → компоненты →
-  сессии, данные из `usage/map` и `structure/get` (прежние вызовы `context/get` и
-  `component/get` на каждый элемент не нужны):
-  - колонка компонентов — дерево групп со сдвигом по глубине; группа открывается и
-    закрывается кликом (`aria-expanded`), кнопки «Open all» и «Close all»; сначала до 24 строк;
-    закрытая группа — одна строка, которая несёт связи всего, что внутри, с числом элементов и
-    мёртвого веса;
-  - тепловая шкала: синий (меньше всего) → зелёный → жёлтый → красный (больше всего),
-    логарифмическая, своя для левой и правой стороны; толщина тоже растёт с теплом; горячие
-    связи рисуются поверх холодных, нулевые — серые;
-  - «Colour by»: Tokens — токены, которые связь внесла в контексты за импортированные сессии
-    (оценка: токены на старте × число сессий агента, минимум одна, плюс каждое использование
-    файла, который не лежит в контексте целиком; вызов субагента стоит его стартового
-    контекста), Uses — число использований;
-  - у строки — значение с цветной меткой, у компонента — статус (used, DEAD, NEVER, n/a);
-    мёртвый вес — пунктир; агенты только из логов подписаны «not in config»;
-  - стрелки ходят по колонкам и по связям, наведение и фокус подсвечивают связи узла;
-    таблица — все компоненты с путём группы и значением.
-- Навигация снова из семи пунктов. Общие стили фильтров, легенды и таблицы — в
-  `src/ui/lists.css` (их использует и экран тестов).
-- Метод добавлен в relay расширения VS Code (`daedalyze.showInGraph` без элемента открывает
-  «Структуру»), в демо (режимы `empty` и `dead`) и в снимок тестовых данных UI.
+- Open VSX account, JetBrains Marketplace approval (`docs/RELEASE.md`), screenshots for the pages.
+- Check by hand on macOS and Linux, in the light theme, and `Ctrl+K` from the keyboard.
+- The built-in diff will come together with editing (phase 3); there is no native component tree like the
+  one in VS Code.
 
-### Проверка
+## 2026-12-23. The Daedalyze brand theme instead of Redline
 
-- Сервер: `views.test.ts` — связи агентов с использованием и источником, описание элементов,
-  фильтр по вендору, проверка параметров, агенты только из логов и связи `used`.
-- UI: `graph.test.tsx` — порядок видов, папки большого харнесса (300 документов), начальное
-  раскрытие, суммирование связей, раскладка без наложений и детерминированность; экран: дерево
-  открывает и закрывает группы, панель группы и компонента, переход по связи, `Esc`, таблица.
-  `map.test.tsx` — модель (агенты, тексты и субагенты, токены на старте, свёрнутые сессии,
-  статусы), группы и строки, носитель связей свёрнутой группы, оценка токенов (`main →
-code-reviewer`: 18 × 2 на старте + 2 вызова × 208 = 452), шкала цвета; экран: переходы,
-  открытие и закрытие групп, цвет по токенам и по использованиям, стрелки, мёртвый вес и
-  таблица, фильтры, призыв импорта. Тесты оболочки — под семь пунктов.
-- Скриншоты через настоящий сервер с хранилищами в памяти: `workspace` с `--user`, `basic` с
-  импортированными логами (светлая и тёмная темы, оба цвета) и синтетический харнесс на
-  747 элементов и 707 связей (`.ai/` с 600 документами в папках): граф на старте — 16 узлов,
-  карта — 24 строки, большие группы свёрнуты.
-- `pnpm check`: 712 тестов, 14 старых предупреждений Biome. `action/dist` не пересобирался:
-  Action не использует сервер и UI.
-
-### Решения
-
-- Группы по вендору и виду, а не по слоям: слой — фильтр. Папки — по пути файла, без
-  настройки.
-- Canvas для «Структуры», а не SVG или React Flow: сотни узлов без DOM на каждый, бандл не
-  растёт (0,68 МБ). Доступность даёт дерево групп и таблица.
-- Использование — колонками, а не на графе: на графе не видно ни потока «агент → компонент →
-  сессия», ни где тратятся токены.
-- Цена в токенах — оценка, а не факт: логи не говорят, сколько токенов принёс конкретный файл.
-  Шкала логарифмическая, иначе один большой файл делает остальные синими.
-- Хуки без связей с агентами: они работают вне контекста модели; на карте их вес в токенах 0.
-
-## 2026-12-22. Подготовка к публикации 0.1.0
-
-### Сделано
-
-- Версия 0.1.0 во всех пакетах, расширении, действии и `VERSION` CLI. `pnpm release:version`
-  (`scripts/set-version.ts`) ставит одну версию везде; тест `packages/cli/test/version.test.ts`
-  падает, если они разошлись.
-- `repository`, `homepage`, `bugs` в десяти публикуемых манифестах и в расширении; `keywords`
-  у CLI; `packageManager` в корне.
-- README для девяти библиотек (страница npm); в README CLI ссылка на репозиторий.
-- `pnpm build:packages` копирует корневой `LICENSE` в каждый пакет (копии в `.gitignore`):
-  npm берёт LICENSE только из каталога пакета. Список пакетов вынесен в `scripts/published.ts`.
-- `pnpm release:publish` (`scripts/publish-packages.ts`): `pnpm pack` и `npm publish` тарбола
-  по порядку зависимостей; уже опубликованные версии пропускаются; `--provenance` в GitHub
-  Actions; версия с суффиксом идёт в тег `next`.
-- `.github/workflows/ci.yml`: `pnpm check` на Ubuntu, Windows и macOS; сборка, сверка
-  закоммиченного `action/dist` с исходниками, `release:publish --dry-run`.
-- `.github/workflows/release.yml` по тегу `vX.Y.Z`: проверка тега против версии, check, сборка,
-  npm через trusted publishing, расширение при наличии секретов, мажорный тег действия, GitHub
-  release. `dependabot.yml` для версий actions.
-- `docs/RELEASE.md` переписан; действие — `@v0`.
-- Содержимое репозитория для первой версии: README для пользователя (установка из npm, команды
-  как `dz …`, статус 0.1.0, сборка из исходников — в разделе Development), `CHANGELOG.md`,
-  `CONTRIBUTING.md`, `SECURITY.md` (приватные отчёты GitHub, гарантии, которые стоит ломать).
-
-### Проверка
-
-- `pnpm check`: 73 файла, 695 тестов.
-- Сборка `action/dist` детерминирована (два прогона — один хеш), LF, без локальных путей.
-- `pnpm release:publish --dry-run` против реестра: десять тарболов, в каждом `dist/`, README,
-  LICENSE, нет `src/`; в CLI `ui/` и `bin`; `workspace:*` заменён на `0.1.0`.
-- Тарболы поставлены npm в пустой проект: `dz --version` — `0.1.0`, `daedalyze scan` читает
-  фикстуру.
-
-### Решения
-
-- Публикация через `npm publish` готового тарбола, а не `pnpm publish`: trusted publishing
-  требует npm 11.5.1+, а `pnpm pack` всё равно нужен для замены `workspace:*`.
-- Первая публикация ручная: trusted publisher настраивается только на существующем пакете.
-- Мажорный тег действия по версии (`v0` для 0.x), а не `v1`. Для витрины GitHub Marketplace
-  нужен отдельный репозиторий с `action.yml` в корне; для использования — нет.
-
-### Осталось
-
-- Публикация 0.1.0 и trusted publishers (сопровождающий).
-- Расширение: издатель, токены.
-- Включить private vulnerability reporting в настройках репозитория (на него ссылается
-  `SECURITY.md`).
-- Первый прогон CI на GitHub (матрица ОС ещё не проверялась на macOS).
+- Redline was reworked and renamed: `redline` → `daedalyze`. The glow, the background hatching, the cut
+  corners and the letter-spaced caps are gone; the red, Barlow Condensed, the slant of the logo and the
+  component cards on Context stay. Described in `docs/design/daedalyze.md`.
+- The row layout (`calm.css`) is now shared by all themes. The whole theme is in `src/brand.css`;
+  the "Redline skin" sections in the screens' CSS are removed, and so is the `cut` property of `Panel`.
+- The old name `redline` is accepted: a choice saved in the browser, `?theme=`, the VS Code setting.
+  It is not in the setting's list of values, so VS Code will underline the old value in settings.json.
+- Defaults: `daedalyze` in the web interface, `ide` (the editor's colors) in the IDE extension.
+- Not checked: the panel in VS Code itself.
 
 ---
 
-## 2026-12-22. Технический долг
+## 2026-12-23. The calm look: rows instead of cards
 
-Закрыты пункты списка «Технический долг».
+- Review and redesign with the `design-taste-frontend` skill. New file `packages/ui/src/calm.css`:
+  Context, the component page, Sessions, Vendors, the agent rail and the fix queue in the `ide`,
+  `light` and `dark` themes. The rules are in `docs/design/calm.md`, "Rows instead of cards".
+- Markup: column names in Sessions, a keyboard hint under the queue, a square agent emblem (the
+  octagon stays in Redline), the list views Details / What-if / Treemap, no word "loadout" in the
+  eyebrows and no "Empty slot" in Vendors.
+- Fixed: dead weight was blue, like a link; the Sessions text called the blue line red.
+- Then the same for the session page and the Usage map (styles only); "Ghost" in the queue and
+  on Context is replaced by "Not in config". The timeline grid became visible in the dark theme.
+- The structure is left as it is.
+- Themes in the spirit of macOS: a new `light` and `dark` palette (also the fallback for `ide`), filled
+  buttons and chips, segmented controls with a raised item, a gray pill for the current tab, translucent
+  menus and command palette. Redline was not changed. Not checked: high-contrast themes in VS Code itself.
 
-- **`runs.sqlite` в каталоге данных.** Результаты прогонов стоят денег и не восстанавливаются,
-  поэтому база переехала из каталога кэша в каталог данных пользователя (`$XDG_DATA_HOME`,
-  `%APPDATA%`, `~/Library/Application Support`, `~/.local/share`, затем `daedalyze/`). Старая
-  база переносится при первом обращении вместе с `-wal` и `-shm`; если в новом месте база уже
-  есть, старая не трогается; при ошибке переноса остаётся старый путь (`migrateDatabase`).
-- **Отказы прокси песочницы в отчёте.** Прокси пишет в лог `blocked <host>:443` и
-  `blocked http://<host>`; раннер после прогона читает лог контейнера и сохраняет до 20 целей в
-  записи прогона (`blocked`, база прогонов версии 4). `dataset run` показывает их в строке
-  прогона и отдельным разделом с числом прогонов. Скрипт прокси изменился, поэтому образ
-  песочницы пересоберётся при следующем прогоне.
-- **Счётчики по рёбрам графа.** Уже были: `usage/map` отдаёт рёбра «агент → компонент» с
-  `uses` и `sessions`, экран «Карта использования» их рисует. Пункт снят.
-- **Содержимое плагинов Claude Code.** С `--user` включённый плагин открывается из установленной
-  копии (`plugins.ts` адаптера): скиллы, агенты, команды, хуки, MCP-серверы; слой `plugin`,
-  имена `<плагин>:<имя>`, MCP-серверы `plugin_<плагин>_<сервер>`, ребро `contains` от узла
-  плагина. Правила манифеста — по документации плагинов (пути `./`, замена каталогов по
-  умолчанию для `commands` и `agents`, слияние хуков и MCP). В фикстуре `workspace` —
-  установленные копии включённого `formatter` и выключенного `legacy-lint`; выключенный не
-  читается, путь манифеста `./../…` за пределы плагина отбрасывается. Эталон
-  `claude-code.ir.json` проверен вручную: добавились 8 узлов и 8 рёбер `contains`, прежние узлы
-  не изменились.
-- **[server] из UX-аудита.** Аудит писался до редизайна; часть пунктов закрыта им
-  (`SessionStats` с ошибками, отказами, субагентами и пиком контекста; «наблюдаемый контекст
-  первого вызова» на экране контекста). Сделано сейчас:
-  - `sessions/list` принимает `outcome`, `sort` (`peak`), `from`, `to`: фильтр «With issues» и
-    «Compacted» и сортировка по пику работают на сервере по всей истории. Раньше экран
-    подгружал до 2000 сессий и сортировал их у себя. Prev/Next на странице сессии идут в том
-    же порядке, что и список.
-  - `trace/unknown-component`: точное число (`1 session`, не `session(s)`), совет без
-    `(try --user)`: с пользовательским слоем — про удалённый плагин, без него — что домашний
-    каталог читается только с `--user`. Вендор в текст не добавлен: очередь исправлений
-    склеивает одного «призрака» двух вендоров по тексту и показывает вендоров отдельно.
-  - Не сделано: `workspace/open` (сервер запускал бы редактор по запросу из браузера; нужна
-    отдельная оценка безопасности), `text` в `sessions/events`, `eventIndex` в находках,
-    неявные рёбра `canDelegate`/`canInvoke` в адаптерах.
-- **Бандл UI.** 0,64 МБ (200 КБ gzip) после редизайна; пункт про 2,84 МБ устарел.
+---
 
-Проверено: `pnpm check` — 694 теста, 14 старых предупреждений Biome; `action/dist` пересобран;
-тестовые данные UI (`test/data/basic.json`) перезаписаны снимком.
+## 2026-12-23. Structure: link kinds by color and a new look of the graph
 
-## 2026-12-22. Фаза 2: критерий фазы на Claude Code
+### What was done
 
-### Реальные прогоны
+- **Links by degree of certainty** (`screens/graph/links.ts`, `relationOf`), color and dash together:
+  - `used`: solid orange. Imported sessions went along the link (calls of skills, commands and
+    subagents, fired hooks, MCP calls). This includes `used` links that are not in the
+    config: the graph did not draw them before, and commands and hooks hung on their own;
+  - `set`: solid blue. The config sets it so (loading at start, a reference to a file, plugin contents);
+  - `can`: dashed gray with an open arrowhead. The model can invoke or delegate, but sessions
+    have not done it yet;
+  - a dotted line means the vendor's documentation does not say for sure (it used to be dashed).
+- Between two visible nodes there is one line per kind (`ShownLink.strands`), so a collapsed
+  group shows both what was invoked and what is possible. The link filter became a legend: the dash and
+  the name; without "Used in sessions" a link is shown the way the config describes it.
+- **Look of the graph:** a kind icon in the node, a double ring and a number on a group, a filled main
+  agent; thin arcs (up to 2.6 px) with a narrow arrowhead gain color toward the target and go around other
+  nodes; group regions are smooth shapes without corners or straight sides (`blob`: the support function of
+  the hull, smoothed by angle); a dot grid shows pan and zoom; everything else fades smoothly on focus; dots
+  run along the used links of the focused node (not with `prefers-reduced-motion`); the tooltip of a line
+  says what link it is; when there are many links, the unused ones turn pale.
+- **The layout** takes the label widths and the canvas shape into account, moves neighboring groups apart so
+  that their regions do not overlap (`partGroups`), and links between vendors barely pull; the view fits the
+  regions in full, names included. Selecting an expanded group highlights its contents (everything used to fade).
+- The `usage` mode in `hierarchy.ts` and `GraphCanvas.tsx` is removed: the Usage map replaced it.
 
-Копия фикстуры с двумя сценариями: `file-issue` (MCP на моке, судья) и `not-found` (правка в
-`src/api`, где правило требует ответов об ошибках в формате problem+json, и принятая проверка
-этого правила). Всё на Claude Code, $1.07 за пять платных запусков.
+### How it was checked
 
-| Запуск                              | Итог                                                                       |
-| ----------------------------------- | -------------------------------------------------------------------------- |
-| 2 сценария × 3 прогона              | Оба 1.00, $0.31                                                            |
-| Повтор того же                      | Оба 1.00, $0.21                                                            |
-| `runs compare`                      | 2 из 2 в пределах ±0,25, наибольшее изменение 0,00                         |
-| `not-found` × 3 с абляцией правила  | 1.00 → 1.00, «без разницы»; проверка правила не применилась ни разу, $0.23 |
-| `file-issue` × 3, `--max-cost 0.05` | Остановлен: 1 прогон, 1 обрезан, 1 пропущен, $0.06, partial                |
+- `graph.test.tsx`: link kinds on the `basic` data, the `used` filter, the lines of a collapsed group, the
+  tooltip text, labels without overlaps, a region outline without corners, groups that do not overlap, the
+  legend as a filter.
+- Screenshots: `basic` with logs (light, dark, Redline; focus, group, tooltip) and a synthetic
+  harness with 747 items, up to 212 links on screen.
 
-- Повторяемость: баллы одинаковы. Сценарии лёгкие, баллы упираются в 1.00, поэтому разброс здесь
-  не мог проявиться; на трудных сценариях `runs compare` покажет его по диапазону прогонов.
-- Потолок стоимости работает на двух уровнях: раннер не стартует прогон сверх лимита, а CLI
-  вендора останавливает идущий прогон на остатке (`--max-budget-usd`, здесь $0.016).
-- Абляция после исправлений ниже (проверка на `changed_files`, `not-found` × 3 и 3 прогона без
-  правила, $0.26): с правилом 1.00, без него 0.67; проверка правила 3/3 с правилом и 0/3 без
-  него. `rules`: «holds … 3/3 passed; without it 0/3 passed». Правило соблюдается и нужно:
-  без него в изменённых файлах нет problem+json. Статус «избыточно» на реальной модели пока не
-  встречался.
+### Decisions
 
-### Найдено и исправлено
+- Three kinds, not a color per type: node colors are already taken by component kinds, and the type is
+  visible in the tooltip and in the panel. Orange and blue can be told apart with color blindness, and the
+  dash duplicates the color.
 
-- Обрезанный на остатке лимита прогон считался ошибкой с баллом 0, а причиной показывалась
-  последняя строка stderr — предупреждение о доверии к рабочему каталогу. Сценарий из-за этого
-  получил FAIL и код выхода 1 вместо 2. Теперь у прогона статус `budget`: без оценки, без судьи и
-  проверок правил, запуск partial. Ошибка прогона берётся из итога CLI (`errors`, подтип).
-- Проверка правила, которую предложила модель в `rules suggest`, смотрела в цель `files`, приняв
-  её за содержимое файлов. По формату нативных evals это список путей созданных файлов, а агент
-  только правил существующий файл: проверка не применилась ни разу («not-applied»). Добавлена
-  цель `changed_files` — содержимое созданных и изменённых в прогоне файлов; промпт `suggest`
-  описывает каждую цель. Проверка в копии фикстуры переведена на `changed_files`.
-- `rules accept` и `dataset accept` без пути писали в текущий каталог, а не в репозиторий, к
-  которому относится файл предложений. Теперь репозиторий берётся по `.daedalyze/proposals/`.
-- В выводе `regex` было «0 matchs».
-- Новая команда `runs` (`list`, `compare`) для повторяемости; см. SPEC, раздел «Раннер».
+## 2026-12-23. The Structure screen (graph) and the Usage map with groups and a heat scale
 
-### Решения и отклонения
+A graph of the whole harness, not only of its use. The Graph screen of phase 1 was removed in the
+"Loadout" redesign: with React Flow and ELK the bundle weighed 2.84 MB, and there were almost no edges
+("14 components · 0 links" in the UX audit), because the adapters built only `contains` and `references`.
+The first version of this entry (columns by kind in SVG) gave an unreadable mess of links on a real
+workspace with hundreds of specification files. So the graph is collapsed into groups. The second version
+merged structure and use into one graph with two modes; the usage mode on the graph did not show where the
+harness spends tokens and what the sessions invoked. The result: Structure is a graph in the spirit of
+Obsidian, and the Usage map is three columns again, but with the same groups and a heat scale.
 
-- Из `settings.json` копии фикстуры убран хук `PostToolUse` с `npx biome format`: в закрытой сети
-  `npx` не скачает пакет и тратил бы время каждой правки.
-- Claude Code в песочнице предупреждал: «Ignoring 1 permissions.allow entry … workspace has not
-  been trusted», то есть `permissions.allow` проекта в прогонах не действовал. Решено с
-  сопровождающим: `/work` помечается доверенным в `~/.claude.json` песочницы, как у Codex.
-  Разрешения проекта — часть тестируемого харнесса; они добавляются к `allowed_tools` сценария.
-  Проверено реальным прогоном `file-issue` × 1: 1.00, $0.05.
+### What was done
 
-### Осталось
+- **The `structure/get` method** (`vendor?`). Agents with their context at start (the main one and the
+  subagents), the other components without rules (a file has its number of rules), links. The links of
+  agents come from the vendor's context model (`resolveContext` through the budget reports), so
+  the vendor semantics stay in the adapter:
+  - `loads`: in the agent's context at start, with the part (`full`, `name` for MCP without schemas) and tokens;
+  - `canInvoke`: a skill or a command in the list to choose from (`metadata` or `name`);
+  - `canDelegate`: a subagent whose description the agent sees.
+    Each link has an origin (`computed` or `unknown`: for example, the Claude Code documentation does
+    not say whether a subagent sees the list of skills) and a number of uses from the logs. The other
+    links are IR edges as they are: `contains` from a plugin, `references`, and for a custom specification
+    also `canInvoke`/`canDelegate` between its agents and skills.
+  - From the logs: the number of sessions of each agent; agents that are not in the config (`ghost`);
+    `used` links for "agent → component" pairs that have uses but no link in the config.
+- **The technical debt item "implicit `canDelegate`/`canInvoke` edges in the adapters" is closed in another
+  way.** `resolveContext` already computes these links; a copy in the IR would diverge from it. The IR did
+  not change.
+- **Group hierarchy** (`screens/graph/hierarchy.ts`, shared by both screens): vendor → kind
+  (agents, commands, skills, instructions, documents, MCP, hooks, plugins) → folders. The common folder
+  prefix of a kind is dropped, a chain of folders with a single subfolder is merged (`a/b`), a folder with
+  one file is the file itself, a kind with up to six items has no folders, and the components of a plugin
+  are in the group `plugin <name>`. At first, as many groups are expanded (breadth-first from the root) as
+  fit into the budget of rows or nodes.
+- **The Structure screen** (`#/structure`, `Alt+2`; the old link `tab=graph` leads here):
+  - 16 nodes at first; a group expands on a double click, with the arrow in the tree at the left or with the
+    button in the panel; the links of a collapsed group are summed into one line per pair of visible nodes;
+  - Obsidian look: canvas, a force layout (`screens/graph/sim.ts`: repulsion, springs,
+    attraction to the center of the node's own group and, weaker, to the centers of the enclosing groups, no
+    overlaps, a deterministic start from the hash of the key), zoom with the wheel, panning, node dragging,
+    neighbors highlighted on hover; an expanded group is outlined by a dashed circle with a label;
+    the view follows the layout until someone moves it; colors from the `--dz-*` tokens;
+  - agents known only from logs are not drawn on the graph;
+  - a details panel for a group and for a component, navigation along a link; the group tree at the left and
+    the table are the path for the keyboard and screen readers; the canvas is hidden from them; filters:
+    layers, link kinds.
+- **The Usage map screen** (`#/map`, `Alt+5`): three columns again, agents → components →
+  sessions, data from `usage/map` and `structure/get` (the former `context/get` and
+  `component/get` calls for each item are not needed):
+  - the component column is a tree of groups indented by depth; a group opens and
+    closes on a click (`aria-expanded`), with the buttons "Open all" and "Close all"; up to 24 rows at first;
+    a closed group is one row that carries the links of everything inside, with the number of items and
+    of dead weight;
+  - heat scale: blue (least) → green → yellow → red (most),
+    logarithmic, separate for the left and the right side; the width grows with the heat too; hot
+    links are drawn over cold ones, zero links are gray;
+  - "Colour by": Tokens is the tokens that the link brought into contexts over the imported sessions
+    (an estimate: tokens at start × the agent's number of sessions, at least one, plus each use of
+    a file that is not in the context in full; a subagent call costs its context at
+    start), Uses is the number of uses;
+  - a row has a value with a color mark, a component has a status (used, DEAD, NEVER, n/a);
+    dead weight is dashed; agents known only from logs are labeled "not in config";
+  - the arrow keys move across the columns and along the links, hover and focus highlight the links of a node;
+    the table has all components with the group path and the value.
+- The navigation has seven items again. The shared styles of filters, legend and table are in
+  `src/ui/lists.css` (the tests screen uses them too).
+- The method was added to the relay of the VS Code extension (`daedalyze.showInGraph` without an item opens
+  Structure), to the demo (the `empty` and `dead` modes) and to the snapshot of the UI test data.
 
-- Прогоны на Codex.
+### How it was checked
 
-## 2026-12-22. Фаза 2, шаг 10: отчёт покрытия, экраны «Тесты» и «Правила»
+- Server: `views.test.ts` covers the links of agents with uses and origin, the description of items, the
+  vendor filter, parameter validation, agents known only from logs and `used` links.
+- UI: `graph.test.tsx` covers the order of kinds, the folders of a large harness (300 documents), the initial
+  expansion, the summing of links, a layout without overlaps and its determinism; the screen: the tree
+  opens and closes groups, the panel of a group and of a component, navigation along a link, `Esc`, the table.
+  `map.test.tsx` covers the model (agents, texts and subagents, tokens at start, collapsed sessions,
+  statuses), groups and rows, the row that carries the links of a collapsed group, the token estimate
+  (`main → code-reviewer`: 18 × 2 at start + 2 calls × 208 = 452), the color scale; the screen: navigation,
+  opening and closing of groups, color by tokens and by uses, arrow keys, dead weight and
+  the table, filters, the prompt to import. The tests of the UI shell are adjusted to seven items.
+- Screenshots through the real server with in-memory stores: `workspace` with `--user`, `basic` with
+  imported logs (light and dark themes, both colorings) and a synthetic harness with
+  747 items and 707 links (`.ai/` with 600 documents in folders): the graph at start has 16 nodes,
+  the map has 24 rows, large groups are collapsed.
+- `pnpm check`: 712 tests, 14 old Biome warnings. `action/dist` was not rebuilt:
+  the Action does not use the server or the UI.
 
-### Сделано
+### Decisions
 
-- `runner/src/coverage.ts`: матрица «сценарий × компонент» по прогонам. Компонент ожидается,
-  если его называет положительный грейдер (`skill_invoked`, `agent_spawned`, `hook_fired`,
-  `instruction_loaded`, `tool_used` с инструментом MCP-сервера). Исходы: ожидался и сработал,
-  ожидался и не сработал, сработал без ожидания, не проверялся. Отдельно — компоненты, которых
-  не ждёт ни один сценарий, и балл каждого сценария по вендорам.
-- Хранилище прогонов: `baselineRuns` — базовые прогоны последних N пакетов, без плеч абляции.
-- CLI: `coverage --source runs` (`--batches`, `--run-store`), текст и JSON.
-- Сервер: `tests/get` (сценарии, ошибки файлов, пакеты, покрытие, абляция новейшего пакета,
-  команды) и `rules/get` (статусы правил, файлы проверок, команды). Только чтение; хранилище
-  прогонов открывается на каждый вызов.
-- UI: экраны Tests и Rules в навигации (`Alt+5`, `Alt+6`). Tests: таблица сценариев по
-  вендорам, матрица покрытия с фильтром вендора и переходом к компоненту, дыра в датасете,
-  таблица абляции («needed», «hurts», «no effect»), пакеты, команды для копирования; пустое
-  состояние предлагает `dataset mine`. Rules: правила по статусам с фильтрами, факты
-  («loaded in x/y runs», «without it p/t»), совет, файлы проверок.
-- Демо-данные UI (`scripts/snapshot.ts`): три сценария и проверка правила в копии фикстуры,
-  два пакета фейкового вендора, второй — с абляцией агента и правила.
+- Groups by vendor and kind, not by layer: the layer is a filter. Folders follow the file path, with no
+  setting.
+- Canvas for Structure, not SVG or React Flow: hundreds of nodes without DOM for each one, and the bundle
+  does not grow (0.68 MB). The group tree and the table provide accessibility.
+- Use is shown in columns, not on the graph: the graph shows neither the flow "agent → component →
+  session" nor where the tokens are spent.
+- The cost in tokens is an estimate, not a fact: the logs do not say how many tokens a given file brought.
+  The scale is logarithmic, otherwise one large file makes the rest blue.
+- Hooks have no links to agents: they work outside the model's context; on the map their weight in tokens is 0.
 
-### Проверка
+## 2026-12-22. Preparation for publishing 0.1.0
 
-- Тесты: исходы покрытия и выбор новейшего пакета, `coverage --source runs` в сквозном тесте
-  CLI, `tests/get` и `rules/get` в тесте сервера, экраны Tests (полный и пустой) и Rules,
-  навигация по шести экранам. 681 тест.
-- `coverage --source runs` на реальном хранилище: MCP-сервер `tracker` — ожидался и сработал
-  1/1, 12 компонентов в списке «не ждёт ни один сценарий».
-- Codex в демо-данных: вложенный `src/api/AGENTS.md` — «ожидался и не сработал» и «не
-  загружено». Это верно: Codex не подгружает вложенные `AGENTS.md` при касании файлов.
+### What was done
 
-### Решения и отклонения
+- Version 0.1.0 in all packages, the extension, the action and the CLI's `VERSION`. `pnpm release:version`
+  (`scripts/set-version.ts`) sets one version everywhere; the test `packages/cli/test/version.test.ts`
+  fails if they diverge.
+- `repository`, `homepage`, `bugs` in the ten published manifests and in the extension; `keywords`
+  in the CLI; `packageManager` in the root.
+- READMEs for the nine libraries (the npm page); a link to the repository in the CLI README.
+- `pnpm build:packages` copies the root `LICENSE` into each package (the copies are in `.gitignore`):
+  npm takes LICENSE only from the package directory. The package list was moved to `scripts/published.ts`.
+- `pnpm release:publish` (`scripts/publish-packages.ts`): `pnpm pack` and `npm publish` of the tarball
+  in dependency order; versions already published are skipped; `--provenance` in GitHub
+  Actions; a version with a suffix goes to the `next` tag.
+- `.github/workflows/ci.yml`: `pnpm check` on Ubuntu, Windows and macOS; build, comparison of the
+  committed `action/dist` with the sources, `release:publish --dry-run`.
+- `.github/workflows/release.yml` on a `vX.Y.Z` tag: check of the tag against the version, check, build,
+  npm through trusted publishing, the extension if the secrets are present, the major tag of the action,
+  GitHub release. `dependabot.yml` for the versions of actions.
+- `docs/RELEASE.md` is rewritten; the action is `@v0`.
+- Repository contents for the first version: a README for the user (install from npm, commands
+  as `dz …`, status 0.1.0, building from source in the Development section), `CHANGELOG.md`,
+  `CONTRIBUTING.md`, `SECURITY.md` (private GitHub reports, the guarantees worth trying to break).
 
-- Экраны не запускают прогоны, а показывают команды CLI. Прогон из UI требует ключа в
-  окружении сервера, хода прогона, оценки стоимости и подтверждения — отдельная работа.
-- Для пары «сценарий × вендор» берётся только новейший пакет: иначе прогоны до и после правки
-  харнесса смешиваются.
-- Правила в матрицу покрытия не входят: у них свой экран и свои статусы.
+### How it was checked
 
-### Осталось
+- `pnpm check`: 73 files, 695 tests.
+- The `action/dist` build is deterministic (two builds, one hash), LF, no local paths.
+- `pnpm release:publish --dry-run` against the registry: ten tarballs, each with `dist/`, README and
+  LICENSE, without `src/`; the CLI has `ui/` and `bin`; `workspace:*` is replaced by `0.1.0`.
+- The tarballs were installed by npm into an empty project: `dz --version` gives `0.1.0`, `daedalyze scan`
+  reads the fixture.
 
-- Запуск прогонов из UI.
-- Критерий фазы: разброс повторных прогонов одного датасета; прогоны на Codex.
-- В реальном хранилище только 2 прогона (шаг 9); прогоны шагов 5–7 туда не попали, причина не
-  найдена.
+### Decisions
 
-## 2026-12-22. Фаза 2, шаг 9: выборочная абляция
+- Publishing through `npm publish` of a ready tarball, not `pnpm publish`: trusted publishing
+  requires npm 11.5.1+, and `pnpm pack` is needed anyway to replace `workspace:*`.
+- The first publish is manual: a trusted publisher can be set up only on an existing package.
+- The major tag of the action follows the version (`v0` for 0.x), not `v1`. The GitHub Marketplace listing
+  needs a separate repository with `action.yml` in the root; using the action does not.
 
-### Сделано
+### What is left
 
-- Контракт `write(ir, patch, repo)`: операция `remove`, правки файлов — замена строк или
-  удаление файла. В `adapter-kit` механика: `removalEdits` (файл, каталог, строки, путь в JSON
-  с сохранением форматирования), `applyFileEdits`, `describeEdit`, `eventMapPath` для хуков.
-- `write` в адаптерах Claude Code и Codex: что убирать для каждого вида компонента. Codex не
-  убирает хуки и агентов из `config.toml` (TOML не переписывается).
-- `runner/src/ablation.ts`: поиск компонента по id, имени, `kind:name` или тексту правила;
-  узлы, уходящие вместе с ним; MCP-сервер без мока.
-- `planRuns` с `ablate`: плечи после своих базовых прогонов; `executePlan` применяет правки к
-  копии; `RunRecord.ablated`; `summarize` по плечам; `compareArms`.
-- Убранное правило в прогоне: `removed`, «не загружено», проверки считаются и судятся.
-  Статус «избыточно»: правило соблюдается и без себя. Прогоны плеч не входят в остальные статусы.
-- Хранилище прогонов, версия 3: колонка `ablated`.
-- CLI: `run --ablate`, строки плана по плечам, раздел «ablation» в итоге, `arms` в JSON;
-  `rules` показывает «without it N/M passed».
+- Publishing 0.1.0 and the trusted publishers (maintainer).
+- Extension: publisher, tokens.
+- Enable private vulnerability reporting in the repository settings (`SECURITY.md` refers to
+  it).
+- The first CI run on GitHub (the OS matrix has not been checked on macOS yet).
 
-### Проверка
+---
 
-- Тесты: правки и их применение, `write` обоих адаптеров на копии `fixtures/basic` (parse →
-  write → parse: пропал ровно убранный компонент), поиск компонентов, порядок плеч, копия без
-  компонента и нетронутый оригинал, сравнение, «избыточно», свой `max_cost_usd` у плеча,
-  миграция хранилища, сквозной CLI. 676 тестов.
-- Сухой прогон на копии фикстуры: правило — «cut line 9 of .claude/rules/api.md», скилл —
-  удаление `SKILL.md`, хук — перезапись `.claude/settings.json`.
-- Реальный прогон на Claude Code (копия фикстуры, `--runs 1 --ablate tracker`, $0.08): с моком
-  MCP-сервера `tracker` балл 1.00, без него 0.25 (−0.75, «worse without it»). `rules` после
-  прогона считает только базовый прогон (1/1 loaded), плечо в статусы не попало.
-- Найдено при проверке: плечи делили `max_cost_usd` сценария с базовыми прогонами и
-  пропускались бы по лимиту; теперь у плеча свой лимит.
+## 2026-12-22. Technical debt
 
-### Решения и отклонения
+Items of the "Technical debt" list were closed.
 
-- `write` получил IR и `RepoRef`: без них адаптер не знает ни узлов, ни файлов.
-- MCP-сервер убирается раннером, а не адаптером: прогоны видят серверы только через моки.
-- Одно плечо — один компонент. Сочетания компонентов не поддержаны: число плеч росло бы
-  комбинаторно.
+- **`runs.sqlite` in the data directory.** Run results cost money and cannot be restored,
+  so the database moved from the cache directory to the user's data directory (`$XDG_DATA_HOME`,
+  `%APPDATA%`, `~/Library/Application Support`, `~/.local/share`, then `daedalyze/`). The old
+  database is moved on first access together with `-wal` and `-shm`; if the new place already has a
+  database, the old one is not touched; if the move fails, the old path stays (`migrateDatabase`).
+- **Refusals of the sandbox proxy in the report.** The proxy writes `blocked <host>:443` and
+  `blocked http://<host>` to its log; after a run the runner reads the container log and saves up to 20
+  targets in the run record (`blocked`, runs database version 4). `dataset run` shows them in the run's
+  line and in a separate section with the number of runs. The proxy script changed, so the sandbox
+  image will be rebuilt on the next run.
+- **Counters on graph edges.** They already existed: `usage/map` returns "agent → component" edges with
+  `uses` and `sessions`, and the Usage map screen draws them. The item is dropped.
+- **Contents of Claude Code plugins.** With `--user`, an enabled plugin is opened from its installed
+  copy (`plugins.ts` of the adapter): skills, agents, commands, hooks, MCP servers; layer `plugin`,
+  names `<plugin>:<name>`, MCP servers `plugin_<plugin>_<server>`, a `contains` edge from the plugin
+  node. The manifest rules follow the plugin documentation (`./` paths, replacement of the default
+  directories for `commands` and `agents`, merging of hooks and MCP). The `workspace` fixture has
+  installed copies of the enabled `formatter` and the disabled `legacy-lint`; the disabled one is not
+  read, and the manifest path `./../…` that leaves the plugin is dropped. The golden file
+  `claude-code.ir.json` was checked by hand: 8 nodes and 8 `contains` edges were added, the previous nodes
+  did not change.
+- **[server] from the UX audit.** The audit was written before the redesign, which closed some of the items
+  (`SessionStats` with errors, denials, subagents and the context peak; "observed context of the
+  first call" on the context screen). Done now:
+  - `sessions/list` accepts `outcome`, `sort` (`peak`), `from`, `to`: the "With issues" and
+    "Compacted" filters and the sort by peak work on the server over the whole history. Before, the screen
+    loaded up to 2000 sessions and sorted them itself. Prev/Next on the session page follow the
+    same order as the list.
+  - `trace/unknown-component`: an exact number (`1 session`, not `session(s)`), advice without
+    `(try --user)`: with the user layer it is about a removed plugin, without it, that the home
+    directory is read only with `--user`. The vendor is not added to the text: the fix queue
+    merges the same "ghost" of two vendors by text and shows the vendors separately.
+  - Not done: `workspace/open` (the server would launch an editor on a request from the browser; it needs
+    a separate security assessment), `text` in `sessions/events`, `eventIndex` in findings,
+    implicit `canDelegate`/`canInvoke` edges in the adapters.
+- **UI bundle.** 0.64 MB (200 KB gzip) after the redesign; the item about 2.84 MB is outdated.
 
-### Осталось
+Checked: `pnpm check`: 694 tests, 14 old Biome warnings; `action/dist` was rebuilt;
+the UI test data (`test/data/basic.json`) was overwritten with a snapshot.
 
-- Статус «избыточно» на реальной модели: нужно правило с проверкой и прогон без него.
-- Экраны «Тесты» и «Правила» в UI — шаг 10 (готово).
+## 2026-12-22. Phase 2: the phase criterion on Claude Code
 
-## 2026-12-22. Фаза 2, шаг 8: проверки правил и статусы
+### Real runs
 
-### Сделано
+A copy of the fixture with two scenarios: `file-issue` (MCP on a mock, a judge) and `not-found` (an edit in
+`src/api`, where a rule requires error responses in the problem+json format, and an accepted check of
+this rule). All on Claude Code, $1.07 for five paid launches.
 
-- `runner/src/rules.ts`: формат `.daedalyze/rules/<имя>.yaml` (`rule`, `vendors`, `applies`,
-  `check`), привязка к узлам `rule` по фрагменту текста или id, оценка правил в прогоне,
-  статусы и советы.
-- `grade.ts`: `nodeLoaded` (загружен ли узел в прогоне: лог, чтение тулом, `always`,
-  `conditional` по путям); грейдер `rule` учитывает `applies`. Шаблон `Bash(npm test *)`
-  теперь совпадает и с голой `npm test`.
-- `loadRuleChecks` и `checkRuleCheck` в `dataset.ts`: диагностики по строкам, те же проверки
-  грейдеров, что у сценариев, предупреждение о проверке, не нашедшей правила.
-- `executePlan` пишет в каждый прогон `rules`: все правила вендора, загружено ли, вердикты
-  проверок. Судья спрашивается только для проверок загруженных правил, где `applies` прошёл.
-- Хранилище прогонов, версия 2: колонки `rules` и `judge_cost_usd` (добавляются в старую базу),
+| Launch                                    | Result                                                            |
+| ----------------------------------------- | ----------------------------------------------------------------- |
+| 2 scenarios × 3 runs                      | Both 1.00, $0.31                                                  |
+| Repeat of the same                        | Both 1.00, $0.21                                                  |
+| `runs compare`                            | 2 of 2 within ±0.25, largest change 0.00                          |
+| `not-found` × 3 with ablation of the rule | 1.00 → 1.00, "no difference"; the rule check never applied, $0.23 |
+| `file-issue` × 3, `--max-cost 0.05`       | Stopped: 1 run, 1 cut off, 1 skipped, $0.06, partial              |
+
+- Repeatability: the scores are the same. The scenarios are easy and the scores hit the 1.00 ceiling, so
+  spread could not show here; on hard scenarios `runs compare` will show it by the range of the runs.
+- The cost cap works on two levels: the runner does not start a run over the limit, and the vendor's
+  CLI stops a run in progress at the remaining amount (`--max-budget-usd`, here $0.016).
+- Ablation after the fixes below (a check on `changed_files`, `not-found` × 3 and 3 runs without the
+  rule, $0.26): 1.00 with the rule, 0.67 without it; the rule check is 3/3 with the rule and 0/3 without
+  it. `rules`: "holds … 3/3 passed; without it 0/3 passed". The rule is followed and needed:
+  without it the changed files have no problem+json. The "redundant" status has not come up on a real
+  model yet.
+
+### Found and fixed
+
+- A run cut off at the remaining limit counted as an error with score 0, and the reason shown was the
+  last line of stderr, a warning about trust in the working directory. Because of this the scenario
+  got FAIL, and the exit code was 1 instead of 2. Now such a run has the status `budget`: no score, no judge
+  and no rule checks, and the launch is partial. The run error is taken from the CLI's result (`errors`,
+  subtype).
+- The rule check that the model proposed in `rules suggest` looked at the `files` target, taking
+  it for the contents of files. In the native evals format this is a list of paths of created files, and
+  the agent only edited an existing file: the check never applied ("not-applied"). A new
+  target, `changed_files`, holds the contents of files created and changed in the run; the `suggest` prompt
+  describes each target. The check in the fixture copy was switched to `changed_files`.
+- `rules accept` and `dataset accept` without a path wrote to the current directory, not to the repository
+  the proposals file belongs to. Now the repository is derived from `.daedalyze/proposals/`.
+- The `regex` output said "0 matchs".
+- A new command, `runs` (`list`, `compare`), for repeatability; see SPEC, section "Runner".
+
+### Decisions and deviations
+
+- The `PostToolUse` hook with `npx biome format` was removed from `settings.json` of the fixture copy: in a
+  closed network `npx` cannot download the package and would waste time on every edit.
+- Claude Code in the sandbox warned: "Ignoring 1 permissions.allow entry … workspace has not
+  been trusted", so the project's `permissions.allow` had no effect in runs. Decided with the
+  maintainer: `/work` is marked as trusted in the sandbox's `~/.claude.json`, as for Codex.
+  The project's permissions are part of the harness under test; they are added to the scenario's
+  `allowed_tools`. Checked with a real run of `file-issue` × 1: 1.00, $0.05.
+
+### What is left
+
+- Runs on Codex.
+
+## 2026-12-22. Phase 2, step 10: coverage report, the Tests and Rules screens
+
+### What was done
+
+- `runner/src/coverage.ts`: a "scenario × component" matrix over runs. A component is expected
+  when a positive grader names it (`skill_invoked`, `agent_spawned`, `hook_fired`,
+  `instruction_loaded`, `tool_used` with a tool of an MCP server). Outcomes: expected and fired,
+  expected and did not fire, fired without being expected, untested. Listed separately: components
+  that no scenario expects, and the score of each scenario by vendor.
+- Run store: `baselineRuns` returns the baseline runs of the last N batches, without ablation arms.
+- CLI: `coverage --source runs` (`--batches`, `--run-store`), text and JSON.
+- Server: `tests/get` (scenarios, file errors, batches, coverage, ablation of the newest batch,
+  commands) and `rules/get` (rule statuses, check files, commands). Read-only; the run store is
+  opened on every call.
+- UI: the Tests and Rules screens in the navigation (`Alt+5`, `Alt+6`). Tests: a table of scenarios
+  by vendor, a coverage matrix with a vendor filter and a jump to the component, the dataset gap,
+  an ablation table ("needed", "hurts", "no effect"), batches, commands to copy; the empty
+  state suggests `dataset mine`. Rules: rules by status with filters, facts
+  ("loaded in x/y runs", "without it p/t"), advice, check files.
+- UI demo data (`scripts/snapshot.ts`): three scenarios and a rule check in a copy of the fixture,
+  two batches of the fake vendor, the second one with an ablation of an agent and a rule.
+
+### How it was checked
+
+- Tests: coverage outcomes and the choice of the newest batch, `coverage --source runs` in the
+  end-to-end CLI test, `tests/get` and `rules/get` in the server test, the Tests (full and empty)
+  and Rules screens, navigation across six screens. 681 tests.
+- `coverage --source runs` on the real store: the MCP server `tracker` was expected and fired
+  1/1, 12 components are in the "no scenario expects it" list.
+- Codex in the demo data: the nested `src/api/AGENTS.md` is "expected and did not fire" and "not
+  loaded". This is correct: Codex does not load nested `AGENTS.md` files when files are touched.
+
+### Decisions and deviations
+
+- The screens do not start runs, they show CLI commands. A run from the UI needs a key in the
+  server environment, run progress, a cost estimate and a confirmation; that is separate work.
+- For a "scenario × vendor" pair only the newest batch is used: otherwise runs from before and
+  after a harness edit get mixed.
+- Rules are not part of the coverage matrix: they have their own screen and their own statuses.
+
+### What is left
+
+- Starting runs from the UI.
+- Phase criterion: the spread of repeated runs of one dataset; runs on Codex.
+- The real store holds only 2 runs (step 9); the runs of steps 5–7 did not get there, the cause was
+  not found.
+
+## 2026-12-22. Phase 2, step 9: selective ablation
+
+### What was done
+
+- The `write(ir, patch, repo)` contract: a `remove` operation; file edits are a line replacement or
+  a file deletion. The mechanics live in `adapter-kit`: `removalEdits` (file, directory, lines, path
+  in JSON with formatting preserved), `applyFileEdits`, `describeEdit`, `eventMapPath` for hooks.
+- `write` in the Claude Code and Codex adapters: what to remove for each kind of component. Codex
+  does not remove hooks and agents from `config.toml` (TOML is not rewritten).
+- `runner/src/ablation.ts`: finding a component by id, name, `kind:name` or rule text;
+  the nodes that go away with it; an MCP server without a mock.
+- `planRuns` with `ablate`: arms come after their baseline runs; `executePlan` applies the edits to
+  the copy; `RunRecord.ablated`; `summarize` per arm; `compareArms`.
+- A removed rule in a run: `removed`, "not loaded", its checks are still computed and judged.
+  The "redundant" status: the rule is followed even without itself. Arm runs do not count toward the
+  other statuses.
+- Run store, version 3: the `ablated` column.
+- CLI: `run --ablate`, plan lines per arm, an "ablation" section in the summary, `arms` in JSON;
+  `rules` shows "without it N/M passed".
+
+### How it was checked
+
+- Tests: edits and applying them, `write` of both adapters on a copy of `fixtures/basic` (parse →
+  write → parse: exactly the removed component is gone), finding components, arm order, a copy
+  without the component and an untouched original, the comparison, "redundant", an arm's own
+  `max_cost_usd`, store migration, end-to-end CLI. 676 tests.
+- Dry run on a copy of the fixture: the rule gives "cut line 9 of .claude/rules/api.md", the skill
+  a deletion of `SKILL.md`, the hook a rewrite of `.claude/settings.json`.
+- Real run on Claude Code (copy of the fixture, `--runs 1 --ablate tracker`, $0.08): with the mock
+  of the MCP server `tracker` the score is 1.00, without it 0.25 (−0.75, "worse without it"). After
+  the run `rules` counts only the baseline run (1/1 loaded); the arm did not get into the statuses.
+- Found while checking: arms shared the scenario's `max_cost_usd` with the baseline runs and
+  would have been skipped because of the limit; now an arm has its own limit.
+
+### Decisions and deviations
+
+- `write` now takes the IR and `RepoRef`: without them the adapter knows neither the nodes nor the
+  files.
+- An MCP server is removed by the runner, not by the adapter: runs see servers only through mocks.
+- One arm is one component. Combinations of components are not supported: the number of arms would
+  grow combinatorially.
+
+### What is left
+
+- The "redundant" status on a real model: it needs a rule with a check and a run without the rule.
+- The Tests and Rules screens in the UI: step 10 (done).
+
+## 2026-12-22. Phase 2, step 8: rule checks and statuses
+
+### What was done
+
+- `runner/src/rules.ts`: the `.daedalyze/rules/<name>.yaml` format (`rule`, `vendors`, `applies`,
+  `check`), binding to `rule` nodes by a text fragment or id, rule evaluation in a run,
+  statuses and advice.
+- `grade.ts`: `nodeLoaded` (whether a node was loaded in a run: log, read by a tool, `always`,
+  `conditional` by paths); the `rule` grader takes `applies` into account. The `Bash(npm test *)`
+  pattern now also matches a bare `npm test`.
+- `loadRuleChecks` and `checkRuleCheck` in `dataset.ts`: diagnostics by line, the same grader
+  checks as for scenarios, a warning about a check that found no rule.
+- `executePlan` writes `rules` into every run: all rules of the vendor, whether each was loaded,
+  the check verdicts. The judge is asked only for checks of loaded rules where `applies` passed.
+- Run store, version 2: the `rules` and `judge_cost_usd` columns (added to an old database),
   `ruleRuns`.
-- CLI: `daedalyze rules [status]`, `rules suggest`, `rules accept`; строка плана `run` о
-  правилах; `dataset validate` и `dataset grade` знают о проверках правил.
-- `builtins.tools` в контракте адаптера: встроенные тулы вендора для предложений проверок
+- CLI: `daedalyze rules [status]`, `rules suggest`, `rules accept`; a line about rules in the `run`
+  plan; `dataset validate` and `dataset grade` know about rule checks.
+- `builtins.tools` in the adapter contract: the vendor's built-in tools for suggesting checks
   (Claude Code: `Bash`, `Edit`...; Codex 0.175: `exec_command`, `apply_patch`...).
 
-### Проверка
+### How it was checked
 
-- Тесты: загрузка и привязка проверок, диагностики, оценка правил в прогонах фейкового
-  вендора (загружено по `always` и по путям, `applies`, нарушение), все статусы, судья только
-  для загруженных правил, миграция хранилища, `suggest` и `accept`, сквозной CLI. 663 теста.
-- На копии `fixtures/basic`: битая проверка — ошибка со строкой, проверка без правила —
-  предупреждение, `rules` показывает 9 правил.
+- Tests: loading and binding checks, diagnostics, rule evaluation in runs of the fake
+  vendor (loaded by `always` and by paths, `applies`, a violation), all statuses, the judge only
+  for loaded rules, store migration, `suggest` and `accept`, end-to-end CLI. 663 tests.
+- On a copy of `fixtures/basic`: a broken check is an error with a line number, a check without a
+  rule is a warning, `rules` shows 9 rules.
 
-### Решения и отклонения
+### Decisions and deviations
 
-- Привязка по фрагменту текста, а не по id: id правила содержит хэш текста и меняется при
-  любой правке.
-- «Избыточно» не вычисляется: нужно сравнение с прогоном без правила (шаг 9).
-- `applies` не может звать модель: иначе каждое правило каждого прогона стоило бы вызова.
-- Проверки предлагаются по вендорам: имена тулов у Claude Code и Codex разные.
+- Binding by a text fragment, not by id: a rule id contains a hash of the text and changes with
+  any edit.
+- "Redundant" is not computed: it needs a comparison with a run without the rule (step 9).
+- `applies` may not call a model: otherwise every rule of every run would cost a call.
+- Checks are suggested per vendor: Claude Code and Codex have different tool names.
 
-- Реальный `rules suggest` на копии фикстуры (3 правила, $0.04): для «problem+json» предложена
-  проверка (`applies`: в записанных файлах есть код ошибки 4xx/5xx, `check`: есть
-  `problem+json`), прошла схему. «Общие помощники схем» и «обратная совместимость API» модель
-  честно отклонила: имя помощника из текста не следует, а совместимость не видна ни в трассе,
-  ни в финальном ответе.
+- A real `rules suggest` on a copy of the fixture (3 rules, $0.04): for "problem+json" it suggested
+  a check (`applies`: the written files contain a 4xx/5xx error code, `check`: they contain
+  `problem+json`), which passed the schema. The model honestly declined "shared schema helpers" and
+  "API backward compatibility": the helper's name does not follow from the text, and compatibility is
+  visible neither in the trace nor in the final reply.
 
-### Осталось
+### What is left
 
-- Экран «Правила» в UI — шаг 10 (готово).
+- The Rules screen in the UI: step 10 (done).
 
-## 2026-12-22. Фаза 2, шаг 7: грейдер `judge` и `dataset generate`
+## 2026-12-22. Phase 2, step 7: the `judge` grader and `dataset generate`
 
-### Сделано
+### What was done
 
-- Контракт `HeadlessModel` в `adapter-kit`: CLI вендора как модель без тулов на машине
-  пользователя (`command` → команда, промпт через stdin; `parse` → текст и стоимость).
-  Реализация для Claude Code (`adapter-claude-code/src/model.ts`), закреплённая модель
+- The `HeadlessModel` contract in `adapter-kit`: the vendor's CLI as a model without tools on the
+  user's machine (`command` → the command, prompt via stdin; `parse` → text and cost).
+  Implemented for Claude Code (`adapter-claude-code/src/model.ts`), with the pinned model
   `claude-opus-5-5`.
-- `runner/src/model.ts`: `hostModel` запускает команду в пустом временном каталоге и удаляет
-  его; `jsonReply` достаёт JSON из ответа (весь текст, блок в ```, внешние скобки) и проверяет
-  схемой.
-- `runner/src/judge.ts`: судья для `llm`/`judge`. Два голоса параллельно, третий при
-  расхождении или сбое; большинство из трёх; тексты длиннее 8000 символов не судятся.
-  Грейдеры ищутся и под `not`, и в проверках правил; одинаковый критерий судится один раз.
-- `executePlan` спрашивает судью после прогона (не после ошибки), пишет `judgeCostUsd` и
-  считает его в лимиты стоимости.
-- `runner/src/generate.ts` и `daedalyze dataset generate`: цели из IR, общий для вендоров
-  компонент — один вызов; предложения в `.daedalyze/proposals/generated-*.yaml`, приём через
-  `dataset accept` с комментарием «Generated by <модель> as a positive case of <id>».
-- `daedalyze run`: `--judge-model`, `--judge-via`, `--no-judge`; строка плана о судье; в выводе
-  прогона «+ judge $x».
-- Без судьи `llm` говорит, чего не хватает («no reply text») или «not judged».
+- `runner/src/model.ts`: `hostModel` starts the command in an empty temporary directory and deletes
+  it; `jsonReply` extracts JSON from the reply (the whole text, a block in ```, the outer braces) and
+  validates it with a schema.
+- `runner/src/judge.ts`: the judge for `llm`/`judge`. Two votes in parallel, a third one on
+  disagreement or failure; the majority of three; texts longer than 8000 characters are not judged.
+  Graders are also found under `not` and in rule checks; an identical criterion is judged once.
+- `executePlan` asks the judge after a run (not after an error), writes `judgeCostUsd` and
+  counts it toward the cost limits.
+- `runner/src/generate.ts` and `daedalyze dataset generate`: targets come from the IR, a component
+  shared by vendors takes one call; proposals go to `.daedalyze/proposals/generated-*.yaml` and are
+  accepted through `dataset accept` with the comment "Generated by \<model> as a positive case of \<id>".
+- `daedalyze run`: `--judge-model`, `--judge-via`, `--no-judge`; a plan line about the judge;
+  "+ judge $x" in the run output.
+- Without a judge, `llm` says what is missing ("no reply text") or "not judged".
 
-### Проверка
+### How it was checked
 
-- Тесты на фейковой модели: голосование, сбои, длинный текст, `not`, стоимость в лимитах;
-  `hostModel`/`hostSpawn` с настоящим дочерним процессом; аргументы и разбор вывода
-  `claude -p`; генерация, слияние по вендорам, лимит стоимости; сквозной CLI: generate →
-  accept → validate и run с судьёй. 649 тестов.
-- `dataset generate fixtures/basic/repo --dry-run`: 8 компонентов вместо 11 после слияния
-  общих для Claude Code и Codex.
-- Реальные вызовы (запускал сопровождающий, `claude` 2.1.288 с `ANTHROPIC_API_KEY`, то есть
-  `--bare`): прогон `.build/smoke` с `judge` — 2 голоса, оба PASS, судья $0.0038, причина
-  осмысленная («The reply tells the user that the created issue is number #7»).
-  `dataset generate --kind skill agent --limit 2` — 2 вызова по ~$0.008, 6 предложений,
-  все разобрались схемой, скилл общий для Claude Code и Codex получил оба вендора.
-- Качество кейсов: правдоподобные промпты, негативные — соседние задачи (ревью без
-  безопасности для скилла безопасности; проверка безопасности для ревьюера). Но модель не
-  знает файлов репозитория: промпты ссылаются на несуществующие изменения и пути
-  («I just refactored utils/dates.ts»), а прогон идёт на чистой копии.
+- Tests on a fake model: voting, failures, a long text, `not`, cost in the limits;
+  `hostModel`/`hostSpawn` with a real child process; arguments and output parsing of
+  `claude -p`; generation, merging across vendors, the cost limit; end-to-end CLI: generate →
+  accept → validate, and run with a judge. 649 tests.
+- `dataset generate fixtures/basic/repo --dry-run`: 8 components instead of 11 after merging
+  the ones shared by Claude Code and Codex.
+- Real calls (started by the maintainer, `claude` 2.1.288 with `ANTHROPIC_API_KEY`, that is,
+  `--bare`): a run of `.build/smoke` with `judge` gave 2 votes, both PASS, judge $0.0038, and a
+  meaningful reason ("The reply tells the user that the created issue is number #7").
+  `dataset generate --kind skill agent --limit 2` made 2 calls at ~$0.008 each and gave 6 proposals;
+  all of them parsed with the schema, and the skill shared by Claude Code and Codex got both vendors.
+- Quality of the cases: plausible prompts; the negative ones are neighboring tasks (a review without
+  security for the security skill; a security check for the reviewer). But the model does not
+  know the repository files: the prompts refer to changes and paths that do not exist
+  ("I just refactored utils/dates.ts"), while the run works on a clean copy.
 
-### Исправлено после реальных вызовов
+### Fixed after the real calls
 
-- Модель не знала файлов репозитория и писала кейсы про несуществующие изменения. Теперь она
-  получает до 200 путей файлов, которые увидит агент (без содержимого, самые мелкие по
-  глубине; план это показывает, `--no-paths` выключает), а системный промпт говорит, что копия
-  чистая и пути выдумывать нельзя. 651 тест.
-- Повторный реальный вызов (2 компонента, $0.02): все 6 кейсов про существующий
-  `src/api/users.ts`, ссылок на несуществующий diff нет; позитивные кейсы ревьюера просят
-  сначала правку, потом проверку — выполнимо на чистой копии.
+- The model did not know the repository files and wrote cases about changes that do not exist. Now it
+  receives up to 200 paths of the files the agent will see (without contents, the shallowest
+  first; the plan shows this, `--no-paths` turns it off), and the system prompt says that the copy
+  is clean and paths must not be made up. 651 tests.
+- A repeated real call (2 components, $0.02): all 6 cases are about the existing
+  `src/api/users.ts`, with no references to a diff that does not exist; the positive cases for the
+  reviewer ask for an edit first and then a review, which is doable on a clean copy.
 
-### Решения и отклонения
+### Decisions and deviations
 
-- Формат ответа задаётся в промпте и проверяется Zod, а не флагом `--json-schema`: не ясно,
-  как он сочетается с `--tools ""`, а проверка на нашей стороне нужна в любом случае.
-- Третий голос спрашивается только при расхождении: при согласии первых двух он не меняет
-  исход, а стоит денег.
-- Судья видит только текст своего `focus`; правила про тулы проверяются детерминированно.
-- Причина вердикта хранится обрезанной до 120 символов: это оценка, а не текст ответа.
-- Vercel AI SDK как второй путь не сделан: хватает CLI вендора.
+- The reply format is set in the prompt and validated with Zod, not with the `--json-schema` flag: it
+  is unclear how that flag combines with `--tools ""`, and validation on our side is needed anyway.
+- The third vote is requested only on disagreement: when the first two agree, it does not change
+  the outcome but costs money.
+- The judge sees only the text of its `focus`; rules about tools are checked deterministically.
+- The reason for a verdict is stored truncated to 120 characters: it is an assessment, not the reply
+  text.
+- Vercel AI SDK as a second path was not built: the vendor's CLI is enough.
 
-### Осталось
+### What is left
 
-- Codex как модель (`codex exec` с `--output-schema`).
+- Codex as a model (`codex exec` with `--output-schema`).
 
-## 2026-12-22. Первый реальный прогон (П1), часть 1: образ, сеть, Codex
+## 2026-12-22. First real run (C1), part 1: image, network, Codex
 
-### Сделано и проверено
+### Done and checked
 
-- Сценарий-проба в `.build/smoke` (копия фикстуры `basic`, вне git): завести задачу через
-  `create_issue` мок-сервера `tracker` и вернуть номер. Грейдеры: `tool_used
+- A probe scenario in `.build/smoke` (a copy of the `basic` fixture, outside git): create an issue
+  through `create_issue` of the `tracker` mock server and return its number. Graders: `tool_used
 mcp__tracker__create_issue`, `regex #?7`, `not tool_used Edit`.
-- Образ `daedalyze-sandbox:ccf187d833c0` (1,46 ГБ) собран: Claude Code 2.1.288, Codex 0.166.0,
-  Node 22.24, пользователь `node`, скрипты прокси и мок-сервера на месте.
-- Самопроверка сети без ключей и модели: через прокси `CONNECT` к `api.anthropic.com:443` и
-  `api.openai.com:443` — 200; `example.com:443` и `api.anthropic.com:80` — 403 с записью в лог
-  прокси; прямое соединение — `ENETUNREACH`; внешний DNS не разрешается.
-- Codex в песочнице дошёл через прокси до `api.openai.com` и получил ответ API «Quota exceeded»:
-  у ключа из окружения нет квоты. События прогона импортированы из rollout. Расход — 0.
+- The image `daedalyze-sandbox:ccf187d833c0` (1.46 GB) was built: Claude Code 2.1.288, Codex 0.166.0,
+  Node 22.24, user `node`, the proxy and mock server scripts are in place.
+- Network self-check without keys and a model: through the proxy, `CONNECT` to
+  `api.anthropic.com:443` and `api.openai.com:443` gives 200; `example.com:443` and
+  `api.anthropic.com:80` give 403 with an entry in the proxy log; a direct connection gives
+  `ENETUNREACH`; external DNS does not resolve.
+- Codex in the sandbox reached `api.openai.com` through the proxy and got the API reply "Quota
+  exceeded": the key from the environment has no quota. The run's events were imported from the
+  rollout. Spend: 0.
 
-### Найдено и исправлено
+### Found and fixed
 
-- Прогон, оборвавшийся ошибкой API, получил 0,50: прошёл отрицательный грейдер. Теперь прогон
-  со статусом `error` получает 0, как в нативных evals; вердикты, полученные до ошибки,
-  остаются в отчёте.
-- С `--vendor codex` собирался отдельный образ только с Codex. Теперь образ всегда содержит все
-  headless-CLI и собирается один раз. Лишний образ удалён.
-- `pnpm check`: 621 тест.
+- A run cut short by an API error got 0.50: the negative grader passed. Now a run
+  with status `error` gets 0, as in native evals; verdicts obtained before the error
+  stay in the report.
+- With `--vendor codex` a separate image with only Codex was built. Now the image always contains all
+  headless CLIs and is built once. The extra image was deleted.
+- `pnpm check`: 621 tests.
 
-### Часть 2: Claude Code
+### Part 2: Claude Code
 
-Сопровождающий запустил прогон в своём терминале со своим ключом (ключ не попадал в окружение
-агента разработки). Результат: `pass`, оценка 1.00, $0.09, 7,6 с.
+The maintainer started the run in their own terminal with their own key (the key never entered the
+environment of the development agent). Result: `pass`, score 1.00, $0.09, 7.6 s.
 
-- По метаданным базы прогонов: `session.start` с `from: "run"` и `cwd: /work`, 1 промпт,
-  3 вызова модели, 2 вызова тулов: `ToolSearch`, затем `mcp__tracker__create_issue`.
-  Событие `mcp.call` связано с узлом `claude-code:mcpServer:project:tracker`: привязка по
-  рабочему каталогу контейнера работает.
-- Все три грейдера прошли: вызов тула мока, номер `#7` в ответе (мок выбрал ответ по
-  `input_match`), правок нет.
-- После прогона не осталось контейнеров, сетей и временных каталогов.
-- Наблюдение: Claude Code 2.1.288 не держит схемы тулов MCP в контексте, а находит их через
-  `ToolSearch`. Это касается расчёта бюджета MCP-серверов в `resolveContext`.
+- From the metadata of the run database: `session.start` with `from: "run"` and `cwd: /work`, 1 prompt,
+  3 model calls, 2 tool calls: `ToolSearch`, then `mcp__tracker__create_issue`.
+  The `mcp.call` event is bound to the node `claude-code:mcpServer:project:tracker`: binding by
+  the container's working directory works.
+- All three graders passed: the call of the mock's tool, the number `#7` in the reply (the mock chose
+  its response by `input_match`), no edits.
+- No containers, networks or temporary directories were left after the run.
+- Observation: Claude Code 2.1.288 does not keep MCP tool schemas in the context but finds them
+  through `ToolSearch`. This affects the budget calculation for MCP servers in `resolveContext`.
 
-### Осталось
+### What is left
 
-- Codex: нужен ключ OpenAI с квотой; путь до API уже проверен.
+- Codex: an OpenAI key with quota is needed; the path to the API is already checked.
 
-## 2026-12-22. Фаза 2, шаг 6: моки MCP
+## 2026-12-22. Phase 2, step 6: MCP mocks
 
-### Сделано
+### What was done
 
-- Формат мока (`runner/src/mocks.ts`): тулы сервера с описанием, схемой аргументов и ответами.
-  Ответ выбирается по `input_match` (регулярное выражение по JSON аргументов, как в
-  `tool_used`); `result` — текст, `content` — элементы MCP, `is_error` — ошибка. Краткие формы:
-  тулы картой, один ответ прямо в туле, ответ строкой. Вызов без подходящего ответа получает
-  ошибку, а не выдуманный ответ.
-- Моки репозитория — `.daedalyze/mocks/<сервер>.yaml|json`; поле `mocks` сценария заменяет их
-  по серверам. `dataset validate` проверяет моки со строкой файла и предупреждает о моке
-  сервера, которого нет в харнессе. Итог проверки показывает список моков.
-- Мок-сервер — скрипт Node без зависимостей в образе (`/opt/daedalyze/mcp-mock.mjs`): stdio,
-  `initialize`, `ping`, `tools/list`, `tools/call`. Моки монтируются только для чтения в
-  `/opt/dz-mocks`, файлы названы по номеру, а не по имени сервера.
-- Раннер (`mcpPlan`): каждый сервер вендора из репозитория (не пользовательский слой, не
-  выключенный) либо на моке с тем же именем, либо выключен. План `daedalyze run` показывает обе
-  группы по вендорам, JSON — поле `mcp`.
-- Контракт: `RunRequest.mcpMocks`, `SandboxInfo.mcp` (команды моков для CLI),
-  `HeadlessCli.prepare` (правка рабочей копии до запуска).
-- Claude Code: `--strict-mcp-config --mcp-config` только с моками.
-- Codex: `prepare` удаляет `mcp_servers` из `.codex/config.toml` копии, моки передаются одним
-  `-c mcp_servers={...}`.
-- Рабочая копия больше не содержит `.daedalyze/`: агент не видит сценарии, грейдеры и ответы
-  моков. `fixture` из `.daedalyze/` по-прежнему накладывается из оригинала.
+- Mock format (`runner/src/mocks.ts`): the server's tools with a description, an argument schema and
+  responses. A response is chosen by `input_match` (a regular expression over the JSON of the
+  arguments, as in `tool_used`); `result` is text, `content` is MCP items, `is_error` is an error.
+  Short forms: tools as a map, a single response right in the tool, a response as a string. A call
+  without a matching response gets an error, not a made-up response.
+- Repository mocks are `.daedalyze/mocks/<server>.yaml|json`; the scenario's `mocks` field replaces
+  them per server. `dataset validate` checks mocks with the file line and warns about a mock of
+  a server that is not in the harness. The validation summary shows the list of mocks.
+- The mock server is a Node script without dependencies in the image (`/opt/daedalyze/mcp-mock.mjs`):
+  stdio, `initialize`, `ping`, `tools/list`, `tools/call`. Mocks are mounted read-only in
+  `/opt/dz-mocks`; the files are named by number, not by server name.
+- Runner (`mcpPlan`): every server of the vendor from the repository (not the user layer, not
+  disabled) is either on a mock with the same name or turned off. The `daedalyze run` plan shows both
+  groups per vendor, JSON has the `mcp` field.
+- Contract: `RunRequest.mcpMocks`, `SandboxInfo.mcp` (mock commands for the CLI),
+  `HeadlessCli.prepare` (an edit of the working copy before the start).
+- Claude Code: `--strict-mcp-config --mcp-config` with mocks only.
+- Codex: `prepare` removes `mcp_servers` from the copy's `.codex/config.toml`, mocks are passed as a
+  single `-c mcp_servers={...}`.
+- The working copy no longer contains `.daedalyze/`: the agent does not see scenarios, graders and
+  mock responses. A `fixture` from `.daedalyze/` is still overlaid from the original.
 
-### Найдено и исправлено: MCP-серверы Codex не выключались
+### Found and fixed: Codex MCP servers were not turned off
 
-Шаг 5 выключал MCP у Codex флагом `-c mcp_servers={}`. Проверка на установленном Codex 0.166
-(`codex mcp list` во временном проекте с пустым `CODEX_HOME`; без модели и без сети) показала:
-Codex сливает слои конфига по таблицам, пустая таблица ничего не убирает, и серверы проекта
-запустились бы в контейнере. Там же выяснилось:
+Step 5 turned MCP off in Codex with the flag `-c mcp_servers={}`. A check on the installed Codex 0.166
+(`codex mcp list` in a temporary project with an empty `CODEX_HOME`; no model and no network) showed:
+Codex merges config layers table by table, an empty table removes nothing, and the project's servers
+would have started in the container. The same check showed that:
 
-- `-c mcp_servers.<имя>.enabled=false` выключает сервер;
-- таблица с тем же именем заменяет `command` и `args`, но оставляет `env` и `enabled_tools`
-  исходной записи;
-- HTTP-сервер нельзя заменить stdio-моком: остаётся `url`, и Codex отвергает конфиг
-  («url is not supported for stdio»);
-- ключи в кавычках (`"issue-tracker"={...}`) внутри `-c` работают.
+- `-c mcp_servers.<name>.enabled=false` turns a server off;
+- a table with the same name replaces `command` and `args` but keeps `env` and `enabled_tools`
+  of the original entry;
+- an HTTP server cannot be replaced with a stdio mock: `url` stays, and Codex rejects the config
+  ("url is not supported for stdio");
+- quoted keys (`"issue-tracker"={...}`) inside `-c` work.
 
-Поэтому серверы удаляются из копии конфига, а не перекрываются флагами.
+That is why servers are removed from the copy of the config rather than overridden with flags.
 
-### Проверка
+### How it was checked
 
-- `pnpm check`: 620 тестов (было 609).
-- Настоящий мок-сервер запускается Node в тесте и отвечает по протоколу: рукопожатие,
-  уведомление без ответа, список тулов, выбор ответа по аргументам, ответ по умолчанию,
-  ошибка без подходящего ответа, неизвестный тул, неизвестный метод, неразборчивая строка.
-- Загрузка моков: строки ошибок, вложенный каталог, дубль имени, плохое регулярное выражение;
-  предупреждения о серверах, которых нет в харнессе.
-- `mcpPlan`: моки сценария важнее моков репозитория; пользовательский слой и выключенные
-  серверы не учитываются.
-- Драйвер Docker: файлы моков и монтирование только для чтения, команды моков для CLI,
-  `prepare` до запуска контейнера, временный каталог удаляется.
-- Вендоры: `--mcp-config` Claude Code; строка `-c` Codex с кавычками и экранированием;
-  `prepare` оставляет остальной конфиг.
-- CLI на копии фикстуры `basic`: `dataset validate` показывает ошибку мока со строкой,
-  `run --dry-run` — `MCP servers on claude-code: mocked tracker` и то же для Codex.
+- `pnpm check`: 620 tests (was 609).
+- The real mock server is started by Node in a test and answers according to the protocol: handshake,
+  a notification without a response, the tool list, choosing a response by arguments, the default
+  response, an error when no response matches, an unknown tool, an unknown method, an unparsable line.
+- Loading mocks: error lines, a nested directory, a duplicate name, a bad regular expression;
+  warnings about servers that are not in the harness.
+- `mcpPlan`: scenario mocks take precedence over repository mocks; the user layer and disabled
+  servers are not counted.
+- Docker driver: mock files and the read-only mount, mock commands for the CLI,
+  `prepare` before the container starts, the temporary directory is deleted.
+- Vendors: `--mcp-config` of Claude Code; the `-c` string of Codex with quotes and escaping;
+  `prepare` keeps the rest of the config.
+- CLI on a copy of the `basic` fixture: `dataset validate` shows a mock error with its line,
+  `run --dry-run` shows `MCP servers on claude-code: mocked tracker` and the same for Codex.
 
-### Решения и отклонения
+### Decisions and deviations
 
-- Ответы «из записи прошлого реального вызова» (SPEC) отложены: хранилище трейсов не хранит
-  результаты тулов, а запись требует запустить настоящий сервер, чего раннер не делает.
-- Сервер без мока выключается, а не подменяется пустым моком: у раннера нет списка его тулов
-  и схем.
-- Агент может прочитать файлы моков в `/opt/dz-mocks` через shell. Чтобы этого не было, мок
-  должен жить в другом контейнере; пока это лишняя сложность.
+- Responses "from a recording of a past real call" (SPEC) are postponed: the trace store does not keep
+  tool results, and recording requires starting the real server, which the runner does not do.
+- A server without a mock is turned off, not replaced with an empty mock: the runner has no list of
+  its tools and schemas.
+- The agent can read the mock files in `/opt/dz-mocks` through the shell. To prevent this, the mock
+  would have to live in another container; for now that is unnecessary complexity.
 
-### Осталось
+### What is left
 
-- Проверить моки в первом реальном прогоне (П1): Claude Code и Codex видят тулы мока и
-  вызывают их, события `mcp.call` связываются с сервером харнесса.
+- Check mocks in the first real run (C1): Claude Code and Codex see the mock's tools and
+  call them, `mcp.call` events are bound to the harness server.
 
-## 2026-12-22. Подготовка к первому коммиту
+## 2026-12-22. Preparing for the first commit
 
-### Сделано
+### What was done
 
-- Репозиторий git создан сопровождающим; коммитов ещё нет.
-- Из документов убраны название рабочего проекта сопровождающего, имена его MCP-серверов,
-  скиллов и подпроектов, а также локальные пути `C:/tmp/...`. Проверки на реальном workspace
-  описаны без этих имён.
-- Прототипы `docs/design/concepts/` (Inventory, Workbench, Command Center) вынесены из
-  репозитория в соседний каталог `daedalyze-archive/design-concepts/`: их README ссылались на
-  скриншоты, которые в git не входят. Комментарии в UI ссылаются на «Loadout prototype» по имени.
-- `.gitattributes`: LF во всех текстовых файлах, бинарные шрифты и картинки.
-- Бандл GitHub Action (`action/dist/`) пересобран из текущих исходников.
-- README переписан под текущее состояние: статус фаз, команды датасетов и `run`, сценарии и
-  грейдеры, песочница, приватность, пакет `runner`. `docs/README.md` стал оглавлением
-  документации. README пакета CLI и описание команды учитывают `run`.
-- В «Открытых проверках» убран пункт о критерии фазы 1: он выполнен 2026-12-20.
+- The git repository was created by the maintainer; there are no commits yet.
+- Removed from the documents: the name of the maintainer's work project, the names of its MCP servers,
+  skills and subprojects, and local paths like `C:/tmp/...`. Checks on the real workspace
+  are described without these names.
+- The `docs/design/concepts/` prototypes (Inventory, Workbench, Command Center) were moved out of the
+  repository into the neighboring directory `daedalyze-archive/design-concepts/`: their READMEs
+  referred to screenshots that are not in git. Comments in the UI refer to the "Loadout prototype" by
+  name.
+- `.gitattributes`: LF in all text files, fonts and images are binary.
+- The GitHub Action bundle (`action/dist/`) was rebuilt from the current sources.
+- The README was rewritten for the current state: phase status, dataset commands and `run`, scenarios
+  and graders, the sandbox, privacy, the `runner` package. `docs/README.md` became the table of
+  contents of the documentation. The CLI package README and the command description cover `run`.
+- The item about the phase 1 criterion was removed from "Open checks": it was met on 2026-12-20.
 
-### Проверка
+### How it was checked
 
-- `pnpm check`: 609 тестов. Поиск по файлам коммита: нет имени пользователя, почты, названий
-  рабочего проекта, путей `C:/Users/<имя>` и `C:/tmp`; нет файлов с CRLF.
+- `pnpm check`: 609 tests. A search over the files of the commit: no user name, email, names of the
+  work project, `C:/Users/<name>` or `C:/tmp` paths; no files with CRLF.
 
-## 2026-12-21. Фаза 2, шаг 5: драйверы Claude Code и Codex в Docker
+## 2026-12-21. Phase 2, step 5: Claude Code and Codex drivers in Docker
 
-### Сделано
+### What was done
 
-- Контракт адаптера: `HeadlessCli` (`adapter-kit`). Адаптер знает флаги CLI, переменные
-  авторизации, разрешённые хосты, файлы домашнего каталога и как прочитать итог. Песочницу
-  строит раннер, одинаково для всех вендоров. В `RunRequest` добавлен `maxCostUsd`: остаток
-  лимитов `--max-cost` и `max_cost_usd`.
+- Adapter contract: `HeadlessCli` (`adapter-kit`). The adapter knows the CLI flags, authentication
+  variables, allowed hosts, home directory files and how to read the outcome. The sandbox is
+  built by the runner, the same way for all vendors. `RunRequest` gained `maxCostUsd`: what remains
+  of the `--max-cost` and `max_cost_usd` limits.
 - Claude Code (`adapter-claude-code/src/headless.ts`): `claude -p --output-format stream-json
---verbose --session-id <runId> --max-turns N [--model] [--max-budget-usd]`, MCP выключены
-  (с шага 6 — только моки).
-  Со списком `allowed_tools` режим `dontAsk`, без списка `bypassPermissions`. Итог: статус и
-  стоимость из строки `result`, события из транскрипта в домашнем каталоге прогона
-  (`session.start.from = "run"`), вводы тулов и последний ответ через новый `runDetails`.
-- Codex (`adapter-codex/src/headless.ts`): `codex exec --json`, без подтверждений и без
-  собственной песочницы, `/work` доверенный, MCP выключены (`-c mcp_servers={}`; на шаге 6
-  выяснилось, что это не работает, см. запись шага 6). Итог: статус
-  из потока событий (`turn.completed`, `turn.failed`), события из rollout, вводы тулов с
-  полем `command` для шаблонов вида `Bash(...)`.
-- Раннер (`runner/src/docker.ts`): образ `daedalyze-sandbox:<хэш>` из сгенерированного
-  Dockerfile, сборка только если образа нет. На прогон — внутренняя сеть и прокси-контейнер
-  с белым списком хостов (только CONNECT на 443). Ключ — через окружение процесса `docker`.
-  По таймауту или Ctrl+C контейнер убивается по имени. Сеть, прокси и домашний каталог
-  удаляются в любом случае. Вызовы `docker` идут через подменяемый `exec`.
-- Раннер связывает события и оценивает пути относительно рабочего каталога, который видел CLI
-  (`outcome.workdir`, то есть `/work`).
-- `daedalyze run` строит Docker-драйверы для адаптеров с `headless`. План показывает версию
-  Docker, образ и его пакеты, отсутствующие ключи и то, чего CLI не соблюдает (у Codex нет
-  лимита ходов, списков тулов и стоимости). Без Docker или ключа запуск отказывает до
-  подтверждения. Образ собирается после подтверждения.
-- `capabilities.headlessRun = true` у обоих адаптеров.
+--verbose --session-id <runId> --max-turns N [--model] [--max-budget-usd]`, MCP is off
+  (since step 6, mocks only).
+  With an `allowed_tools` list the mode is `dontAsk`, without a list `bypassPermissions`. Outcome:
+  status and cost from the `result` line, events from the transcript in the run's home directory
+  (`session.start.from = "run"`), tool inputs and the last reply through the new `runDetails`.
+- Codex (`adapter-codex/src/headless.ts`): `codex exec --json`, without approvals and without
+  its own sandbox, `/work` is trusted, MCP is off (`-c mcp_servers={}`; step 6
+  showed that this does not work, see the step 6 entry). Outcome: status
+  from the event stream (`turn.completed`, `turn.failed`), events from the rollout, tool inputs with
+  a `command` field for patterns like `Bash(...)`.
+- Runner (`runner/src/docker.ts`): the image `daedalyze-sandbox:<hash>` from a generated
+  Dockerfile, built only if the image does not exist. Each run gets an internal network and a proxy
+  container with a host allowlist (only CONNECT to 443). The key goes through the environment of the
+  `docker` process. On a timeout or Ctrl+C the container is killed by name. The network, the proxy
+  and the home directory are deleted in any case. `docker` calls go through a replaceable `exec`.
+- The runner binds events and evaluates paths relative to the working directory that the CLI saw
+  (`outcome.workdir`, that is, `/work`).
+- `daedalyze run` builds Docker drivers for adapters with `headless`. The plan shows the Docker
+  version, the image and its packages, missing keys and what the CLI does not enforce (Codex has no
+  turn limit, no tool lists and no cost limit). Without Docker or a key, the command refuses to start
+  before the confirmation. The image is built after the confirmation.
+- `capabilities.headlessRun = true` in both adapters.
 
-### Проверка
+### How it was checked
 
-- `pnpm check`: 609 тестов (было 589).
-- Адаптеры: команды запуска (флаги, порядок вариадических списков, промпт с дефисом в начале),
-  итог на синтетических транскриптах и выводе CLI: успех, лимит ходов, ошибка API, падение
-  CLI, таймаут.
-- Раннер: последовательность вызовов `docker` на подставном `exec`. Проверено, что ключ не
-  появляется ни в одном аргументе, домашний каталог удаляется, на таймауте вызывается
-  `docker kill`, при сбое прокси сеть убирается. Скрипт прокси запускается настоящим Node и
-  отказывает чужому хосту, порту 80 и обычному HTTP.
-- CLI: план песочницы в тексте и JSON; отказ без ключа и без Docker; кроме `docker version`
-  и `docker image inspect` ничего не вызывается.
+- `pnpm check`: 609 tests (was 589).
+- Adapters: launch commands (flags, the order of variadic lists, a prompt that starts with a hyphen),
+  the outcome on synthetic transcripts and CLI output: success, turn limit, API error, CLI
+  crash, timeout.
+- Runner: the sequence of `docker` calls on a substitute `exec`. Verified: the key does not
+  appear in any argument, the home directory is deleted, `docker kill` is called on a timeout,
+  the network is removed when the proxy fails. The proxy script is started by a real Node and
+  refuses a foreign host, port 80 and plain HTTP.
+- CLI: the sandbox plan in text and JSON; refusal without a key and without Docker; nothing is called
+  except `docker version` and `docker image inspect`.
 
-### Решения и отклонения
+### Decisions and deviations
 
-- Образ и реальные CLI не собирались и не запускались: сборка скачивает пакеты вендоров,
-  прогон тратит деньги. Флаги сверены с `--help` установленных Claude Code 2.1.288 и Codex
-  0.166.0, формат `codex exec --json` — по документации; первый реальный прогон это проверит.
-- Авторизация только через переменные окружения. Файлы авторизации CLI с машины
-  пользователя в контейнер не монтируются.
-- Codex с ChatGPT-подпиской не поддержан: нужен API-ключ.
-- Hooks и скиллы харнесса исполняются внутри контейнера: это и есть предмет теста. MCP-серверы
-  выключены до шага 6.
-- Список заблокированных прокси хостов пока не попадает в отчёт.
+- The image was not built and the real CLIs were not started: the build downloads vendor packages,
+  and a run costs money. The flags were compared with `--help` of the installed Claude Code 2.1.288
+  and Codex 0.166.0, the `codex exec --json` format with the documentation; the first real run will
+  verify this.
+- Authentication only through environment variables. CLI authentication files from the user's
+  machine are not mounted into the container.
+- Codex with a ChatGPT subscription is not supported: an API key is needed.
+- Hooks and skills of the harness execute inside the container: that is exactly what is being tested.
+  MCP servers are off until step 6.
+- The list of hosts blocked by the proxy does not get into the report yet.
 
-### Осталось
+### What is left
 
-- Первый реальный прогон: собрать образ, прогнать один сценарий на каждом вендоре с
-  `--runs 1 --max-cost`, сверить события и итог с ожиданиями. Нужны решение о ключах и
-  подтверждение сопровождающего.
-- Показать в отчёте хосты, которые прокси заблокировал.
-- Перенести базу прогонов из каталога кэша в каталог данных (из шага 4).
+- The first real run: build the image, run one scenario on each vendor with
+  `--runs 1 --max-cost`, compare the events and the outcome with expectations. This needs a decision
+  about keys and the maintainer's confirmation.
+- Show the hosts blocked by the proxy in the report.
+- Move the run database from the cache directory to the data directory (from step 4).
 
-## 2026-12-21. Фаза 2, шаг 4: ядро раннера
+## 2026-12-21. Phase 2, step 4: runner core
 
-### Сделано
+### What was done
 
-- Контракт адаптера: заглушки `Scenario`, `Sandbox`, `RunLimits` заменены на
+- Adapter contract: the stubs `Scenario`, `Sandbox`, `RunLimits` were replaced with
   `run?(request: RunRequest): Promise<RunOutcome>`.
-  - Запрос: id прогона, промпт, рабочая копия, модель, `maxTurns`, `timeoutSeconds`, списки
-    тулов, окружение `EVAL_*`, сигнал отмены.
-  - Ответ: статус, события, последний ответ, транскрипт, вводы тулов, стоимость.
+  - Request: run id, prompt, working copy, model, `maxTurns`, `timeoutSeconds`, tool
+    lists, `EVAL_*` environment, abort signal.
+  - Response: status, events, last reply, transcript, tool inputs, cost.
 - `packages/runner`:
-  - `workspace.ts`: копия рабочего дерева во временный каталог (без `.git`,
-    `node_modules`, `.venv`, `.daedalyze/proposals`), фикстура поверх, список созданных
-    файлов, чтение файла только внутри копии, удаление.
+  - `workspace.ts`: a copy of the working tree in a temporary directory (without `.git`,
+    `node_modules`, `.venv`, `.daedalyze/proposals`), the fixture on top, a list of created
+    files, reading a file only inside the copy, deletion.
   - `run.ts`:
-    - `planRuns`: сценарий × вендор × номер; вендор без харнесса пропускается с причиной;
-    - `estimateCost`: история сценария, иначе среднее по вендору, иначе «неизвестно»;
-      верхняя граница по `max_cost_usd`;
-    - `executePlan`: параллельность, таймаут сценария, лимиты `--max-cost` и `max_cost_usd`
-      перед каждым стартом, отмена, связка событий с IR через переданную функцию;
-    - `summarize`: средняя оценка сценария по порогу и доля прохождения каждого грейдера.
-  - `fake.ts`: сценарный вендор без модели. Делает вызовы тулов, скиллы, агентов, хуки,
-    загрузки, пишет файлы в копию, отвечает и сообщает стоимость. Нужен для тестов и
-    проверки раннера.
-- `packages/store`: `RunStore` в отдельном файле `runs.sqlite` с таблицами запусков, прогонов
-  и их событий. В отличие от кэша трейсов, база не пересоздаётся при смене версии: схема
-  только дополняется, а базу более новой версии старый код отказывается открывать.
-- CLI `daedalyze run [path]`, как в таблице команд спецификации:
-  - фильтры `--scenario`, `--dataset`, `--vendor`;
-  - параметры `--runs`, `--max-cost`, `--parallel`, `--threshold`, `--dry-run`, `--yes`,
+    - `planRuns`: scenario × vendor × number; a vendor without a harness is skipped with a reason;
+    - `estimateCost`: the scenario's history, otherwise the vendor average, otherwise "unknown";
+      the upper bound comes from `max_cost_usd`;
+    - `executePlan`: parallelism, the scenario timeout, the `--max-cost` and `max_cost_usd` limits
+      before every start, cancellation, binding events to the IR through a passed function;
+    - `summarize`: the scenario's average score against the threshold and the pass rate of each grader.
+  - `fake.ts`: a scripted vendor without a model. It makes tool calls, skills, agents, hooks,
+    loads, writes files to the copy, replies and reports a cost. Needed for tests and for
+    checking the runner.
+- `packages/store`: `RunStore` in a separate file `runs.sqlite` with tables of batches, runs
+  and their events. Unlike the trace cache, the database is not recreated when the version changes:
+  the schema is only extended, and old code refuses to open a database of a newer version.
+- CLI `daedalyze run [path]`, as in the command table of the specification:
+  - filters `--scenario`, `--dataset`, `--vendor`;
+  - parameters `--runs`, `--max-cost`, `--parallel`, `--threshold`, `--dry-run`, `--yes`,
     `--run-store`;
-  - план и оценка уходят в stderr, ход прогонов построчно;
-  - итог: вердикт сценария, оценка, число прогонов, стоимость, проблемные грейдеры;
-  - код выхода 1 при сценарии ниже порога, 2 при частичном запуске;
-  - вендор без драйвера — ошибка до старта (`--dry-run` всё равно показывает план).
-- `program()` и `run()` принимают драйверы, так тесты подставляют фейковый вендор.
-- Спецификация: раздел «Раннер» уточнён (копия вместо worktree, оценка, подтверждение,
-  лимиты, хранение).
+  - the plan and the estimate go to stderr, run progress line by line;
+  - summary: scenario verdict, score, number of runs, cost, problem graders;
+  - exit code 1 when a scenario is below the threshold, 2 on a partial batch;
+  - a vendor without a driver is an error before the start (`--dry-run` still shows the plan).
+- `program()` and `run()` accept drivers, so tests substitute a fake vendor.
+- Specification: the "Runner" section was refined (a copy instead of a worktree, estimate,
+  confirmation, limits, storage).
 
-### Проверка
+### How it was checked
 
-- `packages/runner/test/run.test.ts`, 6 тестов:
-  - копия без `.git` и зависимостей, фикстура, созданные файлы, оригинал не тронут;
-  - план и оценка с историей;
-  - три прогона с полными данными: все пять грейдеров решены, включая `input_match`,
-    `file_exists` и `regex` по файлу; рабочие копии удалены;
-  - лимит сценария и лимит запуска;
-  - ошибка драйвера, таймаут, отсутствие драйвера;
-  - отмена.
-- `RunStore`: запуск переживает переоткрытие базы, средние стоимости.
-- CLI на копии фикстуры `basic` с фейковым драйвером:
-  - `--dry-run` без истории;
-  - отказ без `--yes` вне терминала;
-  - прогон с FAIL при пороге 1 и проходом при 0,8;
-  - второй `--dry-run` уже даёт оценку из истории;
-  - отказ для вендора без драйвера.
-- `pnpm check`: 589 тестов проходят.
+- `packages/runner/test/run.test.ts`, 6 tests:
+  - a copy without `.git` and dependencies, the fixture, created files, the original is untouched;
+  - the plan and an estimate with history;
+  - three runs with full data: all five graders are decided, including `input_match`,
+    `file_exists` and `regex` over a file; the working copies are deleted;
+  - the scenario limit and the batch limit;
+  - a driver error, a timeout, a missing driver;
+  - cancellation.
+- `RunStore`: a batch survives reopening the database, average costs.
+- CLI on a copy of the `basic` fixture with a fake driver:
+  - `--dry-run` without history;
+  - refusal without `--yes` outside a terminal;
+  - a run with FAIL at threshold 1 and a pass at 0.8;
+  - the second `--dry-run` already gives an estimate from history;
+  - refusal for a vendor without a driver.
+- `pnpm check`: 589 tests pass.
 
-### Решения и отклонения
+### Decisions and deviations
 
-- Копия рабочего дерева вместо `git worktree`: тестируется харнесс как он есть на диске, с
-  незакоммиченными правками, и репозиторий не обязан быть git.
-- Результаты прогонов лежат отдельно от кэша трейсов: прогоны стоят денег, и их нельзя
-  импортировать заново.
-- Команда называется `daedalyze run`, как в таблице команд спецификации, а не `dataset run`.
+- A copy of the working tree instead of `git worktree`: the harness is tested as it is on disk, with
+  uncommitted edits, and the repository does not have to be git.
+- Run results are kept separately from the trace cache: runs cost money, and they cannot be
+  imported again.
+- The command is called `daedalyze run`, as in the command table of the specification, not
+  `dataset run`.
 
-### Осталось
+### What is left
 
-- Хранилище прогонов сейчас в каталоге кэша пользователя. Его стоит перенести в каталог
-  данных, чтобы системная очистка кэша его не удаляла.
+- The run store is currently in the user's cache directory. It is worth moving it to the data
+  directory, so that a system cache cleanup does not delete it.
 
-## 2026-12-21. Фаза 2, шаг 3: `dataset import`, `dataset mine`, `dataset accept`
+## 2026-12-21. Phase 2, step 3: `dataset import`, `dataset mine`, `dataset accept`
 
-### Сделано
+### What was done
 
-- Контракт адаптера: необязательный метод `minePrompts(source)` возвращает набранные
-  пользователем промпты главного агента с текстом (`MinedPrompt`: сессия, ход, время, текст).
-  - Claude Code и Codex используют тот же разбор, что и `importTrace`: читатель получает
-    необязательный обработчик промпта. Поэтому что считать промптом и как нумеровать ходы,
-    совпадает. Конформанс-тест сверяет ходы и время с событиями `prompt.submitted`.
-  - Claude Code восстанавливает команду из тегов: `/release-notes v2`. Codex берёт
-    `user_message` или текст элемента `UserMessage` клиентов сервера приложений. Ролауты
-    субагентов пропускаются: там задача, а не промпт.
-  - `importTrace` не изменился: события и золотые файлы те же, текст по-прежнему не хранится.
-- Сервер: `minePrompts(root)` обходит сессии репозитория и отдаёт промпты вместе с событиями
-  их хода.
+- Adapter contract: the optional method `minePrompts(source)` returns the prompts the user typed to
+  the main agent, with their text (`MinedPrompt`: session, turn, time, text).
+  - Claude Code and Codex use the same parsing as `importTrace`: the reader takes an optional
+    prompt handler. So what counts as a prompt and how turns are numbered are the same in both. A
+    conformance test compares turns and times with the `prompt.submitted` events.
+  - Claude Code restores a command from its tags: `/release-notes v2`. Codex takes `user_message`
+    or the text of the `UserMessage` item of app server clients. Subagent rollouts are skipped:
+    they hold a task, not a prompt.
+  - `importTrace` did not change: the events and golden files are the same, and the text is still
+    not stored.
+- Server: `minePrompts(root)` goes through the sessions of the repository and returns the prompts
+  together with the events of their turn.
 - `packages/runner`:
   - `mine.ts`:
-    - `redact` вырезает ключи Anthropic, OpenAI, GitHub, AWS, Slack и Google, JWT,
-      Bearer/Basic, приватные ключи, учётные данные в URL, пароли в присваиваниях и адреса
-      почты;
-    - пути репозитория и домашнего каталога заменяются на `./` и `~/`, на любых слешах и с
-      проверкой границы каталога;
-    - `propose`: фильтр по ходу и длине, повторы, уже существующие сценарии, лимит, новые
-      сначала;
-    - `observedGraders`: грейдеры из привязанных событий хода;
-    - файл предложений и `acceptProposals`.
-  - `import.ts`: разбор CSV по RFC 4180 (кавычки, переводы строк в ячейке), колонки-грейдеры,
-    JSONL, проверка каждой записи схемой сценария со строкой файла.
-  - `files.ts`: имя сценария из первых слов промпта (с транслитерацией кириллицы),
-    уникальные имена, путь файла датасета, YAML сценария с комментарием о происхождении.
+    - `redact` removes Anthropic, OpenAI, GitHub, AWS, Slack and Google keys, JWTs,
+      Bearer/Basic, private keys, credentials in URLs, passwords in assignments and email
+      addresses;
+    - paths of the repository and the home directory are replaced with `./` and `~/`, with any
+      slashes and with a check of the directory boundary;
+    - `propose`: a filter by turn and length, duplicates, scenarios that already exist, a limit,
+      newest first;
+    - `observedGraders`: graders from the bound events of the turn;
+    - the proposals file and `acceptProposals`.
+  - `import.ts`: CSV parsing by RFC 4180 (quotes, line breaks in a cell), grader columns, JSONL,
+    a check of every record against the scenario schema with the line in the file.
+  - `files.ts`: a scenario name from the first words of the prompt (Cyrillic is transliterated),
+    unique names, the path of the dataset file, scenario YAML with a comment about its origin.
 - CLI:
-  - `daedalyze dataset import <файл>` (`--dataset`, `--dry-run`): всё или ничего.
+  - `daedalyze dataset import <file>` (`--dataset`, `--dry-run`): all or nothing.
   - `daedalyze dataset mine` (`--turns`, `--min-chars`, `--limit`, `--vendor`, `--from`,
-    `--home`, `--out`): пишет файл предложений и `.gitignore` рядом. В выводе только имена и
-    счётчики.
-  - `daedalyze dataset accept <файл>` (`--all`).
-- Спецификация: правила `mine`, `accept`, `import` под таблицей датасетов, строка `accept` в
-  таблице команд.
+    `--home`, `--out`): writes the proposals file and a `.gitignore` next to it. The output has only
+    names and counts.
+  - `daedalyze dataset accept <file>` (`--all`).
+- Specification: the rules of `mine`, `accept` and `import` under the dataset table, an `accept` row
+  in the command table.
 
-### Проверка
+### How it was checked
 
-- Адаптеры:
-  - разбор промптов на фикстурах: Claude Code `S1` даёт ход 1 с текстом и ход 2
+- Adapters:
+  - prompt parsing on the fixtures: Claude Code `S1` gives turn 1 with text and turn 2
     `/release-notes v2`;
-  - Codex: синтетический ролаут сервера приложений с `user_message` и без него, промпт не
-    повторяется;
-  - конформанс-проверка ходов для обоих вендоров.
-- `packages/runner/test/mine.test.ts`, 10 тестов:
-  - все виды секретов;
-  - пути Windows и POSIX, в том числе соседний каталог `project2`;
-  - имена;
-  - грейдеры только для компонентов харнесса;
-  - фильтры и повторы между вендорами;
-  - путь файла предложений туда и обратно;
-  - CSV с кавычками;
-  - колонки-грейдеры;
-  - ошибки JSONL со строками.
+  - Codex: a synthetic app server rollout with and without `user_message`, the prompt is not
+    repeated;
+  - a conformance check of turns for both vendors.
+- `packages/runner/test/mine.test.ts`, 10 tests:
+  - all kinds of secrets;
+  - Windows and POSIX paths, including the sibling directory `project2`;
+  - names;
+  - graders only for components of the harness;
+  - filters and duplicates across vendors;
+  - the round trip through the proposals file;
+  - CSV with quotes;
+  - grader columns;
+  - JSONL errors with lines.
 - CLI:
-  - `mine` по фикстурным логам Claude Code: 3 промпта в 2 сессиях дают 1 предложение с тремя
-    грейдерами; `accept --all` пишет `mined/review-src-api-users-ts-for.yaml`; `validate`
-    проходит; повторный `mine` пропускает уже принятый промпт;
-  - `import` CSV и неудачный JSONL, который ничего не пишет.
-- `pnpm check`: 580 тестов проходят.
+  - `mine` over the fixture logs of Claude Code: 3 prompts in 2 sessions give 1 proposal with three
+    graders; `accept --all` writes `mined/review-src-api-users-ts-for.yaml`; `validate` passes; a
+    second `mine` skips the prompt that is already accepted;
+  - `import` of a CSV and of a bad JSONL, which writes nothing.
+- `pnpm check`: 580 tests pass.
 
-### Решения и отклонения
+### Decisions and deviations
 
-- `dataset mine` — единственное место, где текст промптов покидает лог вендора. Он попадает
-  только в файл предложений внутри репозитория, рядом `.gitignore`, и не выводится в консоль.
-- По умолчанию берётся только первый промпт сессии: последующие («давай», «дальше») без
-  разговора не имеют смысла.
-- Хук в предложенных грейдерах появляется, только если он что-то заблокировал: срабатывание
-  хука на каждом вызове тула ничего не говорит о сценарии.
+- `dataset mine` is the only place where the text of prompts leaves the vendor's log. It goes only
+  into the proposals file inside the repository, with a `.gitignore` next to it, and is not printed
+  to the console.
+- By default only the first prompt of a session is taken: later ones ("go ahead", "next") make no
+  sense without the conversation.
+- A hook appears in the proposed graders only if it blocked something: a hook that fires on every
+  tool call says nothing about the scenario.
 
-### Осталось
+### What is left
 
-- Проверить `dataset mine` на реальных логах (сопровождающий).
+- Check `dataset mine` on real logs (the maintainer).
 
-## 2026-12-21. Фаза 2, шаг 2: детерминированные грейдеры
+## 2026-12-21. Phase 2, step 2: deterministic graders
 
-### Сделано
+### What was done
 
-- `packages/runner/src/grade.ts`: `grade(grader, evidence)` и `gradeRun(graders, evidence)`.
-  - Данные прогона (`RunEvidence`):
-    - события с привязкой к IR;
-    - IR и корень репозитория;
-    - необязательные: вводы тулов по `callId` (только в памяти своего прогона), текст
-      последнего ответа, транскрипт, созданные файлы, чтение файла рабочей директории,
-      стоимость, проверка правила.
-  - Вердикт — «прошёл», «провал» или «неизвестно». «Неизвестно» ставится, когда нужных данных
-    нет, а не угадывается.
-  - `regex`, `tool_used`, `tool_order`, `file_exists` следуют нативной семантике:
-    - `count:N` — ровно N совпадений;
-    - `tool_order` — оба тула вызваны, и первый подходящий `before` раньше первого
-      подходящего `after`;
-    - `file_exists` — только файлы, созданные за прогон.
-  - Без вводов тулов число подходящих вызовов известно как диапазон. Грейдер решается, если
-    весь диапазон проходит или весь не проходит. Так `min: 3` при двух вызовах `Bash` — провал
-    даже по логу.
-  - Шаблон аргумента в форме правила разрешений (`Bash(npm test *)`) сравнивается с полем
-    `command` ввода.
-  - `skill_invoked`, `agent_spawned`, `hook_fired` — по событиям и по их привязке к узлам IR
-    (имя с префиксом плагина тоже подходит).
-  - `instruction_loaded`, по порядку:
-    1. событие загрузки в логе;
-    2. чтение файла тулом;
-    3. правила загрузки вендора: `always`, или `conditional`, если тронут файл из
-       `scope.paths`. Такой результат помечен как вычисленный, потому что Claude Code не пишет
-       в лог загрузки при старте сессии.
-  - `budget` — пик контекста главного агента (та же формула, что в сервере), число вызовов
-    модели, число вызовов тулов и стоимость.
-  - `rule` — через проверку правила, а без неё «неизвестно» (проверки появятся в шаге 8).
-  - `llm` пока «неизвестно» (шаг 7). `not` переворачивает «прошёл» и «провал».
-  - Неверное регулярное выражение даёт «неизвестно», а не исключение.
-- Оценка прогона — взвешенная доля прошедших среди решённых грейдеров. Вес «неизвестно»
-  показывается отдельно.
-- `turnEvents` вырезает один ход сессии: от промпта главного агента до следующего. События
-  субагентов попадают в ход по времени.
-- CLI: `daedalyze dataset grade <scenario> --session <id> [--turn N] [path]`. Применяет
-  грейдеры сценария к импортированной сессии без прогона агента. Код выхода 1, если есть
-  провал.
-- Спецификация: правила вердиктов и оценки под таблицей грейдеров, строка `dataset grade` в
-  таблице команд.
+- `packages/runner/src/grade.ts`: `grade(grader, evidence)` and `gradeRun(graders, evidence)`.
+  - Run data (`RunEvidence`):
+    - events bound to the IR;
+    - the IR and the repository root;
+    - optional: tool inputs by `callId` (only in the memory of its own run), the text of the last
+      reply, the transcript, the created files, reading a file of the working directory, the cost,
+      a rule check.
+  - The verdict is "passed", "failed" or "unknown". "Unknown" is given when the needed data is
+    missing; nothing is guessed.
+  - `regex`, `tool_used`, `tool_order`, `file_exists` follow the native semantics:
+    - `count:N`: exactly N matches;
+    - `tool_order`: both tools were called, and the first matching `before` comes earlier than the
+      first matching `after`;
+    - `file_exists`: only files created during the run.
+  - Without tool inputs the number of matching calls is known as a range. The grader is decided if
+    the whole range passes or the whole range fails. So `min: 3` with two `Bash` calls is a failure
+    even from the log alone.
+  - An argument pattern in the form of a permission rule (`Bash(npm test *)`) is compared with the
+    `command` field of the input.
+  - `skill_invoked`, `agent_spawned`, `hook_fired`: by events and by their binding to IR nodes (a
+    name with a plugin prefix matches too).
+  - `instruction_loaded`, in this order:
+    1. a load event in the log;
+    2. a read of the file by a tool;
+    3. the vendor's load rules: `always`, or `conditional` if a file from `scope.paths` was
+       touched. Such a result is marked as computed, because Claude Code does not write loads at
+       session start to the log.
+  - `budget`: the context peak of the main agent (the same formula as in the server), the number of
+    model calls, the number of tool calls and the cost.
+  - `rule`: through a rule check, and "unknown" without one (the checks arrive in step 8).
+  - `llm` is "unknown" for now (step 7). `not` swaps "passed" and "failed".
+  - An invalid regular expression gives "unknown", not an exception.
+- The score of a run is the weighted share of passed graders among the decided ones. The weight of
+  "unknown" is shown separately.
+- `turnEvents` cuts one turn out of a session: from a prompt of the main agent to the next one.
+  Subagent events get into the turn by time.
+- CLI: `daedalyze dataset grade <scenario> --session <id> [--turn N] [path]`. It applies the graders
+  of a scenario to an imported session without running an agent. The exit code is 1 if anything
+  failed.
+- Specification: the rules of verdicts and scores under the grader table, a `dataset grade` row in
+  the command table.
 
-### Проверка
+### How it was checked
 
-- `packages/runner/test/grade.test.ts`, 12 тестов на синтетической сессии:
-  - диапазоны вызовов без вводов;
-  - шаблоны аргументов;
-  - порядок с субагентом, чей лог прочитан позже;
-  - имена компонентов и привязка хука;
-  - три пути `instruction_loaded`;
-  - цели `regex` и `file_exists` с рабочей директорией и без неё;
+- `packages/runner/test/grade.test.ts`, 12 tests on a synthetic session:
+  - call ranges without inputs;
+  - argument patterns;
+  - order with a subagent whose log is read later;
+  - component names and hook binding;
+  - the three paths of `instruction_loaded`;
+  - the targets of `regex` and `file_exists` with and without a working directory;
   - `budget`;
-  - `rule` с проверкой;
-  - веса оценки.
-- Три теста CLI на фикстуре сессии Claude Code `S1`:
-  - ход 1 проходит: 5 из 5, ещё 2 «неизвестно» (`Bash(npm test *)` и `judge`);
-  - вся сессия проваливает `not skill_invoked release-notes`, потому что скилл вызван во
-    втором ходе;
-  - неверный номер хода называет существующие.
-- `pnpm check`: 564 теста проходят.
+  - `rule` with a check;
+  - score weights.
+- Three CLI tests on the Claude Code session fixture `S1`:
+  - turn 1 passes: 5 of 5, and 2 more are "unknown" (`Bash(npm test *)` and `judge`);
+  - the whole session fails `not skill_invoked release-notes`, because the skill is invoked in the
+    second turn;
+  - with a wrong turn number the error names the existing ones.
+- `pnpm check`: 564 tests pass.
 
-### Осталось
+### What is left
 
-- Проверить `dataset grade` на реальных сессиях: это может сделать сопровождающий, положив
-  сценарий в `.daedalyze/scenarios/` своего репозитория.
+- Check `dataset grade` on real sessions: the maintainer can do this by putting a scenario into
+  `.daedalyze/scenarios/` of their repository.
 
-## 2026-12-21. Фаза 2, шаг 1: формат сценария и `dataset validate`
+## 2026-12-21. Phase 2, step 1: scenario format and `dataset validate`
 
-### Сделано
+### What was done
 
-- Новый пакет `packages/runner` (`@daedalyze/runner`, зависит от `ir` и `adapter-kit`), входит
-  в сборку npm-пакетов.
-- `scenario.ts`: Zod-схема сценария и грейдеров.
-  - Грейдеры `regex`, `tool_used`, `tool_order`, `file_exists`, `llm` и их опции совпадают с
-    нативными evals плагинов Claude Code, поэтому кейсы конвертируются в обе стороны.
-  - Свои грейдеры: `skill_invoked`, `agent_spawned`, `hook_fired`, `instruction_loaded`,
+- A new package `packages/runner` (`@daedalyze/runner`, depends on `ir` and `adapter-kit`), included
+  in the build of the npm packages.
+- `scenario.ts`: a Zod schema of the scenario and the graders.
+  - The graders `regex`, `tool_used`, `tool_order`, `file_exists`, `llm` and their options match the
+    native evals of Claude Code plugins, so cases convert in both directions.
+  - Our own graders: `skill_invoked`, `agent_spawned`, `hook_fired`, `instruction_loaded`,
     `budget`, `rule`, `not`.
-  - `normalizeScenario` разворачивает краткую запись спецификации (`skill_invoked: name`,
-    `judge: ...`, `not: {...}`) в каноническую форму `{ type, ... }`. `weight` и `name` можно
-    указать рядом с кратким ключом. Имена первого черновика (`limits`, `timeout_s`,
-    `allow_tools`) тоже читаются.
-  - `graderLabel` даёт короткую подпись грейдера для отчётов.
+  - `normalizeScenario` expands the short notation of the specification (`skill_invoked: name`,
+    `judge: ...`, `not: {...}`) into the canonical form `{ type, ... }`. `weight` and `name` can be
+    given next to the short key. The names of the first draft (`limits`, `timeout_s`,
+    `allow_tools`) are read too.
+  - `graderLabel` gives a short label of a grader for reports.
 - `dataset.ts`:
-  - `loadDataset` читает `.daedalyze/scenarios/**/*.y{a,}ml`. Подкаталог задаёт имя датасета,
-    файлы в корне каталога входят в `default`. Повтор имени в датасете — ошибка.
-  - Ошибки формы указывают путь поля в файле в том виде, как он записан
-    (`expect.2.not.skill_invoked`), и строку.
-  - `checkScenario` проверяет сценарий по репозиторию и харнессу:
-    - вендоры есть в IR;
-    - каталог `fixture` существует внутри репозитория;
-    - регулярные выражения компилируются;
-    - у `tool_used` `max` не меньше `min`;
-    - запрещённый тул в `tool_used` — предупреждение;
-    - `budget.max_turns` не меньше лимита прогона — предупреждение;
-    - пути `file_exists` и `regex.target` не выходят за репозиторий;
-    - названные скиллы, агенты, хуки, правила и файлы инструкций есть в харнессе выбранных
-      вендоров.
-  - Неизвестное имя — предупреждение, а не ошибка: компонент может быть встроенным (агент
-    `Explore`) или лежать в непрочитанном слое.
-- CLI: `daedalyze dataset validate [path]`, форматы `text` и `json`. Код выхода 1 при ошибках,
-  а с `--strict` и при предупреждениях.
-- Пример сценария в спецификации переписан на канонические имена полей, правила формы описаны
-  под ним.
+  - `loadDataset` reads `.daedalyze/scenarios/**/*.y{a,}ml`. A subdirectory sets the dataset name,
+    files in the root of the directory belong to `default`. A repeated name within a dataset is an
+    error.
+  - Shape errors give the path of the field in the file as it is written there
+    (`expect.2.not.skill_invoked`), and the line.
+  - `checkScenario` checks a scenario against the repository and the harness:
+    - the vendors are in the IR;
+    - the `fixture` directory exists inside the repository;
+    - the regular expressions compile;
+    - in `tool_used`, `max` is not less than `min`;
+    - a forbidden tool in `tool_used` is a warning;
+    - `budget.max_turns` not less than the run limit is a warning;
+    - the paths of `file_exists` and `regex.target` do not leave the repository;
+    - the named skills, agents, hooks, rules and instruction files exist in the harness of the
+      selected vendors.
+  - An unknown name is a warning, not an error: the component may be built in (the `Explore` agent)
+    or sit in a layer that was not read.
+- CLI: `daedalyze dataset validate [path]`, formats `text` and `json`. The exit code is 1 on errors,
+  and with `--strict` on warnings too.
+- The scenario example in the specification is rewritten with the canonical field names, and the
+  rules of the shape are described under it.
 
-### Проверка
+### How it was checked
 
-- `packages/runner/test/dataset.test.ts`, 12 тестов:
-  - пример из спецификации разбирается и проходит проверки по харнессу;
-  - нативная форма грейдеров принимается как есть;
-  - строки и пути ошибок формы;
-  - неизвестный тип грейдера и отложенный `script`;
-  - датасеты по подкаталогам и повтор имени;
-  - 15 проверок по харнессу на одном файле;
-  - без харнесса проверяются только форма и репозиторий.
-- Три теста CLI на копии фикстуры `basic`: список, `--strict`, JSON, пустой каталог.
-- `pnpm check`: 549 тестов проходят. `pnpm build:packages` собирает 10 пакетов.
+- `packages/runner/test/dataset.test.ts`, 12 tests:
+  - the example from the specification parses and passes the harness checks;
+  - the native form of graders is accepted as is;
+  - lines and paths of shape errors;
+  - an unknown grader type and the postponed `script`;
+  - datasets by subdirectory and a repeated name;
+  - 15 harness checks on one file;
+  - without a harness only the shape and the repository are checked.
+- Three CLI tests on a copy of the `basic` fixture: the list, `--strict`, JSON, an empty directory.
+- `pnpm check`: 549 tests pass. `pnpm build:packages` builds 10 packages.
 
-### Решения и отклонения
+### Decisions and deviations
 
-- Поля сценария названы как в нативных evals (`timeout_seconds`, `allowed_tools`), а не как в
-  первом черновике спецификации. Старые имена читаются, спецификация обновлена.
-- `script` отвергается с понятным сообщением до решения об изоляции.
-- JSON Schema для автодополнения в редакторе отложена: каноническая схема не принимает краткую
-  запись, а схема краткой записи — отдельная работа.
+- The scenario fields are named as in the native evals (`timeout_seconds`, `allowed_tools`), not as
+  in the first draft of the specification. The old names are read, the specification is updated.
+- `script` is rejected with a clear message until isolation is decided.
+- The JSON Schema for autocompletion in the editor is postponed: the canonical schema does not
+  accept the short notation, and a schema of the short notation is separate work.
 
-### Дальше
+### Next
 
-Шаг 2: детерминированные грейдеры над трейсом из хранилища. Начинаю с грейдеров по
-импортированным логам, где грейдер с шаблоном аргумента даёт «неизвестно».
+Step 2: deterministic graders over a trace from the store. I start with graders over imported logs,
+where a grader with an argument pattern gives "unknown".
 
-## 2026-12-21. Фаза 1: промпты Codex в логах клиентов сервера приложений
+## 2026-12-21. Phase 1: Codex prompts in the logs of app server clients
 
-### Проблема
+### Problem
 
-Одна сессия Codex на рабочем пространстве показывала «0 prompts» и не делилась на ходы.
-Остальные пять (Codex 0.80) считались верно. `scripts/log-shape.ts` (только структура лога, без
-содержимого) показал причину.
+One Codex session on the workspace showed "0 prompts" and was not split into turns. The other five
+(Codex 0.80) were counted correctly. `scripts/log-shape.ts` (only the structure of the log, no
+content) showed the cause.
 
-- Сессию записал не Codex CLI, а сторонний клиент сервера приложений Codex 0.166
-  (`originator: codemoss_intellij`, `source: vscode`).
-- В таком логе нет `event_msg/user_message`. Набранный промпт есть только как
-  `event_msg/item_completed` с `item.type = UserMessage` — три штуки, по числу `task_started`.
-- `response_item/message role=user` не годится: туда же пишется подмешанный контекст
-  (`AGENTS.md`, окружение).
+- The session was written not by the Codex CLI but by a third-party client of the Codex 0.166 app
+  server (`originator: codemoss_intellij`, `source: vscode`).
+- Such a log has no `event_msg/user_message`. The typed prompt is there only as
+  `event_msg/item_completed` with `item.type = UserMessage`: three of them, the same as the number of
+  `task_started`.
+- `response_item/message role=user` does not fit: injected context (`AGENTS.md`, the environment) is
+  written there too.
 
-### Сделано
+### What was done
 
-- Импортёр Codex считает элемент `UserMessage` (и `userMessage`, `user_message`) промптом и
-  началом хода, если в файле нет ни одного `user_message`. Так промпт не считается дважды,
-  если будущий формат запишет обе записи. Размер — сумма текстовых частей `content`; текст не
-  хранится.
-- `traceVersion` Codex: 1 → 2. Уже импортированные сессии Codex перечитываются при следующем
-  импорте.
-- `scripts/log-shape.ts` показывает ещё и `payload.item.type` и поля вложенного элемента.
+- The Codex importer treats a `UserMessage` item (also `userMessage`, `user_message`) as a prompt and
+  the start of a turn if the file has no `user_message` at all. This way a prompt is not counted
+  twice if a future format writes both records. The size is the sum of the text parts of `content`;
+  the text is not stored.
+- `traceVersion` of Codex: 1 → 2. Codex sessions that are already imported are read again on the next
+  import.
+- `scripts/log-shape.ts` now also shows `payload.item.type` and the fields of the nested item.
 
-### Проверка
+### How it was checked
 
-- Два теста на синтетическом логе нового вида:
-  - ходы 1 и 2 с размерами промптов в байтах, подмешанное сообщение `role=user` не считается,
-    текста промптов в событиях нет;
-  - при наличии и `user_message` промпт считается один раз.
-- Эталонные события фикстур не изменились; `pnpm check` проходит: 534 теста.
-- На настоящей сессии нужно перепроверить после повторного импорта (`daedalyze trace import`).
+- Two tests on a synthetic log of the new kind:
+  - turns 1 and 2 with prompt sizes in bytes, the injected `role=user` message is not counted, the
+    events contain no prompt text;
+  - when `user_message` is present too, the prompt is counted once.
+- The expected events of the fixtures did not change; `pnpm check` passes: 534 tests.
+- The real session needs another check after it is imported again (`daedalyze trace import`).
 
-## 2026-12-21. Фаза 1: подготовка расширения VS Code к публикации
+## 2026-12-21. Phase 1: preparing the VS Code extension for publishing
 
-### Сделано
+### What was done
 
-- Иконка Marketplace `media/icon.png` 256×256: знак Daedalyze в акценте темы по умолчанию
-  (`#0078d4`) на тёмной плитке. Исходник — `media/icon-marketplace.svg`, PNG снят headless
-  Chrome; исходник не попадает в `.vsix`.
-- Манифест: `icon`, `galleryBanner`, `preview: true` (версии 0.x), ключевые слова. Настройка
-  `daedalyze.theme` оставлена в виде, который задала сессия темы (`ide|light|dark|redline`).
-- README расширения переписан для страницы Marketplace: что даёт, приватность, требования,
-  настройки (с темой), связь с CLI и Action; заметки о сборке — в конце. `CHANGELOG.md`.
-- Серверный бандл расширения минифицируется: 8,96 → 6,88 МБ, `.vsix` — 3,15 МБ.
+- Marketplace icon `media/icon.png`, 256×256: the Daedalyze mark in the accent of the default theme
+  (`#0078d4`) on a dark tile. The source is `media/icon-marketplace.svg`, the PNG is captured with
+  headless Chrome; the source does not go into the `.vsix`.
+- Manifest: `icon`, `galleryBanner`, `preview: true` (0.x versions), keywords. The setting
+  `daedalyze.theme` is left as the theme session defined it (`ide|light|dark|redline`).
+- The extension README is rewritten for the Marketplace page: what it gives, privacy, requirements,
+  settings (including the theme), how it relates to the CLI and the Action; the build notes are at
+  the end. `CHANGELOG.md`.
+- The server bundle of the extension is minified: 8.96 → 6.88 MB, the `.vsix` is 3.15 MB.
 
-### Проверка
+### How it was checked
 
-- `vsce package` собирает `.vsix` из 13 файлов: `dist/`, `media/` (иконки, UI), README,
-  CHANGELOG, LICENSE, `package.json`; исходников и тестов нет.
-- Тесты расширения (76), включая запуск собранного минифицированного `dist/daedalyze.mjs`,
-  проходят; все 532 теста проходят.
+- `vsce package` builds a `.vsix` of 13 files: `dist/`, `media/` (icons, UI), README, CHANGELOG,
+  LICENSE, `package.json`; there are no sources or tests.
+- The extension tests (76), including a start of the built and minified `dist/daedalyze.mjs`, pass;
+  all 532 tests pass.
 
-### Осталось
+### What is left
 
-- Проверить вручную в VS Code, что `Ctrl+K` в панели доходит до палитры, а не перехватывается
-  аккордом редактора; README это обещает.
-- Скриншоты в README — после появления публичного репозитория (vsce переписывает относительные
-  ссылки на картинки по полю `repository`).
-- Издатель, `repository`, публикация — за сопровождающим (`docs/RELEASE.md`).
+- Check by hand in VS Code that `Ctrl+K` in the panel reaches the palette and is not intercepted by
+  an editor chord; the README promises this.
+- Screenshots in the README: after the public repository appears (vsce rewrites relative image links
+  using the `repository` field).
+- The publisher, `repository` and publishing are up to the maintainer (`docs/RELEASE.md`).
 
-## 2026-12-21. Фаза 1: подготовка npm-пакетов к публикации
+## 2026-12-21. Phase 1: preparing the npm packages for publishing
 
-Критерий фазы 0 («пакеты опубликованы в npm») требует собранных пакетов. Публикует сопровождающий
-со своих аккаунтов; порядок — `docs/RELEASE.md`.
+The phase 0 criterion ("the packages are published to npm") requires built packages. The maintainer
+publishes them from their own accounts; the procedure is in `docs/RELEASE.md`.
 
-### Сделано
+### What was done
 
 - `pnpm build:packages` (`scripts/build-packages.ts`, `tsconfig.build.json`).
-  - Один прогон `tsc` 7 по девяти публикуемым пакетам с `declaration` и
-    `rewriteRelativeImportExtensions`, затем раскладка в `packages/*/dist`. Отдельный бандлер не
-    понадобился.
-  - Собранный UI копируется в `packages/cli/ui`: `daedalyze ui` работает из npm.
-    `defaultUiDir` ищет его третьим, после `DAEDALYZE_UI_DIR` и `packages/ui/dist` checkout-а.
-- Манифесты: `files`, `engines` (Node 22.13+), `publishConfig` с `exports` на `dist/` (в
-  репозитории пакеты по-прежнему отдают `src/*.ts`). У CLI `bin`: `daedalyze` и `dz`. У
-  `adapter-kit` vitest — необязательная peer-зависимость (её требует `./conformance`).
-- README CLI-пакета для страницы npm; `docs/RELEASE.md` — разовая настройка аккаунтов и шаги
-  релиза npm, расширения и действия.
+  - One run of `tsc` 7 over the nine published packages with `declaration` and
+    `rewriteRelativeImportExtensions`, then the output is laid out into `packages/*/dist`. A separate
+    bundler was not needed.
+  - The built UI is copied to `packages/cli/ui`: `daedalyze ui` works from npm. `defaultUiDir` looks
+    there third, after `DAEDALYZE_UI_DIR` and `packages/ui/dist` of the checkout.
+- Manifests: `files`, `engines` (Node 22.13+), `publishConfig` with `exports` pointing to `dist/`
+  (inside the repository the packages still expose `src/*.ts`). The CLI has `bin`: `daedalyze` and
+  `dz`. In `adapter-kit` vitest is an optional peer dependency (`./conformance` requires it).
+- A README of the CLI package for the npm page; `docs/RELEASE.md`: the one-time account setup and the
+  release steps for npm, the extension and the action.
 
-### Проверка
+### How it was checked
 
-- Тарболы всех девяти пакетов (`pnpm pack`): `workspace:*` заменён версией, `exports` и `bin`
-  указывают на `dist/`, в CLI есть `ui/`.
-- Тарболы установлены без сети в пустой проект. Оттуда работают `dz --version`,
-  `daedalyze lint`, `dz budget`, `dz serve` (находит встроенный UI). Библиотеки импортируются.
-  Потребитель на TypeScript в строгом режиме без `skipLibCheck` проходит проверку типов по
-  опубликованным `.d.ts`.
-- `pnpm check` проходит: 532 теста.
+- Tarballs of all nine packages (`pnpm pack`): `workspace:*` is replaced with the version, `exports`
+  and `bin` point to `dist/`, the CLI has `ui/`.
+- The tarballs were installed offline into an empty project. From there `dz --version`,
+  `daedalyze lint`, `dz budget` and `dz serve` (it finds the embedded UI) work. The libraries can be
+  imported. A TypeScript consumer in strict mode without `skipLibCheck` passes the type check against
+  the published `.d.ts`.
+- `pnpm check` passes: 532 tests.
 
-### Осталось
+### What is left
 
-- Версия (сейчас 0.0.0), поля `repository`, `homepage`, `bugs` — после создания публичного
-  репозитория.
-- Организация `daedalyze` в npm и сама публикация — за сопровождающим.
+- The version (0.0.0 now) and the fields `repository`, `homepage`, `bugs`: after the public
+  repository is created.
+- The `daedalyze` organization on npm and the publishing itself are up to the maintainer.
 
-## 2026-12-21. Фаза 1, шаг 8: GitHub Action
+## 2026-12-21. Phase 1, step 8: GitHub Action
 
-### Сделано
+### What was done
 
-- Команда `daedalyze report [path] --base <ref>` (`packages/cli/src/report.ts`): `lint`, `budget`
-  и `drift` головы и базы за один прогон.
-  - Вывод — Markdown для комментария (первая строка — маркер `<!-- daedalyze-report -->`) или
-    JSON; `--sarif <file>` пишет находки головы, `--link-base` делает ссылки на строки файлов.
-  - Находки сравниваются с базой: совпадение по правилу, узлу и тексту, иначе по правилу, узлу и
-    связанным узлам (текст может содержать изменившийся размер). Повторы считаются поштучно.
-  - Код выхода 1: новые находки уровня `--fail-on` и выше (`--fail-scope all` — любые) или
-    пересечённый порог бюджета. Без `--base` сравнения нет, перечисляются все находки.
-  - Расчёт дельты бюджета вынесен из `index.ts` в `delta.ts`, его используют `budget --base` и
-    `report`.
-- `action/`: composite-действие.
-  - Node 22.13+ (ставится, только если на раннере старее).
-  - Базовый коммит PR догружается в shallow-checkout (`git fetch --depth=1`).
-  - Бандл CLI запускается из `action/dist/daedalyze.mjs`; отчёт пишется в job summary.
-  - SARIF уходит в code scanning (`upload-sarif`, категория `daedalyze`, без Advanced Security
-    шаг пропускается).
-  - Один комментарий в PR создаётся или обновляется по маркеру (`dist/comment.mjs`). Токен
-    только на чтение (форк) — предупреждение, проверка не падает.
-  - Входы попадают в скрипты только через `env`, без подстановки `${{ }}` в текст: защита от
-    инъекции через поля PR.
-- `scripts/log-shape.ts`: структура лога сессии без содержимого (типы строк и имена полей) для
-  баг-репортов о новых форматах логов вендоров.
+- The command `daedalyze report [path] --base <ref>` (`packages/cli/src/report.ts`): `lint`, `budget`
+  and `drift` of the head and the base in one run.
+  - The output is Markdown for a comment (the first line is the marker `<!-- daedalyze-report -->`)
+    or JSON; `--sarif <file>` writes the findings of the head, `--link-base` makes links to lines of
+    files.
+  - Findings are compared with the base: a match by rule, node and text, otherwise by rule, node and
+    related nodes (the text may contain a size that changed). Duplicates are counted one by one.
+  - Exit code 1: new findings at the `--fail-on` level and above (`--fail-scope all`: any findings)
+    or a crossed budget threshold. Without `--base` there is no comparison, all findings are listed.
+  - The calculation of the budget delta is moved from `index.ts` to `delta.ts`; `budget --base` and
+    `report` use it.
+- `action/`: a composite action.
+  - Node 22.13+ (installed only if the runner has an older one).
+  - The base commit of the PR is fetched into the shallow checkout (`git fetch --depth=1`).
+  - The CLI bundle is started from `action/dist/daedalyze.mjs`; the report is written to the job
+    summary.
+  - The SARIF goes to code scanning (`upload-sarif`, category `daedalyze`; without Advanced Security
+    the step is skipped).
+  - One comment in the PR is created, or updated by its marker (`dist/comment.mjs`). With a read-only
+    token (a fork) there is a warning, the check does not fail.
+  - Inputs get into the scripts only through `env`, without substituting `${{ }}` into the text: this
+    protects against injection through PR fields.
+- `scripts/log-shape.ts`: the structure of a session log without its content (line types and field
+  names), for bug reports about new vendor log formats.
 
-### Проверка
+### How it was checked
 
-- `pnpm check` проходит: 532 теста в 49 файлах.
-  - 10 тестов на `report`: дельта, только новые находки, `--fail-scope`, SARIF, JSON,
-    экранирование таблиц, режим без базы.
-  - 10 тестов на действие: создание и обновление комментария на второй странице, токен без
-    прав, обрезка длинного тела, номер PR из события. `action.yml`: в скриптах нет `${{ }}`,
-    все ссылки на выходы шагов существуют, значения по умолчанию.
-- Шаги `action.yml` «Fetch the base commit» и «Report» прогнаны bash-ем с переменными GitHub на
-  shallow-клоне: базовый коммит догружен, отчёт, SARIF и выходы шага записаны.
-- Бандл `action/dist/daedalyze.mjs` — 7,2 МБ после минификации; основной вес — словарь
-  токенизатора.
+- `pnpm check` passes: 532 tests in 49 files.
+  - 10 tests for `report`: the delta, only new findings, `--fail-scope`, SARIF, JSON, table escaping,
+    the mode without a base.
+  - 10 tests for the action: creating a comment and updating one on the second page, a token without
+    permissions, truncating a long body, the PR number from the event. `action.yml`: the scripts have
+    no `${{ }}`, all references to step outputs exist, default values.
+- The `action.yml` steps "Fetch the base commit" and "Report" were run with bash and GitHub variables
+  on a shallow clone: the base commit was fetched, the report, the SARIF and the step outputs were
+  written.
+- The bundle `action/dist/daedalyze.mjs` is 7.2 MB after minification; most of it is the tokenizer
+  vocabulary.
 
-### Решения и отклонения
+### Decisions and deviations
 
-- Покрытие (`coverage`, мёртвый вес) в CI не показывается, хотя в спецификации оно было в
-  комментарии: логи сессий есть только на машинах разработчиков. Спецификация поправлена.
-- Релиз действия коммитит `action/dist/`: GitHub запускает действие из репозитория как есть. В
-  `.gitignore` для него исключение.
+- Coverage (`coverage`, dead weight) is not shown in CI, although the specification had it in the
+  comment: session logs exist only on developers' machines. The specification is corrected.
+- A release of the action commits `action/dist/`: GitHub runs the action from the repository as is.
+  `.gitignore` has an exception for it.
 
-### Осталось
+### What is left
 
-- Прогон на настоящем GitHub (нужен репозиторий; `<owner>` в примере README — заглушка).
-- Сессии Codex 0.166: «0 prompts». У сессий 0.80 промпты считаются. Ждём вывод
-  `scripts/log-shape.ts` по этой сессии, чтобы увидеть новый формат.
+- A run on the real GitHub (a repository is needed; `<owner>` in the README example is a
+  placeholder).
+- Codex 0.166 sessions: "0 prompts". For 0.80 sessions prompts are counted. Waiting for the output of
+  `scripts/log-shape.ts` for this session to see the new format.
 
-## 2026-12-21. Переименование в Daedalyze
+## 2026-12-21. Renaming to Daedalyze
 
-Утверждённое в README название приведено во всём репозитории.
+The name approved in the README is now used in the whole repository.
 
-### Сделано
+### What was done
 
-- Пакеты: `@harness-devtools/*` → `@daedalyze/*`, расширение `daedalyze-vscode`.
-- CLI: `hdt` → `daedalyze`, короткий алиас `dz`. Скрипты в репозитории: `pnpm daedalyze …` и
-  `pnpm dz …`. Сборка сервера для расширения: `dist/daedalyze.mjs`.
-- Конфиг репозитория: `.harness-devtools/config.yaml` → `.daedalyze/config.yaml`; каталог фикстуры
-  `custom-spec` переименован.
-- Кэш пользователя: `<cache>/daedalyze`. Старый каталог `harness-devtools` при первом обращении
-  переносится целиком, поэтому импортированные сессии и кэш токенов сохраняются. Если перенос не
-  удался (старая база открыта другим процессом), используется старый каталог.
-- VS Code: команды, настройки и вид `harnessDevtools.*` → `daedalyze.*`, канал вывода «Daedalyze».
-- Окружение и cookie: `HDT_UI_DIR` → `DAEDALYZE_UI_DIR`, cookie `dz_session_<port>`, ключи
-  localStorage `daedalyze.*`; выбранные тема и скрытые находки сбрасываются один раз.
-- SARIF: имя инструмента `daedalyze`.
-- UI: заголовок и знак в шапке — **DAEDAL**yze; CSS-префикс `hdt-` → `dz-`.
-- Документация: SPEC, README, design-документы. Прототипы в `docs/design/concepts/` оставлены как
-  есть: это архив (с 2026-12-22 вынесен из репозитория).
+- Packages: `@harness-devtools/*` → `@daedalyze/*`, the extension is `daedalyze-vscode`.
+- CLI: `hdt` → `daedalyze`, short alias `dz`. Scripts in the repository: `pnpm daedalyze …` and
+  `pnpm dz …`. The server build for the extension: `dist/daedalyze.mjs`.
+- Repository config: `.harness-devtools/config.yaml` → `.daedalyze/config.yaml`; the directory of the
+  `custom-spec` fixture is renamed.
+- User cache: `<cache>/daedalyze`. The old `harness-devtools` directory is moved as a whole on first
+  access, so the imported sessions and the token cache are kept. If the move fails (the old database
+  is open in another process), the old directory is used.
+- VS Code: commands, settings and the view `harnessDevtools.*` → `daedalyze.*`, the output channel is
+  "Daedalyze".
+- Environment and cookie: `HDT_UI_DIR` → `DAEDALYZE_UI_DIR`, cookie `dz_session_<port>`, localStorage
+  keys `daedalyze.*`; the selected theme and the dismissed findings are reset once.
+- SARIF: the tool name is `daedalyze`.
+- UI: the title and the mark in the header are **DAEDAL**yze; CSS prefix `hdt-` → `dz-`.
+- Documentation: SPEC, README, design documents. The prototypes in `docs/design/concepts/` are left
+  as is: it is an archive (moved out of the repository on 2026-12-22).
 
-### Проверка
+### How it was checked
 
-- `pnpm check` проходит: 510 тестов в 47 файлах, из них 3 новых на перенос кэша.
-- Эталонные IR и события фикстур не изменились: сверено с резервной копией.
-- `pnpm build` собирает `dist/daedalyze.mjs`; тест сервера расширения на собранном бандле проходит.
+- `pnpm check` passes: 510 tests in 47 files, 3 of them new, for the cache move.
+- The expected IR and events of the fixtures did not change: compared with a backup copy.
+- `pnpm build` builds `dist/daedalyze.mjs`; the test of the extension server on the built bundle
+  passes.
 
-### Осталось
+### What is left
 
-- `publisher` в `shells/vscode/package.json` — `daedalyze`, это заглушка до регистрации издателя.
-- npm-скоуп `@daedalyze` нужно занять до публикации.
+- `publisher` in `shells/vscode/package.json` is `daedalyze`, a placeholder until the publisher is
+  registered.
+- The npm scope `@daedalyze` has to be claimed before publishing.
 
-## 2026-12-21. Фаза 1, шаг 7: редизайн UI «Loadout»
+## 2026-12-21. Phase 1, step 7: "Loadout" UI redesign
 
-Перекраска старых четырёх вкладок в «Redline» (запись ниже) оказалась недостаточной: структура
-и сценарии остались прежними. Сделан полный редизайн с новой навигацией и новыми экранами.
+Repainting the old four tabs as "Redline" (the entry below) turned out not to be enough: the
+structure and the user flows stayed the same. This is a full redesign with new navigation and new
+screens.
 
-### Сделано
+### What was done
 
-- Три кликабельных прототипа (тогда в `docs/design/concepts/`, с 2026-12-22 вне репозитория): Inventory («Loadout»), Workbench и
-  Command Center, у каждого README и скриншоты. Выбран Loadout как основа, плюс страница сессии
-  из Workbench, палитра `Ctrl+K` и клавиши очереди исправлений из Command Center.
-- Новая оболочка (`packages/ui/src/shell/`): слева рельс агентов по вендорам, сверху шапка с
-  очередью исправлений, палитра команд по экранам, компонентам и сессиям.
-- Экраны (`packages/ui/src/screens/`):
-  - **Контекст:** главный экран. Строки контекста агента с размером и использованием, плитки
-    бюджета и мёртвого веса.
-  - **Компонент:** вердикт («Dead weight» и др.), где загружается, использование по сессиям,
-    находки, переход к файлу.
-  - **Сессии:** исход, пик контекста, спарклайн роста.
-  - **Сессия:** сводка, график контекста, синхронный с дорожками по агентам, и панель события.
-  - **Вендоры, Карта использования, Первый запуск, Not found.**
-  - Старые Обзор, Граф, Контекст и Сессии удалены вместе с React Flow и ELK: JS-бандл уменьшился
-    с 2,84 до 0,62 МБ.
-- Маршруты в адресе: `#/context[/<vendor>/<agent>]`, `#/item/<nodeId>`, `#/sessions`,
-  `#/session/<vendor>/<id>?e=<n>`, `#/vendors`, `#/map`. Старые `tab=…` переводятся на новые
-  маршруты. В браузере работает кнопка «Назад».
-- Очередь исправлений: находки ранжированы по цене в токенах. Клавиши: `J`/`K` — перемещение,
-  `O` — открыть файл, `C`/`Enter` — карточка компонента, `D` — скрыть, `U` — вернуть.
-- Темы Redline и IDE сохранены. Шрифт Barlow Condensed (OFL) встроен в бандл.
-- Протокол расширен без смены `protocolVersion`:
-  - новые необязательные поля: `ContextSummary.deadWeight`, `usage` у строк `context/get`,
-    `Finding.impact`, `summary` со спарклайном у `sessions/list`;
-  - новые методы `component/get`, `usage/map`, `sessions/marks`; их же пропускает relay
-    расширения VS Code.
+- Three clickable prototypes (then in `docs/design/concepts/`, outside the repository since
+  2026-12-22): Inventory ("Loadout"), Workbench and Command Center, each with a README and
+  screenshots. Loadout was chosen as the base, plus the session page from Workbench, and the `Ctrl+K`
+  palette and the fix queue keys from Command Center.
+- A new shell (`packages/ui/src/shell/`): on the left a rail of agents by vendor, on top a header
+  with the fix queue, and a command palette over screens, components and sessions.
+- Screens (`packages/ui/src/screens/`):
+  - **Context:** the main screen. Rows of the agent's context with size and usage, tiles for budget
+    and dead weight.
+  - **Component:** a verdict ("Dead weight" and others), where it is loaded, usage by session,
+    findings, a jump to the file.
+  - **Sessions:** the outcome, the context peak, a sparkline of growth.
+  - **Session:** a summary, a context chart in sync with the lanes by agent, and an event panel.
+  - **Vendors, Usage map, First run, Not found.**
+  - The old Overview, Graph, Context and Sessions are removed together with React Flow and ELK: the
+    JS bundle went down from 2.84 to 0.62 MB.
+- Routes in the address: `#/context[/<vendor>/<agent>]`, `#/item/<nodeId>`, `#/sessions`,
+  `#/session/<vendor>/<id>?e=<n>`, `#/vendors`, `#/map`. The old `tab=…` addresses are translated to
+  the new routes. The browser's "Back" button works.
+- Fix queue: findings are ranked by their price in tokens. Keys: `J`/`K` move, `O` opens the file,
+  `C`/`Enter` opens the component card, `D` dismisses, `U` restores.
+- The Redline and IDE themes are kept. The Barlow Condensed font (OFL) is embedded in the bundle.
+- The protocol is extended without changing `protocolVersion`:
+  - new optional fields: `ContextSummary.deadWeight`, `usage` on the rows of `context/get`,
+    `Finding.impact`, `summary` with a sparkline in `sessions/list`;
+  - new methods `component/get`, `usage/map`, `sessions/marks`; the relay of the VS Code extension
+    lets them through too.
 
-### Проверка
+### How it was checked
 
-- `pnpm check` проходит: 507 тестов в 46 файлах.
-- `pnpm build`: 621 КБ JS и 117 КБ CSS.
-- Все экраны пройдены вручную на реальном рабочем пространстве через `daedalyze serve` и headless
+- `pnpm check` passes: 507 tests in 46 files.
+- `pnpm build`: 621 KB of JS and 117 KB of CSS.
+- All screens were walked through by hand on a real workspace with `daedalyze serve` and headless
   Chrome:
-  - в тёмной теме при ширине 1440 px и в светлой при 760 px;
-  - ошибок в консоли нет.
+  - in the dark theme at a width of 1440 px and in the light one at 760 px;
+  - no errors in the console.
 
-### Исправлено по итогам прогона
+### Fixed after the walkthrough
 
-- Плитка мёртвого веса показывала «0 tok», когда размер неиспользуемых компонентов неизвестен
-  (схемы MCP-инструментов без `tools/list`). Теперь она показывает «?» или «≥N» и число
-  компонентов неизвестного размера.
-- В очереди такие находки шли в конце как бесцветные. Теперь они в группе токенов, после
-  находок с известным размером, с пометкой «? tok».
+- The dead weight tile showed "0 tok" when the size of the unused components is unknown (schemas of
+  MCP tools without `tools/list`). Now it shows "?" or "≥N" and the number of components of unknown
+  size.
+- In the queue such findings came last, as colorless ones. Now they are in the token group, after the
+  findings of known size, marked "? tok".
 
-### Осталось
+### What is left
 
-- Сессии Codex показывают «0 prompts». Возможно, импортёр Codex не выдаёт `prompt.submitted`;
-  нужна проверка.
-- Пункты UX-аудита с пометкой [server].
-- Публикация расширения (нужны аккаунты Marketplace и OpenVSX, реальный `publisher`).
-- Шаг 8: GitHub Action.
+- Codex sessions show "0 prompts". Perhaps the Codex importer does not emit `prompt.submitted`; this
+  needs a check.
+- The items of the UX audit marked [server].
+- Publishing the extension (needs Marketplace and OpenVSX accounts, a real `publisher`).
+- Step 8: GitHub Action.
 
-## 2026-12-20. Фаза 1, шаг 7: редизайн UI «Redline» и UX-аудит
+## 2026-12-20. Phase 1, step 7: "Redline" UI redesign and UX audit
 
-### Сделано
+### What was done
 
-- UX-аудит всех экранов по пяти сценариям сопровождающего харнесс и эвристикам Нильсена: `docs/design/ux-audit.md`, изменения по приоритетам P1–P3.
-- Дизайн-система «Redline»: чёрный фон, красный акцент линиями и лёгким свечением, острые углы; токены, контраст, компоненты, графики и граф — `docs/design/redline.md`. От референсов (Daedalus из Dota 2, AK-47 Redline) взяты только настроение и палитра.
-- Тема «Redline» по умолчанию, переключатель Redline / IDE в шапке. В браузере выбор сохраняется в localStorage, в VS Code задаётся настройкой `daedalyze.theme`. Ошибки оранжевые со значком ✕, чтобы не путаться с красным акцентом. Учитываются `prefers-reduced-motion`, `prefers-contrast: more` и forced colors.
-- По аудиту внесены все пункты P1 и P2 без изменений протокола, среди них:
-  - **Общее:** кнопка Back с историей (Alt+←), Alt+1…4 для вкладок, счётчики на вкладках, прогресс импорта в шапке, место в адресе (`#tab=…&session=…`) и кнопка «Назад» браузера.
-  - **Обзор:** строка плиток (находки, крупнейший контекст, покрытие, дрейф), находки сгруппированы по правилу с фильтрами, карточка Get started.
-  - **Граф:** панель деталей с Open file и находками узла, фильтр по использованию, пометка unused, компоновка для узкого экрана.
-  - **Контекст:** что учтено и что нет, колонка «что если», пример порога из текущего размера с кнопкой Copy, колонка использования в сессиях.
-  - **Сессии:** длительность, сводка и проблемы сессии, поиск и группы событий в таймлайне, компактный режим.
-- Длительность больше суток показывается как `18d 20h`.
+- A UX audit of all screens by five scenarios of a harness maintainer and Nielsen's heuristics: `docs/design/ux-audit.md`, changes by priority P1–P3.
+- The "Redline" design system: a black background, a red accent as lines and a light glow, sharp corners; tokens, contrast, components, charts and the graph are in `docs/design/redline.md`. Only the mood and the palette are taken from the references (Daedalus from Dota 2, AK-47 Redline).
+- The "Redline" theme is the default, with a Redline / IDE switch in the header. In the browser the choice is saved in localStorage, in VS Code it is set by the `daedalyze.theme` setting. Errors are orange with a ✕ icon so that they are not confused with the red accent. `prefers-reduced-motion`, `prefers-contrast: more` and forced colors are respected.
+- All P1 and P2 items of the audit that need no protocol changes are done, among them:
+  - **General:** a Back button with history (Alt+←), Alt+1…4 for tabs, counters on tabs, import progress in the header, the place in the address (`#tab=…&session=…`) and the browser's "Back" button.
+  - **Overview:** a row of tiles (findings, largest context, coverage, drift), findings grouped by rule with filters, a Get started card.
+  - **Graph:** a details panel with Open file and the findings of the node, a filter by usage, an unused mark, a layout for a narrow screen.
+  - **Context:** what is counted and what is not, a "what-if" column, an example threshold from the current size with a Copy button, a column of usage in sessions.
+  - **Sessions:** duration, a summary and the problems of the session, search and event groups in the timeline, a compact mode.
+- A duration longer than a day is shown as `18d 20h`.
 
-### Проверка
+### How it was checked
 
-- `pnpm check`: 501 тест.
-- Агенты: исследования, основа темы, два агента на экраны, ревью UX и визуальное по скриншотам (1400 и 760 px, обе темы), исправления. Ревью нашло 31 замечание, все исправлены.
-- Реальный прогон на реальном workspace в headless Chrome: все экраны в Redline на 1400 px и в теме IDE (светлой) на 760 px, сессия открывается по адресу. Ошибок в консоли нет.
+- `pnpm check`: 501 tests.
+- Agents: research, the base of the theme, two agents for screens, a UX review and a visual review by screenshots (1400 and 760 px, both themes), fixes. The review found 31 issues, all are fixed.
+- A real run on a real workspace in headless Chrome: all screens in Redline at 1400 px and in the IDE theme (light) at 760 px, a session opens by its address. No errors in the console.
 
-### Осталось
+### What is left
 
-- Пункты аудита, которым нужен сервер (помечены [server] в `ux-audit.md`).
-- Бандл вырос до 2,84 МБ (0,9 МБ gzip).
+- The audit items that need the server (marked [server] in `ux-audit.md`).
+- The bundle grew to 2.84 MB (0.9 MB gzip).
 
 ---
 
-## 2026-12-20. Фаза 1, шаг 7: UI и расширение VS Code
+## 2026-12-20. Phase 1, step 7: UI and VS Code extension
 
-### Сделано
+### What was done
 
-- `packages/ui`: один React-бандл для всех оболочек (React 19, Vite 8, Tailwind 4, TanStack Query и Virtual, React Flow с ELK, ECharts). Транспорт выбирается сам: `postMessage` в webview VS Code, WebSocket в браузере.
-- Экраны:
-  - «Обзор»: контекст по агентам с порогами, находки со ссылками на файл, узел и сессии, покрытие, дрейф по парам вендоров, компоненты по видам и вендорам.
-  - «Граф»: React Flow и ELK, наложение частоты вызовов из логов, фильтры, панель деталей и табличный вид для экранных читалок.
-  - «Контекст»: строки контекста агента с причиной загрузки и происхождением числа, разбивка по видам, порог; без порога — пример конфига. Есть вопрос «что если убрать компонент».
-  - «Сессии»: виртуальный список; дерево агентов с расходом токенов; график роста контекста (компакции — пунктир, `null` — разрыв); временная шкала страницами по 500 событий.
-- `daedalyze ui`: тот же сервер, что `daedalyze serve`, сам открывает браузер. Сервер отдаёт собранный UI только с сессией, с CSP и без выхода за каталог бандла.
+- `packages/ui`: one React bundle for all shells (React 19, Vite 8, Tailwind 4, TanStack Query and Virtual, React Flow with ELK, ECharts). The transport is chosen automatically: `postMessage` in a VS Code webview, WebSocket in a browser.
+- Screens:
+  - "Overview": context per agent with thresholds, findings with links to the file, node and sessions, coverage, drift by vendor pair, components by kind and vendor.
+  - "Graph": React Flow and ELK, an overlay of call frequency from the logs, filters, a details panel and a table view for screen readers.
+  - "Context": the agent's context rows with the load reason and the origin of the number, a breakdown by kind, the threshold; without a threshold, a sample config. It can answer "what if this component is removed".
+  - "Sessions": a virtual list; an agent tree with token usage; a context growth chart (compactions are a dashed line, `null` is a break); a timeline in pages of 500 events.
+- `daedalyze ui`: the same server as `daedalyze serve`, but it opens the browser itself. The server serves the built UI only with a session, with a CSP and without leaving the bundle directory.
 - `shells/vscode` (`daedalyze-vscode`):
-  - запускает `dist/daedalyze.mjs serve --stdio` на Node ≥ 22.13 и перезапускает его после падения; битый конфиг не вызывает цикла перезапусков;
-  - webview с CSP и nonce; файл открывается, только если он внутри папки, а при `userLayer` — внутри `~/.claude`, `~/.codex` или `~/.agents`;
-  - находки в панели Problems, дерево Components, перезагрузка при изменении файлов харнесса;
-  - сборка через esbuild; `vsce package` собирает `.vsix`.
-- Протокол: `Overview.components.byVendor` — число компонентов по вендорам. Поле необязательное, `protocolVersion` не меняется.
-- `.vscode/launch.json`: F5 запускает расширение в Extension Development Host.
+  - runs `dist/daedalyze.mjs serve --stdio` on Node ≥ 22.13 and restarts it after a crash; a broken config does not cause a restart loop;
+  - a webview with a CSP and a nonce; a file is opened only if it is inside the folder or, with `userLayer`, inside `~/.claude`, `~/.codex` or `~/.agents`;
+  - findings in the Problems panel, a Components tree, a reload when harness files change;
+  - built with esbuild; `vsce package` builds the `.vsix`.
+- Protocol: `Overview.components.byVendor` is the number of components by vendor. The field is optional, `protocolVersion` does not change.
+- `.vscode/launch.json`: F5 starts the extension in the Extension Development Host.
 
-### Проверка
+### How it was checked
 
-- `pnpm check`: 444 теста, из них 163 — UI и расширения.
-  - UI: DOM-тесты в happy-dom на записанных ответах сервера (`test/data/basic.json`), включая виртуализацию на 20 000 событий, клавиатуру и фокус.
-  - Расширение: чистые модули и интеграция с настоящим `daedalyze serve --stdio` через подменённый модуль `vscode`.
-- Каждый экран и расширение проверил отдельный агент-рецензент: данные против протокола, доступность, тема, ширина 760 px, безопасность. Найденное исправлено: 13 замечаний в «Обзоре», 13 в «Графе», 6 в «Контексте», 7 в «Сессиях», 7 в расширении.
-- Настоящий запуск на реальном workspace в headless Chrome через ссылку `/auth`, все четыре экрана в тёмной теме на 1400 px и в светлой на 760 px. Ошибок в консоли и нарушений CSP нет. `initialize` — 3 мс, `workspace/overview` — 37 мс.
-- Сам VS Code не запускался. Webview с CSP расширения проверен в Chrome с подменённым `acquireVsCodeApi`.
+- `pnpm check`: 444 tests, 163 of them for the UI and the extension.
+  - UI: DOM tests in happy-dom on recorded server responses (`test/data/basic.json`), including virtualization with 20,000 events, keyboard and focus.
+  - Extension: pure modules and integration with a real `daedalyze serve --stdio` through a substituted `vscode` module.
+- Each screen and the extension were checked by a separate reviewer agent: data against the protocol, accessibility, theme, 760 px width, security. What they found is fixed: 13 issues in "Overview", 13 in "Graph", 6 in "Context", 7 in "Sessions", 7 in the extension.
+- A real launch on a real workspace in headless Chrome through the `/auth` link, all four screens in the dark theme at 1400 px and in the light theme at 760 px. No console errors and no CSP violations. `initialize` takes 3 ms, `workspace/overview` 37 ms.
+- VS Code itself was not launched. The webview with the extension's CSP was checked in Chrome with a substituted `acquireVsCodeApi`.
 
-### Решения
+### Decisions
 
-- `~/.claude.json` из расширения не открывается: в нём данные аккаунта. Файлы учётных данных (`.credentials.json`, `auth.json`) не открываются никогда.
-- Бандл одним скриптом (2,7 МБ, 0,86 МБ gzip, больше половины — ELK): проще CSP в webview и JCEF. Код ELK работает в основном потоке, потому что CSP webview не разрешает воркеры.
-- На реальном workspace хук Stop без `--user` числится и в конфиге, и среди неизвестных. Лог Claude Code не говорит, какой из хуков Stop сработал; второй хук лежит в пользовательском слое. С `--user` оба связываются.
+- `~/.claude.json` cannot be opened from the extension: it contains account data. Credential files (`.credentials.json`, `auth.json`) are never opened.
+- The bundle is a single script (2.7 MB, 0.86 MB gzip, more than half of it ELK): this keeps the CSP simpler in the webview and JCEF. The ELK code runs on the main thread because the webview CSP does not allow workers.
+- On a real workspace, without `--user` the Stop hook is listed both in the config and among the unknown ones. The Claude Code log does not say which of the Stop hooks fired; the second hook is in the user layer. With `--user` both are bound.
 
-### Осталось
+### What is left
 
-- Публикация в VS Code Marketplace и OpenVSX: нужны аккаунты издателя и замена `publisher` (сейчас заглушка `daedalyze`).
-- Удаление обычной папки с `CLAUDE.md` внутри не вызывает перезагрузку; помогает команда Reload.
-- Счётчики вызовов по рёбрам графа (с шага 6).
-
----
-
-## 2026-12-20. Фаза 1, шаг 6: локальный сервер
-
-### Сделано
-
-- Пакет `packages/server` и команда `daedalyze serve`. Транспорты: JSON-RPC 2.0 по stdio с рамкой LSP (`vscode-jsonrpc`) для оболочек IDE; `POST /rpc` и WebSocket `GET /ws` на `127.0.0.1` (Hono 4) для браузера.
-- Протокол (`@daedalyze/server/protocol`, `protocolVersion` 1). 13 методов под экраны «Обзор», «Граф», «Контекст», «Сессии» и под панель Problems; уведомления `workspace/changed` и `trace/progress`; отмена через `$/cancelRequest`. Таблица методов — в спецификации, раздел «Протокол локального сервера».
-- Общий код CLI и сервера (загрузка харнесса, бюджет, покрытие, дрейф, импорт логов) перенесён из `packages/cli` в `server/src/host.ts`; CLI вызывает его оттуда. Поведение команд не изменилось, тесты CLI прошли без правок.
-- `BudgetReport.threshold`: настроенный порог точки контекста, даже если он не превышен.
-- Встроенные имена Claude Code получили диапазоны версий (см. запись о хуках ниже).
-
-### Проверка
-
-- Тесты: 276, из них новые — 21 тест сервера и 4 теста `daedalyze serve`.
-  - stdio: все методы, коды ошибок, импорт с уведомлениями, страницы событий.
-  - HTTP и WebSocket: токен, cookie, Host, Origin, тип содержимого, размер тела, пакеты, уведомления.
-  - Устойчивость: гонка перезагрузок, ограниченный кэш, обрыв канала клиента, занятый порт.
-  - Реальный процесс `daedalyze serve --stdio` завершается по `exit`.
-- Реальный workspace (14 сессий): `initialize` — 214 мс, `workspace/overview` — 320 мс, повторно — из кэша; сессия на 192 события открывается за 2 мс. Обзор: 13 компонентов использованы, 4 MCP-сервера не использованы, 4 не видны в логах, 1 неизвестный.
-- Независимая проверка агентами по четырём направлениям: безопасность, JSON-RPC и конкурентность, регрессии CLI, соответствие спецификации. Каждое замечание затем отдельно пытались опровергнуть. Из 13 замечаний 2 опровергнуты, остальные исправлены:
-  - `exit` не завершал процесс: stdin оставался открытым.
-  - Занятый порт ронял процесс со стектрейсом; теперь код выхода 3.
-  - Две быстрые перезагрузки оставляли «Граф» на старом IR. IR с токенами теперь привязан к экземпляру загрузки.
-  - Cookie содержал сам токен и не зависел от порта. Теперь отдельный секрет и `dz_session_<порт>`.
-  - Кэш покрытия рос с каждым импортом из CLI и с каждым `minSessions`. Теперь один снимок хранилища и не больше 4 вариантов.
-  - Ошибка записи уведомления в закрытый канал роняла процесс.
-  - Компакция Codex без итогового размера рисовалась как 0 токенов; теперь `null`.
-  - Сабагенты Codex не связывались с узлом конфига; теперь связь ищется по родителю и имени.
-  - В протокол добавлены пороги, сессии и связанные узлы у находок, узел агента у находок бюджета, дрейф по парам вендоров и число отключённых компонентов в обзоре.
-
-### Решения
-
-- Hono 4, а не 5: `@hono/node-ws` пока требует Hono 4.
-- Токен действует, пока работает процесс. Одноразовой ссылки нет: иначе нельзя открыть UI во второй вкладке. Защита — loopback, проверка `Host` и `Origin`, отдельный секрет в cookie.
-- Ответы для UI строятся на сервере (дерево агентов, точки контекста, сводки): UI не импортирует движок и не повторяет вендорскую логику.
-- У хуков `load: "never"` значит «не в контексте». В обзоре отключёнными считаются только компоненты других видов с этим значением.
-- Находка `trace/never-used` для хуков: считаются только сессии, в чьих логах видны все запуски хука. Добавлено после шага; на реальном workspace новых находок нет: все хуки хоть раз сработали, SessionEnd в логах не виден.
-
-### Осталось
-
-- Веб-бандл UI и `daedalyze ui` — сделано на шаге 7.
-- Наложение частоты вызовов на рёбра графа: нужны счётчики по связям «агент → скилл». Сейчас есть только счётчики по узлам (`coverage/get`).
+- Publishing to the VS Code Marketplace and OpenVSX: this needs publisher accounts and a replacement for `publisher` (currently the stub `daedalyze`).
+- Deleting an ordinary folder with a `CLAUDE.md` inside does not trigger a reload; the Reload command helps.
+- Call counters on graph edges (from step 6).
 
 ---
 
-## 2026-12-20. Фаза 1: хуки Claude Code по версиям
+## 2026-12-20. Phase 1, step 6: local server
 
-### Сделано
+### What was done
 
-- Формат записей о хуках сверен по бандлам опубликованных версий `@anthropic-ai/claude-code` от 1.0.0 до 2.1.353, а не по логам одного пользователя. Описание — в спецификации, раздел «Хуки в логах Claude Code».
-- Парсер (`adapter-claude-code/src/trace.ts`, `traceVersion` 4) понимает все виды записей: запуски, спутники `hook_additional_context`/`hook_system_message` (сливаются с запуском), `hook_stopped_continuation`, `stop_hook_summary`, `hook_progress`, блок PreToolUse в `tool_result`, «Stop hook feedback», строки 1.0.x с ANSI. Последствия (`hook_permission_decision`, `hook_deferred_tool`) и отмена без команды пропускаются.
-- Пробелы в логах объявлены в контракте: `HarnessAdapter.traceGaps.hooks`, хелпер `hookLogGap` в `adapter-kit`. Покрытие показывает `n/a` для хуков, которые не пишутся (SessionEnd и др.), и `≥N` там, где часть запусков могла не попасть в лог.
-- Встроенные имена (`builtins`) могут иметь диапазон версий `{name, since, until}` и префикс `*`; `bindEvents` сверяет их с версией сессии. Списки Claude Code (13 агентов, 60 скиллов и команд-промптов) извлечены из бандлов 11 релизов от 1.0.0 до 2.1.353 и проверены вторым проходом. В 2.1.353 только байткод: часть «удалений» по сравнению с 2.1.280 оказалась ложной (агенты `claude`, `worker`, `web-fetch`, скиллы `pr`, `slides` и др.), они исправлены по строкам байткода.
+- The `packages/server` package and the `daedalyze serve` command. Transports: JSON-RPC 2.0 over stdio with LSP framing (`vscode-jsonrpc`) for IDE shells; `POST /rpc` and WebSocket `GET /ws` on `127.0.0.1` (Hono 4) for the browser.
+- Protocol (`@daedalyze/server/protocol`, `protocolVersion` 1). 13 methods for the "Overview", "Graph", "Context" and "Sessions" screens and for the Problems panel; the `workspace/changed` and `trace/progress` notifications; cancellation through `$/cancelRequest`. The method table is in the specification, section "Local server protocol".
+- Code shared by the CLI and the server (harness loading, budget, coverage, drift, log import) moved from `packages/cli` to `server/src/host.ts`; the CLI calls it from there. Command behavior did not change, the CLI tests passed without edits.
+- `BudgetReport.threshold`: the configured threshold of a context point, even if it is not exceeded.
+- Claude Code built-in names now have version ranges (see the entry about hooks below).
 
-### Проверка
+### How it was checked
 
-- Фикстуры: `S3.jsonl` (2.1.247, все виды записей), `S4.jsonl` (2.1.50, `hook_progress`), строки результата с ANSI в `S2.jsonl`. Golden `claude-code.events.json` пересобран, разница просмотрена по узлам: `S1` не изменился, у `S2` изменились только хуки.
-- Поведение границ версий и порядка записей проверено отдельным прогоном агентов по исходникам пакетов; найденные расхождения (порядок `hook_stopped_continuation`, `hookLabel` не пишется, текст SubagentStop, двойная запись при JSON-выводе PreToolUse, границы 2.0.41 и 2.1.8) исправлены.
-- Реальный workspace: пользовательский хук Stop (`notify.cjs`) — 87 запусков в 8 сессиях вместо прежних двух строк по 174/87; SessionEnd — `n/a`; PreToolUse, PostToolUse, SessionStart — `≥`.
-- `pnpm check`: 250 тестов.
+- Tests: 276, of which 21 server tests and 4 `daedalyze serve` tests are new.
+  - stdio: all methods, error codes, import with notifications, event pages.
+  - HTTP and WebSocket: token, cookie, Host, Origin, content type, body size, batches, notifications.
+  - Robustness: a race between reloads, a bounded cache, a broken client channel, a port in use.
+  - A real `daedalyze serve --stdio` process terminates on `exit`.
+- A real workspace (14 sessions): `initialize` takes 214 ms, `workspace/overview` 320 ms, repeated calls come from the cache; a session with 192 events opens in 2 ms. Overview: 13 components used, 4 MCP servers not used, 4 not visible in the logs, 1 unknown.
+- An independent check by agents in four areas: security, JSON-RPC and concurrency, CLI regressions, conformance to the specification. Then a separate attempt was made to refute each issue. Of 13 issues 2 were refuted, the rest are fixed:
+  - `exit` did not terminate the process: stdin stayed open.
+  - A port in use crashed the process with a stack trace; now the exit code is 3.
+  - Two quick reloads left "Graph" on the old IR. The IR with tokens is now tied to the load instance.
+  - The cookie contained the token itself and did not depend on the port. Now there is a separate secret and `dz_session_<port>`.
+  - The coverage cache grew with every import from the CLI and with every `minSessions`. Now there is one store snapshot and at most 4 variants.
+  - An error writing a notification to a closed channel crashed the process.
+  - A Codex compaction without a final size was drawn as 0 tokens; now it is `null`.
+  - Codex subagents were not bound to a config node; now the binding is looked up by parent and name.
+  - The protocol gained thresholds, sessions and related nodes on findings, the agent node on budget findings, drift by vendor pair and the number of disabled components in the overview.
 
-### Решения
+### Decisions
 
-- Хуки считаются по запускам, а не по записям: спутники и последствия не создают отдельных событий, иначе один запуск считается дважды.
-- Если версия лога молчит о хуке, это не «не использовался», а «не видно». Поэтому `n/a` и `≥`, а не 0.
+- Hono 4, not 5: `@hono/node-ws` still requires Hono 4.
+- The token is valid while the process runs. There is no one-time link: otherwise the UI could not be opened in a second tab. The protection is loopback, the `Host` and `Origin` checks, and a separate secret in the cookie.
+- Responses for the UI are built on the server (agent tree, context points, summaries): the UI does not import the engine and does not repeat vendor logic.
+- For hooks, `load: "never"` means "not in the context". In the overview, only components of other kinds with this value count as disabled.
+- The `trace/never-used` finding for hooks: only sessions whose logs show all runs of the hook are counted. Added after the step; there are no new findings on a real workspace: all hooks fired at least once, SessionEnd is not visible in the logs.
 
-### Отклонения
+### What is left
 
-- В `docs/SPEC.md` обнаружено и исправлено повреждение: при вставке раздела о `drift` строка замены содержала `` $` `` и продублировала первую половину документа внутрь таблицы. Содержимое обеих копий совпадало, дубль удалён.
-
-### Осталось
-
-- MCP-серверы из плагинов пока не разбираются.
-
----
-
-## 2026-12-20. Фаза 1, шаг 5: `drift` и `budget --base`
-
-### Сделано
-
-- **`daedalyze drift`** (`engine/src/drift.ts`, `cli/src/drift.ts`). Сопоставление компонентов каждой пары вендоров по семействам; правила сопоставления и формат секции `drift` — в SPEC, «Дрейф между харнессами». Новое в контракте: `HarnessAdapter.kinds` (виды, которые вендор умеет выражать) — для статуса «нет аналога у вендора».
-- **`daedalyze budget --base <ref>`** (`cli/src/git.ts`). Базовая версия извлекается без checkout, расчёт бюджета вынесен в `budgetReports`, дельта — `budgetDelta`. Текст: итог по вендору и агенту и строки компонентов с изменением; JSON: `reports` и `delta`.
-
-### Проверка
-
-- `basic`: 8 совпадений; расходятся `CLAUDE.md`/`AGENTS.md` (0.96) и агенты `code-reviewer`/`reviewer` (найдены по тексту, 0.92); `.claude/rules/api.md` сопоставлен с `src/api/AGENTS.md` по каталогу; только у Claude Code — правило об обратной совместимости, команда `release-notes`, хук `PostToolUse`.
-- Реальный workspace: компонентов Codex нет, `drift` сообщает, что сравнивать нечего.
-- `budget --base` на временном git-репозитории: добавленный скилл и изменённый `CLAUDE.md` видны у главного агента и у сабагента; CRLF рабочей копии против LF коммита — без ложной дельты (ложные +2 токена на файл до исправления); запуск из подкаталога; неизвестный ref и каталог без git — код 3.
-- Безопасность: тест задаёт в `.git/config` репозитория `core.fsmonitor` и smudge-фильтр, пишущие файл-маркер; после `budget --base` маркера нет. Вручную проверено, что тот же `core.fsmonitor` срабатывает от обычного `git status`, то есть тест не пустой.
-- `pnpm check`: 242 теста.
-
-### Решения
-
-- Семейство `skill` объединяет `skill` и `command`: команда Claude Code и скилл Codex делают одно и то же.
-- Похожесть — коэффициент Дайса по множествам слов: без зависимостей, устойчив к перестановке пунктов. Порог 0.6 настраивается.
-- `drift` по умолчанию не роняет сборку: расхождения — warn, отсутствие — info. Для CI — `--fail-on warn`.
-
-### Осталось
-
-- Комментарий в pull request по дельте бюджета — в GitHub Action (шаг 8).
-- Синхронизация компонента в формат другого вендора — вместе с редактированием (фаза 2).
+- The UI web bundle and `daedalyze ui`: done in step 7.
+- An overlay of call frequency on graph edges: this needs counters for "agent → skill" edges. Currently there are only per-node counters (`coverage/get`).
 
 ---
 
-## 2026-12-20. Фаза 1: доработки `coverage` после проверки
+## 2026-12-20. Phase 1: Claude Code hooks by version
 
-### Сделано
+### What was done
 
-- **Версия импортёра у сессии.** `HarnessAdapter.traceVersion`; хранилище пишет её в `sessions.importer` и считает сессию актуальной, только если совпадают и файлы, и версия. Исправление импорта больше не требует поднимать `STORE_VERSION` (последний раз поднят до 4 ради новой колонки).
-- **Подписи хуков.** В таблице `Stop → python hook_dispatch.py stop (local)` вместо `Stop:*:0.0`: событие, матчер, команда с именами файлов вместо путей. Ширина колонки — по самому длинному имени, не больше 80 символов.
-- **Подсказка про `--user`.** Если есть «нет в конфиге», а пользовательский слой не загружен, отчёт советует `--user`.
-- **MCP из `~/.claude.json`.** `readHomeJsonPart` в `adapter-kit` и разбор в адаптере Claude Code (SPEC, «Защита домашнего каталога», п. 5). Значения секретов заменяются; тест кладёт в файл почту аккаунта, токены в `env`, `headers`, аргументах и URL и проверяет, что их нет в IR.
-- **Выключенные серверы `.mcp.json`.** `disabledMcpjsonServers` из настроек и из `~/.claude.json` даёт `load: "never"`, и `trace/never-used` для такого сервера не выдаётся.
+- The format of hook records was checked against the bundles of published `@anthropic-ai/claude-code` versions from 1.0.0 to 2.1.353, not against the logs of one user. The description is in the specification, section "Hooks in Claude Code logs".
+- The parser (`adapter-claude-code/src/trace.ts`, `traceVersion` 4) understands all record types: runs, the companions `hook_additional_context`/`hook_system_message` (merged into the run), `hook_stopped_continuation`, `stop_hook_summary`, `hook_progress`, a PreToolUse block in `tool_result`, "Stop hook feedback", 1.0.x lines with ANSI. Consequences (`hook_permission_decision`, `hook_deferred_tool`) and a cancellation without a command are skipped.
+- Gaps in the logs are declared in the contract: `HarnessAdapter.traceGaps.hooks`, with the `hookLogGap` helper in `adapter-kit`. Coverage shows `n/a` for hooks that are not logged (SessionEnd and others) and `≥N` where some runs may not have reached the log.
+- Built-in names (`builtins`) can have a version range `{name, since, until}` and a `*` prefix; `bindEvents` checks them against the session version. The Claude Code lists (13 agents, 60 skills and prompt commands) were extracted from the bundles of 11 releases from 1.0.0 to 2.1.353 and verified in a second pass. 2.1.353 has only bytecode: some of the "removals" compared with 2.1.280 turned out to be false (the agents `claude`, `worker`, `web-fetch`, the skills `pr`, `slides` and others); they were corrected from the bytecode strings.
 
-### Проверка на реальном workspace
+### How it was checked
 
-- Недостающий MCP-сервер найден: MCP-сервер локального скоупа (HTTP, без `env`), 3 вызова в 1 сессии. В IR у него только `type` и `url` без запроса.
-- Четыре неиспользуемых сервера `.mcp.json` не выключены ни в одном слое: находки `trace/never-used` остаются в силе.
-- «Нет в конфиге» остался один скилл.
-- `pnpm check`: 228 тестов.
+- Fixtures: `S3.jsonl` (2.1.247, all record types), `S4.jsonl` (2.1.50, `hook_progress`), result lines with ANSI in `S2.jsonl`. The golden file `claude-code.events.json` was rebuilt and the diff reviewed node by node: `S1` did not change, in `S2` only the hooks changed.
+- The behavior at version boundaries and the order of records were checked in a separate run of agents over the package sources; the discrepancies found (the order of `hook_stopped_continuation`, `hookLabel` not being written, the SubagentStop text, a double record with PreToolUse JSON output, the 2.0.41 and 2.1.8 boundaries) are fixed.
+- A real workspace: the user's Stop hook (`notify.cjs`) has 87 runs in 8 sessions instead of the former two rows of 174/87; SessionEnd is `n/a`; PreToolUse, PostToolUse and SessionStart are `≥`.
+- `pnpm check`: 250 tests.
 
-### Осталось
+### Decisions
 
-- Содержимое плагинов Claude Code (скиллы, агенты, хуки, MCP) не разбирается.
+- Hooks are counted by runs, not by records: companions and consequences do not create separate events, otherwise one run is counted twice.
+- If the log of a version is silent about a hook, this is not "never used" but "not visible". Hence `n/a` and `≥`, not 0.
 
----
+### Deviations
 
-## 2026-12-20. Фаза 1: первая проверка на реальном харнессе
+- Corruption was found and fixed in `docs/SPEC.md`: when the section about `drift` was inserted, the replacement string contained `` $` `` and duplicated the first half of the document inside a table. The contents of both copies matched, the duplicate was removed.
 
-Пользователь запустил `daedalyze trace import` и `daedalyze coverage` на реальном workspace: 8 сессий Claude Code и 6 сессий Codex. Содержимое логов не открывалось; разбор шёл по метаданным хранилища (вендор, `cwd`, число событий) и по выводу `coverage`.
+### What is left
 
-### Найдено и исправлено
-
-| Проблема                                                                                     | Причина                                                                                                                                                                                                                                                                               | Исправление                                                                                                                                                                                                                       |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Импортировано 14 сессий, в отчёте 6, ни одной Claude Code                                    | Свежие логи Claude Code начинаются со служебных строк (режим разрешений, снимки) с `sessionId`, но без `cwd`. Поиск сессий брал заголовок по `sessionId` и `cwd`, а `importTrace` — по одному `sessionId`, поэтому сессии сохранялись без `cwd` и фильтр по репозиторию их отбрасывал | Заголовок — первая строка с `sessionId` и `cwd`. Тест со служебной первой строкой. `STORE_VERSION` = 2: старые записи с пустым `cwd` иначе считались бы актуальными, исходные файлы не менялись                                   |
-| Пустая таблица без пояснения                                                                 | У Codex есть сессии, но в конфиге нет его компонентов                                                                                                                                                                                                                                 | `CoverageReport.vendorsWithoutComponents` и строка об этом в тексте отчёта                                                                                                                                                        |
-| `dataviz` — «нет в конфиге»                                                                  | Встроенный скилл Claude Code не был в `builtins`                                                                                                                                                                                                                                      | Добавлены `dataviz`, `run`, `plugin-authoring`, `workflow-authoring`                                                                                                                                                              |
-| `claude_ai_Gmail` — «нет в конфиге»                                                          | Коннектор аккаунта claude.ai, его нет ни в одном файле                                                                                                                                                                                                                                | `VendorBuiltins.mcpServers` и префикс с `*`; у Claude Code — `claude_ai_*`                                                                                                                                                        |
-| Хук `Stop` проекта — 174 запуска, пользовательский `Stop` — 87, хотя его команды в логах нет | Claude Code пишет запуск хука дважды: вложение с командой (`hook_success`) и сразу за ним вложение с добавленным контекстом или сообщением, без команды. Второе считалось отдельным запуском, а без команды связывалось со всеми хуками события                                       | Вложение без команды сливается с предыдущим запуском того же события (тот же `toolUseID`; у `SessionStart` id разные), его решение (`modify`, `block`) переходит в запуск. Фикстура S1 получила такую строку. `STORE_VERSION` = 3 |
-| Две строки `Stop:*:0.0` в таблице                                                            | Одинаковые имена из разных слоёв                                                                                                                                                                                                                                                      | `CoverageRow.layer`; в тексте отчёта слой у непроектных строк                                                                                                                                                                     |
-
-### Результат
-
-- Критерий фазы выполняется на реальных логах: `trace/never-used` для четырёх MCP-серверов из `.mcp.json`, не вызванных ни в одной из 8 сессий.
-- Связка работает: хуки (`SessionStart`, `Stop`, `PreToolUse`/`PostToolUse`), два MCP-сервера проекта, вложенные `CLAUDE.md` подпроектов, скиллы одного из подпроектов.
-- С `--user` пользовательский скилл находится в конфиге. Остаются один скилл и один MCP-сервер: их нет ни в проекте, ни в пользовательском слое (вероятно, удалены или пришли из плагина).
-- После исправления хуков: `Stop` проекта — 87 запусков в 8 сессиях, `SessionStart` — 22. Пользовательские хуки `Stop` и `SessionEnd` (одна команда в `~/.claude/settings.json`) в логах не встречаются ни разу: либо добавлены позже этих сессий, либо Claude Code не пишет их запуск. Проверить на свежей сессии.
-- `pnpm check`: 226 тестов.
-
-### Осталось
-
-- ~~Без `--user` пользовательские скиллы попадают в «нет в конфиге».~~ Подсказка добавлена.
-- ~~Имена хуков в таблице — идентификаторы узлов.~~ Сделано.
-- ~~Версия импортёра у каждой сессии.~~ Сделано (`traceVersion`).
-- MCP-серверы плагинов Claude Code адаптер пока не разбирает.
+- MCP servers from plugins are not parsed yet.
 
 ---
 
-## 2026-12-20. Фаза 1, шаг 2: импорт логов Codex
+## 2026-12-20. Phase 1, step 5: `drift` and `budget --base`
 
-### Сделано
+### What was done
 
-- **Формат rollout-файлов.** Собран по исходникам `openai/codex` за версии 0.20–0.180 и по руководству ccusage. Таблица — в SPEC, «Логи сессий Codex». Локальные логи не открывались.
-- **`adapter-kit/src/jsonl.ts`.** Общие помощники импорта: `readJsonLines` и `firstJsonLine` (умеют `.zst` через встроенный в Node zstd), `digestOf`, `utf8Size`, `isPathUnder`. Парсер Claude Code переведён на них; его эталон событий не изменился.
+- **`daedalyze drift`** (`engine/src/drift.ts`, `cli/src/drift.ts`). It matches the components of each vendor pair by family; the matching rules and the format of the `drift` section are in SPEC, "Drift between harnesses". New in the contract: `HarnessAdapter.kinds` (the kinds a vendor can express), used for the status "the vendor has no counterpart".
+- **`daedalyze budget --base <ref>`** (`cli/src/git.ts`). The base version is extracted without a checkout, the budget calculation moved to `budgetReports`, the delta is `budgetDelta`. Text: a total per vendor and agent and the rows of the components that changed; JSON: `reports` and `delta`.
+
+### How it was checked
+
+- `basic`: 8 matches; `CLAUDE.md`/`AGENTS.md` (0.96) and the agents `code-reviewer`/`reviewer` (found by text, 0.92) differ; `.claude/rules/api.md` is matched with `src/api/AGENTS.md` by directory; only Claude Code has the backward compatibility rule, the `release-notes` command and the `PostToolUse` hook.
+- A real workspace: there are no Codex components, `drift` reports that there is nothing to compare.
+- `budget --base` on a temporary git repository: an added skill and a changed `CLAUDE.md` are visible for the main agent and for a subagent; CRLF in the working copy against LF in the commit gives no false delta (a false +2 tokens per file before the fix); a launch from a subdirectory; an unknown ref and a directory without git give code 3.
+- Security: in the repository's `.git/config`, a test sets `core.fsmonitor` and a smudge filter, both of which write a marker file; after `budget --base` there is no marker. It was checked by hand that the same `core.fsmonitor` fires on a plain `git status`, so the test is not vacuous.
+- `pnpm check`: 242 tests.
+
+### Decisions
+
+- The `skill` family combines `skill` and `command`: a Claude Code command and a Codex skill do the same thing.
+- Similarity is the Dice coefficient over sets of words: no dependencies, robust to reordered items. The 0.6 threshold is configurable.
+- `drift` does not fail the build by default: differences are warn, absence is info. For CI there is `--fail-on warn`.
+
+### What is left
+
+- A pull request comment with the budget delta: in the GitHub Action (step 8).
+- Synchronizing a component into another vendor's format: together with editing (phase 2).
+
+---
+
+## 2026-12-20. Phase 1: `coverage` improvements after the check
+
+### What was done
+
+- **Importer version on a session.** `HarnessAdapter.traceVersion`; the store writes it to `sessions.importer` and considers a session current only if both the files and the version match. An import fix no longer requires a `STORE_VERSION` bump (it was last raised, to 4, for the new column).
+- **Hook labels.** The table shows `Stop → python hook_dispatch.py stop (local)` instead of `Stop:*:0.0`: the event, the matcher, the command with file names instead of paths. The column is as wide as the longest name, at most 80 characters.
+- **Hint about `--user`.** If there are "not in config" components and the user layer is not loaded, the report suggests `--user`.
+- **MCP from `~/.claude.json`.** `readHomeJsonPart` in `adapter-kit` and parsing in the Claude Code adapter (SPEC, "Launch directory, nested directories and the user layer", difference 5). Secret values are replaced; a test file contains the account email and has tokens in `env`, `headers`, arguments and the URL; the test checks that none of them are in the IR.
+- **Disabled `.mcp.json` servers.** `disabledMcpjsonServers` from the settings and from `~/.claude.json` gives `load: "never"`, and `trace/never-used` is not reported for such a server.
+
+### Check on a real workspace
+
+- The missing MCP server was found: an MCP server of the local scope (HTTP, without `env`), 3 calls in 1 session. In the IR it has only `type` and `url` without the query.
+- The four unused `.mcp.json` servers are not disabled in any layer: the `trace/never-used` findings stand.
+- One skill is still "not in config".
+- `pnpm check`: 228 tests.
+
+### What is left
+
+- The contents of Claude Code plugins (skills, agents, hooks, MCP) are not parsed.
+
+---
+
+## 2026-12-20. Phase 1: first check on a real harness
+
+The user ran `daedalyze trace import` and `daedalyze coverage` on a real workspace: 8 Claude Code sessions and 6 Codex sessions. The contents of the logs were not opened; the analysis used the store metadata (vendor, `cwd`, number of events) and the output of `coverage`.
+
+### Found and fixed
+
+| Problem                                                                                                      | Cause                                                                                                                                                                                                                                                                                                              | Fix                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 14 sessions imported, 6 in the report, none from Claude Code                                                 | Recent Claude Code logs start with service lines (permission mode, snapshots) that have a `sessionId` but no `cwd`. The session search took the header by `sessionId` and `cwd`, while `importTrace` took it by `sessionId` alone, so sessions were saved without a `cwd` and the repository filter discarded them | The header is the first line with both `sessionId` and `cwd`. A test with a service line first. `STORE_VERSION` = 2: otherwise old records with an empty `cwd` would count as current, since the source files did not change                           |
+| An empty table without an explanation                                                                        | Codex has sessions, but the config has no Codex components                                                                                                                                                                                                                                                         | `CoverageReport.vendorsWithoutComponents` and a line about it in the report text                                                                                                                                                                       |
+| `dataviz` is "not in config"                                                                                 | A built-in Claude Code skill was missing from `builtins`                                                                                                                                                                                                                                                           | Added `dataviz`, `run`, `plugin-authoring`, `workflow-authoring`                                                                                                                                                                                       |
+| `claude_ai_Gmail` is "not in config"                                                                         | A claude.ai account connector, it is not in any file                                                                                                                                                                                                                                                               | `VendorBuiltins.mcpServers` and a prefix with `*`; for Claude Code it is `claude_ai_*`                                                                                                                                                                 |
+| The project's `Stop` hook has 174 runs and the user's `Stop` has 87, although its command is not in the logs | Claude Code records a hook run twice: an attachment with the command (`hook_success`) and, right after it, an attachment with the added context or message, without a command. The second was counted as a separate run and, having no command, was bound to all hooks of the event                                | An attachment without a command is merged into the previous run of the same event (the same `toolUseID`; for `SessionStart` the ids differ), and its decision (`modify`, `block`) moves to the run. Fixture S1 gained such a line. `STORE_VERSION` = 3 |
+| Two `Stop:*:0.0` rows in the table                                                                           | Identical names from different layers                                                                                                                                                                                                                                                                              | `CoverageRow.layer`; the report text shows the layer on non-project rows                                                                                                                                                                               |
+
+### Result
+
+- The phase criterion is met on real logs: `trace/never-used` for the four MCP servers from `.mcp.json` that were not called in any of the 8 sessions.
+- The binding works: hooks (`SessionStart`, `Stop`, `PreToolUse`/`PostToolUse`), two MCP servers of the project, nested `CLAUDE.md` files of subprojects, the skills of one of the subprojects.
+- With `--user`, the user-layer skill is found in the config. One skill and one MCP server remain: they are neither in the project nor in the user layer (probably deleted, or they came from a plugin).
+- After the hook fix: the project's `Stop` has 87 runs in 8 sessions, `SessionStart` has 22. The user's `Stop` and `SessionEnd` hooks (one command in `~/.claude/settings.json`) never appear in the logs: either they were added after these sessions, or Claude Code does not log their runs. To be checked on a fresh session.
+- `pnpm check`: 226 tests.
+
+### What is left
+
+- ~~Without `--user`, user-layer skills end up in "not in config".~~ A hint was added.
+- ~~Hook names in the table are node ids.~~ Done.
+- ~~An importer version on every session.~~ Done (`traceVersion`).
+- The adapter does not parse MCP servers of Claude Code plugins yet.
+
+---
+
+## 2026-12-20. Phase 1, step 2: Codex log import
+
+### What was done
+
+- **Rollout file format.** Compiled from the `openai/codex` sources for versions 0.20–0.180 and from the ccusage guide. The table is in SPEC, "Codex session logs". Local logs were not opened.
+- **`adapter-kit/src/jsonl.ts`.** Shared import helpers: `readJsonLines` and `firstJsonLine` (they can read `.zst` through the zstd built into Node), `digestOf`, `utf8Size`, `isPathUnder`. The Claude Code parser was moved to them; its golden events file did not change.
 - **`adapter-codex/src/trace.ts`.**
-  - Поиск: обход `~/.codex/sessions`, первая строка каждого rollout, отбор по `cwd`. Дочерние rollout любой глубины группируются под корневой сессией.
-  - Разбор:
-    - промпты из `user_message`;
-    - расход из `token_usage_record` или `token_count`, повторы отбрасываются;
-    - тулы трёх поколений (`shell`, `shell_command`, `exec_command`, `local_shell_call`, `custom_tool_call`);
-    - пути из shell-читателей и `apply_patch`, скиллы по чтению `SKILL.md` и `skills.read`;
-    - MCP в трёх форматах, отказы и коды выхода, `spawn_agent` и дочерние rollout, компакция, прерванные ходы.
-  - Файлы до v0.33 пропускаются.
-- **Общая проверка `source`** в `traceConformanceSuite` читает `.zst`.
+  - Discovery: a walk of `~/.codex/sessions`, the first line of each rollout, selection by `cwd`. Child rollouts of any depth are grouped under the root session.
+  - Parsing:
+    - prompts from `user_message`;
+    - usage from `token_usage_record` or `token_count`, repeats are discarded;
+    - tools of three generations (`shell`, `shell_command`, `exec_command`, `local_shell_call`, `custom_tool_call`);
+    - paths from shell readers and `apply_patch`, skills from reads of `SKILL.md` and from `skills.read`;
+    - MCP in three formats, denials and exit codes, `spawn_agent` and child rollouts, compaction, interrupted turns.
+  - Files older than v0.33 are skipped.
+- **The shared `source` check** in `traceConformanceSuite` reads `.zst`.
 
-### Проверка
+### How it was checked
 
-- `pnpm check` зелёный: 224 теста.
-  - 15 тестов Codex: 6 общих; ходы, расход, пути, статусы, сабагент, сжатый файл; разбор shell и patch; поиск с ложным префиксом `app-old` и вложенными сабагентами.
-  - Связка событий Codex с Codex-частью `basic`: скилл `security-checklist` по чтению `SKILL.md`, агент `reviewer`, MCP `tracker`, чтение `AGENTS.md` дочерним агентом; неизвестный — `deploy-prod`.
+- `pnpm check` is green: 224 tests.
+  - 15 Codex tests: 6 shared ones; turns, usage, paths, statuses, a subagent, a compressed file; shell and patch parsing; discovery with the false prefix `app-old` and nested subagents.
+  - Binding Codex events to the Codex part of `basic`: the skill `security-checklist` by reading `SKILL.md`, the agent `reviewer`, the MCP server `tracker`, `AGENTS.md` read by a child agent; the unknown one is `deploy-prod`.
 
-### Решения и отклонения
+### Decisions and deviations
 
-- **Пути только у простых читателей.** Разбор shell — эвристика: без подстановок, переменных и скриптов. Поиск (`rg`, `grep`) и сборка не дают путей, чтобы чтение каталога не выглядело как чтение компонента.
-- **`model.call.inputTokens` у Codex — некэшированный вход.** У Codex `input_tokens` включает кэш, у Claude — нет. Схема держит кэш отдельно, поэтому кэш вычитается.
-- **`context.compacted.tokensBefore` у Codex — вход последнего запроса перед компакцией.** Самого числа в логе нет. Это оценка, но `origin` у события остаётся `observed`; поле `origin` относится ко всему событию.
-- **Встроенных агентов и скиллов Codex адаптер не объявляет:** их список в документации не нашёлся.
+- **Paths only for simple readers.** Shell parsing is a heuristic: no substitutions, variables or scripts. Search (`rg`, `grep`) and builds give no paths, so that reading a directory does not look like reading a component.
+- **For Codex, `model.call.inputTokens` is the uncached input.** Codex `input_tokens` includes the cache, Claude's does not. The schema keeps the cache separately, so the cache is subtracted.
+- **For Codex, `context.compacted.tokensBefore` is the input of the last request before the compaction.** The log does not contain the number itself. This is an estimate, but the event's `origin` stays `observed`; the `origin` field applies to the whole event.
+- **The adapter does not declare built-in Codex agents and skills:** no list of them was found in the documentation.
 
 ---
 
-## 2026-12-20. Фаза 1, шаги 1, 3, 4: импорт логов Claude Code, хранилище, связка, `coverage`
+## 2026-12-20. Phase 1, steps 1, 3, 4: Claude Code log import, store, binding, `coverage`
 
-### Сделано
+### What was done
 
-- **Формат логов.** Собран по публичным источникам: документация, код claude-code-log, обсуждения ccusage и issues Claude Code. Результат — таблица в SPEC, «Логи сессий Claude Code». Реальные логи пользователя не открывались.
-- **Схема событий, IR 0.3.0.** Ссылка на строку лога, пути файловых тулов, размеры в байтах вместо текста, поля для связи сабагентов, хуков и вызовов. Полный список — в SPEC, «Поля, добавленные в IR 0.3.0». `session.start.source` переименовано в `from`. Схемы перегенерированы; эталоны IR изменились только в `schemaVersion`.
-- **Контракт адаптера.** У `TraceSource` есть `files` (основной лог и логи сабагентов). Новые необязательные `traceSources(repo, {from})` и `builtins` — встроенные агенты и скиллы вендора.
-- **`adapter-kit/conformance`, `traceConformanceSuite`.** События проходят схему; в сессии ровно один старт и один конец; `source` указывает на существующую строку; результат тула идёт после вызова; ни одна строка из списка приватного текста фикстуры не попадает в события; вывод равен эталону `expected/<adapter>.events.json`.
+- **Log format.** Compiled from public sources: the documentation, the claude-code-log code, ccusage discussions and Claude Code issues. The result is a table in SPEC, "Claude Code session logs". The user's real logs were not opened.
+- **Event schema, IR 0.3.0.** A reference to the log line, paths of file tools, sizes in bytes instead of text, fields for linking subagents, hooks and calls. The full list is in SPEC, "Fields added in IR 0.3.0". `session.start.source` was renamed to `from`. The schemas were regenerated; the IR golden files changed only in `schemaVersion`.
+- **Adapter contract.** `TraceSource` has `files` (the main log and the subagent logs). New optional `traceSources(repo, {from})` and `builtins`, the vendor's built-in agents and skills.
+- **`adapter-kit/conformance`, `traceConformanceSuite`.** Events pass the schema; a session has exactly one start and one end; `source` points to an existing line; a tool result comes after the call; no line from the fixture's list of private text gets into the events; the output equals the golden file `expected/<adapter>.events.json`.
 - **`adapter-claude-code/src/trace.ts`.**
-  - Поиск сессий: каталоги `~/.claude/projects`, чьё имя совпадает с закодированным корнем репозитория или начинается с него, затем отбор по `cwd` из лога.
-  - Разбор: учёт `usage` один раз на ответ, промпты и ходы, команды пользователя (признак — строка `isMeta` следом), скиллы, сабагенты во всех трёх раскладках, MCP, отказы, хуки, `nested_memory`, компакция, ошибки API, повторы строк после resume.
-- **`packages/store`.** `TraceStore` на `node:sqlite`, без зависимостей. Сессии и события хранятся по ключу (вендор, id сессии); повторный импорт заменяет сессию; `isCurrent` пропускает неизменённые логи по размеру и `mtime`. Файл лежит в `<кэш пользователя>/daedalyze/store.sqlite`. Это кэш: при смене версии схемы он пересоздаётся.
+  - Session discovery: directories in `~/.claude/projects` whose name equals the encoded repository root or starts with it, then selection by `cwd` from the log.
+  - Parsing: `usage` counted once per response, prompts and turns, user commands (the sign is an `isMeta` line right after), skills, subagents in all three layouts, MCP, denials, hooks, `nested_memory`, compaction, API errors, lines repeated after a resume.
+- **`packages/store`.** `TraceStore` on `node:sqlite`, without dependencies. Sessions and events are stored by the key (vendor, session id); a repeated import replaces the session; `isCurrent` skips unchanged logs by size and `mtime`. The file is `<user cache>/daedalyze/store.sqlite`. It is a cache: when the schema version changes, it is recreated.
 - **`engine/src/trace.ts`.**
-  - `bindEvents`: по имени — внутри вендора, по пути — для любого вендора (правила в SPEC, «Связка событий с IR»).
-  - `coverage`: строки по компонентам, неизвестные компоненты, находки `trace/never-used`, `trace/unknown-component`, `trace/subagent-return` (порог `budgets.subagent_return_tokens`), `trace/hook-blocks`.
+  - `bindEvents`: by name within a vendor, by path for any vendor (the rules are in SPEC, "Binding events to the IR").
+  - `coverage`: rows by component, unknown components, the findings `trace/never-used`, `trace/unknown-component`, `trace/subagent-return` (threshold `budgets.subagent_return_tokens`), `trace/hook-blocks`.
 - **CLI.**
-  - Команды: `daedalyze trace import [path] [--from] [--home] [--vendor]`, `daedalyze trace list`, `daedalyze trace show <id>`, `daedalyze coverage`. Общая опция `--store <file>`.
-  - Частично неудачный импорт даёт код 2, порог `error` в покрытии — код 1.
-  - `bin.ts` скрывает экспериментальное предупреждение `node:sqlite`.
+  - Commands: `daedalyze trace import [path] [--from] [--home] [--vendor]`, `daedalyze trace list`, `daedalyze trace show <id>`, `daedalyze coverage`. The shared option is `--store <file>`.
+  - A partially failed import gives code 2, the `error` threshold in coverage gives code 1.
+  - `bin.ts` hides the experimental warning of `node:sqlite`.
 
-### Проверка
+### How it was checked
 
-- `pnpm check` зелёный: 208 тестов.
-  - 14 тестов импорта Claude Code: 6 общих и 8 своих, включая поиск сессий с ложным совпадением префикса `app` / `app-old`.
-  - 5 тестов хранилища, 9 тестов связки и покрытия, 5 сквозных тестов CLI.
-- Сквозной прогон на копии `basic` с логами фикстуры, переписанными под неё:
-  - импорт 2 сессий, повторный — 2 без изменений;
-  - покрытие: `release-notes` в 2 сессиях; неизвестные компоненты — скилл `deploy-prod`, вложенный `src/api/CLAUDE.md` и хук `PostToolUse:MultiEdit`, которого нет в матчере `Edit|Write`;
-  - сабагент вернул 97 токенов при пороге 90 — `error`.
+- `pnpm check` is green: 208 tests.
+  - 14 Claude Code import tests: 6 shared and 8 of its own, including session discovery with a false match of the prefix `app` / `app-old`.
+  - 5 store tests, 9 binding and coverage tests, 5 end-to-end CLI tests.
+- An end-to-end run on a copy of `basic` with the fixture logs rewritten for it:
+  - 2 sessions imported, on the repeated import 2 unchanged;
+  - coverage: `release-notes` in 2 sessions; the unknown components are the skill `deploy-prod`, the nested `src/api/CLAUDE.md` and the hook `PostToolUse:MultiEdit`, which is not in the matcher `Edit|Write`;
+  - a subagent returned 97 tokens with a threshold of 90: `error`.
 
-### Решения и отклонения
+### Decisions and deviations
 
-- **Встроенные команды Claude Code не определяются списком.** `release-notes` — и встроенная команда, и команда в фикстуре. Признак из самого лога надёжнее: команда харнесса подкладывает тело отдельной строкой `isMeta`, локальная встроенная — нет.
-- **Не всё видно в логах.** Загрузка инструкций на старте и правил по путям в логах Claude Code не отражается. В покрытии такие узлы помечены `n/a` и не попадают в «никогда не использовался». Наблюдаемы только `instructed`-файлы: их читают файловым тулом.
-- **Токены результата тула не считаются при импорте.** Текста уже нет, поэтому сохраняется точный `resultBytes`; токены по ходам видны в `model.call`.
-- **`agent.returned.totalTokens` не заполняется из `toolUseResult.totalTokens`.** По документации там только последний запрос сабагента. Итог считается по его `model.call` в `agentPath`.
-- **Хранилище на `node:sqlite`.** Открытый вопрос спецификации «драйвер SQLite для npm-пакета и бинарника» закрыт для npm; для бинарника на Bun понадобится адаптер `bun:sqlite` за тем же интерфейсом.
-- **Не сделано из «Находок из связки»:** доля используемых тулов MCP (нужен список тулов сервера), повторное чтение файла, частота компакций. Экспорт в OTLP тоже не сделан.
+- **Built-in Claude Code commands are not identified by a list.** `release-notes` is both a built-in command and a command in the fixture. A sign from the log itself is more reliable: a harness command adds its body as a separate `isMeta` line, a local built-in one does not.
+- **Not everything is visible in the logs.** The loading of instructions at start and of path-scoped rules is not reflected in Claude Code logs. In coverage such nodes are marked `n/a` and do not count as "never used". Only `instructed` files are observable: they are read with a file tool.
+- **Tool result tokens are not counted at import.** The text is no longer there, so the exact `resultBytes` is stored; tokens per turn are visible in `model.call`.
+- **`agent.returned.totalTokens` is not filled from `toolUseResult.totalTokens`.** According to the documentation, that is only the subagent's last request. The total is counted from its `model.call` events in `agentPath`.
+- **The store uses `node:sqlite`.** The specification's open question "SQLite driver for the npm package and the binary" is closed for npm; the Bun binary will need a `bun:sqlite` adapter behind the same interface.
+- **Not done from "Findings from trace binding":** the share of MCP tools used (needs the server's tool list), repeated reads of a file, compaction frequency. Export to OTLP is not done either.
 
-### Осталось для этого шага
+### What is left for this step
 
-- Прогон на реальном рабочем пространстве: `pnpm dz trace import <repo>`, затем `pnpm dz coverage <repo>`. Это критерий готовности фазы. Логи текущей сессии в `~/.claude/projects` я не открывал.
-
----
-
-## 2026-12-20. Шаг 5: CLI `daedalyze`
-
-### Сделано
-
-- Пакет `packages/cli` на `commander`: `run(argv, io)` возвращает код выхода, `bin.ts` его выставляет. В корне есть скрипт `pnpm dz`.
-- `harness.ts`, `loadHarness`: находит корень, читает `.daedalyze/config.yaml`, вызывает `detect` и `parse` всех адаптеров (Claude Code, Codex, `custom`), сливает IR и добавляет рёбра `references`.
-- Общие опции команд: `[path]`, `--launch <dir>`, `--user`, `--home <dir>`, `--format`. Пользовательский слой читается только с `--user`.
-- `daedalyze scan`: инвентарь по адаптерам, видам и режимам загрузки с оценкой токенов, корни харнесса, число рёбер по типам. `--tokens local|api|off`, `--format text|json`.
-- `daedalyze lint`: `--format text|json|sarif`, `--fail-on error|warn|info|never` (по умолчанию `error`) — это «порог» из таблицы кодов выхода.
-- `daedalyze budget`: каждый вендор отдельно, через его `resolveContext`; по умолчанию главный агент и все агенты, иначе `--vendor` и `--agent`. Пороги из `budgets` конфига; превышение `fail` даёт код 1. `custom` в бюджет не входит: его компоненты загружаются только по указанию.
-- `daedalyze graph`: `--format json|dot|mermaid`, `--rules`. Экспорт в `engine/src/graph.ts`: по кластеру на вендора, пунктир для `instructed`, точечные стрелки для `references`.
-- JSON всех команд содержит `formatVersion: 1` (требование спецификации о версионировании вывода).
-- Кэш подсчёта токенов — в каталоге кэша пользователя, вне репозитория (`$XDG_CACHE_HOME`, `%LOCALAPPDATA%` или `~/.cache`, затем `daedalyze/tokens.json`), по SPEC. `--no-cache` его отключает.
-- Коды выхода по SPEC: 0, 1 (находки `error`, проваленный бюджет), 3 (ошибка конфигурации, неверная опция или путь, нет ключа API, ошибка API подсчёта). Код 2 появится с `daedalyze run`.
-
-### Проверка
-
-- `pnpm check` зелёный: 174 теста. В `packages/cli/test` — 16 тестов на `run()` по фикстурам `basic`, `custom-spec`, `workspace`. В `engine/test/graph.test.ts` — экранирование DOT и Mermaid. Тесты кэша пишут во временный каталог через `XDG_CACHE_HOME`.
-- Ручной прогон:
-  - `daedalyze scan fixtures/basic/repo`: Claude Code 13 узлов, Codex 10.
-  - `daedalyze lint fixtures/custom-spec/repo`: 5 предупреждений, код 0; с `--fail-on warn` — код 1.
-  - `daedalyze budget fixtures/basic/repo` совпадает с таблицей шага 3b (195, 208, 176, 209).
-  - Ветка ошибки `--tokens api` проверена без сети: `ANTHROPIC_BASE_URL` указывал на закрытый локальный порт, код 3.
-
-### Решения и отклонения
-
-- **`--tokens api` — только по явному флагу.** Тексты файлов уходят в Anthropic; по умолчанию счёт локальный, и отчёт помечает его как приблизительный.
-- **`budget --base <ref>` не сделан:** нужна git-история, а рабочая копия не в git. Перенесено.
-- **`lint --deep`** относится к семантическим правилам с вызовом модели. Это не фаза 0.
-- **`scripts/scan.ts` оставлен** как отладочный дамп: он печатает сирот и неразрешённые ссылки подробнее, чем `daedalyze scan`.
+- A run on a real workspace: `pnpm dz trace import <repo>`, then `pnpm dz coverage <repo>`. This is the phase's completion criterion. I did not open the logs of the current session in `~/.claude/projects`.
 
 ---
 
-## 2026-12-20. Шаг 3b: `resolveContext` вендоров
+## 2026-12-20. Step 5: the `daedalyze` CLI
 
-### Сделано
+### What was done
 
-- Перед реализацией поведение сверено с документацией вендоров (Claude Code: sub-agents, skills, memory, mcp, context-window; Codex: agents-md, subagents, build-skills, config, mcp) и, где документация Codex молчит, с исходниками `openai/codex`. Результат — таблица в SPEC, «Состав контекста у вендоров».
-- `adapter-kit`: у `LoadedItem` появились `part: "name"` и `truncate`; `origin: "unknown"` используется для допущений.
-- `adapter-claude-code/src/context.ts`: главный агент и сабагенты (`agent`), `disable-model-invocation`, предзагрузка `skills` агента (до 32), `omitClaudeMd`, отложенные схемы MCP и `alwaysLoad`, лимит описания скилла 1536 символов.
-- `adapter-codex`: при разборе считается общий бюджет `project_doc_max_bytes` цепочки `AGENTS.md`. Значение по умолчанию 32 KiB; ключ читается из `.codex/config.toml` всех каталогов от корня до каталога запуска, ближайший побеждает. Пересекающий бюджет файл получает `ext.truncatedToBytes`, следующие — `load: "never"` с `ext.notLoaded: "size-budget"`. `resolveContext` применяет обрезку; скиллы перечисляются по имени и пути, MCP — по имени.
-- `engine`: `nodeText` понимает `part: "name"` (у MCP-сервера `null`), `truncateText` применяет лимит вендора, бюджет считает обрезанный текст.
-- Фикстура `basic`: у агента `code-reviewer` есть `skills: [security-checklist]`, у команды `release-notes` — `disable-model-invocation: true`. Эталон изменился только в `raw` и диапазонах строк этих файлов.
+- The `packages/cli` package on `commander`: `run(argv, io)` returns the exit code, `bin.ts` sets it. The root has a `pnpm dz` script.
+- `harness.ts`, `loadHarness`: finds the root, reads `.daedalyze/config.yaml`, calls `detect` and `parse` of all adapters (Claude Code, Codex, `custom`), merges the IR and adds `references` edges.
+- Shared command options: `[path]`, `--launch <dir>`, `--user`, `--home <dir>`, `--format`. The user layer is read only with `--user`.
+- `daedalyze scan`: an inventory by adapter, kind and load mode with a token estimate, the harness roots, the number of edges by type. `--tokens local|api|off`, `--format text|json`.
+- `daedalyze lint`: `--format text|json|sarif`, `--fail-on error|warn|info|never` (`error` by default); this is the "threshold" from the exit code table.
+- `daedalyze budget`: each vendor separately, through its `resolveContext`; by default the main agent and all agents, otherwise `--vendor` and `--agent`. Thresholds come from `budgets` in the config; exceeding `fail` gives code 1. `custom` is not part of the budget: its components are loaded only when instructed.
+- `daedalyze graph`: `--format json|dot|mermaid`, `--rules`. The export is in `engine/src/graph.ts`: one cluster per vendor, dashed lines for `instructed`, dotted arrows for `references`.
+- The JSON of all commands contains `formatVersion: 1` (the specification requires versioned output).
+- The token count cache is in the user's cache directory, outside the repository (`$XDG_CACHE_HOME`, `%LOCALAPPDATA%` or `~/.cache`, then `daedalyze/tokens.json`), as SPEC says. `--no-cache` disables it.
+- Exit codes as in SPEC: 0, 1 (`error` findings, a failed budget), 3 (a configuration error, a wrong option or path, no API key, a counting API error). Code 2 will appear with `daedalyze run`.
 
-### Проверка
+### How it was checked
 
-- `pnpm check` зелёный: 155 тестов. Тесты контекста обоих вендоров для главного агента и сабагента; бюджет Codex с `project_doc_max_bytes = 100` (корневой файл обрезан до 100 байт, вложенный отброшен); неизвестный агент даёт пустой контекст.
-- Бюджет на старте, `fixtures/basic`, локальная оценка:
+- `pnpm check` is green: 174 tests. `packages/cli/test` has 16 tests of `run()` on the fixtures `basic`, `custom-spec`, `workspace`. `engine/test/graph.test.ts` covers DOT and Mermaid escaping. The cache tests write to a temporary directory through `XDG_CACHE_HOME`.
+- A manual run:
+  - `daedalyze scan fixtures/basic/repo`: Claude Code 13 nodes, Codex 10.
+  - `daedalyze lint fixtures/custom-spec/repo`: 5 warnings, code 0; with `--fail-on warn`, code 1.
+  - `daedalyze budget fixtures/basic/repo` matches the table of step 3b (195, 208, 176, 209).
+  - The error branch of `--tokens api` was checked without a network: `ANTHROPIC_BASE_URL` pointed to a closed local port, code 3.
 
-  | Вендор      | Агент           | Токены | По видам                            | Неизвестно    |
+### Decisions and deviations
+
+- **`--tokens api` only with an explicit flag.** File texts go to Anthropic; by default the count is local, and the report marks it as approximate.
+- **`budget --base <ref>` is not done:** it needs git history, and the working copy is not in git. Postponed.
+- **`lint --deep`** belongs to semantic rules with a model call. This is not phase 0.
+- **`scripts/scan.ts` is kept** as a debug dump: it prints orphans and unresolved links in more detail than `daedalyze scan`.
+
+---
+
+## 2026-12-20. Step 3b: vendors' `resolveContext`
+
+### What was done
+
+- Before the implementation, the behavior was checked against the vendor documentation (Claude Code: sub-agents, skills, memory, mcp, context-window; Codex: agents-md, subagents, build-skills, config, mcp) and, where the Codex documentation is silent, against the `openai/codex` sources. The result is a table in SPEC, "Context composition by vendor".
+- `adapter-kit`: `LoadedItem` gained `part: "name"` and `truncate`; `origin: "unknown"` is used for assumptions.
+- `adapter-claude-code/src/context.ts`: the main agent and subagents (`agent`), `disable-model-invocation`, preloading of an agent's `skills` (up to 32), `omitClaudeMd`, deferred MCP schemas and `alwaysLoad`, a skill description limit of 1536 characters.
+- `adapter-codex`: parsing calculates the shared `project_doc_max_bytes` budget of the `AGENTS.md` chain. The default is 32 KiB; the key is read from the `.codex/config.toml` of every directory from the root to the launch directory, the nearest one wins. The file that crosses the budget gets `ext.truncatedToBytes`, the following ones get `load: "never"` with `ext.notLoaded: "size-budget"`. `resolveContext` applies the truncation; skills are listed by name and path, MCP by name.
+- `engine`: `nodeText` understands `part: "name"` (`null` for an MCP server), `truncateText` applies the vendor's limit, the budget counts the truncated text.
+- The `basic` fixture: the agent `code-reviewer` has `skills: [security-checklist]`, the command `release-notes` has `disable-model-invocation: true`. The golden file changed only in `raw` and in the line ranges of these files.
+
+### How it was checked
+
+- `pnpm check` is green: 155 tests. Context tests of both vendors for the main agent and a subagent; the Codex budget with `project_doc_max_bytes = 100` (the root file is truncated to 100 bytes, the nested one is dropped); an unknown agent gives an empty context.
+- Budget at start, `fixtures/basic`, local estimate:
+
+  | Vendor      | Agent           | Tokens | By kind                             | Unknown       |
   | ----------- | --------------- | ------ | ----------------------------------- | ------------- |
-  | Claude Code | главный         | 195    | instruction 152, skill 25, agent 18 | MCP `tracker` |
+  | Claude Code | main            | 195    | instruction 152, skill 25, agent 18 | MCP `tracker` |
   | Claude Code | `code-reviewer` | 208    | instruction 152, skill 34, agent 22 | MCP `tracker` |
-  | Codex       | главный         | 176    | instruction 144, agent 17, skill 15 | MCP `tracker` |
+  | Codex       | main            | 176    | instruction 144, agent 17, skill 15 | MCP `tracker` |
   | Codex       | `reviewer`      | 209    | instruction 144, agent 50, skill 15 | MCP `tracker` |
 
-  Команда `release-notes` ушла из контекста Claude Code (−14 токенов к шагу 3a) из-за `disable-model-invocation`.
+  The command `release-notes` left the Claude Code context (−14 tokens compared with step 3a) because of `disable-model-invocation`.
 
-### Решения и отклонения
+### Decisions and deviations
 
-- **Исправлено по документации:** настройки Codex читаются из `.codex/config.toml` всех каталогов на пути запуска, а не только из каталога запуска. Остальные ключи `config.toml` (хуки, MCP) пока по-прежнему читаются только из каталога запуска — записано в SPEC.
-- **Список скиллов у сабагента Claude Code** не документирован. Он включается с `origin: "unknown"`, чтобы отчёт показывал это допущение, а не прятал его.
-- **Агент Codex считается по всему TOML-файлу**, а не только по `developer_instructions`. Это небольшое завышение: движок не знает полей вендора.
-- **Бюджеты списков скиллов** (1% и 2% окна контекста) не моделируются: для них нужен размер окна модели. Это отдельный параметр будущего CLI (`--model`).
+- **Corrected from the documentation:** Codex settings are read from the `.codex/config.toml` of every directory on the launch path, not only of the launch directory. The other `config.toml` keys (hooks, MCP) are still read only from the launch directory for now; this is recorded in SPEC.
+- **The skill list of a Claude Code subagent** is not documented. It is included with `origin: "unknown"` so that the report shows this assumption instead of hiding it.
+- **A Codex agent is counted by its whole TOML file**, not only by `developer_instructions`. This is a slight overestimate: the engine does not know the vendor's fields.
+- **Skill list budgets** (1% and 2% of the context window) are not modeled: they need the model's window size. That is a separate parameter of the future CLI (`--model`).
 
 ---
 
-## 2026-12-20. Шаг 4: базовый линт без вызовов модели
+## 2026-12-20. Step 4: basic lint without model calls
 
-### Сделано
+### What was done
 
-`packages/engine/src/lint.ts`: реестр правил, `lint(ir, config)`, секция `lint` конфига; `sarif.ts`: `toSarif(findings)` в SARIF 2.1.0. У находки есть стабильный код, уровень (`error`, `warn`, `info`), файл и диапазон строк, сообщение, рекомендация, id узла и связанные узлы.
+`packages/engine/src/lint.ts`: a rule registry, `lint(ir, config)`, the `lint` section of the config; `sarif.ts`: `toSarif(findings)` to SARIF 2.1.0. A finding has a stable code, a level (`error`, `warn`, `info`), a file and line range, a message, a recommendation, a node id and related nodes.
 
-| Код                              | Уровень | Что ловит                                                                                                                                      |
-| -------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `security/remote-script-hook`    | error   | Хук скачивает и исполняет скрипт (`curl … \| sh`, `bash <(curl …)`, `iwr … \| iex`)                                                            |
-| `security/secret-in-config`      | error   | Литеральный секрет в конфиге MCP-сервера или хука (форматы ключей провайдеров, длинное значение у ключа вида `*_TOKEN`); `${VAR}` не считается |
-| `triggers/missing-description`   | warn    | У скилла, агента или команды нет описания                                                                                                      |
-| `triggers/short-description`     | info    | Описание короче `minWords` слов (по умолчанию 4)                                                                                               |
-| `triggers/duplicate-description` | warn    | Одинаковые описания у двух компонентов одного вендора и вида                                                                                   |
-| `context/duplicate-rule`         | info    | Один текст правила в нескольких файлах одного вендора                                                                                          |
-| `context/never-loaded`           | info    | Инструкция, которую вендор не загрузит из этого каталога запуска (`ext.notLoaded`)                                                             |
-| `dead/unreferenced-instructed`   | warn    | `instructed`-узел, на который ничто не ссылается                                                                                               |
-| `references/unresolved`          | warn    | Объявленная связь называет несуществующий компонент (`ext.unresolved`)                                                                         |
-| `references/deprecated-target`   | warn    | Активный компонент вызывает `deprecated`-агента или делегирует ему                                                                             |
+| Code                             | Level | What it catches                                                                                                                                  |
+| -------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `security/remote-script-hook`    | error | A hook downloads and executes a script (`curl … \| sh`, `bash <(curl …)`, `iwr … \| iex`)                                                        |
+| `security/secret-in-config`      | error | A literal secret in the config of an MCP server or hook (provider key formats, a long value under a key like `*_TOKEN`); `${VAR}` does not count |
+| `triggers/missing-description`   | warn  | A skill, agent or command has no description                                                                                                     |
+| `triggers/short-description`     | info  | A description shorter than `minWords` words (4 by default)                                                                                       |
+| `triggers/duplicate-description` | warn  | Identical descriptions on two components of the same vendor and kind                                                                             |
+| `context/duplicate-rule`         | info  | The same rule text in several files of one vendor                                                                                                |
+| `context/never-loaded`           | info  | An instruction that the vendor will not load from this launch directory (`ext.notLoaded`)                                                        |
+| `dead/unreferenced-instructed`   | warn  | An `instructed` node that nothing references                                                                                                     |
+| `references/unresolved`          | warn  | A declared link names a component that does not exist (`ext.unresolved`)                                                                         |
+| `references/deprecated-target`   | warn  | An active component calls a `deprecated` agent or delegates to it                                                                                |
 
-Настройка в `.daedalyze/config.yaml`:
+Configuration in `.daedalyze/config.yaml`:
 
 ```yaml
 lint:
@@ -1769,276 +1854,266 @@ lint:
     triggers/short-description: { level: warn, options: { minWords: 6 } }
 ```
 
-Неизвестный код правила или неверный уровень — `ConfigError`.
+An unknown rule code or a wrong level is a `ConfigError`.
 
-### Проверка
+### How it was checked
 
-- `pnpm check` зелёный: 146 тестов. Правила проверяются на синтетических узлах и на эталонных IR фикстур; есть тесты настройки и SARIF.
-- Прогон на объединённом IR (все найденные адаптеры + `linkReferences`):
-  - `basic`: 1 находка — `info context/never-loaded` для `src/api/AGENTS.md` (Codex, ниже каталога запуска).
-  - `custom-spec`: 5 находок — 3 `references/unresolved` (`glossary`, `human`, `rollback-plan`) и 2 `dead/unreferenced-instructed` (`legacy-reviewer`, политика `security`).
-  - `workspace`: находок нет.
+- `pnpm check` is green: 146 tests. The rules are tested on synthetic nodes and on the golden IR of the fixtures; there are tests of the configuration and of SARIF.
+- A run on the merged IR (all adapters found + `linkReferences`):
+  - `basic`: 1 finding, `info context/never-loaded` for `src/api/AGENTS.md` (Codex, below the launch directory).
+  - `custom-spec`: 5 findings: 3 `references/unresolved` (`glossary`, `human`, `rollback-plan`) and 2 `dead/unreferenced-instructed` (`legacy-reviewer`, the `security` policy).
+  - `workspace`: no findings.
 
-### Решения и отклонения от спеки
+### Decisions and deviations from the spec
 
-- **Не реализованы правила, которым не хватает данных в IR:**
-  - matcher хука не совпадает ни с одним тулом — нужен список тулов вендора; это вендорная семантика, ей место в адаптере;
-  - все тулы MCP-сервера запрещены, разрешение на shell без ограничений — адаптеры пока не строят узлы `permission`;
-  - хук блокирует тул, нужный агенту;
-  - схемы тулов MCP тяжелее порога — нужен `tools/list`.
-- **Правила, которым нужна модель** (пересечение описаний по смыслу, противоречащие правила, непроверяемые формулировки), остаются в наборе `--deep`.
-- **Совпадение правил между вендорами** (`CLAUDE.md` и `AGENTS.md` в `basic`) линт не ловит: это отчёт `daedalyze drift` фазы 1.
-- **«На компонент ничто не ссылается»** применяется только к `instructed`-узлам. Скиллы и агенты вендоров модель выбирает по описанию, поэтому отсутствие ссылок на них не означает, что они мёртвые.
+- **Rules that lack data in the IR are not implemented:**
+  - a hook matcher does not match any tool: this needs the vendor's tool list; it is vendor semantics and belongs in the adapter;
+  - all tools of an MCP server are denied, unrestricted shell permission: the adapters do not build `permission` nodes yet;
+  - a hook blocks a tool that an agent needs;
+  - MCP tool schemas are heavier than the threshold: this needs `tools/list`.
+- **Rules that need a model** (descriptions overlapping in meaning, contradicting rules, unverifiable wording) stay in the `--deep` set.
+- **Lint does not catch identical rules across vendors** (`CLAUDE.md` and `AGENTS.md` in `basic`): that is the `daedalyze drift` report of phase 1.
+- **"Nothing references the component"** applies only to `instructed` nodes. The model chooses vendor skills and agents by description, so the absence of references to them does not mean they are dead.
 
 ---
 
-## 2026-12-20. Шаг 3a: подсчёт токенов и статический бюджет
+## 2026-12-20. Step 3a: token counting and static budget
 
-### Сделано
+### What was done
 
-Новый пакет `packages/engine` (зависит только от `ir` и `adapter-kit`, адаптеры не импортирует):
+A new package `packages/engine` (it depends only on `ir` and `adapter-kit` and does not import adapters):
 
 - `tokens.ts`:
-  - `localCounter()` — локальная оценка, js-tiktoken `o200k_base`, `method: "local"`.
-  - `anthropicCounter()` — точный подсчёт через `messages.countTokens` официального SDK `@anthropic-ai/sdk`, модель по умолчанию `claude-opus-5-5`, `method: "api"`. Накладные расходы обёртки сообщения измеряются один раз и вычитаются. Учётные данные SDK берёт из окружения (`ANTHROPIC_API_KEY` или профиль `ant auth login`).
-  - `CachedCounter` — кэш по id счётчика и SHA-256 текста, файл в `.daedalyze/cache/` (он в `.gitignore`).
-- `content.ts`: `nodeText` — какой текст узел кладёт в контекст. Метаданные скилла, агента и команды — `name: description`; тело Markdown — без frontmatter; у MCP-серверов `null` (схемы тулов статически неизвестны); хуки, разрешения и плагины в контекст не идут.
+  - `localCounter()` is a local estimate, js-tiktoken `o200k_base`, `method: "local"`.
+  - `anthropicCounter()` is an exact count through `messages.countTokens` of the official SDK `@anthropic-ai/sdk`, default model `claude-opus-5-5`, `method: "api"`. The overhead of the message wrapper is measured once and subtracted. The SDK takes credentials from the environment (`ANTHROPIC_API_KEY` or an `ant auth login` profile).
+  - `CachedCounter` is a cache by counter id and SHA-256 of the text, a file in `.daedalyze/cache/` (which is in `.gitignore`).
+- `content.ts`: `nodeText` is the text a node puts into the context. The metadata of a skill, agent and command is `name: description`; a Markdown body goes without frontmatter; MCP servers give `null` (tool schemas are not known statically); hooks, permissions and plugins do not go into the context.
 - `budget.ts`:
-  - `computeBudget(ir, resolveContext, точка, …)` — строки контекста с токенами, сумма, разбивка по видам, список узлов неизвестного размера.
-  - Проверка порогов `budgets.always_loaded_tokens` и `budgets.per_agent.<agent>.always_loaded_tokens` из конфига (Zod, ошибки — `ConfigError`).
-  - `withTokens(ir)` — заполняет поле `tokens` у узлов.
+  - `computeBudget(ir, resolveContext, point, …)`: context rows with tokens, the total, a breakdown by kind, a list of nodes of unknown size.
+  - A check of the thresholds `budgets.always_loaded_tokens` and `budgets.per_agent.<agent>.always_loaded_tokens` from the config (Zod, errors are `ConfigError`).
+  - `withTokens(ir)` fills the `tokens` field of nodes.
 
-### Проверка
+### How it was checked
 
-- `pnpm check` зелёный: 136 тестов. Счётчики (включая счётчик API с поддельным клиентом), кэш с сохранением в файл, `nodeText`, бюджет и пороги проверяются на эталонном IR `fixtures/basic`, без импорта адаптеров.
-- Локальная оценка контекста на старте (Claude Code, общий `resolveContext`):
+- `pnpm check` is green: 136 tests. The counters (including the API counter with a fake client), the cache with saving to a file, `nodeText`, the budget and the thresholds are tested on the golden IR of `fixtures/basic`, without importing adapters.
+- Local estimate of the context at start (Claude Code, the shared `resolveContext`):
 
-  | Фикстура                    | Каталог запуска | Токены | По видам                                        | Неизвестно   |
-  | --------------------------- | --------------- | ------ | ----------------------------------------------- | ------------ |
-  | `basic`                     | `.`             | 209    | instruction 152, skill 25, agent 18, command 14 | 1 MCP-сервер |
-  | `workspace` (+ слой `user`) | `.`             | 63     | instruction 37, skill 26                        | 0            |
-  | `workspace` (+ слой `user`) | `shop-api`      | 104    | instruction 50, skill 40, agent 14              | 0            |
+  | Fixture                      | Launch directory | Tokens | By kind                                         | Unknown      |
+  | ---------------------------- | ---------------- | ------ | ----------------------------------------------- | ------------ |
+  | `basic`                      | `.`              | 209    | instruction 152, skill 25, agent 18, command 14 | 1 MCP server |
+  | `workspace` (+ `user` layer) | `.`              | 63     | instruction 37, skill 26                        | 0            |
+  | `workspace` (+ `user` layer) | `shop-api`       | 104    | instruction 50, skill 40, agent 14              | 0            |
 
-### Решения и отклонения от спеки
+### Decisions and deviations from the spec
 
-- **js-tiktoken для Claude только как грубая оценка.** Это токенизатор OpenAI: для Codex он почти точен, а для Claude занижает счёт примерно на 15–20% на прозе и сильнее на коде и не-английском тексте. Число остаётся с пометкой `local`; для решений по бюджету Claude нужен режим API.
-- **Подсчёт через API — только по явному запросу.** Он отправляет содержимое файлов харнесса провайдеру; по принципу local-first это происходит только по флагу. В CLI это будет `--tokens api`.
-- **Кэш токенов пока JSON-файл** в `.daedalyze/cache/`, а не SQLite из спеки: хранилище (`store`) — часть фазы 1.
-- **Порог схем MCP (`mcp_schema_tokens_per_server`) статически не проверяется:** размер схем известен только из `tools/list`. Такие серверы попадают в `unknown` отчёта.
+- **js-tiktoken for Claude only as a rough estimate.** It is an OpenAI tokenizer: for Codex it is almost exact, for Claude it undercounts by about 15–20% on prose and by more on code and non-English text. The number keeps the `local` mark; decisions about a Claude budget need the API mode.
+- **Counting through the API only on explicit request.** It sends the contents of harness files to the provider; under the local-first principle this happens only with a flag. In the CLI this will be `--tokens api`.
+- **The token cache is a JSON file for now**, in `.daedalyze/cache/`, not SQLite as in the spec: the store (`store`) is part of phase 1.
+- **The MCP schema threshold (`mcp_schema_tokens_per_server`) is not checked statically:** the size of the schemas is known only from `tools/list`. Such servers go to `unknown` in the report.
 
-### Осталось в шаге 3
+### What is left in step 3
 
-- `resolveContext` вендоров — сделано в шаге 3b.
-
----
-
-## 2026-12-20. Задачи после первого прогона на реальном харнессе (`docs/TASKS.md`)
-
-### Сделано
-
-| Задача                                     | Результат                                                                                                                                                               |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. IR 0.2.0                                | Узел `document`, ребро `references`, режим `instructed`, `AgentNode.status`, `SkillNode.triggers`; `scope` перенесён в общие поля; `instructedBy` в `adapter-kit`       |
-| 2. Корни workspace и пользовательский слой | `discoverRoots`, `RepoRef.launchDir`/`homeDir`, семантика каталога запуска для Claude Code и Codex, слой `user` Claude Code, защита запретных файлов домашнего каталога |
-| 3. Адаптер `custom`                        | Пакет `adapter-custom`, схема конфига на Zod, `linkReferences` в `adapter-kit`                                                                                          |
-| 4. Отбор правил                            | `ext.ruleConfidence` и `ext.ruleSignal`, режимы `strict`/`all`, расширяемые маркеры, `readConfig` и `ConfigError` в `adapter-kit`                                       |
-| После задач, шаг 2                         | `scripts/scan.ts`: три адаптера, `mergeIR`, `linkReferences`, корни, `ext.unresolved`, `instructed`-узлы без входящих ссылок                                            |
-
-### Проверка
-
-- `pnpm check` зелёный: typecheck, Biome, 128 тестов в 10 файлах (до работ — 41 тест в 4 файлах).
-- Фикстуры и эталоны:
-  - `basic` — оба вендора; эталоны изменились только ожидаемо (версия схемы, `ext` правил, вложенный `AGENTS.md` у Codex стал `never`).
-  - `workspace` — новая: два вложенных проекта, поддельный `home/` с файлами-приманками; тест проверяет, что их содержимое не попадает в IR.
-  - `custom-spec` — новая: синтетический `.ai/` (3 агента, 4 скилла, 2 политики, 3 документа, `_index.yaml`) и `CLAUDE.md` с «Always read» и таблицей маршрутизации.
-- Репозиторий не под git: перед каждым `pnpm test:update` эталоны копировались, дифф сверялся скриптом без учёта порядка ключей.
-- `scripts/scan.ts` на `fixtures/custom-spec/repo`: 22 узла, 29 рёбер, из них 13 `references`; 3 неразрешённые ссылки (`glossary`, `human`, `rollback-plan`); 4 `instructed`-узла без входящих ссылок.
-- `scripts/scan.ts` на `fixtures/workspace/repo --launch shop-api --user`: вложенные `CLAUDE.md` и скилл `shop-api` стали `always`/`on-invoke`, появились агент и хук `shop-api`, соседний `shop-web` исключён.
-
-### Решения и отклонения от плана
-
-- **Отбор правил.** Только маркеры из плана отбрасывали в `strict` почти все настоящие требования (они записаны повелительным наклонением без маркеров). Добавлен второй сигнал — глагол в повелительном наклонении в начале пункта. Описание: SPEC, «Отбор правил».
-- **Семантика загрузки** сверена с документацией вендоров на 2026-12-20; расхождения с планом записаны в SPEC, раздел «Каталог запуска, вложенные каталоги и пользовательский слой». Главное: Claude Code грузит конфигурацию предков каталога запуска; у вложенных каталогов условно грузятся только `CLAUDE.md`, правила и скиллы; `settings.json` читается только из каталога запуска; Codex ниже cwd не грузит ничего.
-- **`scope` в общих полях** внутри той же невыпущенной версии 0.2.0: условным бывает и вложенный скилл.
-- **Conformance-набор** принимает `vendors`, `layers`, `launchDir` и фиктивный `home/`; проверка непустого контекста на старте применяется, только если в IR есть узлы `always` или `on-invoke`.
-
-### Осталось
-
-- Шаги 1 и 3 после задач: положить конфиг в `.daedalyze/config.yaml` реального workspace и повторить прогон (`pnpm tsx scripts/scan.ts <workspace> --user`). Ожидание: около 22 агентов, 45 скиллов, 6 политик, документы, 4 вложенных скилла, узлы слоя `user`.
-- Пользовательский слой Codex, `.codex/` промежуточных каталогов, доверие к проекту.
-- Claude Code: managed-слой, содержимое плагинов, MCP из `~/.claude.json`, импорты `@path`, `CLAUDE_CONFIG_DIR`, рёбра `overrides`.
-- Codex-часть сверки документации взята с `learn.chatgpt.com` и из исходников `openai/codex`; перепроверить на установленном Codex.
+- The vendors' `resolveContext`: done in step 3b.
 
 ---
 
-## 2026-12-21. Спокойный дизайн UI по умолчанию (`docs/design/calm.md`)
+## 2026-12-20. Tasks after the first run on a real harness (`docs/TASKS.md`)
 
-### Сделано
+### What was done
 
-- Темы `ide` (по умолчанию), `light`, `dark`, `redline` вместо `redline` / `ide`. Палитра спокойного вида — одна, через `light-dark()`; `ide` берёт переменные `--vscode-*`, `light` и `dark` их не используют.
-- `theme.css`: база — спокойный вид (шрифт IDE, обычный регистр, скругления 4/6 px, карточки с рамкой, сегменты-лотки, счётчики-пилюли, тень только у всплывающего). Redline перенесён в раздел «Redline skin»: срезанные углы, узкий капс, свечение.
-- CSS экранов: тот же раздел «Redline skin» в конце каждого файла; карточки Loadout без градиентов, вид компонента — полоска 3 px. Подписи графика сессии и меток лимитов больше не пишутся капсом в разметке.
-- Шапка: сегмент тем заменён меню настроек (иконка): путь workspace, способ подсчёта токенов, четыре темы, в VS Code — ссылка на `daedalyze.theme`, Import logs и Reload. Reload в шапке — иконка.
-- Палитра команд: «Theme: …» для четырёх тем.
-- VS Code: `daedalyze.theme` — `ide | light | dark | redline`, по умолчанию `ide`; зависимость от высококонтрастной темы редактора убрана (`ide` и так берёт её цвета).
+| Task                                  | Result                                                                                                                                                                                  |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. IR 0.2.0                           | The `document` node, the `references` edge, the `instructed` mode, `AgentNode.status`, `SkillNode.triggers`; `scope` moved to the common fields; `instructedBy` in `adapter-kit`        |
+| 2. Workspace roots and the user layer | `discoverRoots`, `RepoRef.launchDir`/`homeDir`, launch directory semantics for Claude Code and Codex, the Claude Code `user` layer, protection of forbidden files in the home directory |
+| 3. The `custom` adapter               | The `adapter-custom` package, a Zod config schema, `linkReferences` in `adapter-kit`                                                                                                    |
+| 4. Rule selection                     | `ext.ruleConfidence` and `ext.ruleSignal`, the `strict`/`all` modes, extensible markers, `readConfig` and `ConfigError` in `adapter-kit`                                                |
+| After the tasks, step 2               | `scripts/scan.ts`: three adapters, `mergeIR`, `linkReferences`, roots, `ext.unresolved`, `instructed` nodes without incoming references                                                 |
 
-### Проверка
+### How it was checked
 
-- `pnpm check` зелёный: 532 теста в 49 файлах. Предупреждений Biome 15 (было 14), все `noDescendingSpecificity`; новое одно — `session.css`, правило скина `.ss-stat b` после `.ss-stat[data-tone="accent"] b`, свойства у них разные.
-- Снимки демо: Context в `dark`, `light`, `redline`, 420×800 `dark`; палитра в `light`; Session в `light`. Redline выглядит как до правок.
+- `pnpm check` is green: typecheck, Biome, 128 tests in 10 files (before this work, 41 tests in 4 files).
+- Fixtures and golden files:
+  - `basic`: both vendors; the golden files changed only as expected (the schema version, `ext` of rules, the nested Codex `AGENTS.md` became `never`).
+  - `workspace` is new: two nested projects, a fake `home/` with decoy files; a test checks that their contents do not get into the IR.
+  - `custom-spec` is new: a synthetic `.ai/` (3 agents, 4 skills, 2 policies, 3 documents, `_index.yaml`) and a `CLAUDE.md` with "Always read" and a routing table.
+- The repository is not under git: before each `pnpm test:update` the golden files were copied, and the diff was checked with a script that ignores key order.
+- `scripts/scan.ts` on `fixtures/custom-spec/repo`: 22 nodes, 29 edges, 13 of them `references`; 3 unresolved links (`glossary`, `human`, `rollback-plan`); 4 `instructed` nodes without incoming references.
+- `scripts/scan.ts` on `fixtures/workspace/repo --launch shop-api --user`: the nested `CLAUDE.md` files and the `shop-api` skill became `always`/`on-invoke`, the `shop-api` agent and hook appeared, the neighboring `shop-web` is excluded.
 
-### Осталось
+### Decisions and deviations from the plan
 
-- Снимка открытого меню настроек нет: у демо нет флага, который его открывает.
-- Бейдж `▲1` на карточках Loadout остался квадратной жёлтой плашкой.
+- **Rule selection.** The markers from the plan alone made `strict` discard almost all real requirements (they are written in the imperative mood without markers). A second signal was added: an imperative verb at the start of an item. Description: SPEC, "Rule selection".
+- **Load semantics** were checked against the vendor documentation as of 2026-12-20; the differences from the plan are recorded in SPEC, section "Launch directory, nested directories and the user layer". The main points: Claude Code loads the configuration of the launch directory's ancestors; for nested directories, only `CLAUDE.md`, rules and skills are loaded conditionally; `settings.json` is read only from the launch directory; Codex loads nothing below the cwd.
+- **`scope` in the common fields** within the same unreleased version 0.2.0: a nested skill can be conditional too.
+- **The conformance suite** accepts `vendors`, `layers`, `launchDir` and a fake `home/`; the check for a non-empty context at start applies only if the IR has `always` or `on-invoke` nodes.
 
-### Адаптивность (тот же день)
+### What is left
 
-- `scripts/shot.ts --overflow`: после снимка печатает элементы, которые выходят за правый край окна, кроме блоков с намеренной горизонтальной прокруткой.
-- Прогон 8 экранов × 360×800, 420×700, 520×800, 640×800, 760×900, 900×420 (тема `dark`): выходов за край нет; 1440×900 без изменений. Usage map на узкой ширине прокручивается внутри своей рамки, как задумано.
-- `@media`-правила, которые уменьшали огромные заголовки Redline на узкой ширине, увеличивали спокойные (22 → 28–34 px): перенесены в скин Redline (`loadout.css`, `firstrun.css`, `session.css`, `vendors.css`).
-- «Ключевые моменты» сессии — чипы со скруглением и цветной точкой (в Redline — прежний толстый край); «To fix» в полосе очереди без заглавной на каждом слове.
-- `pnpm check` зелёный, 532 теста; предупреждений Biome 14, как до работ над темой.
+- Steps 1 and 3 after the tasks: put the config into `.daedalyze/config.yaml` of the real workspace and repeat the run (`pnpm tsx scripts/scan.ts <workspace> --user`). Expected: about 22 agents, 45 skills, 6 policies, documents, 4 nested skills, nodes of the `user` layer.
+- The Codex user layer, `.codex/` of intermediate directories, project trust.
+- Claude Code: the managed layer, plugin contents, MCP from `~/.claude.json`, `@path` imports, `CLAUDE_CONFIG_DIR`, `overrides` edges.
+- The Codex part of the documentation check is based on `learn.chatgpt.com` and the `openai/codex` sources; recheck it on an installed Codex.
 
-## 2026-12-23. Новый знак и шапка README
+---
 
-- Исходники бренда — `docs/assets/`: знак для светлого и тёмного фона, монохром, плитка, favicon, `pluginIcon*` для будущего плагина JetBrains, шапка README (`readme-header-*.svg`, текст в кривых).
-- Веб-интерфейс: favicon (`packages/ui/public/`) вместо пустого, новый знак в шапке — в фирменных цветах во всех темах.
-- VS Code: иконка Marketplace, монохромная иконка панели активности, отдельные иконки вкладки для светлой и тёмной темы; `icon-marketplace.svg` удалён, исходник — `docs/assets/app-tile.svg`.
+## 2026-12-21. Calm UI design by default (`docs/design/calm.md`)
 
-## 2026-12-23. Проверка перед 0.1.1
+### What was done
 
-- Каждая команда из README выполнена на временной копии `fixtures/basic` с отдельным хранилищем; команды с вызовом модели и `run` — только с `--dry-run`. Примеры YAML из README проходят `dataset validate`.
-- Исправлено: одновременное открытие нового хранилища двумя процессами падало с `database is locked` или `duplicate column name`. Подготовка базы — в `packages/store/src/open.ts`.
-- Документация: модель вызывают также `dataset generate` и `rules suggest`; пользовательский слой Codex не читается; результаты прогонов лежат в каталоге данных, а не в кэше.
+- The themes `ide` (default), `light`, `dark`, `redline` instead of `redline` / `ide`. The calm look has one palette, through `light-dark()`; `ide` takes the `--vscode-*` variables, `light` and `dark` do not use them.
+- `theme.css`: the base is the calm look (the IDE font, normal case, 4/6 px corner radii, bordered cards, segmented controls in a tray, pill counters, a shadow only on popups). Redline moved to the "Redline skin" section: cut corners, condensed caps, glow.
+- Screen CSS: the same "Redline skin" section at the end of each file; Loadout cards without gradients, the component kind is a 3 px stripe. Labels of the session chart and of the limit marks are no longer written in caps in the markup.
+- Header: the theme segmented control was replaced by a settings menu (an icon): the workspace path, the token counting method, four themes, in VS Code a link to `daedalyze.theme`, Import logs and Reload. Reload in the header is an icon.
+- Command palette: "Theme: …" for the four themes.
+- VS Code: `daedalyze.theme` is `ide | light | dark | redline`, `ide` by default; the dependency on the editor's high-contrast theme was removed (`ide` takes its colors anyway).
 
-## 2026-12-23. Live, шаг 1: идущие сессии и поток событий
+### How it was checked
 
-Описание — SPEC, «Live: наблюдение за идущей сессией» и «Идущие сессии Claude Code».
+- `pnpm check` is green: 532 tests in 49 files. There are 15 Biome warnings (there were 14), all `noDescendingSpecificity`; the one new warning is in `session.css`, the skin rule `.ss-stat b` after `.ss-stat[data-tone="accent"] b`, and their properties differ.
+- Demo screenshots: Context in `dark`, `light`, `redline`, 420×800 `dark`; the palette in `light`; Session in `light`. Redline looks the same as before the changes.
 
-### Сделано
+### What is left
 
-- `adapter-kit`: в контракте `liveSessions` и `followTrace`; `JsonlTail` читает дописанные строки JSONL; conformance-набор сверяет слежение за растущим логом с импортом.
-- Claude Code: `SessionReader` разделён на `LogReader` (один файл, чтение можно продолжить) и `SessionLinks` (связь сабагентов с вызовами). Импорт и слежение идут через один код. Список идущих сессий — из `~/.claude/sessions/<pid>.json`, запасной путь — свежие логи.
-- Сервер: `live/list` и `live/events` (курсор и ожидание новостей), те же методы в relay расширения VS Code.
-- CLI: `daedalyze live` с `--list`, `--session`, `--new`, `--all`, `--format json`.
+- There is no screenshot of the open settings menu: the demo has no flag that opens it.
+- The `▲1` badge on Loadout cards is still a square yellow plate.
 
-### Проверка
+### Responsive layout (the same day)
 
-- `importTrace` до и после рефакторинга на 7 закрытых сессиях этого репозитория (9468 событий) даёт побайтно одинаковый результат, поэтому `traceVersion` не поднят. `followTrace` на них же даёт те же события.
-- `daedalyze live` следил за настоящей идущей сессией и показал её вызовы.
-- Тесты нашли ошибку: после закрытия последней сессии пустой реестр считался отсутствующим, и сессия ещё 2 минуты числилась идущей. Исправлено.
+- `scripts/shot.ts --overflow`: after the screenshot it prints the elements that extend past the right edge of the window, except blocks with intentional horizontal scrolling.
+- A run of 8 screens × 360×800, 420×700, 520×800, 640×800, 760×900, 900×420 (theme `dark`): nothing extends past the edge; 1440×900 is unchanged. At narrow widths the Usage map scrolls inside its own frame, as intended.
+- The `@media` rules that reduced the huge Redline headings at narrow widths enlarged the calm ones (22 → 28–34 px): they moved to the Redline skin (`loadout.css`, `firstrun.css`, `session.css`, `vendors.css`).
+- The session's "Key moments" are chips with rounded corners and a colored dot (in Redline, the former thick edge); "To fix" in the queue bar no longer capitalizes every word.
+- `pnpm check` is green, 532 tests; 14 Biome warnings, as before the theme work.
 
-### Решения
+## 2026-12-23. New logo mark and README header
 
-- Запрос с ожиданием вместо подписки: работает и по HTTP, после ухода клиента нечего убирать.
-- `agentId` у `agent.spawned` при слежении известен раньше, чем при импорте (из `.meta.json`, а не из результата агента).
+- The brand sources are in `docs/assets/`: the mark for light and dark backgrounds, monochrome, the tile, the favicon, `pluginIcon*` for the future JetBrains plugin, the README header (`readme-header-*.svg`, text converted to outlines).
+- Web UI: a favicon (`packages/ui/public/`) instead of an empty one, the new mark in the header, in brand colors in all themes.
+- VS Code: the Marketplace icon, a monochrome activity bar icon, separate tab icons for the light and dark themes; `icon-marketplace.svg` was removed, the source is `docs/assets/app-tile.svg`.
 
-### Осталось
+## 2026-12-23. Check before 0.1.1
 
-- Шаги 2–4 из SPEC: экран Live, эффекты и повтор, Codex и хуки.
-- Реестр проверен только на Windows; на macOS и Linux — нет. Сессии `claude -p` в нём не проверялись.
+- Every command from the README was run on a temporary copy of `fixtures/basic` with a separate store; `run` and the commands that call a model were run only with `--dry-run`. The YAML examples from the README pass `dataset validate`.
+- Fixed: when two processes opened a new store at the same time, it failed with `database is locked` or `duplicate column name`. The database setup is in `packages/store/src/open.ts`.
+- Documentation: `dataset generate` and `rules suggest` also call a model; the Codex user layer is not read; run results are in the data directory, not in the cache.
 
-## 2026-12-23. Live, шаг 2: экран
+## 2026-12-23. Live, step 1: running sessions and the event stream
 
-Описание — SPEC, «Live: наблюдение за идущей сессией».
+Described in the specification: "Live: watching a session" and "Running Claude Code sessions".
 
-### Сделано
+### What was done
 
-- `packages/ui/src/screens/live/`: список идущих сессий, ожидание новой, экран одной сессии. Адреса — `#/live`, `#/live/new`, `#/live/<vendor>/<id>`; пункт навигации — последний, Alt+8.
-- `model.ts` (события → узлы, связи, вызовы, состав контекста, лента), `feed.ts` (запрос с ожиданием, повтор после сбоя), `stage.ts` (расписание анимаций), `LiveCanvas.tsx` (холст). Первые три — без DOM и покрыты тестами.
-- Общее рисование холстов вынесено из `GraphCanvas.tsx` в `graph/draw.ts`; раскладка — та же `Simulation`.
-- Демо играет выдуманную сессию (`demoLive.ts`); у `scripts/shot.ts` появились `--motion` и `--after`.
+- `adapter-kit`: `liveSessions` and `followTrace` in the contract; `JsonlTail` reads appended JSONL lines; the conformance suite compares following a growing log with the import.
+- Claude Code: `SessionReader` is split into `LogReader` (one file, reading can go on later) and `SessionLinks` (subagents and the calls that started them). Import and following share the code. The list of running sessions comes from `~/.claude/sessions/<pid>.json`, the fallback is recently changed logs.
+- Server: `live/list` and `live/events` (a cursor and a wait for news), the same methods in the relay of the VS Code extension.
+- CLI: `daedalyze live` with `--list`, `--session`, `--new`, `--all`, `--format json`.
 
-### Решения
+### How it was checked
 
-- Цена вызова — по приросту контекста между ответами модели, а не только по байтам. На 7 реальных сессиях (276 случаев с одним результатом между ответами) прирост ни разу не был отрицательным, медиана — 2–3 байта на токен, поэтому обычное «4 байта на токен» занижало бы цену примерно вдвое.
-- Чтение файла компонента идёт к узлу компонента, а не к `Read`.
-- Кольцо вокруг агента — доли состава контекста. Заполненность не показана: размера окна в логе нет.
-- Неиспользованных компонентов рисуется до 10 каждого вида, остальные считаются в подписи.
+- `importTrace` before and after the refactoring gives byte-identical output on 7 closed sessions of this repository (9,468 events), so `traceVersion` was not raised. `followTrace` gives the same events on them.
+- `daedalyze live` followed a real running session and showed its calls.
+- The tests found a bug: after the last session closed, an empty registry counted as missing, and the session was listed as running for 2 more minutes. Fixed.
 
-### Проверка
+### Decisions
 
-- Экран следил за настоящей идущей сессией. Она показала, что у картинок в логе нет размера, а длинные пути на узлах неразличимы; исправлено.
-- Холст рисует около 20 кадров в секунду, пока модель думает или идёт вызов, и ни одного у простаивающей сессии.
-- Снимки в темах `light`, `dark`, `daedalyze` и на ширине 420, 800, 1400 px; выходов за край на 420 и 800 px нет.
+- A request that waits instead of a subscription: it works over HTTP too, and there is nothing to clean up after a client leaves.
+- When following, `agentId` of `agent.spawned` is known earlier than on import (from `.meta.json`, not from the agent's result).
 
-### Осталось
+### What is left
 
-- Шаги 3–4 из SPEC. Текст команд по настройке — следующая запись.
-- В панели VS Code экран не открывался вручную, только тесты relay.
+- The registry was checked only on Windows, not on macOS and Linux. Sessions of `claude -p` were not checked in it.
 
-## 2026-12-23. Live: текст команд по выбору
+## 2026-12-23. Live, step 2: the screen
 
-### Сделано
+### What was done
 
-- `followTrace(source, { texts: true })` отдаёт рядом с событием текст вызова; `live/events` получил `texts`, ответ — `events[].text`.
-- `server/src/call-text.ts`: вырезает секреты, e-mail и пути пользователя (и в записи Git Bash, `/c/Users/…`), одна строка до 300 знаков. Основа — `redact` из `dataset mine`, к ней добавлены формы из командной строки: `X_TOKEN=`, `--password`, `curl -u`, `Authorization:`, параметры URL.
-- На экране Live — кнопка «Show commands»: команда отдельной строкой под вызовом. По умолчанию выключено.
+- `packages/ui/src/screens/live/`: the list of running sessions, the wait for a new one, the screen of one session. Addresses: `#/live`, `#/live/new`, `#/live/<vendor>/<id>`; the last navigation entry, Alt+8.
+- `model.ts` (events → nodes, links, calls, context parts, feed), `feed.ts` (the waiting request, retry after a failure), `stage.ts` (schedule of animations), `LiveCanvas.tsx` (the canvas). The first three have no DOM and are covered by tests.
+- Drawing shared by the canvases moved from `GraphCanvas.tsx` to `graph/draw.ts`; the layout is the same `Simulation`.
+- The demo plays a made-up session (`demoLive.ts`); `scripts/shot.ts` got `--motion` and `--after`.
 
-### Решения
+### Decisions
 
-- Текст идёт рядом с событием, а не внутри: схема IR не изменилась, и записать его в хранилище нечем.
-- С текстом и без него сервер следит отдельно, поэтому тексты в памяти есть, только пока их кто-то запрашивает.
-- При выключении текст исчезает с экрана сразу, не дожидаясь ответа сервера.
+- The price of a call comes from the growth of the context between model replies, not only from bytes. On 7 real sessions (276 cases with one result between replies) the growth was never negative, and the median is 2–3 bytes per token, so the usual "4 bytes per token" would understate the price by about half.
+- Reading the file of a component goes to the node of the component, not to `Read`.
+- The ring around an agent shows the shares of its context. How full it is, is not shown: the log does not have the window size.
+- Up to 10 unused components of each kind are drawn, the rest are counted in the caption.
 
-### Проверка
+### How it was checked
 
-- 6 идущих сессий этого репозитория: без `texts` ни одного текста, с ним — 365, путей домашней папки в них нет.
-- Тест: враждебный текст в 100 000 и более знаков обрабатывается без зависания.
+- The screen followed a real running session. It showed that images have no size in the log and that long paths on nodes cannot be told apart; both fixed.
+- The canvas draws about 20 frames per second while the model thinks or a call runs, and none for an idle session.
+- Screenshots in the themes `light`, `dark`, `daedalyze` at 420, 800 and 1400 px; nothing extends past the edge at 420 and 800 px.
 
-### Осталось
+## 2026-12-23. Live: text of commands on request
 
-- В `daedalyze live` (терминал) текста команд нет.
+### What was done
 
-## 2026-12-23. Агенты Workflow в сессиях Claude Code
+- `followTrace(source, { texts: true })` gives the text of a call next to its event; `live/events` got `texts`, the answer `events[].text`.
+- `server/src/call-text.ts` removes secrets, e-mail addresses and the user's paths (also as Git Bash writes them, `/c/Users/…`), one line of up to 300 characters. It builds on `redact` from `dataset mine` and adds forms of the command line: `X_TOKEN=`, `--password`, `curl -u`, `Authorization:`, URL parameters.
+- The "Show commands" button on the Live screen: the command on a line of its own under the call. Off by default.
 
-Найдено на экране Live: в сессии работали 16 агентов, а на графе их не было.
+### Decisions
 
-### Причина
+- The text travels next to the event, not inside: the IR schema did not change, and there is nothing that could write it to the store.
+- The server follows a session with and without texts separately, so texts are in memory only while somebody asks for them.
+- When switched off, the text disappears from the screen at once, without waiting for the server.
 
-Claude Code пишет логи агентов тула `Workflow` в `<сессия>/subagents/workflows/<run id>/`, а адаптер читал только `subagents/`. Их не видели ни слежение, ни импорт. В одной из сессий этого репозитория так терялось 3,4 млн написанных токенов из 5,8 млн.
+### How it was checked
 
-### Сделано
+- 6 running sessions of this repository: no text without `texts`, 365 with it, and no home directory paths in them.
+- A test: a hostile text of 100,000 characters and more is processed without hanging.
 
-- Логи агентов находятся и ставятся под агента, который вызвал `Workflow`: `runId` из результата вызова — имя каталога.
-- Своего вызова у такого агента нет, поэтому `agent.spawned` берётся из начала его лога, без `callId`; `agent.returned` — когда результат появился в `journal.jsonl`. Из журнала читаются только id агентов.
-- `traceVersion` 5: старые сессии перечитаются при следующем импорте. Новая фикстура S5, прежние события эталона не изменились.
-- Live: у каждой группы субагентов свой узел, цвет и имена запусков вокруг; фаза Workflow — отдельная группа. Имя и группа идут рядом с `agent.spawned` (`run`), а не внутри события.
-- Палитра `--dz-agent-1…8` подобрана валидатором: соседние цвета различимы и при дальтонизме, последняя пара — только вместе с подписью.
+### What is left
 
-### Проверка
+- `daedalyze live` in the terminal has no text of commands.
 
-- Копия настоящей сессии с 40 агентами Workflow на двух моментах: видны обе фазы, все имена и цвета.
+## 2026-12-23. Workflow agents in Claude Code sessions
 
-### Осталось
+Found on the Live screen: 16 agents worked in a session, and none of them was on the graph.
 
-- В импортированных сессиях имён нет: агенты там зовутся `workflow-subagent`.
+### Cause
 
-## 2026-12-23. Проигрывание сессий на экране Live
+Claude Code writes the logs of agents of the `Workflow` tool to `<session>/subagents/workflows/<run id>/`, and the adapter read only `subagents/`. Neither following nor the import saw them. In one session of this repository 3.4 of 5.8 million written tokens were lost this way.
 
-Шаг 3 раздела «Live» в SPEC.
+### What was done
 
-### Сделано
+- The logs are found and placed under the agent that called `Workflow`: `runId` from the result of the call is the directory name.
+- Such an agent has no call of its own, so `agent.spawned` is taken from the start of its log, without `callId`; `agent.returned` when its result appears in `journal.jsonl`. Only agent ids are read from the journal.
+- `traceVersion` 5: old sessions are read again on the next import. New fixture S5; the earlier events of the golden file did not change.
+- Live: every group of subagents has its own node, color and names of the runs around it; a phase of a workflow is a group. Name and group travel next to `agent.spawned` (`run`), not inside the event.
+- The palette `--dz-agent-1…8` was chosen with a validator: neighboring colors can be told apart with color blindness too, the last pair only together with its label.
 
-- `live/events` получил `past`: отдаёт и закончившуюся сессию, из лога, а без него из импорта. `followTrace` получил `ended`.
-- `ui/src/screens/live/player.ts`: `Player` стоит между лентой и экраном. У края он передаёт события ленты как есть, в остальное время ведёт свою модель до выбранного момента и своё время.
-- Полоса под холстом: пуск и пауза, шаг по промптам, ошибкам, отказам и компакциям, ползунок с отметками, время лога, скорость 1–100×, «Live».
-- Вход: «Replay» на странице сессии и пять последних импортированных сессий на экране Live.
-- Команды вызовов теперь можно включить и у закончившейся сессии.
-- Раскладка больших сессий: сила пружины делится на число связей узла, связи неработающих агентов бледнее, пересекающиеся подписи уступают более важным.
+### How it was checked
 
-### Решения
+- A copy of a real session with 40 workflow agents at two moments: both phases, all names and colors are visible.
 
-- Ожидания длиннее 3 секунд на полосе сокращены, время рядом с ней — настоящее.
-- Перемотка назад собирает модель заново, без снимков состояния: на самой большой сессии это до 34 мс.
+### What is left
 
-### Проверка
+- Imported sessions have no names: the agents are called `workflow-subagent` there.
 
-- Сессия этого репозитория, 18 669 событий, лог 118 МБ: загрузка 1,4 с, перемотка в любое место до 34 мс, на скорости 100× браузер даёт около 165 кадров в секунду без задержек дольше 50 мс.
-- Тесты плеера: сокращение ожиданий, проигрывание до конца, перемотка, уход от края идущей сессии и возврат, сохранение места при включении команд.
+## 2026-12-23. Live, step 3: replay of sessions
 
-### Осталось
+### What was done
 
-- В панели VS Code руками не проверено.
-- Codex: идущие сессии — шаг 4. Прошлые сессии Codex проигрываются из импорта, без текста команд.
+- `live/events` got `past`: it also gives a session that has ended, from the log or, without one, from the import. `followTrace` got `ended`.
+- `ui/src/screens/live/player.ts`: `Player` stands between the feed and the screen. At the edge it hands on the events of the feed as they are; otherwise it keeps its own model up to the chosen moment and its own clock.
+- The bar under the canvas: play and pause, steps through prompts, failures, denials and compactions, a slider with marks, the time of the log, speed 1–100×, "Live".
+- Entry points: "Replay" on the session page and the five latest imported sessions on the Live screen.
+- Commands can now be switched on for an ended session too.
+- Layout of large sessions: the force of a spring is divided by the number of links of the node, links of agents at rest are paler, overlapping labels give way to more important ones.
+
+### Decisions
+
+- Waits longer than 3 seconds are cut short on the bar, the time next to it is real.
+- Rewinding builds the model again, without snapshots: at most 34 ms on the largest session.
+
+### How it was checked
+
+- A session of this repository, 18,669 events, a log of 118 MB: loaded in 1.4 s, seeking to any place takes up to 34 ms, at 100× the browser draws about 165 frames per second without a task longer than 50 ms.
+- Tests of the player: shortened waits, playing to the end, seeking, leaving the edge of a running session and coming back, keeping the place when commands are switched on.
+
+### What is left
+
+- Not checked by hand in the VS Code panel.
+- Codex: running sessions are step 4. Past Codex sessions are played from the import, without the text of commands.

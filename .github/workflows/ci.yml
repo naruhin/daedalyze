@@ -18,7 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # GitHub is short of macOS arm64 machines: jobs there are cancelled after 15 minutes in the queue.
+        os: [ubuntu-latest, windows-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -45,3 +46,29 @@ jobs:
         run: git diff --exit-code --stat -- action/dist || (echo "::error::action/dist is stale; run pnpm build and commit it" && exit 1)
       - name: What a release would publish
         run: pnpm release:publish --dry-run
+
+  jetbrains:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: pnpm install --frozen-lockfile
+      - name: The server and the UI, shared with the VS Code extension
+        run: pnpm --filter daedalyze-vscode build
+      - name: Test and package the plugin
+        working-directory: shells/jetbrains
+        env:
+          DAEDALYZE_TEST_DOWNLOAD: 1
+        run: sh ./gradlew test buildPlugin --console=plain
+      - name: Compatibility with the oldest supported IDE
+        working-directory: shells/jetbrains
+        run: sh ./gradlew verifyPlugin --console=plain

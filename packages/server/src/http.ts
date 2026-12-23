@@ -78,7 +78,7 @@ export function staticFile(root: string, urlPath: string): string | undefined {
 
 /**
  * JSON-RPC over HTTP (`POST /rpc`) and WebSocket (`GET /ws`) on loopback.
- * Guards, after the spec ("Локальный сервер"): listens on 127.0.0.1 only; the
+ * Guards, after the spec ("Local server"): listens on 127.0.0.1 only; the
  * Host header must name that address (against DNS rebinding); an Origin header,
  * when present, must be this server; every call needs the session token, as a
  * bearer header or as the cookie `/auth` sets. No CORS headers are ever sent.

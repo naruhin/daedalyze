@@ -1,8 +1,11 @@
 # Runs on a version tag: `pnpm release:version X.Y.Z`, commit, `git tag vX.Y.Z`, push the tag.
 # npm: trusted publishing (OIDC), no token. Each package needs a trusted publisher on npmjs.com
 # (repository naruhin/daedalyze, workflow release.yml); see docs/RELEASE.md.
-# Extension, only for versions without a suffix: VS Code Marketplace by trusted publishing when
-# the repository variable VSCE_PUBLISH is "true"; Open VSX when the OVSX_PAT secret exists.
+# IDE shells, only for versions without a suffix:
+# - VS Code Marketplace by trusted publishing when the repository variable VSCE_PUBLISH is "true";
+# - Open VSX with the secret OVSX_PAT, or by trusted publishing when OVSX_PUBLISH is "true";
+# - JetBrains Marketplace when the secret JETBRAINS_TOKEN exists.
+# The .vsix and the .zip of the plugin are attached to the GitHub release in any case.
 name: Release
 
 on:
@@ -11,7 +14,7 @@ on:
 
 permissions:
   contents: write # the GitHub release and the major tag of the action
-  id-token: write # trusted publishing to npm and the Marketplace, provenance
+  id-token: write # trusted publishing to npm, the Marketplace and Open VSX, provenance
 
 concurrency:
   group: release
@@ -20,7 +23,8 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      HAS_OVSX_PAT: ${{ secrets.OVSX_PAT != '' }}
+      HAS_JETBRAINS_TOKEN: ${{ secrets.JETBRAINS_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -46,6 +50,23 @@ jobs:
       - name: The committed action bundle matches the sources
         run: git diff --exit-code --stat -- action/dist || (echo "::error::action/dist is stale; run pnpm build and commit it" && exit 1)
 
+      # Before anything is published: a shell that does not build stops the release.
+      - name: Package the VS Code extension
+        if: ${{ !contains(github.ref_name, '-') }}
+        working-directory: shells/vscode
+        run: pnpm package
+      - uses: actions/setup-java@v6
+        if: ${{ !contains(github.ref_name, '-') }}
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        if: ${{ !contains(github.ref_name, '-') }}
+      - name: Package the JetBrains plugin
+        if: ${{ !contains(github.ref_name, '-') }}
+        working-directory: shells/jetbrains
+        run: sh ./gradlew test buildPlugin --console=plain
+
       - name: npm
         run: pnpm release:publish
 
@@ -55,15 +76,18 @@ jobs:
       - name: VS Code Marketplace
         if: vars.VSCE_PUBLISH == 'true' && !contains(github.ref_name, '-')
         working-directory: shells/vscode
-        run: |
-          pnpm package
-          pnpm exec vsce publish --oidc --packagePath "daedalyze-vscode-$VERSION.vsix"
-      - name: Open VSX
-        if: env.OVSX_PAT != '' && !contains(github.ref_name, '-')
+        run: pnpm exec vsce publish --oidc --skip-duplicate --packagePath "daedalyze-vscode-$VERSION.vsix"
+      # The first publication needs the token; trusted publishing is set up on the extension after it.
+      - name: Open VSX (token)
+        if: env.HAS_OVSX_PAT == 'true' && !contains(github.ref_name, '-')
         working-directory: shells/vscode
-        run: |
-          [ -f "daedalyze-vscode-$VERSION.vsix" ] || pnpm package
-          npx --yes ovsx publish "daedalyze-vscode-$VERSION.vsix" --pat "$OVSX_PAT"
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: pnpm exec ovsx publish "daedalyze-vscode-$VERSION.vsix" --skip-duplicate
+      - name: Open VSX (trusted publishing)
+        if: env.HAS_OVSX_PAT != 'true' && vars.OVSX_PUBLISH == 'true' && !contains(github.ref_name, '-')
+        working-directory: shells/vscode
+        run: pnpm exec ovsx publish "daedalyze-vscode-$VERSION.vsix" --trusted-publishing --skip-duplicate
 
       - name: Major tag of the action
         if: ${{ !contains(github.ref_name, '-') }}
@@ -78,6 +102,19 @@ jobs:
         run: |
           flags="--generate-notes --verify-tag"
           case "$GITHUB_REF_NAME" in *-*) flags="$flags --prerelease";; esac
-          vsix="shells/vscode/daedalyze-vscode-$VERSION.vsix"
-          [ -f "$vsix" ] || vsix=""
-          gh release create "$GITHUB_REF_NAME" $flags $vsix
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" $flags
+          for file in "shells/vscode/daedalyze-vscode-$VERSION.vsix" \
+            "shells/jetbrains/build/distributions/daedalyze-jetbrains-$VERSION.zip"; do
+            [ ! -f "$file" ] || gh release upload "$GITHUB_REF_NAME" "$file" --clobber
+          done
+
+      # Last: it refuses a version it already has, so a repeated run ends here.
+      - name: JetBrains Marketplace
+        if: env.HAS_JETBRAINS_TOKEN == 'true' && !contains(github.ref_name, '-')
+        working-directory: shells/jetbrains
+        env:
+          JETBRAINS_TOKEN: ${{ secrets.JETBRAINS_TOKEN }}
+          JETBRAINS_CERTIFICATE_CHAIN: ${{ secrets.JETBRAINS_CERTIFICATE_CHAIN }}
+          JETBRAINS_PRIVATE_KEY: ${{ secrets.JETBRAINS_PRIVATE_KEY }}
+          JETBRAINS_PRIVATE_KEY_PASSWORD: ${{ secrets.JETBRAINS_PRIVATE_KEY_PASSWORD }}
+        run: sh ./gradlew publishPlugin --console=plain

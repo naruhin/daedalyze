@@ -1,10 +1,13 @@
 # Changelog
 
-One version covers the npm packages `@daedalyze/*`, the VS Code extension and the GitHub Action.
-The extension keeps its own notes in [`shells/vscode/CHANGELOG.md`](shells/vscode/CHANGELOG.md).
+One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
+their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
 ## Unreleased
 
+- A plugin for JetBrains IDEs, 2025.3.1 and later: the UI in a tool window, findings in the editor.
+  Its `.zip` and the `.vsix` are attached to the GitHub release.
+- Releases can publish the VS Code extension to Open VSX, for Cursor, Windsurf and VSCodium.
 - New command `dz live`: lists the Claude Code sessions running in the repository and follows one,
   with tools, skills, agents, hooks and tokens as they are logged. Nothing is stored.
 - Web UI: a new **Live** screen (Alt+8). It lists the sessions running in the repository, follows
