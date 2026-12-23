@@ -53,7 +53,7 @@ export function toSarif(findings: readonly LintFinding[], toolVersion = "0.0.0")
                 ],
               }),
           properties: {
-            nodeId: finding.nodeId,
+            ...(finding.nodeId ? { nodeId: finding.nodeId } : {}),
             ...(finding.related ? { related: finding.related } : {}),
           },
         })),

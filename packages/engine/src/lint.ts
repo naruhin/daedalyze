@@ -1,4 +1,9 @@
-import { CONFIG_FILE, ConfigError, type DaedalyzeConfig } from "@daedalyze/adapter-kit";
+import {
+  CONFIG_FILE,
+  ConfigError,
+  type DaedalyzeConfig,
+  type SourceDiagnostic,
+} from "@daedalyze/adapter-kit";
 import type { HarnessIR, IRNode, SourceRef } from "@daedalyze/ir";
 import { z } from "zod";
 
@@ -11,18 +16,24 @@ export interface LintFinding {
   message: string;
   recommendation: string;
   source: SourceRef;
-  /** Node the finding is about. */
-  nodeId: string;
+  /** Node the finding is about; absent when nothing was read, as for an empty glob. */
+  nodeId?: string;
+  /** Vendor concerned, for findings of an adapter. */
+  vendor?: string;
   /** Other nodes involved, e.g. the duplicates of a rule. */
   related?: string[];
 }
 
 export interface LintRule {
   code: string;
-  category: "context" | "triggers" | "dead" | "references" | "security";
+  category: "context" | "triggers" | "dead" | "references" | "security" | "sources";
   defaultLevel: LintLevel;
   description: string;
-  check(ir: HarnessIR, options: Record<string, unknown>): Omit<LintFinding, "code" | "level">[];
+  check(
+    ir: HarnessIR,
+    options: Record<string, unknown>,
+    diagnostics: readonly SourceDiagnostic[],
+  ): Omit<LintFinding, "code" | "level">[];
 }
 
 const at = (node: IRNode) => ({ source: node.source, nodeId: node.id });
@@ -66,6 +77,35 @@ const REMOTE_EXEC = [
   /\b(?:iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|;\n]*\|\s*iex\b/i,
   /\biex\s*\(\s*(?:new-object\s+net\.webclient|iwr|irm)/i,
 ];
+
+/** A rule that passes on what the adapters could not read. */
+const sourceRule = (
+  code: SourceDiagnostic["code"],
+  defaultLevel: LintLevel,
+  description: string,
+): LintRule => ({
+  code: `sources/${code}`,
+  category: "sources",
+  defaultLevel,
+  description,
+  check(ir, _options, diagnostics) {
+    return diagnostics.flatMap((d) => {
+      if (d.code !== code) return [];
+      const node = ir.nodes.find(
+        (n) => n.kind !== "rule" && n.source.file === d.source.file && n.vendor === d.vendor,
+      );
+      return [
+        {
+          message: d.message,
+          recommendation: d.recommendation,
+          source: d.source,
+          ...(d.vendor ? { vendor: d.vendor } : {}),
+          ...(node ? { nodeId: node.id } : {}),
+        },
+      ];
+    });
+  },
+});
 
 export const LINT_RULES: readonly LintRule[] = [
   {
@@ -314,6 +354,10 @@ export const LINT_RULES: readonly LintRule[] = [
       });
     },
   },
+  sourceRule("nothing-matched", "warn", "The config of a source names files that are not there."),
+  sourceRule("invalid-metadata", "warn", "The metadata of a file cannot be parsed."),
+  sourceRule("unread-link", "warn", "A link leads outside the repository or to nothing."),
+  sourceRule("undeclared-directory", "info", "A directory looks like a harness, but is not read."),
 ];
 
 const RuleSetting = z.union([
@@ -349,15 +393,22 @@ export function lintConfig(config: DaedalyzeConfig): LintConfig {
 
 const ORDER: Record<LintLevel, number> = { error: 0, warn: 1, info: 2 };
 
-/** Runs every enabled rule. Findings are sorted by level, file, line and code. */
-export function lint(ir: HarnessIR, config: LintConfig = LintConfig.parse({})): LintFinding[] {
+/**
+ * Runs every enabled rule. `diagnostics` is what the adapters could not read.
+ * Findings are sorted by level, file, line and code.
+ */
+export function lint(
+  ir: HarnessIR,
+  config: LintConfig = LintConfig.parse({}),
+  diagnostics: readonly SourceDiagnostic[] = [],
+): LintFinding[] {
   const findings: LintFinding[] = [];
   for (const rule of LINT_RULES) {
     const setting = config.rules[rule.code];
     const level = typeof setting === "string" ? setting : (setting?.level ?? rule.defaultLevel);
     if (level === "off") continue;
     const options = typeof setting === "object" ? (setting.options ?? {}) : {};
-    for (const finding of rule.check(ir, options)) {
+    for (const finding of rule.check(ir, options, diagnostics)) {
       findings.push({ code: rule.code, level, ...finding });
     }
   }
@@ -367,6 +418,6 @@ export function lint(ir: HarnessIR, config: LintConfig = LintConfig.parse({})): 
       a.source.file.localeCompare(b.source.file, "en") ||
       a.source.range[0] - b.source.range[0] ||
       a.code.localeCompare(b.code, "en") ||
-      a.nodeId.localeCompare(b.nodeId, "en"),
+      (a.nodeId ?? "").localeCompare(b.nodeId ?? "", "en"),
   );
 }

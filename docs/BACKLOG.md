@@ -387,24 +387,24 @@ wrong or empty result without saying so.
 
 **What a check of the adapter on 2026-12-23 showed** (temporary repositories, `detect` and `parse`):
 
-| Scenario                                                       | Result of the check                                               | State |
-| -------------------------------------------------------------- | ----------------------------------------------------------------- | ----- |
-| No `custom` entry in the config                                | Nothing is found, and nothing hints that a config is needed       | Open  |
-| `skills/foo/SKILL.md` without `name`                           | The skill is called `SKILL`; with two of them, `skills/foo/SKILL` | Fixed |
-| An edge to such a skill by its directory name (`foo`)          | Unresolved                                                        | Fixed |
-| Agents in YAML, TOML or JSON files                             | A node named after the file; `name` and `description` are lost    | Open  |
-| Several entities in one file (`agents.yaml` with a list)       | One node for the whole file                                       | Open  |
-| Hooks and MCP servers in the team's own files                  | Cannot be described, the config is rejected                       | Open  |
-| A nested frontmatter field (`meta.role`)                       | Ignored silently                                                  | Open  |
-| Broken YAML in the frontmatter                                 | Ignored silently, the fields are empty                            | Open  |
-| A file with a BOM                                              | The frontmatter is not read                                       | Fixed |
-| A glob that matches nothing (a typo)                           | The source is empty, without a warning                            | Open  |
-| An entity directory that is a symlink or junction              | One node for the directory, its files are not read                | Fixed |
-| `root: ../shared`                                              | Files outside the repository are read                             | Fixed |
-| An edge as a path relative to the file (`../docs/d.md`)        | Unresolved                                                        | Fixed |
-| An edge list of objects (`[{ name: s }]`)                      | Dropped, not even listed as unresolved                            | Fixed |
-| `root: .claude`, the same files as a vendor adapter            | Two nodes for one file, one per vendor                            | Open  |
-| Several `.ai/` directories in a monorepo, one source with `**` | Works, names are told apart by path                               | —     |
+| Scenario                                                       | Result of the check                                               | State    |
+| -------------------------------------------------------------- | ----------------------------------------------------------------- | -------- |
+| No `custom` entry in the config                                | Nothing is found, and nothing hints that a config is needed       | Reported |
+| `skills/foo/SKILL.md` without `name`                           | The skill is called `SKILL`; with two of them, `skills/foo/SKILL` | Fixed    |
+| An edge to such a skill by its directory name (`foo`)          | Unresolved                                                        | Fixed    |
+| Agents in YAML, TOML or JSON files                             | A node named after the file; `name` and `description` are lost    | Open     |
+| Several entities in one file (`agents.yaml` with a list)       | One node for the whole file                                       | Open     |
+| Hooks and MCP servers in the team's own files                  | Cannot be described, the config is rejected                       | Open     |
+| A nested frontmatter field (`meta.role`)                       | Ignored silently                                                  | Open     |
+| Broken YAML in the frontmatter                                 | Ignored silently, the fields are empty                            | Reported |
+| A file with a BOM                                              | The frontmatter is not read                                       | Fixed    |
+| A glob that matches nothing (a typo)                           | The source is empty, without a warning                            | Reported |
+| An entity directory that is a symlink or junction              | One node for the directory, its files are not read                | Fixed    |
+| `root: ../shared`                                              | Files outside the repository are read                             | Fixed    |
+| An edge as a path relative to the file (`../docs/d.md`)        | Unresolved                                                        | Fixed    |
+| An edge list of objects (`[{ name: s }]`)                      | Dropped, not even listed as unresolved                            | Fixed    |
+| `root: .claude`, the same files as a vendor adapter            | Two nodes for one file, one per vendor                            | Open     |
+| Several `.ai/` directories in a monorepo, one source with `**` | Works, names are told apart by path                               | —        |
 
 **Steps**
 
@@ -415,8 +415,9 @@ wrong or empty result without saying so.
    - a user-level custom harness in the home directory, and a launch from a nested directory;
    - budget, lint, drift, coverage and ablation on custom nodes, not only `parse`.
 2. Done on 2026-12-23. Fix the defects: names from the directory for `SKILL.md`, BOM, linked directories,
-   relative paths and objects in edge lists, a `root` that leaves the repository. Left for the findings
-   of this task: a link that leads outside the repository is skipped without a message.
+   relative paths and objects in edge lists, a `root` that leaves the repository.
+   Also done: what is lost silently is a finding (`sources/*`): empty globs, broken YAML, links that are
+   not followed, undeclared directories.
 3. Extend the format: YAML, TOML and JSON entities, several entities per file, nested fields, hooks and
    MCP servers.
 4. Say which vendors use a source and how its files reach them. Today every node is `instructed`, and

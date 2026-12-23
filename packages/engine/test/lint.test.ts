@@ -191,3 +191,48 @@ describe("toSarif", () => {
     });
   });
 });
+
+describe("lint rules on what adapters could not read", () => {
+  const diagnostics = [
+    {
+      code: "invalid-metadata" as const,
+      message: "broken",
+      recommendation: "Fix it.",
+      source: { file: "a.md", range: [2, 2] as [number, number] },
+      vendor: "v",
+    },
+    {
+      code: "undeclared-directory" as const,
+      message: ".ai/ is not read",
+      recommendation: "Describe it.",
+      source: { file: ".ai/skills/a.md", range: [1, 1] as [number, number] },
+    },
+  ];
+  const harness = ir([
+    { ...base("v:document:project:a", "a.md"), kind: "document", load: "always" },
+  ]);
+
+  it("bind a finding to the node of its file, when there is one", () => {
+    const findings = lint(harness, undefined, diagnostics).filter((f) =>
+      f.code.startsWith("sources/"),
+    );
+    expect(findings.map((f) => [f.code, f.level, f.nodeId])).toEqual([
+      ["sources/invalid-metadata", "warn", "v:document:project:a"],
+      ["sources/undeclared-directory", "info", undefined],
+    ]);
+    expect(JSON.stringify(toSarif(findings))).toContain("sources/undeclared-directory");
+  });
+
+  it("can be switched off", () => {
+    const config = lintConfig(
+      DaedalyzeConfig.parse({
+        lint: {
+          rules: { "sources/undeclared-directory": "off", "sources/invalid-metadata": "error" },
+        },
+      }),
+    );
+    expect(lint(harness, config, diagnostics).filter((f) => f.code.startsWith("sources/"))).toEqual(
+      [expect.objectContaining({ code: "sources/invalid-metadata", level: "error" })],
+    );
+  });
+});

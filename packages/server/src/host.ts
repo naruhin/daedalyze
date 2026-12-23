@@ -16,6 +16,7 @@ import {
   mergeIR,
   type RepoRef,
   readConfig,
+  type SourceDiagnostic,
   type TraceGaps,
   type VendorBuiltins,
 } from "@daedalyze/adapter-kit";
@@ -73,6 +74,8 @@ export interface Harness {
   config: DaedalyzeConfig;
   roots: string[];
   parts: LoadedPart[];
+  /** What the adapters skipped or could not read, for `lint`. */
+  diagnostics: SourceDiagnostic[];
   /** All parts merged, with `references` edges between vendors. */
   ir: HarnessIR;
 }
@@ -103,7 +106,9 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
   const config = await readConfig(root);
 
   const parts: LoadedPart[] = [];
+  const diagnostics: SourceDiagnostic[] = [];
   for (const adapter of ADAPTERS) {
+    if (adapter.diagnose) diagnostics.push(...(await adapter.diagnose(repo)));
     const detection = await adapter.detect(repo);
     if (!detection) continue;
     parts.push({ adapter, ir: await adapter.parse(repo, layers), files: detection.files });
@@ -115,6 +120,7 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
     config,
     roots: await discoverRoots(repo),
     parts,
+    diagnostics,
     ir: await linkReferences(merged, repo),
   };
 }

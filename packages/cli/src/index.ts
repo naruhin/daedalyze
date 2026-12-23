@@ -266,7 +266,7 @@ export function program(
     )
     .action(async (path: string, options: CommonOptions & { failOn: string }) => {
       const harness = await loadHarness(harnessOptions(path, options));
-      const findings = lint(harness.ir, lintConfig(harness.config));
+      const findings = lint(harness.ir, lintConfig(harness.config), harness.diagnostics);
       if (options.format === "json") io.stdout(json({ findings }));
       else if (options.format === "sarif")
         io.stdout(`${JSON.stringify(toSarif(findings, VERSION), null, 2)}\n`);

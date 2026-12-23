@@ -3,7 +3,6 @@ import {
   asString,
   asStringList,
   CONFIG_FILE,
-  ConfigError,
   countLines,
   type Detection,
   defaultResolveContext,
@@ -21,7 +20,6 @@ import {
   ruleNodes,
   rulesOf,
   sortIR,
-  walkLinked,
 } from "@daedalyze/adapter-kit";
 import {
   type Edge,
@@ -30,17 +28,15 @@ import {
   type IRNode,
   type NodeKind,
 } from "@daedalyze/ir";
-import picomatch from "picomatch";
 import { isScalar, isSeq, parseDocument, parse as parseYaml } from "yaml";
 import {
   type CustomEdgeType,
   type CustomSource,
   customSources,
-  ENTITY_KINDS,
-  type EntityKind,
-  type EntitySpec,
   type LiftedField,
 } from "./config.ts";
+import { diagnose } from "./diagnose.ts";
+import { type Claimed, collectFiles, rootOf } from "./files.ts";
 
 export * from "./config.ts";
 
@@ -69,6 +65,7 @@ export const adapter: HarnessAdapter = {
   },
   detect,
   parse,
+  diagnose,
   resolveContext: defaultResolveContext,
 };
 
@@ -96,50 +93,6 @@ async function parse(repo: RepoRef, layers: LayerSet = ["project"]): Promise<Har
     }
   }
   return sortIR({ schemaVersion: IR_SCHEMA_VERSION, vendors, nodes, edges });
-}
-
-interface Claimed {
-  kind: EntityKind;
-  spec: EntitySpec;
-  /** Repo-relative path. */
-  file: string;
-  /** Path relative to the source root. */
-  rel: string;
-}
-
-const rootOf = (source: CustomSource): string =>
-  posix
-    .normalize(source.root)
-    .replace(/^\.\/?$/, "")
-    .replace(/\/$/, "");
-
-/** Template files (`{{name}}.md`, `_templates/`) describe entities, they are not entities. */
-const isTemplate = (rel: string): boolean =>
-  rel.split("/").some((segment) => segment.includes("{{") || segment === "_templates");
-
-/** Files of a source, each claimed by the first kind and spec whose globs match it. */
-async function collectFiles(repo: RepoRef, source: CustomSource): Promise<Claimed[]> {
-  const root = rootOf(source);
-  if (await leavesRepo(repo.root, root)) {
-    throw new ConfigError(
-      CONFIG_FILE,
-      `root "${source.root}" of custom source "${source.id}" leads outside the repository`,
-    );
-  }
-  const all = await walkLinked(repo.root, root);
-  const claimed = new Map<string, Claimed>();
-  for (const kind of ENTITY_KINDS) {
-    for (const spec of source.entities[kind] ?? []) {
-      const include = picomatch(spec.files, { dot: true });
-      const exclude = spec.exclude.length > 0 ? picomatch(spec.exclude, { dot: true }) : null;
-      for (const file of all) {
-        const rel = root === "" ? file : file.slice(root.length + 1);
-        if (claimed.has(file) || isTemplate(rel)) continue;
-        if (include(rel) && !exclude?.(rel)) claimed.set(file, { kind, spec, file, rel });
-      }
-    }
-  }
-  return [...claimed.values()].sort((a, b) => a.file.localeCompare(b.file, "en"));
 }
 
 /** `coding_standards`, `Coding-Standards` and `coding-standards.md` compare equal. */

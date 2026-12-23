@@ -750,3 +750,24 @@ describe("daedalyze run", () => {
     expect(new Set(calls.map((c) => c[0]))).toEqual(new Set(["version", "image"]));
   });
 });
+
+describe("a harness that no adapter reads", () => {
+  it("is still reported by lint", async () => {
+    const dir = join(tmp, "undeclared");
+    mkdirSync(join(dir, ".ai/skills"), { recursive: true });
+    writeFileSync(join(dir, ".ai/skills/review.md"), "Steps\n");
+    const { code, stdout } = await daedalyze("lint", dir);
+    expect(code).toBe(EXIT.ok);
+    expect(stdout).toContain("[sources/undeclared-directory]");
+
+    mkdirSync(join(dir, ".daedalyze"));
+    writeFileSync(
+      join(dir, ".daedalyze/config.yaml"),
+      'sources:\n  - adapter: custom\n    id: x\n    root: .ai\n    entities:\n      skill: { files: ["skils/*.md"] }\n',
+    );
+    const typo = await daedalyze("lint", dir, "--fail-on", "warn");
+    expect(typo.code).toBe(EXIT.findings);
+    expect(typo.stdout).toContain(".daedalyze/config.yaml:6");
+    expect(typo.stdout).toContain("[sources/nothing-matched]");
+  });
+});

@@ -88,9 +88,14 @@ export async function leavesRepo(root: string, rel: string): Promise<boolean> {
 /**
  * Like `walk`, but follows symlinks and junctions that stay inside the
  * repository. Files keep the path they are reached by. Links that lead outside,
- * to nothing, or back to a directory being visited are skipped.
+ * to nothing, or back to a directory being visited are skipped; `onUnread`
+ * hears of the first two.
  */
-export async function walkLinked(root: string, rel: string): Promise<string[]> {
+export async function walkLinked(
+  root: string,
+  rel: string,
+  onUnread: (path: string, reason: "outside" | "missing") => void = () => {},
+): Promise<string[]> {
   const realRoot = await realOf(root);
   const start = await realOf(join(root, rel));
   if (realRoot === null || start === null || !contains(realRoot, start)) return [];
@@ -103,8 +108,12 @@ export async function walkLinked(root: string, rel: string): Promise<string[]> {
       let target: string | null = join(real, entry.name);
       let isDirectory = entry.isDirectory();
       if (entry.isSymbolicLink()) {
+        if (IGNORED_DIRS.has(entry.name)) continue;
         target = await realOf(target);
-        if (target === null || !contains(realRoot, target)) continue;
+        if (target === null || !contains(realRoot, target)) {
+          onUnread(path, target === null ? "missing" : "outside");
+          continue;
+        }
         isDirectory = (await stat(target)).isDirectory();
         const linked = target;
         if (isDirectory && open.some((visited) => contains(linked, visited))) continue;

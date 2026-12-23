@@ -289,6 +289,7 @@ interface HarnessAdapter {
 
   detect(repo: RepoRef): Promise<Detection | null>;
   parse(repo: RepoRef, layers: LayerSet): Promise<HarnessIR>;
+  diagnose?(repo: RepoRef): Promise<SourceDiagnostic[]>; // what was skipped or could not be read
   resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[];
   builtins?: {
     agents?: BuiltinName[];
@@ -310,6 +311,7 @@ interface HarnessAdapter {
 
 - `detect` finds the vendor's files and the version of the installed CLI.
 - `parse` builds the IR from the files of all layers. Harness code is not executed.
+- `diagnose` reports what left no node behind: a glob without files, metadata that cannot be parsed, a link that is not followed, a directory nothing describes. It is called also when `detect` finds nothing. `lint` turns each code into a rule `sources/<code>`. So far only the `custom` adapter has it.
 - `resolveContext` answers what reaches the context of a given agent at a given point: session start, work with a file by path, a skill invocation. All the semantics of loading and precedence live here.
 - `traceSources` finds the vendor's sessions that ran in the repository or below it. It reads directory listings and the working directory recorded in the log, and does not open logs of other projects. With `from` it takes the sessions from the given file or directory as is.
 - `importTrace` reads the logs of one session (`TraceSource`: the main file and the subagent logs) and yields events. Prompts, tool inputs and tool results are reduced to sizes and digests inside the method.
@@ -484,7 +486,7 @@ The `adapter-custom` package builds the IR from a neutral layout (a directory su
 - `entities` describes the kinds `agent`, `skill`, `command`, `instruction`, `document`: the globs `files` and `exclude` relative to `root`, a mapping of IR fields to frontmatter fields (`fields`), a frontmatter list of strings that is turned into `rule` nodes (`rules`), and lists of names for the edges `canInvoke`, `canDelegate`, `canUse`, `references` (`edges`). Documents have `docKind`.
 - All nodes have the layer `project` and `load: "instructed"`. The name is `name` from the frontmatter, otherwise the file name, and for a skill in `<name>/SKILL.md` the directory name; equal names of one kind are told apart by path.
 - Names in the edge lists are resolved by node name, file name, skill directory, path (from the file, the source root or the repository root) and through the `index` manifest; `-` and `_` are equal. An entry can be an object with `name`, `id`, `key`, `path` or `file`. Unresolved and ambiguous names are recorded in `ext.unresolved` of the source node under the field name.
-- `root` and `index.file` may not lead outside the repository: that is a `ConfigError`. Links (symlinks, junctions) inside the repository are followed; links that lead outside it, to nothing or in a loop are skipped.
+- `root` and `index.file` may not lead outside the repository: that is a `ConfigError`. Links (symlinks, junctions) inside the repository are followed; links that lead outside it, to nothing or in a loop are skipped; the first two are reported (`sources/unread-link`).
 - Templates (`{{...}}` in the name, a `_templates` directory) are skipped; a file that matches several kinds goes to the first of `agent, skill, command, instruction, document`.
 
 A custom harness can stand next to any vendor. The layouts the adapter does not cover yet, and the plan for them, are in I10 of [`BACKLOG.md`](BACKLOG.md).
@@ -512,6 +514,7 @@ Analysis works in two modes: a static lint of the config with no model calls, an
 | Dead components | Nothing references a skill, agent or command; a hook's matcher matches no tool; all tools of an MCP server are denied                                          |
 | Conflicts       | A hook blocks a tool that an agent needs; a deny in the settings contradicts a skill's tool list; two rules demand opposite things                             |
 | Security        | A hook downloads and executes a remote script; a secret is written in the MCP config; an unrestricted shell permission                                         |
+| Sources         | A glob of the config matches no file; the frontmatter is not valid YAML; a link is not followed; a directory looks like a harness, but no source describes it  |
 | Checkability    | A rule without a check; wording that cannot be checked                                                                                                         |
 
 Lint requirements:

@@ -114,6 +114,20 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. Findings for what a source leaves out (I10)
+
+- New optional adapter method `diagnose`, called also when `detect` finds nothing. The IR did not change.
+- Four lint rules: `sources/nothing-matched`, `sources/invalid-metadata`, `sources/unread-link` (warn) and
+  `sources/undeclared-directory` (info). They can be configured like the others and reach the CLI, SARIF,
+  the report and the Fix queue. Config findings point at the line of the glob.
+- `LintFinding.nodeId` is optional now: an empty glob has no node.
+- Decision: an undeclared directory is a top-level dot directory or `ai/` with Markdown in `agents`,
+  `skills`, `rules` and the like. Directories of known tools and code such as `src/agents` are left out.
+- Checked with tests on temporary repositories and through the CLI; the new findings were not looked at in
+  the UI by hand.
+- Left: broken YAML in the files of Claude Code and Codex is still silent. Next in I10: nested fields,
+  YAML, TOML and JSON entities, hooks and MCP servers.
+
 ## 2026-12-23. Custom adapter: defects of I10
 
 - `root` and `index.file` outside the repository are a `ConfigError`. `walkLinked` and `leavesRepo` in
@@ -124,7 +138,7 @@ npm (the packages need a build) and a run on the user's workspace.
 - A byte order mark no longer hides the frontmatter. Only the `custom` adapter strips it: how Claude Code
   and Codex treat one is not checked.
 - Tests: the fixture `custom-layouts` and temporary repositories for links and paths outside.
-- Left in I10: findings for silent gaps, other file formats, hooks and MCP servers, the scenarios not
+- Left in I10: other file formats, hooks and MCP servers, the scenarios not
   checked yet.
 
 ## 2026-12-23. Vendor order and a check of custom harnesses

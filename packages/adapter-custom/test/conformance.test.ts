@@ -218,4 +218,106 @@ describe("custom adapter on temporary repositories", () => {
     const root = make({ root: ".ai" }, { ".ai/a.md": "\uFEFF---\nname: planner\n---\nBody\n" });
     expect((await adapter.parse({ root })).nodes[0]?.name).toBe("planner");
   });
+
+  const diagnose = async (root: string) =>
+    ((await adapter.diagnose?.({ root })) ?? []).map(
+      (d) => `${d.code} ${d.source.file}:${d.source.range[0]} ${d.message}`,
+    );
+
+  it("has nothing to report on the fixtures", async () => {
+    expect(await diagnose(repo.root)).toEqual([]);
+    expect(await diagnose(join(layouts, "repo"))).toEqual([]);
+  });
+
+  it("reports globs, roots and indexes that name nothing, on their lines of the config", async () => {
+    const root = make({}, { ".ai/agents/a.md": "x", ".ai/index.yaml": "other: {}" });
+    writeFileSync(
+      join(root, ".daedalyze/config.yaml"),
+      [
+        "sources:",
+        "  - adapter: other",
+        "  - adapter: custom",
+        "    id: one",
+        "    root: .ai",
+        "    entities:",
+        "      agent:",
+        "        files:",
+        '          - "agents/*.md"',
+        '          - "agnts/*.md"',
+        "      skill:",
+        '        - files: ["agents/*.md"]',
+        "    index: { file: index.yaml, entries: files }",
+        "  - adapter: custom",
+        "    id: two",
+        "    root: .gone",
+        "    entities: {}",
+        "",
+      ].join("\n"),
+    );
+    const found = await diagnose(root);
+    expect(found).toHaveLength(4);
+    expect(found[0]).toMatch(/^nothing-matched .daedalyze\/config.yaml:10 .*agnts/);
+    expect(found[1]).toMatch(/^nothing-matched .daedalyze\/config.yaml:12 .*earlier entry/);
+    expect(found[2]).toMatch(
+      /^nothing-matched .daedalyze\/config.yaml:13 .*no entries under files/,
+    );
+    expect(found[3]).toMatch(/^nothing-matched .daedalyze\/config.yaml:16 .*has no files/);
+  });
+
+  it("reports metadata that is not valid YAML, on its line", async () => {
+    const root = make(
+      { root: ".ai", index: { file: "index.yaml", entries: "files" } },
+      {
+        ".ai/broken.md": "---\nname: a\ndescription: b: c\n---\nBody\n",
+        ".ai/list.md": "---\n- a\n---\n",
+        ".ai/alias.md": "---\nname: *gone\n---\n",
+        ".ai/empty.md": "---\n# nothing yet\n---\n",
+        ".ai/rule.md": "Text\n\n---\n\nMore: a: b\n",
+        ".ai/index.yaml": "files: [",
+      },
+    );
+    const found = await diagnose(root);
+    expect(found.map((line) => line.split(" ").slice(0, 2).join(" ")).sort()).toEqual([
+      "invalid-metadata .ai/alias.md:2",
+      "invalid-metadata .ai/broken.md:3",
+      "invalid-metadata .ai/index.yaml:1",
+      "invalid-metadata .ai/list.md:2",
+    ]);
+  });
+
+  it("reports links it does not follow, but only where a glob could reach", async () => {
+    const root = make(
+      {
+        root: ".ai",
+        entities: { skill: { files: ["skills/*/SKILL.md"], exclude: ["skills/old"] } },
+      },
+      { ".ai/skills/own/SKILL.md": "x", "../shared/SKILL.md": "x" },
+    );
+    link(root, "../shared", ".ai/skills/shared");
+    link(root, "../shared", ".ai/skills/old");
+    link(root, "nowhere", ".ai/skills/gone");
+    link(root, "../shared", ".ai/notes");
+    expect(await diagnose(root)).toEqual([
+      "unread-link .ai/skills/gone:1 link .ai/skills/gone leads to nothing",
+      "unread-link .ai/skills/shared:1 link .ai/skills/shared leads outside the repository and is not read",
+    ]);
+  });
+
+  it("points at a harness directory that no source describes", async () => {
+    const root = make(
+      { root: ".ai" },
+      {
+        ".ai/skills/a.md": "x",
+        ".team/skills/a.md": "x",
+        ".claude/skills/a/SKILL.md": "x",
+        ".cache/rules/data.json": "{}",
+        "src/agents/readme.md": "x",
+      },
+    );
+    const found = await diagnose(root);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^undeclared-directory .team\/skills\/a.md:1 .team\/ looks like/);
+    rmSync(join(root, ".daedalyze"), { recursive: true });
+    expect(await diagnose(root)).toHaveLength(2);
+  });
 });
