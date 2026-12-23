@@ -12,7 +12,7 @@ manual, because a trusted publisher can only be set on a package that already ex
 | GitHub                | Public repository `naruhin/daedalyze`; `repository`, `homepage` and `bugs` in every published manifest                                                                                                                                                                                                                                                             | Done              |
 | npm trusted publish   | After the first release, on each of the ten packages: Settings → Trusted Publisher → GitHub Actions, repository `naruhin/daedalyze`, workflow `release.yml`, no environment                                                                                                                                                                                        | Done (0.1.1-rc.0) |
 | VS Code Marketplace   | A publisher on marketplace.visualstudio.com/manage (Microsoft account); its id `daedalyze` is the `publisher` of `shells/vscode/package.json`; on the publisher, Trusted Publishing → a policy for `naruhin` / `daedalyze` / `release.yml`, no environment; the repository variable `VSCE_PUBLISH` = `true`. No PAT: global Azure DevOps PATs retire on 2027-01-27 | Done              |
-| Open VSX              | See [below](#open-vsx)                                                                                                                                                                                                                                                                                                                                             | Open              |
+| Open VSX              | See [below](#open-vsx)                                                                                                                                                                                                                                                                                                                                             | Done              |
 | JetBrains Marketplace | See [below](#jetbrains-marketplace)                                                                                                                                                                                                                                                                                                                                | In review         |
 
 The release workflow publishes a shell only where it is set up, and skips all of them for a version
@@ -23,6 +23,10 @@ hand later.
 ### Open VSX
 
 The registry of Cursor, Windsurf, VSCodium and other forks. It takes the same `.vsix`.
+
+Set up on 2026-12-23: 0.1.1 was uploaded by hand, the namespace `daedalyze` is verified, the trusted
+publisher is added and `OVSX_PUBLISH` is `true`. The first release through it is still to come. The
+steps, for the record:
 
 1. Register at eclipse.org with the GitHub user name used on open-vsx.org. Sign in to
    [open-vsx.org](https://open-vsx.org) with GitHub, link the Eclipse account in the profile and accept

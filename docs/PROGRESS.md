@@ -11,7 +11,8 @@ step 7 is done and checked with real calls on Claude Code; steps 8 and 9 are don
 is done. The phase criterion is met on Claude Code (repeatability, cost cap); runs on Codex are
 missing. The technical debt listed so far is closed. `pnpm check`: 832 tests,
 26 Biome warnings. The code is in a public GitHub repository, branch `main`; releases 0.1.0
-and 0.1.1 are published to npm, extension 0.1.1 to the VS Code Marketplace.
+and 0.1.1 are published to npm, extension 0.1.1 to the VS Code Marketplace
+and Open VSX.
 
 ### Open checks
 
@@ -32,9 +33,10 @@ decision is needed and the work then continues here.
 
 ### Publishing (needs the maintainer's accounts)
 
-- Open VSX: an Eclipse account, the `daedalyze` namespace, the `OVSX_PAT` secret; once the namespace is confirmed, trusted publishing and the `OVSX_PUBLISH` variable (`docs/RELEASE.md`).
+- Open VSX: 0.1.1 is public in the verified namespace `daedalyze`, trusted publishing is set up. Left:
+  the first release through it.
 - JetBrains Marketplace: 0.1.1 was uploaded by hand on 2026-12-23; it is hidden and in moderation. Left:
-  unhide it after approval, screenshots, the `JETBRAINS_TOKEN` secret before the next release.
+  unhide it after approval, screenshots. The `JETBRAINS_TOKEN` secret is set.
 
 ### Technical debt (can be done without the maintainer)
 
@@ -191,6 +193,16 @@ npm (the packages need a build) and a run on the user's workspace.
   `dz optimize` (M3) work for every vendor. Hooks and MCP servers are not created by a patch in M1.
 - Left in M1: safe writing (digests, rollback, links, line endings); `setText` and `setField`; `create`
   and removal from `config.toml`; the preview, the server methods and `dz edit`.
+
+## 2026-12-23. Extension on Open VSX
+
+- Extension 0.1.1 is public on Open VSX and the namespace `daedalyze` is verified (claim
+  EclipseFdn/open-vsx.org#17788). Checked through the public API: `verified: true`, downloadable.
+- The maintainer added the trusted publisher; the repository variable `OVSX_PUBLISH` is `true`, there is
+  no `OVSX_PAT` secret.
+- The README links to Open VSX for Cursor, Windsurf and VSCodium instead of the `.vsix`.
+
+Left: the trusted publishing step has not run yet; the next release is its first check.
 
 ## 2026-12-23. Claude Code reads AGENTS.md
 

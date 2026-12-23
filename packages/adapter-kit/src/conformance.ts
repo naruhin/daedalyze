@@ -179,6 +179,9 @@ export function conformanceSuite(adapter: HarnessAdapter, options: ConformanceOp
 /** What a patch may leave different besides the thing it changes: where lines are, and sizes. */
 const withoutPlace = (node: IRNode) => ({ ...node, source: node.source.file, tokens: undefined });
 
+/** Hundreds of writes, each flushed to the disk: a second alone, several on a busy machine. */
+const WRITE_TIMEOUT_MS = 60_000;
+
 /**
  * Parse, write, parse again: on every project component of a fixture, with
  * Unix and Windows line endings, a patch changes what it names and nothing
@@ -192,154 +195,164 @@ export function writeConformanceSuite(
 ): void {
   describe(`write conformance: ${adapter.id} on fixture "${basename(options.fixture)}"`, () => {
     for (const ending of ["\n", "\r\n"]) {
-      it(`changes only what the patch names, ${ending === "\n" ? "LF" : "CRLF"}`, async () => {
-        const root = mkdtempSync(join(tmpdir(), "dz-write-"));
-        try {
-          cpSync(join(options.fixture, "repo"), root, { recursive: true });
-          const repo: RepoRef = { root };
-          const layers: LayerSet = ["project", "local"];
-          const first = await adapter.parse(repo, layers);
-          for (const file of new Set(first.nodes.map((n) => n.source.file))) {
-            const text = readFileSync(join(root, file), "utf8").replace(/\r?\n/g, ending);
-            writeFileSync(join(root, file), text);
-          }
-          const before = await adapter.parse(repo, layers);
-          const written = new Set<string>();
+      it(
+        `changes only what the patch names, ${ending === "\n" ? "LF" : "CRLF"}`,
+        async () => {
+          const root = mkdtempSync(join(tmpdir(), "dz-write-"));
+          try {
+            cpSync(join(options.fixture, "repo"), root, { recursive: true });
+            const repo: RepoRef = { root };
+            const layers: LayerSet = ["project", "local"];
+            const first = await adapter.parse(repo, layers);
+            for (const file of new Set(first.nodes.map((n) => n.source.file))) {
+              const text = readFileSync(join(root, file), "utf8").replace(/\r?\n/g, ending);
+              writeFileSync(join(root, file), text);
+            }
+            const before = await adapter.parse(repo, layers);
+            const written = new Set<string>();
 
-          for (const node of before.nodes) {
-            const { id, source } = node;
-            const path = join(root, source.file);
-            const text = readFileSync(path, "utf8");
-            const fields: [EditField, EditValue | null][] = [
-              ["description", 'Probe: "quoted" # not a comment'],
-              ["description", null],
-              ["model", "probe-model"],
-              ["model", null],
-              ["tools", ["Read", "Probe"]],
-              ["tools", null],
-              ["paths", ["probe/**", "*.probe"]],
-              ["paths", null],
+            for (const node of before.nodes) {
+              const { id, source } = node;
+              const path = join(root, source.file);
+              const text = readFileSync(path, "utf8");
+              const fields: [EditField, EditValue | null][] = [
+                ["description", 'Probe: "quoted" # not a comment'],
+                ["description", null],
+                ["model", "probe-model"],
+                ["model", null],
+                ["tools", ["Read", "Probe"]],
+                ["tools", null],
+                ["paths", ["probe/**", "*.probe"]],
+                ["paths", null],
+              ];
+              const body = "# Probe\n\nAlways run the probe.\n\n- Never skip the probe.";
+              const ops: IRPatchOp[] = [
+                { op: "remove", id },
+                { op: "setText", id, text: node.kind === "rule" ? "Never skip the probe" : body },
+                ...fields.map(([field, value]) => ({ op: "setField" as const, id, field, value })),
+              ];
+              for (const op of ops) {
+                const result = await adapter.write?.(before, { ops: [op] }, repo);
+                if (!result || "refused" in result) continue;
+                const label = `${id}: ${JSON.stringify(op)}`;
+                const changes = await resolveEdits(root, result.edits);
+                if (changes.length === 0) {
+                  // Deleting a field that is not there.
+                  expect("value" in op && op.value === null, label).toBe(true);
+                  continue;
+                }
+                written.add(`${node.kind}:${"field" in op ? op.field : op.op}`);
+                const parse = () => adapter.parse(repo, layers);
+                const foreseen = await withChanges(root, changes, parse);
+                await writeChanges(root, changes);
+                const after = await parse();
+                expect(foreseen, `${label}, before it is written`).toEqual(after);
+
+                // Rules belong to the text around them.
+                const isPart = (n: IRNode) =>
+                  n.id === id || (n.kind === "rule" && n.source.file === source.file);
+                const others = (ir: HarnessIR) =>
+                  ir.nodes
+                    .filter((n) => !isPart(n) && n.source.file !== source.file)
+                    .map(withoutPlace);
+                if (op.op !== "remove") expect(others(after), label).toEqual(others(before));
+                else {
+                  // What the component stood in for or shadowed may load now, but nothing else goes.
+                  const left = new Set(after.nodes.map((n) => n.id));
+                  const gone = others(before).filter(
+                    (n) =>
+                      !left.has(n.id) &&
+                      !(node.kind === "skill" && isInside(n.source, source.file)),
+                  );
+                  expect(gone, label).toEqual([]);
+                }
+                const neighbours = (ir: HarnessIR) =>
+                  ir.nodes.filter((n) => !isPart(n) && n.source.file === source.file).length;
+                if (op.op !== "remove") expect(neighbours(after), label).toBe(neighbours(before));
+
+                if (existsSync(path)) {
+                  const now = readFileSync(path, "utf8");
+                  const endings = new Set(now.match(/\r?\n/g));
+                  expect(
+                    [...endings].filter((e) => e !== ending),
+                    label,
+                  ).toEqual([]);
+                }
+                if (op.op === "setField") {
+                  const changed = after.nodes.find((n) => n.id === id);
+                  expect(changed, label).toBeDefined();
+                  const { [op.field]: _was, ...was } = asRecord(
+                    before.nodes.find((n) => n.id === id)?.raw,
+                  );
+                  const { [op.field]: _is, ...is } = asRecord(changed?.raw);
+                  expect(is, label).toEqual(was);
+                  const rules = (ir: HarnessIR) =>
+                    ir.nodes.flatMap((n) => (n.kind === "rule" && isPart(n) ? [n.text] : []));
+                  expect(rules(after), label).toEqual(rules(before));
+                }
+                // The same again: nothing is left to do.
+                const target = after.nodes.find((n) => n.id === id);
+                if (op.op !== "remove" && target) {
+                  const again = await adapter.write?.(after, { ops: [op] }, repo);
+                  expect(again, label).toEqual({ edits: [] });
+                }
+                await writeChanges(root, await resolveEdits(root, changes.map(undo)));
+                if (!changes.some((c) => c.after === null))
+                  expect(readFileSync(path, "utf8")).toBe(text);
+              }
+            }
+            const text = "# Probe\n\nAlways run the probe.";
+            const make = { op: "create", vendor: adapter.id, layer: "project", text } as const;
+            const description = 'Probe: "quoted" # not a comment';
+            const fields = { description };
+            const instruction = before.nodes.find((n) => n.kind === "instruction");
+            const creations: IRPatchOp[] = [
+              { ...make, kind: "skill", name: "probe-skill", fields },
+              {
+                ...make,
+                kind: "agent",
+                name: "probe-agent",
+                fields: { ...fields, model: "probe" },
+              },
+              { ...make, kind: "command", name: "probe-command", fields },
+              { ...make, kind: "rule", in: instruction?.id ?? "", text: "Never skip the probe" },
             ];
-            const body = "# Probe\n\nAlways run the probe.\n\n- Never skip the probe.";
-            const ops: IRPatchOp[] = [
-              { op: "remove", id },
-              { op: "setText", id, text: node.kind === "rule" ? "Never skip the probe" : body },
-              ...fields.map(([field, value]) => ({ op: "setField" as const, id, field, value })),
-            ];
-            for (const op of ops) {
+            for (const op of creations) {
               const result = await adapter.write?.(before, { ops: [op] }, repo);
               if (!result || "refused" in result) continue;
-              const label = `${id}: ${JSON.stringify(op)}`;
               const changes = await resolveEdits(root, result.edits);
-              if (changes.length === 0) {
-                // Deleting a field that is not there.
-                expect("value" in op && op.value === null, label).toBe(true);
-                continue;
-              }
-              written.add(`${node.kind}:${"field" in op ? op.field : op.op}`);
-              const parse = () => adapter.parse(repo, layers);
-              const foreseen = await withChanges(root, changes, parse);
+              const foreseen = await withChanges(root, changes, () => adapter.parse(repo, layers));
               await writeChanges(root, changes);
-              const after = await parse();
-              expect(foreseen, `${label}, before it is written`).toEqual(after);
-
-              // Rules belong to the text around them.
-              const isPart = (n: IRNode) =>
-                n.id === id || (n.kind === "rule" && n.source.file === source.file);
-              const others = (ir: HarnessIR) =>
-                ir.nodes
-                  .filter((n) => !isPart(n) && n.source.file !== source.file)
-                  .map(withoutPlace);
-              if (op.op !== "remove") expect(others(after), label).toEqual(others(before));
-              else {
-                // What the component stood in for or shadowed may load now, but nothing else goes.
-                const left = new Set(after.nodes.map((n) => n.id));
-                const gone = others(before).filter(
-                  (n) =>
-                    !left.has(n.id) && !(node.kind === "skill" && isInside(n.source, source.file)),
-                );
-                expect(gone, label).toEqual([]);
-              }
-              const neighbours = (ir: HarnessIR) =>
-                ir.nodes.filter((n) => !isPart(n) && n.source.file === source.file).length;
-              if (op.op !== "remove") expect(neighbours(after), label).toBe(neighbours(before));
-
-              if (existsSync(path)) {
-                const now = readFileSync(path, "utf8");
-                const endings = new Set(now.match(/\r?\n/g));
-                expect(
-                  [...endings].filter((e) => e !== ending),
-                  label,
-                ).toEqual([]);
-              }
-              if (op.op === "setField") {
-                const changed = after.nodes.find((n) => n.id === id);
-                expect(changed, label).toBeDefined();
-                const { [op.field]: _was, ...was } = asRecord(
-                  before.nodes.find((n) => n.id === id)?.raw,
-                );
-                const { [op.field]: _is, ...is } = asRecord(changed?.raw);
-                expect(is, label).toEqual(was);
-                const rules = (ir: HarnessIR) =>
-                  ir.nodes.flatMap((n) => (n.kind === "rule" && isPart(n) ? [n.text] : []));
-                expect(rules(after), label).toEqual(rules(before));
-              }
-              // The same again: nothing is left to do.
-              const target = after.nodes.find((n) => n.id === id);
-              if (op.op !== "remove" && target) {
-                const again = await adapter.write?.(after, { ops: [op] }, repo);
-                expect(again, label).toEqual({ edits: [] });
-              }
+              const after = await adapter.parse(repo, layers);
+              expect(foreseen, `${JSON.stringify(op)}, before it is written`).toEqual(after);
+              const known = new Set(before.nodes.map((n) => n.id));
+              const added = after.nodes.filter((n) => !known.has(n.id) && !isRuleOfNew(n, changes));
+              const label = JSON.stringify(op);
+              expect(
+                added.map((n) => n.kind),
+                label,
+              ).toEqual([op.op === "create" ? op.kind : ""]);
+              expect(added[0], label).toMatchObject(
+                "name" in op
+                  ? { name: op.name, description }
+                  : { text: op.op === "create" ? op.text : "" },
+              );
+              const old = after.nodes.filter((n) => known.has(n.id)).map(withoutPlace);
+              expect(old, label).toEqual(before.nodes.map(withoutPlace));
+              written.add(`${added[0]?.kind}:create`);
+              // The same again is refused: nothing is overwritten.
+              expect(await adapter.write?.(after, { ops: [op] }, repo), label).toHaveProperty(
+                "refused",
+              );
               await writeChanges(root, await resolveEdits(root, changes.map(undo)));
-              if (!changes.some((c) => c.after === null))
-                expect(readFileSync(path, "utf8")).toBe(text);
             }
+            for (const what of options.writes) expect([...written].sort()).toContain(what);
+          } finally {
+            rmSync(root, { recursive: true, force: true });
           }
-          const text = "# Probe\n\nAlways run the probe.";
-          const make = { op: "create", vendor: adapter.id, layer: "project", text } as const;
-          const description = 'Probe: "quoted" # not a comment';
-          const fields = { description };
-          const instruction = before.nodes.find((n) => n.kind === "instruction");
-          const creations: IRPatchOp[] = [
-            { ...make, kind: "skill", name: "probe-skill", fields },
-            { ...make, kind: "agent", name: "probe-agent", fields: { ...fields, model: "probe" } },
-            { ...make, kind: "command", name: "probe-command", fields },
-            { ...make, kind: "rule", in: instruction?.id ?? "", text: "Never skip the probe" },
-          ];
-          for (const op of creations) {
-            const result = await adapter.write?.(before, { ops: [op] }, repo);
-            if (!result || "refused" in result) continue;
-            const changes = await resolveEdits(root, result.edits);
-            const foreseen = await withChanges(root, changes, () => adapter.parse(repo, layers));
-            await writeChanges(root, changes);
-            const after = await adapter.parse(repo, layers);
-            expect(foreseen, `${JSON.stringify(op)}, before it is written`).toEqual(after);
-            const known = new Set(before.nodes.map((n) => n.id));
-            const added = after.nodes.filter((n) => !known.has(n.id) && !isRuleOfNew(n, changes));
-            const label = JSON.stringify(op);
-            expect(
-              added.map((n) => n.kind),
-              label,
-            ).toEqual([op.op === "create" ? op.kind : ""]);
-            expect(added[0], label).toMatchObject(
-              "name" in op
-                ? { name: op.name, description }
-                : { text: op.op === "create" ? op.text : "" },
-            );
-            const old = after.nodes.filter((n) => known.has(n.id)).map(withoutPlace);
-            expect(old, label).toEqual(before.nodes.map(withoutPlace));
-            written.add(`${added[0]?.kind}:create`);
-            // The same again is refused: nothing is overwritten.
-            expect(await adapter.write?.(after, { ops: [op] }, repo), label).toHaveProperty(
-              "refused",
-            );
-            await writeChanges(root, await resolveEdits(root, changes.map(undo)));
-          }
-          for (const what of options.writes) expect([...written].sort()).toContain(what);
-        } finally {
-          rmSync(root, { recursive: true, force: true });
-        }
-      });
+        },
+        WRITE_TIMEOUT_MS,
+      );
     }
   });
 }
