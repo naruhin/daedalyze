@@ -557,12 +557,14 @@ The graph shows possible links, not the order of execution: the model decides at
 
 Shows a running or past session on the graph of its harness: which components fired, which stay silent and what takes up the context. It only watches: the session cannot be controlled, and the vendor's settings are not changed.
 
-| Step | Contents                                                                                                  | State       |
-| ---- | --------------------------------------------------------------------------------------------------------- | ----------- |
-| 1    | `liveSessions` and `followTrace` for Claude Code, the `live/*` methods, `daedalyze live`                  | Done        |
-| 2    | The Live screen: graph, animation of calls, sizes, failures, event feed, context                          | Done        |
-| 3    | Effects; replay of a past session with pause and rewind                                                   | Done        |
-| 4    | Codex; hooks if the user opts in: the start of a call before the log has it, and waiting for a permission | Not started |
+| Step | Contents                                                                                                                | State       |
+| ---- | ----------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 1    | `liveSessions` and `followTrace` for Claude Code, the `live/*` methods, `daedalyze live`                                | Done        |
+| 2    | The Live screen: graph, animation of calls, sizes, failures, event feed, context                                        | Done        |
+| 3    | Effects; replay of a past session with pause and rewind                                                                 | Done        |
+| 4a   | Waiting for the user: the status `waiting` of Claude Code and its reason, in the list, on the screen and in the notices | Not started |
+| 4b   | Running Codex sessions                                                                                                  | Not started |
+| 4c   | Hooks if the user opts in: the start of a call before the log has it                                                    | Proposed    |
 
 **Attaching.** To a running session, reading its log from the start; to a new one, by waiting for the next session of the repository. In Claude Code `/clear` starts a new session and ends the earlier one.
 
@@ -608,7 +610,26 @@ Rules of the screen:
 - a session ended while it was working; after `/clear`, when a new session takes its place, nothing is said;
 - the session open on the Live screen may be stuck: a new hint "Stuck" or "Same failure", at most one notice a minute. Hints of the history before attaching do not count.
 
-The first two cover every running session of the repository and work on every screen. In the browser they are system notifications, for which the browser asks permission, and need an open page; in VS Code they are messages of the editor and need the panel; the JetBrains plugin has none yet. A click opens the session on the Live screen. A notice names the vendor and the short id, not the title: titles may retell a prompt, and the notification centre of the system keeps what it showed. A session that waits for a permission is not noticed, since the log does not say so (step 4).
+The first two cover every running session of the repository and work on every screen. In the browser they are system notifications, for which the browser asks permission, and need an open page; in VS Code they are messages of the editor and need the panel; the JetBrains plugin has none yet. A click opens the session on the Live screen. A notice names the vendor and the short id, not the title: titles may retell a prompt, and the notification centre of the system keeps what it showed. A session that waits for a permission is not told apart yet (step 4a).
+
+**Waiting for the user (step 4a, not started).** No hook is needed for it. Claude Code writes the status of every session to `~/.claude/sessions/<pid>.json`, which Live already reads: besides `busy` and `idle` there is `waiting`, with the reason in `waitingFor`. The [documentation](https://code.claude.com/docs/en/agent-view) describes the same fields in the output of `claude agents --json`. The adapter of today reads `waiting` as `unknown`.
+
+- `LiveSession.status` gets the value `waiting`, and `waitingFor` one of `permission`, `answer` and `other`. The adapter maps the vendor's words: `permission prompt` and `sandbox request` → `permission`, `input needed` → `answer`, everything else → `other`. A status it does not know stays `unknown`.
+- The list and the state line say what the session waits for. On the graph the main agent is shown waiting, not thinking.
+- A new notice: the session needs a permission, or an answer. It comes on every change to `waiting`, also from `idle`.
+- The file is not a documented interface, the command is. The file is read all the same, because it costs no process a second; when its format changes, the status becomes `unknown` and nothing else breaks.
+- To check before the code: what sessions of the VS Code extension and of the desktop app write while a permission dialog is open. By the program text of 2.1.288 they seem to write `idle`; then the notice "finished its turn" comes at a permission dialog and has to be worded for both cases.
+
+**Hooks (step 4c, proposed).** The log gets a call at the end of the reply that made it; a hook tells of it when it starts. A long command is seen running without hooks too, so all they add after step 4a is the time between the two. It is measured first on real sessions; if it is short, this step is dropped.
+
+- *What the user does.* `daedalyze live --hooks` prints a command: `claude --settings <file>`. The file belongs to the tool and lies in its data directory. The hooks work in the session started with it and nowhere else; no settings file of the user or the repository is written, and there is nothing to remove. Without the flag nothing changes. Sessions of the VS Code extension cannot be started this way and stay without hooks; writing to `settings.local.json` for them is a decision of its own, after "Editing" can create hooks.
+- *Which hooks.* `PreToolUse` for the start of a call and `PermissionRequest` for the moment of the question. Both with `async: true`: Claude Code does not wait for them, and by its documentation they cannot allow, deny or change anything. They print nothing. They are started without a shell (`command` and `args`), because on Windows without Git Bash a failed shell hook can block the call.
+- *What they write.* One line per event to a file of the session in the tool's cache directory: the time, the event, the ids of the session, the agent and the call, and the name of the tool. The input of the tool reaches the script, but the script drops it. The commands on the screen still come from the log, after "Show commands".
+- *When they write.* Only while a server watches the session; it says so with a file it renews. Otherwise the script ends at once. The file is deleted when the session ends or nobody has watched it for a minute.
+- *How it is used.* A call from a hook is drawn as running and is marked as such; the log stays the source of everything else. When the call arrives in the log with the same `tool_use_id`, it replaces the one from the hook. `PermissionRequest` has no such id: it belongs to the last call of the same agent and tool that has not ended.
+- *What it costs.* A Node process per call. The time it takes and its effect on a session with many parallel calls are measured before the step is called done.
+- *Where it does not work.* `disableAllHooks`, `allowManagedHooksOnly`, a Node.js that is not found. When a session started with the hooks sends no event at its first call, the screen says so.
+- The tool's own hooks are left out of coverage and lint, or they would look like a part of the harness.
 
 ### Drift between harnesses
 

@@ -2331,3 +2331,9 @@ Claude Code writes the logs of agents of the `Workflow` tool to `<session>/subag
 
 - The Components view drops an answer of `workspace/ir` that arrives after the server failed. Before, it filled the emptied tree again and removed the error message. The Problems panel already had this guard.
 - Noticed through a failure of `extension.test.ts` on the slow macOS machine of CI. The order of events is reproduced in `components.test.ts`; that it was the cause in CI is concluded from the code.
+
+## 2026-12-23. Live: step 4 specified
+
+- Correction: that a session waits for a permission can be seen without hooks. Claude Code has the status `waiting` with a reason, documented for `claude agents --json` and present in the registry file Live reads; the adapter turns it into `unknown`. The entry on the notices above says otherwise.
+- Step 4 of Live is split: 4a the status `waiting`, 4b Codex, 4c hooks. The hooks are only a proposal: after 4a they add nothing but the start of a call.
+- Read: the Claude Code pages on hooks and agent view, and the program text of 2.1.288. Not seen: a registry file of a session that waits for a permission. No code was changed.
