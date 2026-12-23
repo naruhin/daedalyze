@@ -18,6 +18,7 @@
   <a href="https://www.npmjs.com/package/@daedalyze/cli"><img src="https://img.shields.io/npm/v/@daedalyze/cli?label=npm&color=d7263d" alt="npm version"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=daedalyze.daedalyze-vscode"><img src="https://img.shields.io/badge/VS_Code-Marketplace-d7263d" alt="VS Code Marketplace"></a>
   <a href="https://open-vsx.org/extension/daedalyze/daedalyze-vscode"><img src="https://img.shields.io/badge/Open_VSX-Registry-d7263d" alt="Open VSX"></a>
+  <a href="https://plugins.jetbrains.com/plugin/37673-daedalyze"><img src="https://img.shields.io/badge/JetBrains-Marketplace-d7263d" alt="JetBrains Marketplace"></a>
   <a href="https://github.com/naruhin/daedalyze/actions/workflows/ci.yml"><img src="https://github.com/naruhin/daedalyze/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/naruhin/daedalyze" alt="License: Apache-2.0"></a>
 </p>
@@ -141,7 +142,7 @@ build scenarios from your own prompts: see [Testing a harness](docs/TESTING.md).
 | Terminal, web UI | `npm install -g @daedalyze/cli`                                                                                |
 | VS Code          | [Daedalyze on the Marketplace](https://marketplace.visualstudio.com/items?itemName=daedalyze.daedalyze-vscode) |
 | Cursor, Windsurf | [Daedalyze on Open VSX](https://open-vsx.org/extension/daedalyze/daedalyze-vscode); the same for VSCodium      |
-| JetBrains IDEs   | in review at the Marketplace; until then [build it from the sources](shells/jetbrains/README.md)               |
+| JetBrains IDEs   | [Daedalyze on the JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37673-daedalyze), 2025.3.1+      |
 | Pull requests    | the [GitHub Action](action/README.md): new findings, budget change and drift in one comment                    |
 
 The action takes one step in a workflow; its [README](action/README.md) has the full file with
@@ -203,8 +204,8 @@ before 1.0.
 - [x] Inventory, budget, lint and drift
 - [x] Past sessions, coverage, web UI, VS Code extension, GitHub Action
 - [x] Scenarios and rule checks on Claude Code
+- [x] JetBrains plugin on the Marketplace
 - [ ] Scenario runs verified on Codex
-- [ ] JetBrains plugin on the Marketplace (in review)
 - [ ] Editing the harness and a component library
 - [ ] Harness builder
 
