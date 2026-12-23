@@ -48,8 +48,8 @@ describe("dz without arguments", () => {
     expect(out).toContain("Harness DevTools");
     expect(out).toMatch(/Claude Code {3}\d+ components · 195 tokens at start/);
     expect(out).toMatch(/Codex {9}\d+ components · 176 tokens at start/);
-    expect(out).toMatch(/• info {2}No session is imported yet/);
-    expect(out).toMatch(/▲ warn {2}2 components differ between the vendors/);
+    expect(out).toMatch(/• info {3}No session is imported yet/);
+    expect(out).toMatch(/▲ warn {3}2 components differ between the vendors/);
     expect(out.match(/Next /g)).toHaveLength(1);
     expect(out).toContain("dz trace import");
     expect(out).not.toContain(ESC);
@@ -77,7 +77,7 @@ describe("dz without arguments", () => {
       await service.close();
     }
     const out = await summary(root, WIDE, store);
-    expect(out).toMatch(/● ok {2}Nothing needs your attention: 1 component and 1 session checked/);
+    expect(out).toMatch(/● ok {5}Nothing needs your attention: 1 component and 1 session checked/);
     expect(out).toContain("dz budget");
   });
 

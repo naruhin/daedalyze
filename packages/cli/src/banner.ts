@@ -76,14 +76,19 @@ const COMPACT: Row[] = [
 const widthOf = (rows: readonly Row[]): number =>
   Math.max(...rows.map((row) => row.reduce((sum, [, text]) => sum + text.length, 0)));
 
-/** The largest logo that fits; none in a very narrow terminal. */
-export function banner(columns: number, paint: Paint): string[] {
-  const rows = [LARGE, COMPACT].find((logo) => widthOf(logo) < columns);
-  if (!rows) return [];
-  return rows.map((row) =>
+const draw = (rows: readonly Row[], paint: Paint): string[] =>
+  rows.map((row) =>
     row
       .map(([tone, text]) => paint(tone, text))
       .join("")
       .trimEnd(),
   );
+
+/** The largest logo that fits; none in a very narrow terminal. */
+export function banner(columns: number, paint: Paint): string[] {
+  return draw([LARGE, COMPACT].find((logo) => widthOf(logo) < columns) ?? [], paint);
 }
+
+/** The three-line logo, for a command that says something else first of all. */
+export const compactBanner = (columns: number, paint: Paint): string[] =>
+  draw(widthOf(COMPACT) < columns ? COMPACT : [], paint);

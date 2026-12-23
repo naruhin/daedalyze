@@ -14,6 +14,7 @@ import {
   withCommon,
 } from "./common.ts";
 import { loadHarness } from "./harness.ts";
+import { driftView } from "./views.ts";
 
 const where = (s: DriftItem["sides"][number]) => `${s.source.file}:${s.source.range[0]}`;
 type Nodes = ReadonlyMap<string, IRNode>;
@@ -23,6 +24,21 @@ const label = (s: DriftItem["sides"][number], nodes: Nodes) => {
   return `${name} (${where(s)})`;
 };
 
+/** The items that concern a pair of vendors: matched between them, or missing in one of them. */
+export function itemsBetween(
+  report: DriftReport,
+  va: string | undefined,
+  vb: string | undefined,
+): DriftItem[] {
+  return report.items.filter((item) => {
+    const vendors = item.sides.map((s) => s.vendor);
+    if (item.sides.length === 2) return vendors.includes(va ?? "") && vendors.includes(vb ?? "");
+    return (
+      (vendors[0] === va && item.missingIn === vb) || (vendors[0] === vb && item.missingIn === va)
+    );
+  });
+}
+
 function driftText(report: DriftReport, all: boolean, nodes: Nodes): string {
   if (report.vendors.length < 2) {
     return `${report.vendors.length === 0 ? "no vendor" : `only ${report.vendors[0]}`} configured here: nothing to compare\n`;
@@ -31,15 +47,7 @@ function driftText(report: DriftReport, all: boolean, nodes: Nodes): string {
   for (let i = 0; i < report.vendors.length; i++) {
     for (let j = i + 1; j < report.vendors.length; j++) {
       const [va, vb] = [report.vendors[i], report.vendors[j]];
-      const items = report.items.filter((item) => {
-        const vendors = item.sides.map((s) => s.vendor);
-        if (item.sides.length === 2)
-          return vendors.includes(va ?? "") && vendors.includes(vb ?? "");
-        return (
-          (vendors[0] === va && item.missingIn === vb) ||
-          (vendors[0] === vb && item.missingIn === va)
-        );
-      });
+      const items = itemsBetween(report, va, vb);
       const count = (status: DriftItem["status"]) =>
         items.filter((x) => x.status === status).length;
       out.push(
@@ -105,15 +113,11 @@ export function registerDriftCommand(root: Command, io: IO, onExit: (code: numbe
     .action(async (path: string, options: CommonOptions & { all?: boolean; failOn: string }) => {
       const harness = await loadHarness(harnessOptions(path, options));
       const report = await driftReport(harness);
-      io.stdout(
-        options.format === "json"
-          ? json(report)
-          : driftText(
-              report,
-              options.all === true,
-              new Map(harness.ir.nodes.map((n) => [n.id, n])),
-            ),
-      );
+      const nodes = new Map(harness.ir.nodes.map((n) => [n.id, n]));
+      const all = options.all === true;
+      if (options.format === "json") io.stdout(json(report));
+      else if (io.terminal) io.stdout(driftView(report, all, nodes, io.terminal));
+      else io.stdout(driftText(report, all, nodes));
       const failing = LEVELS.slice(
         0,
         LEVELS.indexOf(options.failOn as (typeof LEVELS)[number]) + 1,

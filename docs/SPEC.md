@@ -1121,6 +1121,10 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 - Into a file or a pipe `dz` prints the help to stderr and exits with 3, as before. `dz --help` has no logo.
 - Colours and the bar of token shares need a terminal with 256 colours and no `NO_COLOR`; every fact is also there in words. The logo is large from 73 columns on, compact below and left out when it does not fit. Control characters in names of the repository are removed.
 
+### Output in a terminal
+
+`scan`, `lint`, `budget`, `drift` and `coverage` over sessions have a second layout for a person at a terminal: headings, aligned tables, colours by component kind and by level, bars of token shares. It shows the same facts. A file or a pipe gets the plain text, and `--format json` or `sarif` is the same everywhere; scripts must not depend on the terminal layout. Exit codes do not depend on the output. `file:line` is never wrapped, so that terminals can link it. `dz ui` shows the compact logo and the address.
+
 ### Exit codes
 
 | Code | Meaning                                                                               |

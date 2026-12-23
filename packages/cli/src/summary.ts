@@ -7,7 +7,6 @@
 import { existsSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { CachedCounter, localCounter } from "@daedalyze/engine";
-import type { NodeKind } from "@daedalyze/ir";
 import {
   type ContextSummary,
   HarnessService,
@@ -18,7 +17,8 @@ import {
 import { cacheDir, defaultRunStoreFile, defaultStoreFile } from "@daedalyze/store";
 import { banner } from "./banner.ts";
 import { type IO, pad, type Terminal } from "./common.ts";
-import { type Paint, painter, plainText, shares, wrap } from "./style.ts";
+import { count, INDENT, Page, plural, program, vendorName } from "./page.ts";
+import { plainText } from "./style.ts";
 
 export interface SummaryOptions {
   path: string;
@@ -28,21 +28,6 @@ export interface SummaryOptions {
 
 /** Statements shown; the web UI shows up to five. */
 const STATEMENTS = 3;
-/** Wider lines are hard to read. */
-const MAX_WIDTH = 88;
-const MIN_WIDTH = 24;
-const INDENT = "  ";
-
-const VENDOR: Record<string, string> = {
-  "claude-code": "Claude Code",
-  codex: "Codex",
-  custom: "Custom",
-};
-const KIND: Partial<Record<NodeKind, string>> = { mcpServer: "MCP" };
-const GLYPH: Record<Highlight["level"], string> = { error: "×", warn: "▲", info: "•", ok: "●" };
-
-const count = (n: number): string => n.toLocaleString("en-US");
-const plural = (n: number, one: string): string => `${count(n)} ${n === 1 ? one : `${one}s`}`;
 const present = (file: string): string => (existsSync(file) ? file : ":memory:");
 
 interface Facts {
@@ -100,32 +85,6 @@ function nextStep(statements: readonly Highlight[]): [command: string, why: stri
   return ["ui", "see the details and fix them in the browser"];
 }
 
-class Page {
-  readonly out: string[] = [];
-  constructor(
-    readonly width: number,
-    readonly paint: Paint,
-  ) {}
-
-  line(text = ""): void {
-    this.out.push(text ? INDENT + text : "");
-  }
-
-  heading(title: string): void {
-    const rule = "─".repeat(Math.max(0, this.width - title.length - 1));
-    this.line();
-    this.line(`${this.paint("bold", title)} ${this.paint("dim", rule)}`);
-    this.line();
-  }
-
-  /** `label  text`, the text wrapped beside the label; `label` is `size` characters wide. */
-  beside(label: string, size: number, text: string): void {
-    wrap(plainText(text), Math.max(8, this.width - size)).forEach((part, i) => {
-      this.line((i === 0 ? label : " ".repeat(size)) + part);
-    });
-  }
-}
-
 function vendorBlock(
   page: Page,
   name: string,
@@ -143,55 +102,18 @@ function vendorBlock(
   );
   if (!main) return;
   if (!inline) page.line(tokens + over);
-  const kinds = (Object.entries(main.byKind) as [NodeKind, number][])
-    .filter(([, n]) => n > 0)
-    .sort((a, b) => b[1] - a[1]);
-  const cells = shares(
-    kinds.map(([, n]) => n),
-    Math.min(width, 60),
-  );
-  const bar = kinds.map(([kind], i) => paint(kind, "█".repeat(cells[i] ?? 0))).join("");
-  // Without colours the parts of the bar look the same.
-  if (bar !== kinds.map((_, i) => "█".repeat(cells[i] ?? 0)).join("")) page.line(bar);
-  const legend = kinds.map(([kind, n]): [string, string] => {
-    const text = `${KIND[kind] ?? kind} ${count(n)}`;
-    return [text, paint(kind, text)];
-  });
-  if (main.unknown > 0) {
-    const text = `+${count(main.unknown)} of unknown size`;
-    legend.push([text, paint("dim", text)]);
-  }
-  let row = "";
-  let used = 0;
-  for (const [text, painted] of legend) {
-    if (used > 0 && used + 3 + text.length > width) {
-      page.line(row);
-      row = "";
-      used = 0;
-    }
-    row += (used > 0 ? "   " : "") + painted;
-    used += (used > 0 ? 3 : 0) + text.length;
-  }
-  if (row) page.line(row);
+  page.kinds(main.byKind, main.unknown);
 }
 
 function statementLines(page: Page, statements: readonly Highlight[]): void {
   page.heading("What matters now");
-  const size = Math.max(...statements.map((s) => s.level.length)) + 4;
-  for (const s of statements) {
-    const label = `${GLYPH[s.level]} ${s.level}`;
-    page.beside(page.paint(s.level, label) + " ".repeat(size - label.length), size, s.text);
-  }
+  for (const s of statements) page.level(s.level, s.text);
 }
-
-/** How the command was called: `npx` leaves no `dz` behind. */
-const program = (): string => (process.env.npm_command === "exec" ? "npx @daedalyze/cli" : "dz");
 
 export function summaryText(facts: Facts, terminal: Terminal): string {
   const { init, components, main, statements } = facts;
-  const width = Math.max(MIN_WIDTH, Math.min(terminal.columns - INDENT.length - 1, MAX_WIDTH));
-  const paint = painter(terminal.color);
-  const page = new Page(width, paint);
+  const page = new Page(terminal);
+  const { paint, width } = page;
   const dz = program();
   page.line();
   for (const row of banner(terminal.columns - INDENT.length, paint)) page.line(row);
@@ -216,7 +138,7 @@ export function summaryText(facts: Facts, terminal: Terminal): string {
       `add a CLAUDE.md or an AGENTS.md, or run ${dz} in another directory`,
     );
   } else {
-    const names = vendors.map((v) => plainText(VENDOR[v] ?? v));
+    const names = vendors.map(vendorName);
     const size = Math.max(...names.map((n) => n.length)) + 3;
     vendors.forEach((vendor, i) => {
       if (i > 0) page.line();
@@ -233,12 +155,10 @@ export function summaryText(facts: Facts, terminal: Terminal): string {
       page.beside("", 0, why);
     }
   }
-  page.line();
   const notes = [`${dz} --help lists every command.`];
   if (main.size > 0) notes.push("Token counts are a local estimate.");
-  for (const part of wrap(notes.join(" "), width)) page.line(paint("dim", part));
-  page.line();
-  return `${page.out.join("\n")}\n`;
+  page.note(notes.join(" "));
+  return page.text();
 }
 
 export async function printSummary(
