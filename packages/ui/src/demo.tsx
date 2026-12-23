@@ -95,6 +95,7 @@ const transport: Transport = {
   host: "test",
   async request(method, params, signal) {
     if (method === "live/list") return live.list() as never;
+    if (method === "live/limits") return live.limits() as never;
     if (method === "live/events") return live.events(params as never, signal) as never;
     if (method === "sessions/events") return events(params as EventPage) as never;
     if (method === "sessions/list") {

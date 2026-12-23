@@ -45,11 +45,14 @@ function sessionLine(s: LiveSessionInfo, root: string): string {
   return `${pad(shortId(s.sessionId), 10)} ${pad(s.vendor, 12)} ${pad(s.status, 8)} since ${pad(started, 9)} ${pad(s.entrypoint ?? "", 14)} ${where}${s.name ? `  ${s.name}` : ""}`;
 }
 
-/** Tokens in the main agent's context, from its last model call. */
-function contextTokens(events: readonly TraceEvent[]): number | undefined {
+/** Tokens in the main agent's context and its model, from its last model call. */
+function contextOf(events: readonly TraceEvent[]): { tokens: number; model: string } | undefined {
   const last = events.findLast((e) => e.type === "model.call" && e.agentPath.length <= 1);
   if (last?.type !== "model.call") return undefined;
-  return last.inputTokens + (last.cachedTokens ?? 0) + (last.cacheWriteTokens ?? 0);
+  return {
+    tokens: last.inputTokens + (last.cachedTokens ?? 0) + (last.cacheWriteTokens ?? 0),
+    model: last.model,
+  };
 }
 
 export function registerLiveCommand(
@@ -162,9 +165,15 @@ export function registerLiveCommand(
           }
           if (batch.more) continue;
           if (history && !options.all && !asJson && history.length > 0) {
-            const context = contextTokens(history);
+            const context = contextOf(history);
+            const { limits } = await service.liveLimits({ vendor });
+            const limit = limits.find((l) => l.model === context?.model);
+            const left =
+              context && limit && limit.tokens > context.tokens
+                ? `, about ${limit.tokens - context.tokens} left before a compaction`
+                : "";
             io.stdout(
-              `${history.length} events so far${context ? `, ${context} tokens in context` : ""} (--all prints them); * bound to a component of the config\n`,
+              `${history.length} events so far${context ? `, ${context.tokens} tokens in context${left}` : ""} (--all prints them); * bound to a component of the config\n`,
             );
           }
           history = undefined;

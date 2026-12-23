@@ -25,9 +25,14 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   present again.
 - Live gives hints: files read again without a change, calls that keep failing or being denied, hooks
   that block, results that fill the context. Each one leads to its moment in the session.
+- Live and `dz live` show how much room the context has before a compaction, learned from earlier
+  compactions of the same model in the imported sessions.
+- Live can notify you while you look elsewhere: a session finished its turn and waits for you, ended in
+  the middle of its work, or, if it is open on the screen, keeps failing. **Notify me**, off by
+  default; in the browser and in VS Code.
 - Fixed: agents started by a Claude Code workflow were missing from imported sessions, with all their
   calls and tokens. Sessions already imported are read again on the next import.
-- Server: new methods `live/list` and `live/events`.
+- Server: new methods `live/list`, `live/events` and `live/limits`.
 
 ## 0.1.1 (2026-12-23)
 

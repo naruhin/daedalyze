@@ -16,6 +16,7 @@ import {
   contextParts,
   type Effect,
   type FeedEvent,
+  headroomOf,
   LiveModel,
   type NodeKey,
   openCalls,
@@ -477,6 +478,50 @@ describe("Hints", () => {
   });
 });
 
+describe("Room before a compaction", () => {
+  const main = (m: LiveModel) => shownRun(m, MAIN, session(), T0);
+  const past = [{ model: "m", tokens: 100_000, compactions: 7 }];
+
+  it("is what is left to where the model was compacted, and for how many requests", () => {
+    const m = model();
+    expect(headroomOf(m, main(m), past)).toBeUndefined();
+    m.fold(log([10, 20, 30].map((k) => reply(k * 1000, 10))));
+    expect(headroomOf(m, main(m), past)).toEqual({
+      limit: 100_000,
+      compactions: 7,
+      own: false,
+      left: 70_000,
+    });
+    m.fold(
+      log(
+        [40, 50, 60].map((k) => reply(k * 1000, 10)),
+        5,
+      ),
+    );
+    expect(headroomOf(m, main(m), past)).toMatchObject({ left: 40_000, requests: 4 });
+    // The limit of another model says nothing.
+    expect(headroomOf(m, main(m), [{ model: "x", tokens: 1, compactions: 1 }])).toBeUndefined();
+    m.fold(log([reply(120_000, 10)], 9));
+    expect(headroomOf(m, main(m), past)).toMatchObject({ left: 0 });
+  });
+
+  it("goes by the compactions of the session itself once there are two", () => {
+    const m = model();
+    const cut = (tokensBefore: number, trigger = "auto") => ({
+      type: "context.compacted",
+      tokensBefore,
+      tokensAfter: 5000,
+      trigger,
+    });
+    m.fold(log([reply(50_000, 10), cut(60_000), reply(10_000, 10), cut(20_000, "manual")]));
+    m.fold(log([reply(10_000, 10)], 5));
+    expect(headroomOf(m, main(m), past)).toMatchObject({ own: false, limit: 100_000 });
+    expect(headroomOf(m, main(m), [])).toMatchObject({ own: true, limit: 60_000, compactions: 1 });
+    m.fold(log([cut(62_000), reply(10_000, 10)], 6));
+    expect(headroomOf(m, main(m), past)).toMatchObject({ own: true, limit: 60_000, left: 50_000 });
+  });
+});
+
 describe("Stage", () => {
   const made = () => {
     const m = model();
@@ -875,6 +920,7 @@ describe("Live screen", () => {
   const transport = (sessions: LiveSessionInfo[]) => {
     const state = { sessions };
     const fake = fakeTransport({
+      "live/limits": () => ({ limits: [{ model: "m", tokens: 100_000, compactions: 7 }] }),
       "live/list": () => ({ vendors: [VENDOR], sessions: state.sessions }),
       "live/events": (p) => {
         const params = p as LiveEventsParams;
@@ -909,6 +955,8 @@ describe("Live screen", () => {
       expect.stringMatching(/^Read src\/api\/users\.ts1208801\.0s$/),
       expect.stringMatching(/^Prompt/),
     ]);
+    const context = screen.getByRole("region", { name: "Context of Main agent" });
+    expect(context.textContent).toContain("≈89k left before a compaction, usual at 100k");
     // The canvas has its facts in the list too; choosing one opens its details.
     fireEvent.click(screen.getByRole("radio", { name: "By tokens" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Bash/ }));
@@ -961,6 +1009,7 @@ describe("Live screen", () => {
 
   it("says when nothing runs and when the session is gone", async () => {
     const fake = fakeTransport({
+      "live/limits": () => ({ limits: [{ model: "m", tokens: 100_000, compactions: 7 }] }),
       "live/list": () => ({ vendors: [VENDOR], sessions: [] }),
       "live/events": () => {
         throw new RpcError(-32002, "not running");
@@ -978,6 +1027,7 @@ describe("Live screen", () => {
     const item = recorded<SessionsResult>("sessions/list").sessions[0];
     const ref = { vendor: item?.vendor ?? "", sessionId: item?.sessionId ?? "" };
     const fake = fakeTransport({
+      "live/limits": () => ({ limits: [{ model: "m", tokens: 100_000, compactions: 7 }] }),
       "live/list": () => ({ vendors: [VENDOR], sessions: [] }),
       "live/events": (p) => {
         asked.push(p as LiveEventsParams);

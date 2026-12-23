@@ -1,5 +1,10 @@
 import type { Method } from "@daedalyze/server/protocol";
-import type { FileLocation, HostMessage, WebviewMessage } from "@daedalyze/ui/src/transport.ts";
+import type {
+  FileLocation,
+  HostMessage,
+  Notice,
+  WebviewMessage,
+} from "@daedalyze/ui/src/transport.ts";
 import { type CancellationToken, CancellationTokenSource } from "vscode-jsonrpc";
 
 /** Methods the webview may call: the protocol's request table, nothing else. */
@@ -22,6 +27,7 @@ export const METHODS = [
   "structure/get",
   "trace/import",
   "live/list",
+  "live/limits",
   "live/events",
   "tests/get",
   "rules/get",
@@ -90,6 +96,15 @@ export function parseHostMessage(data: unknown): HostMessage | undefined {
       const valid = typeof line === "number" && Number.isInteger(line) && line >= 1;
       return { type: "open", location: { file: location.file, ...(valid ? { line } : {}) } };
     }
+    case "notice": {
+      const notice = data.notice;
+      if (!isObject(notice) || typeof notice.text !== "string" || !isObject(notice.session)) {
+        return undefined;
+      }
+      const { vendor, sessionId } = notice.session;
+      if (typeof vendor !== "string" || typeof sessionId !== "string") return undefined;
+      return { type: "notice", notice: { text: notice.text, session: { vendor, sessionId } } };
+    }
     case "ready":
       return { type: "ready" };
     default:
@@ -124,6 +139,8 @@ export interface RelayHost {
   send: SendRequest;
   post(message: WebviewMessage): void;
   open(location: FileLocation): void;
+  /** Tell the user about a running session. */
+  notice(notice: Notice): void;
   /** The UI has loaded and listens to messages. */
   ready(): void;
 }
@@ -152,6 +169,9 @@ export class Relay {
         return;
       case "open":
         this.host.open(message.location);
+        return;
+      case "notice":
+        this.host.notice(message.notice);
         return;
       case "ready":
         this.host.ready();

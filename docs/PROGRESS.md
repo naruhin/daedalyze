@@ -2185,3 +2185,49 @@ Claude Code writes the logs of agents of the `Workflow` tool to `<session>/subag
 
 - The thresholds are constants; `.daedalyze/config.yaml` cannot change them.
 - Hints are not shown in `daedalyze live` or on the session page.
+
+## 2026-12-23. Live: room before a compaction; check of the action bundle
+
+### What was done
+
+- `live/limits`: at what size the contexts of each model were compacted, from the imported sessions. The Live screen and `daedalyze live` subtract the current context from it.
+- `pnpm check` ends with `check:action`, which builds the bundle of the GitHub Action in memory and compares it with `action/dist`. Before, only CI noticed a stale bundle.
+
+### Decisions
+
+- The limit is learned and not taken from a table of window sizes: it depends on the vendor's version and settings, and a table would go out of date.
+- The median, because single compactions come much earlier: 21 of 25 in the sessions of this repository were at 367,000–378,000 tokens, the others at 225,000–329,000.
+- Compactions the user asked for do not count.
+
+### How it was checked
+
+- Sessions of this repository: 369,242 tokens for one model (7 compactions) and 368,488 for the other (17). The first answer takes 19 ms, the next one 2 ms.
+
+### What is left
+
+- The number of requests left is a plain average; how well it predicts was not measured.
+- Without imported sessions, and without a compaction in the session itself, the room is unknown.
+
+## 2026-12-23. Live: notices
+
+### What was done
+
+- "Notify me" on the Live screen: a running session waits for the user, ended in the middle of its work, or, if it is open on the screen, may be stuck. Off by default. Browser notifications in `daedalyze ui`, messages of the editor in VS Code.
+- `live/list` takes `cursor` and `waitMs` and answers when the list changes, like `live/events`.
+- The `focus` message with the route `live` and a session opens that session on the Live screen; before, it opened its page.
+
+### Decisions
+
+- The page waits for the server instead of polling: browsers slow down the timers of pages in the background, where notices matter most.
+- No session title in a notice: it may retell a prompt, and the notification centre of the system keeps it.
+
+### How it was checked
+
+- `daedalyze ui` in headless Chrome with a session file made for the test: the notice came 0.75 s after the status changed, with another screen open; its click led to the session; the end of the session gave the second notice.
+
+### What is left
+
+- The VS Code message and the "stuck" notice are covered by tests only; how the system shows a browser notification was not looked at.
+- Waiting for a permission is not visible in the log; it needs hooks the user opts in to (step 4).
+- The page cannot tell that the user is looking at the terminal of the session: the notice comes then too.
+- The JetBrains plugin shows no notices, and the switch is hidden there.
