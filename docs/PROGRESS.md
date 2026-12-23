@@ -28,7 +28,6 @@ decision is needed and the work then continues here.
 | C3  | `dataset mine` on real logs: quality of the proposals, secret redaction                                                                                 | maint.   | Phase 2, step 3    |
 | C4  | Re-import of Codex 0.166 sessions after the prompt fix: session `01a1a6fb…` should have 3 prompts                                                       | maint.   | Phase 1            |
 | C5  | `Ctrl+K` in the VS Code panel reaches the palette and is not intercepted by an editor chord                                                             | maint.   | Phase 1, step 7    |
-| C6  | GitHub Action on a real GitHub repository                                                                                                               | maint.   | Phase 1, step 8    |
 | C7  | Codex semantics (layers, project trust) compared with an installed Codex, not only with the documentation                                               | together | Phase 0            |
 | C8  | The Fix window inside VS Code and a JetBrains IDE: `F`, `Ctrl+Enter`, `Esc`, the queue after writing                                                    | maint.   | M2, step 3         |
 
@@ -116,6 +115,13 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-24. At most 10 test workers; check C6 is closed
+
+- `vitest.config.ts`: `maxWorkers` is at most 10. On a machine with 28 threads the default made 6 to 21
+  tests time out at 5 s, and the run took 43 s; with 10 workers all pass in 16 s.
+- C6 (the action on a real GitHub repository) is closed by the `harness` job of pull request #19: the
+  comment was posted and the findings reached code scanning.
+
 ## 2026-12-24. M4, step 3: checked against a real server. M4 is done
 
 - `daedalyze serve` on a copy of `fixtures/basic` with its own home and cache, driven by keyboard in
@@ -162,7 +168,7 @@ npm (the packages need a build) and a run on the user's workspace.
 - The `harness` job runs `./action` on this repository.
 - `action/action.yml`: `setup-node@v7`, `upload-sarif@v4`. Dependabot now watches `/action` too.
 
-Left, in the GitHub settings: require `ci-ok` on `main`.
+The rules of `main` require `ci-ok` since the merge.
 
 ## 2026-12-24. M2, step 5: references of custom sources. M2 is done
 
