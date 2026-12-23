@@ -347,7 +347,7 @@ How this is reflected in the IR:
 - Codex. An `AGENTS.md` that the vendor will not load in this session (below cwd, off the path, shadowed by an override, empty) stays in the IR with `load: "never"` and the reason in `ext.notLoaded`.
 - `scope` was moved to the common node fields: not only an instruction can be conditional, but also a nested skill. For a skill in the `file-access` phase, only the metadata reaches the context.
 
-Differences from the original plan (`docs/TASKS.md`, task 2):
+Differences from the original plan:
 
 1. Plan: "`.claude/` of nested roots is `conditional`". Fact: only `CLAUDE.md`, rules and skills are loaded conditionally. Agents and commands of nested directories are not documented and are not read; the `settings.json` of a nested directory is never read, so its hooks appear in the IR only when launched from that directory.
 2. The plan did not account for ancestors of the launch directory. Claude Code loads their configuration at start, and so does the adapter.

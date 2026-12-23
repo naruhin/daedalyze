@@ -1,20 +1,55 @@
+# Dependencies
 node_modules/
+.pnpm-store/
+
+# Build output
 dist/
 # A GitHub Action runs from the repository: the release commits its bundle.
 !action/dist/
-coverage/
-*.tsbuildinfo
-.DS_Store
-
-# local tool state (traces, run results, token cache)
-.daedalyze/cache/
 dist-demo/
-shots/
 .build/
 .release/
+*.tsbuildinfo
+*.vsix
+/*.tgz
 # The web UI copied into the CLI package by `pnpm build:packages`.
 packages/cli/ui/
 # The root LICENSE copied into every published package by `pnpm build:packages`.
 packages/*/LICENSE
 shells/vscode/media/ui/
-*.vsix
+
+# Tests, screenshots, logs
+coverage/
+shots/
+.vscode-test/
+*.log
+
+# Local tool state (traces, run results, token cache)
+.daedalyze/cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Personal settings of coding agents; the shared ones are committed
+/.claude/settings.local.json
+/.claude/worktrees/
+/CLAUDE.local.md
+
+# Editors and operating systems
+.idea/
+*.iml
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Fixtures are input for the adapters: a file there must not be dropped silently.
+!/fixtures/**/*.log
+!/fixtures/**/.env
+!/fixtures/**/.env.*
+!/fixtures/**/.claude/settings.local.json
