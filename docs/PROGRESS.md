@@ -2326,3 +2326,8 @@ Claude Code writes the logs of agents of the `Workflow` tool to `<session>/subag
 - Waiting for a permission is not visible in the log; it needs hooks the user opts in to (step 4).
 - The page cannot tell that the user is looking at the terminal of the session: the notice comes then too.
 - The JetBrains plugin shows no notices, and the switch is hidden there.
+
+## 2026-12-23. VS Code: no stale components after a server failure
+
+- The Components view drops an answer of `workspace/ir` that arrives after the server failed. Before, it filled the emptied tree again and removed the error message. The Problems panel already had this guard.
+- Noticed through a failure of `extension.test.ts` on the slow macOS machine of CI. The order of events is reproduced in `components.test.ts`; that it was the cause in CI is concluded from the code.

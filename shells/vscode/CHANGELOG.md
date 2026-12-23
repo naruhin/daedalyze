@@ -6,6 +6,7 @@
 - Live: past sessions can be replayed on the same graph, with pause, rewind and speed.
 - Live: **Notify me** shows a message when a running session waits for you or ended in the middle of
   its work, while the panel is open.
+- Fixed: the Components view could show components again after the analysis server had failed.
 
 ## 0.1.1 (2026-12-23)
 
