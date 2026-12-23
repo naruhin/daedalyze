@@ -1005,6 +1005,22 @@ How a patch reaches the disk:
 
 Only files of the project and local layers inside the repository are written; this is checked on the real path. When a file is a symbolic link inside the repository, its target is edited and the link stays.
 
+### Fixes of findings
+
+A finding can carry fixes. A fix is a title, a patch and how much of it is decided:
+
+| Kind         | Meaning                                                          | Example                                                 |
+| ------------ | ---------------------------------------------------------------- | ------------------------------------------------------- |
+| `mechanical` | Nothing is left to decide; `dz lint --fix` collects these        | A nested rule that is loaded at every start anyway      |
+| `choice`     | The patch is complete, but whether it is right is up to the user | One of two copies of a rule, both loaded at every start |
+| `input`      | The user types a value first                                     | A missing description                                   |
+
+- The engine works fixes out from the harness and the finding (`fixer`). A fix is offered only if the adapter accepts its patch; otherwise there is the recommendation alone.
+- Every fix goes through the preview and the confirmation described above.
+- A copy of a rule is offered for removal only if another one is in context wherever this one is: in the same directory or further up, loaded at every start or on the same paths, and not in a layer that others do not have. If another vendor reads the same file, it has to keep a copy too.
+- A component that is never used is offered for removal from 20 imported sessions on (the finding itself appears from 5). Not offered: hooks, and components that others refer to.
+- An unresolved reference is offered for repair when exactly one name of a fitting kind is close to it.
+
 ### Component library
 
 The tool connects to existing catalogs through the `RegistrySource` interface and does not maintain a registry of its own.

@@ -23,7 +23,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | ID  | Feature                               | Priority     | Size | Spec                 | Depends on | State       |
 | --- | ------------------------------------- | ------------ | ---- | -------------------- | ---------- | ----------- |
 | M1  | Safe writing to the harness           | Must have    | L    | Partly (Editing)     | —          | Done        |
-| M2  | Fixes from the Fix queue              | Must have    | M    | Partly (Editing)     | M1         | Not started |
+| M2  | Fixes from the Fix queue              | Must have    | M    | Partly (Editing)     | M1         | In progress |
 | M3  | `dz optimize`                         | Must have    | L    | New                  | M1         | Not started |
 | M4  | "What matters now" on the home screen | Must have    | M    | New                  | —          | Not started |
 | M5  | Session names people can tell apart   | Must have    | M    | New                  | —          | Not started |

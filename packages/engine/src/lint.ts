@@ -40,7 +40,8 @@ const at = (node: IRNode) => ({ source: node.source, nodeId: node.id });
 const listed = (node: IRNode): node is Extract<IRNode, { kind: "skill" | "agent" | "command" }> =>
   node.kind === "skill" || node.kind === "agent" || node.kind === "command";
 const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
-const normalize = (text: string): string => text.toLowerCase().replace(/\s+/g, " ").trim();
+/** Texts that differ in case and spacing only are the same rule or description. */
+export const normalize = (text: string): string => text.toLowerCase().replace(/\s+/g, " ").trim();
 
 /** Strings anywhere inside a value, with their JSON path. */
 function strings(value: unknown, path = ""): [string, string][] {

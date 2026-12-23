@@ -115,6 +115,23 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. M2, step 1: fixes of a duplicated rule and a missing description
+
+- `packages/engine/src/fixes.ts`: `fixer(ir)` gives the fixes of a finding (`FindingFix`: title, kind,
+  patch, input), `fixPatch` puts in what the user typed. Works on the findings of any source; nothing
+  shows them yet.
+- A duplicated rule: a copy can go only if another one of the same vendor covers it. Which directory
+  a file speaks for is read from its path: dot directories count as the directory that holds them.
+  A file shared by two vendors keeps the rule until both have another copy.
+- Checked: unit tests of the conditions; tests that apply each fix to files through the preview, for
+  Claude Code and Codex, and check that the finding is gone and no `error` is new.
+- Decisions: 20 sessions for offering the removal of a never-used component; `custom` will get one
+  narrow write, a name in a reference list of Markdown metadata, because only that adapter reports
+  unresolved references.
+- Known limit: a rule written twice in one file is one node, so after its removal the finding stays
+  with the second copy.
+- Left: steps 2–5 (never used and the server, the preview window, `dz lint --fix`, references).
+
 ## 2026-12-23. M1, step 5: the preview, `edit/preview`, `edit/apply`, `dz edit`
 
 - `server/src/edit.ts`: a patch becomes a preview with diffs, components, lint and drift findings and the
