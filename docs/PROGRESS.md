@@ -116,6 +116,15 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-24. M4, step 3: checked against a real server. M4 is done
+
+- `daedalyze serve` on a copy of `fixtures/basic` with its own home and cache, driven by keyboard in
+  headless Chrome at 420 px: import from the block, the queue, dismissing every row, a page reload; and
+  a repository with one instruction file.
+- Fixed: closing a drawer whose opener is gone (its findings were dismissed in it) lost the focus; it goes
+  to the heading of the screen.
+- Not checked: the block inside VS Code and a JetBrains IDE (with C8).
+
 ## 2026-12-24. M4, step 2: "What matters now" on Context
 
 - `screens/context/Highlights.tsx` above the header of the agent, in place of the short queue that only
@@ -140,6 +149,20 @@ npm (the packages need a build) and a run on the user's workspace.
   session do not count blocked hook runs.
 - Checked: tests for no sessions, a healthy and a troubled harness, unknown sizes and two vendors.
 - Left: the block on the Context screen (step 2), the check in a browser (step 3).
+
+## 2026-12-24. CI: one required check, installed packages, the action on this repository
+
+- `ci-ok` in `ci.yml` passes only when every other job does. It is the check to require in the rules of
+  `main`; the matrix can change without touching the rules.
+- Runs on `main` no longer cancel each other: the merges of #14 and #15 were left without a full run.
+- `release:publish --dry-run` packs versions that are already in the registry. It used to skip them, so
+  between releases the CI step checked nothing.
+- `pnpm smoke:packages`: installs the tarballs into an empty project with npm, imports every package, runs
+  both commands and a report on `fixtures/basic`.
+- The `harness` job runs `./action` on this repository.
+- `action/action.yml`: `setup-node@v7`, `upload-sarif@v4`. Dependabot now watches `/action` too.
+
+Left, in the GitHub settings: require `ci-ok` on `main`.
 
 ## 2026-12-24. M2, step 5: references of custom sources. M2 is done
 

@@ -9,8 +9,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # A new push replaces the run of a pull request; every commit on main gets a run that finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -46,6 +47,19 @@ jobs:
         run: git diff --exit-code --stat -- action/dist || (echo "::error::action/dist is stale; run pnpm build and commit it" && exit 1)
       - name: What a release would publish
         run: pnpm release:publish --dry-run
+      - name: The packages work once installed from npm
+        run: pnpm smoke:packages
+
+  # The action of this repository, from this commit, on this repository.
+  harness:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # the comment
+      security-events: write # code scanning
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./action
 
   jetbrains:
     runs-on: ubuntu-latest
@@ -72,3 +86,16 @@ jobs:
       - name: Compatibility with the oldest supported IDE
         working-directory: shells/jetbrains
         run: sh ./gradlew verifyPlugin --console=plain
+
+  # The one check to require in the rules of main: it covers the others, whatever their names.
+  ci-ok:
+    if: always()
+    needs: [check, build, harness, jetbrains]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
