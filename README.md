@@ -17,6 +17,7 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/@daedalyze/cli"><img src="https://img.shields.io/npm/v/@daedalyze/cli?label=npm&color=d7263d" alt="npm version"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=daedalyze.daedalyze-vscode"><img src="https://img.shields.io/badge/VS_Code-Marketplace-d7263d" alt="VS Code Marketplace"></a>
+  <a href="https://open-vsx.org/extension/daedalyze/daedalyze-vscode"><img src="https://img.shields.io/badge/Open_VSX-Registry-d7263d" alt="Open VSX"></a>
   <a href="https://github.com/naruhin/daedalyze/actions/workflows/ci.yml"><img src="https://github.com/naruhin/daedalyze/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/naruhin/daedalyze" alt="License: Apache-2.0"></a>
 </p>
@@ -138,7 +139,7 @@ build scenarios from your own prompts: see [Testing a harness](docs/TESTING.md).
 | ---------------- | -------------------------------------------------------------------------------------------------------------- |
 | Terminal, web UI | `npm install -g @daedalyze/cli`                                                                                |
 | VS Code          | [Daedalyze on the Marketplace](https://marketplace.visualstudio.com/items?itemName=daedalyze.daedalyze-vscode) |
-| Cursor, Windsurf | the `.vsix` from the [GitHub releases](https://github.com/naruhin/daedalyze/releases); the same for VSCodium   |
+| Cursor, Windsurf | [Daedalyze on Open VSX](https://open-vsx.org/extension/daedalyze/daedalyze-vscode); the same for VSCodium      |
 | JetBrains IDEs   | in review at the Marketplace; until then [build it from the sources](shells/jetbrains/README.md)               |
 | Pull requests    | the [GitHub Action](action/README.md): new findings, budget change and drift in one comment                    |
 
