@@ -27,7 +27,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | M3  | `dz optimize`                         | Must have    | L    | New                  | M1         | Not started |
 | M4  | "What matters now" on the home screen | Must have    | M    | Specified            | —          | Done        |
 | M5  | Session names people can tell apart   | Must have    | M    | New                  | —          | Not started |
-| M6  | Summary from `dz` without arguments   | Must have    | S    | New                  | M4         | Not started |
+| M6  | Summary from `dz` without arguments   | Must have    | S    | Specified            | M4         | In progress |
 | I1  | Transfer between vendors              | Important    | L    | Partly (phase 3)     | M1         | Not started |
 | I2  | Compaction forecast                   | Important    | M    | New                  | —          | Not started |
 | I3  | Session notifications                 | Important    | M    | New                  | I2 in part | Not started |

@@ -12,11 +12,25 @@ export const EXIT = { ok: 0, findings: 1, partial: 2, config: 3 } as const;
 export interface IO {
   stdout(text: string): void;
   stderr(text: string): void;
+  /** Set when a person reads the output in a terminal, not a file or a pipe. */
+  terminal?: Terminal;
+}
+
+export interface Terminal {
+  columns: number;
+  /** It shows 256 colours, and the user did not switch them off (`NO_COLOR`). */
+  color: boolean;
 }
 
 export const processIO: IO = {
   stdout: (text) => process.stdout.write(text),
   stderr: (text) => process.stderr.write(text),
+  get terminal() {
+    const { stdout } = process;
+    if (!stdout.isTTY) return undefined;
+    // `hasColors` alone does not look at NO_COLOR in every Node version.
+    return { columns: stdout.columns || 80, color: !process.env.NO_COLOR && stdout.hasColors(256) };
+  },
 };
 
 export interface CommonOptions extends HarnessOptions {

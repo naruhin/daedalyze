@@ -1112,6 +1112,15 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 | `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                         | no                 |
 | `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                              | no                 |
 
+### Without arguments
+
+`dz` alone in a terminal is the start screen: the logo, components and tokens at session start of the main agent per vendor, the first three statements of "What matters now" and one command to go on with (`trace import` without sessions, `budget` when nothing is wrong, else `ui`). Without a harness it says what was looked for and how to start.
+
+- It only reads: no import, no network, no model; it does not create the stores. It cannot see what was dismissed in the browser.
+- The exit code is 0 whatever the findings: it is an overview, not a check. A broken config gives 3.
+- Into a file or a pipe `dz` prints the help to stderr and exits with 3, as before. `dz --help` has no logo.
+- Colours and the bar of token shares need a terminal with 256 colours and no `NO_COLOR`; every fact is also there in words. The logo is large from 73 columns on, compact below and left out when it does not fit. Control characters in names of the repository are removed.
+
 ### Exit codes
 
 | Code | Meaning                                                                               |

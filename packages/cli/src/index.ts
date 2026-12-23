@@ -45,6 +45,7 @@ import { registerReportCommand } from "./report.ts";
 import { registerRulesCommands } from "./rules.ts";
 import { registerRunsCommands } from "./runs.ts";
 import { registerServeCommand, type ServeHooks, signals } from "./serve.ts";
+import { printSummary } from "./summary.ts";
 import { registerTraceCommands } from "./trace.ts";
 
 export { loadHarness, UsageError } from "./harness.ts";
@@ -402,6 +403,12 @@ export async function run(
 ): Promise<number> {
   let code: number = EXIT.ok;
   try {
+    const { terminal } = io;
+    // Into a file or a pipe `dz` alone still prints the help.
+    if (argv.length === 0 && terminal) {
+      await printSummary(io, terminal, { path: "." });
+      return EXIT.ok;
+    }
     await program(
       io,
       (c) => {
