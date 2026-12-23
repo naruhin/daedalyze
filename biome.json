@@ -9,6 +9,7 @@
       "!**/dist-demo",
       "!**/shots",
       "!packages/cli/ui",
+      "!shells/jetbrains",
       "!.build",
       "!.release"
     ]

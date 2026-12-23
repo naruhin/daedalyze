@@ -48,6 +48,12 @@ describe("initialTheme", () => {
     );
   });
 
+  it("treats a JetBrains IDE like VS Code", () => {
+    expect(initialTheme({ host: "jetbrains", stored: "light", attribute: "dark" })).toBe("dark");
+    saveTheme("light", "jetbrains");
+    expect(storedTheme()).toBeNull();
+  });
+
   it("reads the old name of the brand theme", () => {
     expect(initialTheme({ host: "browser", stored: "redline" })).toBe("daedalyze");
     expect(initialTheme({ host: "browser", query: "redline" })).toBe("daedalyze");

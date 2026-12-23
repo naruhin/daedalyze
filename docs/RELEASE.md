@@ -1,38 +1,75 @@
 # Release
 
-Steps for the maintainer. One version covers every package, the VS Code extension and the
+Steps for the maintainer. One version covers every package, the IDE shells and the
 action. `.github/workflows/release.yml` publishes on a version tag; the first npm release is
 manual, because a trusted publisher can only be set on a package that already exists.
 
 ## Once
 
-| What                | Where                                                                                                                                                                                                                                                                                                                                                              | State             |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| npm organisation    | `daedalyze` on npmjs.com, 2FA on the account                                                                                                                                                                                                                                                                                                                       | Done              |
-| GitHub              | Public repository `naruhin/daedalyze`; `repository`, `homepage` and `bugs` in every published manifest                                                                                                                                                                                                                                                             | Done              |
-| npm trusted publish | After the first release, on each of the ten packages: Settings → Trusted Publisher → GitHub Actions, repository `naruhin/daedalyze`, workflow `release.yml`, no environment                                                                                                                                                                                        | Done (0.1.1-rc.0) |
-| VS Code Marketplace | A publisher on marketplace.visualstudio.com/manage (Microsoft account); its id `daedalyze` is the `publisher` of `shells/vscode/package.json`; on the publisher, Trusted Publishing → a policy for `naruhin` / `daedalyze` / `release.yml`, no environment; the repository variable `VSCE_PUBLISH` = `true`. No PAT: global Azure DevOps PATs retire on 2027-01-27 | Done              |
-| Open VSX            | An eclipse.org account with the same GitHub user, open-vsx.org signed in with GitHub and linked to it, the Publisher Agreement, an access token as the repository secret `OVSX_PAT`, then `npx ovsx create-namespace <publisher> -p <token>`                                                                                                                       | Open              |
+| What                  | Where                                                                                                                                                                                                                                                                                                                                                              | State             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| npm organisation      | `daedalyze` on npmjs.com, 2FA on the account                                                                                                                                                                                                                                                                                                                       | Done              |
+| GitHub                | Public repository `naruhin/daedalyze`; `repository`, `homepage` and `bugs` in every published manifest                                                                                                                                                                                                                                                             | Done              |
+| npm trusted publish   | After the first release, on each of the ten packages: Settings → Trusted Publisher → GitHub Actions, repository `naruhin/daedalyze`, workflow `release.yml`, no environment                                                                                                                                                                                        | Done (0.1.1-rc.0) |
+| VS Code Marketplace   | A publisher on marketplace.visualstudio.com/manage (Microsoft account); its id `daedalyze` is the `publisher` of `shells/vscode/package.json`; on the publisher, Trusted Publishing → a policy for `naruhin` / `daedalyze` / `release.yml`, no environment; the repository variable `VSCE_PUBLISH` = `true`. No PAT: global Azure DevOps PATs retire on 2027-01-27 | Done              |
+| Open VSX              | See [below](#open-vsx)                                                                                                                                                                                                                                                                                                                                             | Open              |
+| JetBrains Marketplace | See [below](#jetbrains-marketplace)                                                                                                                                                                                                                                                                                                                                | In review         |
 
-Without `VSCE_PUBLISH` and `OVSX_PAT` the release workflow skips the extension. It skips it for a
-version with a suffix too: the marketplaces take only `major.minor.patch` (a pre-release of the
-extension would use `vsce publish --pre-release` with its own version, not handled yet).
+The release workflow publishes a shell only where it is set up, and skips all of them for a version
+with a suffix: the marketplaces take only `major.minor.patch`. For a plain version it always attaches
+the `.vsix` and the `.zip` of the JetBrains plugin to the GitHub release, so a shell can be uploaded by
+hand later.
+
+### Open VSX
+
+The registry of Cursor, Windsurf, VSCodium and other forks. It takes the same `.vsix`.
+
+1. Register at eclipse.org with the GitHub user name used on open-vsx.org. Sign in to
+   [open-vsx.org](https://open-vsx.org) with GitHub, link the Eclipse account in the profile and accept
+   the Publisher Agreement.
+2. Settings → Access Tokens: create a token. In `shells/vscode`, with the token in `OVSX_PAT`:
+   `pnpm exec ovsx create-namespace daedalyze`.
+3. Save the token as the repository secret `OVSX_PAT`: the next release publishes. For a version
+   already released, download its `.vsix` and run `pnpm exec ovsx publish <file>.vsix`.
+4. Claim the namespace, otherwise the extension shows as unverified
+   ([Namespace Access](https://github.com/eclipse-openvsx/openvsx/wiki/Namespace-Access)).
+5. Then drop the token: a verified owner adds a trusted publisher in the settings on open-vsx.org
+   (repository `naruhin/daedalyze`, workflow `release.yml`, no environment). Delete the secret
+   `OVSX_PAT` and set the repository variable `OVSX_PUBLISH` = `true`.
+
+### JetBrains Marketplace
+
+1. Sign in to [plugins.jetbrains.com](https://plugins.jetbrains.com) with a JetBrains account and
+   create a vendor profile. The id `io.github.naruhin.daedalyze` cannot change after the first upload.
+2. The first version is uploaded by hand: Upload plugin → `daedalyze-jetbrains-X.Y.Z.zip` of the GitHub
+   release, license Apache-2.0, the repository as source code. JetBrains reviews it.
+3. Profile → My Tokens: create a token and save it as the repository secret `JETBRAINS_TOKEN`. Later
+   releases are uploaded by the workflow. Add it after the tag of the version uploaded by hand: the
+   Marketplace refuses the same version twice.
+4. Optional, a signature of our own: a certificate made as in
+   [Plugin Signing](https://plugins.jetbrains.com/docs/intellij/plugin-signing.html), in the secrets
+   `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVATE_KEY` and `JETBRAINS_PRIVATE_KEY_PASSWORD`.
+
+Before a release, check the newest IDE: `./gradlew verifyPlugin -PverifyAlso=<version>` in
+`shells/jetbrains`. To move the pinned Node.js, change `VERSION` and `CHECKSUMS` in `NodeRuntime.kt`.
 
 ## Every release
 
-1. `pnpm release:version X.Y.Z` sets the version in every `package.json` and in `VERSION` of
-   the CLI (a test fails if they ever differ). Add `## X.Y.Z (date)` to `CHANGELOG.md`; in
-   `shells/vscode/CHANGELOG.md` move `## X.Y.Z (unreleased)` to the date.
+1. `pnpm release:version X.Y.Z` sets the version in every `package.json`, in `VERSION` of the
+   CLI and in `gradle.properties` of the JetBrains plugin (a test fails if they ever differ). Add `## X.Y.Z (date)` to `CHANGELOG.md`; in
+   `shells/vscode/CHANGELOG.md` and `shells/jetbrains/CHANGELOG.md` move `## X.Y.Z (unreleased)` to
+   the date. The newest section of the latter becomes the change notes of the plugin.
 2. `pnpm build` rebuilds the action bundle; commit `action/dist/` with the version change. CI
    fails if the committed bundle differs from the sources.
 3. `main` takes changes only through a pull request. After the merge, tag the commit on `main`:
    `git switch main && git pull && git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow checks that the tag matches the
-   version, runs `pnpm check`, builds, publishes the npm packages with provenance, the
-   extension (when the secrets exist), moves the action's major tag `vX` and creates the GitHub
-   release with the `.vsix` attached. A version with a suffix (`0.2.0-rc.1`) goes to the npm
+   version, runs `pnpm check`, builds, publishes the npm packages with provenance and the
+   IDE shells that are set up, moves the action's major tag `vX` and creates the GitHub release with
+   the `.vsix` and the plugin's `.zip` attached. A version with a suffix (`0.2.0-rc.1`) goes to the npm
    tag `next` and does not move the major tag.
 
-A failed release can be run again: versions already in the registry are skipped.
+A failed release can be run again: versions already in the registry are skipped. Only the JetBrains step,
+the last one, fails on a version it already has.
 
 ## First release (manual, once)
 

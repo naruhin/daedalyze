@@ -7,6 +7,8 @@
  * - "daedalyze" (the default in the browser): the brand theme, graphite with a red accent and condensed headings.
  */
 
+import { type Host, inEditor } from "./transport.ts";
+
 export const THEMES = ["ide", "light", "dark", "daedalyze"] as const;
 export type ThemeName = (typeof THEMES)[number];
 /** In an editor the panel takes its colours; the browser page shows the brand. */
@@ -14,10 +16,10 @@ export const DEFAULT_THEME: ThemeName = "ide";
 export const BROWSER_THEME: ThemeName = "daedalyze";
 
 /** Name of a theme in menus; "ide" says what it follows in this shell. */
-export function themeLabel(theme: ThemeName, host: string): string {
+export function themeLabel(theme: ThemeName, host: Host): string {
   switch (theme) {
     case "ide":
-      return host === "vscode" ? "Follow editor" : "Follow system";
+      return inEditor(host) ? "Follow editor" : "Follow system";
     case "light":
       return "Light";
     case "dark":
@@ -28,10 +30,10 @@ export function themeLabel(theme: ThemeName, host: string): string {
 }
 
 /** One line on each theme, for menus and the palette. */
-export function themeHint(theme: ThemeName, host: string): string {
+export function themeHint(theme: ThemeName, host: Host): string {
   switch (theme) {
     case "ide":
-      return host === "vscode" ? "The colours of the editor theme" : "Light or dark, as the system";
+      return inEditor(host) ? "The colours of the editor theme" : "Light or dark, as the system";
     case "light":
       return "Light grey and white, a blue accent";
     case "dark":
@@ -52,8 +54,8 @@ export const toTheme = (value: unknown): ThemeName | undefined =>
   value === "redline" ? "daedalyze" : isTheme(value) ? value : undefined;
 
 export interface ThemeSources {
-  /** Where the bundle runs: in VS Code the extension sets the attribute from its setting. */
-  host: "vscode" | "browser" | "test";
+  /** Where the bundle runs: an IDE shell sets the attribute from its setting. */
+  host: Host;
   /** `?theme=` of the page address (demo, screenshots). */
   query?: string | null;
   /** `data-theme` already on `<html>`: set by the shell, or the static default. */
@@ -63,13 +65,13 @@ export interface ThemeSources {
 }
 
 /**
- * The theme at start: `?theme=` first; in VS Code the attribute the extension
+ * The theme at start: `?theme=` first; in an IDE the attribute the shell
  * wrote from `daedalyze.theme`; elsewhere the saved choice, then the
  * attribute (the page itself says "daedalyze"); else the default of the host.
  */
 export function initialTheme({ host, query, attribute, stored }: ThemeSources): ThemeName {
   const fallback = host === "browser" ? BROWSER_THEME : DEFAULT_THEME;
-  const saved = host === "vscode" ? undefined : toTheme(stored);
+  const saved = inEditor(host) ? undefined : toTheme(stored);
   return toTheme(query) ?? saved ?? toTheme(attribute) ?? fallback;
 }
 
@@ -91,12 +93,12 @@ export function storedTheme(): string | null {
 }
 
 /**
- * Keeps the choice across reloads in the browser and the demo. In VS Code the
+ * Keeps the choice across reloads in the browser and the demo. In an IDE the
  * setting `daedalyze.theme` is the lasting choice; a switch in the header
  * holds for the session of the panel.
  */
 export function saveTheme(theme: ThemeName, host: ThemeSources["host"]): void {
-  if (host === "vscode") return;
+  if (inEditor(host)) return;
   try {
     globalThis.localStorage?.setItem(THEME_KEY, theme);
   } catch {

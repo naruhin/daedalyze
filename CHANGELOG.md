@@ -1,7 +1,13 @@
 # Changelog
 
-One version covers the npm packages `@daedalyze/*`, the VS Code extension and the GitHub Action.
-The extension keeps its own notes in [`shells/vscode/CHANGELOG.md`](shells/vscode/CHANGELOG.md).
+One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
+their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
+
+## Unreleased
+
+- A plugin for JetBrains IDEs, 2025.3.1 and later: the UI in a tool window, findings in the editor.
+  Its `.zip` and the `.vsix` are attached to the GitHub release.
+- Releases can publish the VS Code extension to Open VSX, for Cursor, Windsurf and VSCodium.
 
 ## 0.1.1 (2026-12-23)
 

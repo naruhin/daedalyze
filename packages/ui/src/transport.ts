@@ -25,11 +25,17 @@ export type NotificationListener = <N extends keyof Notifications>(
 
 /**
  * How the UI reaches the server. The bundle is the same in every shell; only
- * the transport differs: `postMessage` to the VS Code extension, WebSocket in
- * the browser, an in-memory fake in tests.
+ * the transport differs: messages to the VS Code extension or the JetBrains
+ * plugin, WebSocket in the browser, an in-memory fake in tests.
  */
+/** The shell the bundle runs in. */
+export type Host = "vscode" | "jetbrains" | "browser" | "test";
+
+/** An IDE shell: it owns the colours and keeps the theme in its own settings. */
+export const inEditor = (host: Host): boolean => host === "vscode" || host === "jetbrains";
+
 export interface Transport {
-  readonly host: "vscode" | "browser" | "test";
+  readonly host: Host;
   request<M extends Method>(
     method: M,
     params: ParamsOf<M>,
@@ -38,6 +44,8 @@ export interface Transport {
   onNotification(listener: NotificationListener): () => void;
   /** Opens a file of the repository in the host editor; absent where there is no editor. */
   open?(location: FileLocation): void;
+  /** Opens the settings of the shell; absent where a link does it (VS Code) or there are none. */
+  openSettings?(): void;
 }
 
 interface Pending {
@@ -110,11 +118,13 @@ class Calls {
   }
 }
 
-/** Messages between the webview and the VS Code extension. */
+/** Messages between the page and its IDE shell (VS Code, JetBrains). */
 export type HostMessage =
   | { type: "rpc"; id: number; method: string; params?: unknown }
   | { type: "cancel"; id: number }
   | { type: "open"; location: FileLocation }
+  /** Open the settings of the shell; sent by the JetBrains page only. */
+  | { type: "settings" }
   | { type: "ready" };
 
 export type WebviewMessage =
@@ -133,21 +143,30 @@ export type WebviewMessage =
       session?: { vendor: string; sessionId: string };
     }
   /** The setting `daedalyze.theme` changed (or the editor went high contrast). */
-  | { type: "theme"; theme: "ide" | "light" | "dark" | "daedalyze" };
+  | { type: "theme"; theme: "ide" | "light" | "dark" | "daedalyze" }
+  /** Open the command palette: a JetBrains IDE takes Ctrl+K before the page sees it. */
+  | { type: "palette" };
 
 export interface VsCodeApi {
   postMessage(message: HostMessage): void;
 }
 
-/** In a VS Code webview: JSON-RPC relayed by the extension over `postMessage`. */
-export function vscodeTransport(api: VsCodeApi, target: Window = window): Transport {
+/**
+ * In a VS Code webview or the JCEF panel of a JetBrains IDE: JSON-RPC relayed
+ * by the shell over messages.
+ */
+export function shellTransport(
+  host: "vscode" | "jetbrains",
+  api: VsCodeApi,
+  target: Window = window,
+): Transport {
   const calls = new Calls();
   target.addEventListener("message", (event: MessageEvent<WebviewMessage>) => {
     if (event.data?.type === "rpc") calls.receive(event.data.message);
   });
   api.postMessage({ type: "ready" });
   return {
-    host: "vscode",
+    host,
     request: (method, params, signal) =>
       calls.start(
         signal,
@@ -157,6 +176,7 @@ export function vscodeTransport(api: VsCodeApi, target: Window = window): Transp
       ) as never,
     onNotification: (listener) => calls.subscribe(listener),
     open: (location) => api.postMessage({ type: "open", location }),
+    ...(host === "jetbrains" ? { openSettings: () => api.postMessage({ type: "settings" }) } : {}),
   };
 }
 
@@ -219,11 +239,18 @@ export function webSocketTransport(url: string): Transport {
 declare global {
   // Injected into VS Code webviews.
   function acquireVsCodeApi(): VsCodeApi;
+  // Injected by the JetBrains plugin (shells/jetbrains, Page.kt).
+  function acquireJetBrainsApi(): VsCodeApi;
 }
 
 /** The transport of the shell the bundle runs in. */
 export function detectTransport(): Transport {
-  if (typeof acquireVsCodeApi === "function") return vscodeTransport(acquireVsCodeApi());
+  if (typeof acquireVsCodeApi === "function") {
+    return shellTransport("vscode", acquireVsCodeApi());
+  }
+  if (typeof acquireJetBrainsApi === "function") {
+    return shellTransport("jetbrains", acquireJetBrainsApi());
+  }
   const url = new URL("ws", window.location.href);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   return webSocketTransport(url.href);

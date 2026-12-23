@@ -397,6 +397,13 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
               </a>
             </DropdownMenu.Item>
           )}
+          {transport.openSettings && (
+            <DropdownMenu.Item className="dz-menu-item" onSelect={() => transport.openSettings?.()}>
+              <span className="dz-menu-check" aria-hidden="true" />
+              Keep it in settings…
+              <small>this panel only</small>
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Separator className="dz-menu-sep" />
           {traces && (
             <DropdownMenu.Item
