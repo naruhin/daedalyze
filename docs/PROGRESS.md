@@ -115,6 +115,15 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-24. M2, step 4: `dz lint --fix`
+
+- All `mechanical` fixes of lint findings become one patch, shown and confirmed as in `dz edit`
+  (`previewAndWrite`, now shared). Fixes that do not go together are left for the next run.
+- Findings whose fix needs a decision are counted on stderr. Never-used components are not touched:
+  `lint` does not read logs.
+- Checked: two nested files at once, the wrong and the right id, JSON, nothing to fix, misuse of options.
+- Left: step 5, references of custom sources.
+
 ## 2026-12-24. M2, step 3: the preview window
 
 - **Fix** in the Fix queue and on the component page, key `F`: `FixDialog.tsx`, one modal window mounted

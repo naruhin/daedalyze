@@ -1,7 +1,7 @@
 # Privacy and safety
 
-- Only `dz edit` and **Fix** in the web UI and the IDEs change the harness (`edit/apply` of the local
-  server). Both write exactly the change you saw and confirmed, only inside the repository, never in
+- Only `dz edit`, `dz lint --fix` and **Fix** in the web UI and the IDEs (`edit/apply` of the local
+  server) change the harness. They write exactly the change you saw and confirmed, only inside the repository, never in
   `.git`. `dataset` and `rules` commands write to
   `.daedalyze/` as described in their help.
 - Adapters only read files. Hooks and plugins of the analysed repository run only inside the

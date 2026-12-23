@@ -143,6 +143,63 @@ async function patchOf(
   return { ops };
 }
 
+/**
+ * Shows what a patch would do and writes it when the user says yes, or when
+ * `--confirm` names exactly this preview. The one way of the CLI to change the harness.
+ */
+export async function previewAndWrite(
+  patch: IRPatch,
+  path: string,
+  options: CommonOptions & { confirm?: string },
+  io: IO,
+  onExit: (code: number) => void,
+): Promise<void> {
+  const target = harnessOptions(path, options);
+  const asJson = options.format === "json";
+
+  const result = await previewEdit(target, patch, localCounter());
+  if ("refused" in result) {
+    if (asJson) {
+      io.stdout(json(result));
+      onExit(EXIT.config);
+      return;
+    }
+    throw new UsageError(visible(result.refused.map((r) => r.reason).join("\n")));
+  }
+  const { preview } = result;
+  const write = async () => {
+    const files = await applyEdit(target, patch, preview.id).catch((error: unknown) => {
+      if (error instanceof StalePreviewError || error instanceof WriteError)
+        throw new UsageError(error.message);
+      throw error;
+    });
+    io.stdout(asJson ? json({ id: preview.id, written: files }) : `written: ${files.join(", ")}\n`);
+    onExit(EXIT.ok);
+  };
+  if (preview.files.length === 0) {
+    io.stdout(asJson ? json({ preview }) : "nothing to change\n");
+    onExit(EXIT.ok);
+    return;
+  }
+  if (options.confirm !== undefined && options.confirm === preview.id) {
+    await write();
+    return;
+  }
+  io.stdout(asJson ? json({ preview }) : previewText(preview));
+  if (options.confirm !== undefined) {
+    throw new UsageError(
+      `this is not the change you confirmed: the files or the patch differ. Nothing was written. The id of this one is ${preview.id}`,
+    );
+  }
+  if (!asJson && (await confirm("write this change? [y/N] "))) {
+    await write();
+    return;
+  }
+  if (!asJson)
+    io.stdout(`nothing was written. To write exactly this, add --confirm ${preview.id}\n`);
+  onExit(EXIT.ok);
+}
+
 const collect = (value: string, all: string[]): string[] => [...all, value];
 
 export function registerEditCommand(root: Command, io: IO, onExit: (code: number) => void): void {
@@ -169,51 +226,6 @@ export function registerEditCommand(root: Command, io: IO, onExit: (code: number
       // With --patch the only argument is the path.
       const path = options.patch !== undefined && component && given === "." ? component : given;
       const patch = await patchOf(component, path, options);
-      const target = harnessOptions(path, options);
-      const asJson = options.format === "json";
-
-      const result = await previewEdit(target, patch, localCounter());
-      if ("refused" in result) {
-        if (asJson) {
-          io.stdout(json(result));
-          onExit(EXIT.config);
-          return;
-        }
-        throw new UsageError(visible(result.refused.map((r) => r.reason).join("\n")));
-      }
-      const { preview } = result;
-      const write = async () => {
-        const files = await applyEdit(target, patch, preview.id).catch((error: unknown) => {
-          if (error instanceof StalePreviewError || error instanceof WriteError)
-            throw new UsageError(error.message);
-          throw error;
-        });
-        io.stdout(
-          asJson ? json({ id: preview.id, written: files }) : `written: ${files.join(", ")}\n`,
-        );
-        onExit(EXIT.ok);
-      };
-      if (preview.files.length === 0) {
-        io.stdout(asJson ? json({ preview }) : "nothing to change\n");
-        onExit(EXIT.ok);
-        return;
-      }
-      if (options.confirm !== undefined && options.confirm === preview.id) {
-        await write();
-        return;
-      }
-      io.stdout(asJson ? json({ preview }) : previewText(preview));
-      if (options.confirm !== undefined) {
-        throw new UsageError(
-          `this is not the change you confirmed: the files or the patch differ. Nothing was written. The id of this one is ${preview.id}`,
-        );
-      }
-      if (!asJson && (await confirm("write this change? [y/N] "))) {
-        await write();
-        return;
-      }
-      if (!asJson)
-        io.stdout(`nothing was written. To write exactly this, add --confirm ${preview.id}\n`);
-      onExit(EXIT.ok);
+      await previewAndWrite(patch, path, options, io, onExit);
     });
 }

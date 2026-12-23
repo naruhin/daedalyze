@@ -100,6 +100,12 @@ async function planIn(harness: Harness, patch: IRPatch): Promise<Plan> {
   }
 }
 
+/** Which operations of a patch cannot be written, and why. Reads files, writes none. */
+export async function refusalsOf(harness: Harness, patch: IRPatch): Promise<WriteRefusal[]> {
+  const planned = await planIn(harness, patch);
+  return "refused" in planned ? planned.refused : [];
+}
+
 export type FixesOf = (finding: FixableFinding) => Promise<FindingFix[]>;
 
 /**

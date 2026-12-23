@@ -36,9 +36,10 @@ import {
 import { registerDatasetCommands } from "./dataset.ts";
 import { registerRunCommand, type SandboxHooks } from "./dataset-run.ts";
 import { registerDriftCommand } from "./drift.ts";
-import { registerEditCommand } from "./edit.ts";
+import { previewAndWrite, registerEditCommand } from "./edit.ts";
 import { baseTree } from "./git.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
+import { mechanicalFixes } from "./lint-fix.ts";
 import { registerLiveCommand } from "./live.ts";
 import { registerReportCommand } from "./report.ts";
 import { registerRulesCommands } from "./rules.ts";
@@ -51,6 +52,12 @@ export { REPORT_MARKER } from "./report.ts";
 
 export const VERSION = "0.1.1";
 export { EXIT, FORMAT_VERSION, type IO } from "./common.ts";
+
+interface LintOptions extends CommonOptions {
+  failOn: string;
+  fix?: boolean;
+  confirm?: string;
+}
 
 function counterFor(options: { tokens: string; model?: string; cache: boolean }): TokenCounter {
   const inner =
@@ -267,9 +274,24 @@ export function program(
         .choices([...LEVELS, "never"])
         .default("error"),
     )
-    .action(async (path: string, options: CommonOptions & { failOn: string }) => {
+    .option("--fix", "show the fixes that leave nothing to decide, and write them once you confirm")
+    .option("--confirm <id>", "with --fix: write the change with this preview id, without asking")
+    .action(async (path: string, options: LintOptions) => {
+      if (options.confirm !== undefined && !options.fix)
+        throw new UsageError("--confirm goes with --fix");
+      if (options.fix && options.format === "sarif")
+        throw new UsageError("--fix prints text or json, not sarif");
       const harness = await loadHarness(harnessOptions(path, options));
       const findings = lint(harness.ir, lintConfig(harness.config), harness.diagnostics);
+      if (options.fix) {
+        const { patch, undecided } = await mechanicalFixes(harness, findings);
+        if (options.format !== "json" && undecided > 0)
+          io.stderr(
+            `${undecided} more finding${undecided === 1 ? " has a fix that needs" : "s have a fix that needs"} your decision: see Fix in dz ui\n`,
+          );
+        await previewAndWrite(patch, path, options, io, onExit);
+        return;
+      }
       if (options.format === "json") io.stdout(json({ findings }));
       else if (options.format === "sarif")
         io.stdout(`${JSON.stringify(toSarif(findings, VERSION), null, 2)}\n`);

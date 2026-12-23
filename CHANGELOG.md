@@ -5,6 +5,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 ## Unreleased
 
+- New option `dz lint --fix`: shows the fixes that leave nothing to decide as one change and writes it once
+  you confirm, or with `--confirm <id>` in a script.
 - Web UI: **Fix** in the Fix queue and on the page of a component (key `F`). It shows the change of the
   files and what follows from it, and writes it once you confirm. For components never used in 20 or
   more sessions, rules written twice and missing descriptions; other findings keep their recommendation.

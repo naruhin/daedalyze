@@ -8,7 +8,7 @@ used.
 npm install -g @daedalyze/cli     # Node 22.13 or later; commands: daedalyze, or dz for short
 
 dz scan                 # components by vendor, layer and load mode, with token estimates
-dz lint                 # static findings; --format text|json|sarif
+dz lint                 # static findings; --format text|json|sarif; --fix for the fixes that need no decision
 dz budget               # what every agent loads at session start; --base main for the change
 dz drift                # components that differ between the vendors of the repository
 dz edit <component>     # change or remove a component: shows the change, writes it once you confirm
@@ -27,8 +27,8 @@ copy of the repository. Token counts
 are a local estimate unless you ask for `--tokens api`, which sends the counted files to the
 Anthropic count-tokens endpoint.
 
-`dz edit` is the only command that changes the harness: it shows the change and writes it once you
-confirm. Apart from `dz run`, Daedalyze never runs the hooks of the repository it analyses, and it
+Only `dz edit`, `dz lint --fix` and Fix in the web UI change the harness: they show the change and write
+it once you confirm. Apart from `dz run`, Daedalyze never runs the hooks of the repository it analyses, and it
 never runs its MCP servers. Imported sessions stay in your user cache directory, run results in
 your user data directory.
 
