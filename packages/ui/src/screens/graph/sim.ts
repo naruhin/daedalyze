@@ -16,6 +16,8 @@ export interface SimNode {
   r: number;
   /** Half the width of the label under the node: labels keep apart too. */
   hw?: number;
+  /** Height of that label, when it has more than one line. */
+  lh?: number;
   x: number;
   y: number;
   vx: number;
@@ -199,7 +201,8 @@ export class Simulation {
         if (d < min) move(a, b, (dx / d) * (min - d), (dy / d) * (min - d));
         if (!a.hw || !b.hw) continue;
         const ox = Math.max(a.r, a.hw) + Math.max(b.r, b.hw) + 8 - Math.abs(dx);
-        const oy = a.r + b.r + LABEL_H + 6 - Math.abs(dy);
+        const upper = a.y < b.y ? a : b;
+        const oy = a.r + b.r + (upper.lh ?? LABEL_H) + 6 - Math.abs(dy);
         if (ox <= 0 || oy <= 0) continue;
         if (ox < oy) move(a, b, dx < 0 ? -ox : ox, 0);
         else move(a, b, 0, dy < 0 ? -oy : oy);

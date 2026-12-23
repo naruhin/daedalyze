@@ -5,7 +5,7 @@ import { useActivity, useImport, useImporting, useReload, useRpc, useTransport }
 import { Button } from "../components.tsx";
 import { plural } from "../format.ts";
 import { formatPlace } from "../location.ts";
-import { NAV_OF, NAV_ROUTES, type NavRoute, type Place, ROUTE_TITLES, useUi } from "../store.ts";
+import { NAV_OF, NAV_ROUTES, type NavRoute, navPlace, ROUTE_TITLES, useUi } from "../store.ts";
 import { isTheme, saveTheme, THEMES, themeHint, themeLabel } from "../theme.ts";
 import { Icon, Mark } from "../ui/icons.tsx";
 import { Kbd, OriginTag } from "../ui/primitives.tsx";
@@ -50,14 +50,10 @@ function useNavCounts(): Partial<
   return counts;
 }
 
-/** The place a top-nav entry opens: Context keeps the agent shown last. */
-function navPlace(route: NavRoute, context: Place["context"]): Place {
-  return route === "context" && context ? { route, context } : { route };
-}
-
 function Nav() {
   const route = useUi((s) => s.route);
   const context = useUi((s) => s.context);
+  const live = useUi((s) => s.live);
   const navigate = useUi((s) => s.navigate);
   const counts = useNavCounts();
   const current = NAV_OF[route];
@@ -65,7 +61,7 @@ function Nav() {
     <>
       <nav className="dz-nav" aria-label="Screens">
         {NAV_ROUTES.map((r, i) => {
-          const place = navPlace(r, context);
+          const place = navPlace(r, { context, live });
           const count = counts[r];
           return (
             <a
@@ -115,6 +111,7 @@ function Nav() {
 function ScreenMenu() {
   const route = useUi((s) => s.route);
   const context = useUi((s) => s.context);
+  const live = useUi((s) => s.live);
   const navigate = useUi((s) => s.navigate);
   const counts = useNavCounts();
   const current = NAV_OF[route];
@@ -142,7 +139,7 @@ function ScreenMenu() {
         <DropdownMenu.Content className="dz-blade dz-menu" align="start" sideOffset={6}>
           <DropdownMenu.RadioGroup
             value={current ?? ""}
-            onValueChange={(next) => navigate(navPlace(next as NavRoute, context))}
+            onValueChange={(next) => navigate(navPlace(next as NavRoute, { context, live }))}
           >
             {NAV_ROUTES.map((r, i) => {
               const c = counts[r];

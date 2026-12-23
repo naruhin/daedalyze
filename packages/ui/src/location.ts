@@ -5,10 +5,12 @@ import { type Place, routeOfTab } from "./store.ts";
  * can be linked. `daedalyze ui` keeps it in the hash as a path:
  *
  *   #/context/<vendor>/<agent|main>   #/item/<nodeId>   #/sessions
- *   #/session/<vendor>/<sessionId>?e=<event>   #/vendors   #/map   #/structure   #/firstrun
+ *   #/session/<vendor>/<sessionId>?e=<event>   #/live   #/live/new
+ *   #/live/<vendor>/<sessionId>   #/vendors   #/map   #/structure   #/firstrun
  *
  * The demo and links may give it as query parameters instead:
  * `?route=item&node=<id>`, `?route=session&vendor=codex&session=<id>&event=3`,
+ * `?route=live&vendor=claude-code&session=<id>`, `?route=live&session=new`,
  * `?route=context&vendor=codex&agent=reviewer` (no `agent`: the main agent).
  * The tab names of the old UI (`tab=overview|graph|context|sessions`) still open.
  * Text that names no route opens the not-found page.
@@ -29,7 +31,10 @@ export function parsePlace(text: string): Place | undefined {
   if (name === "graph" && node) return { route: "item", nodeId: node };
   const place: Place = { route };
   if (node) place.nodeId = node;
-  if (vendor && session) place.session = { vendor, sessionId: session };
+  if (route === "live") {
+    if (session === NEW) place.live = NEW;
+    else if (vendor && session) place.live = { vendor, sessionId: session };
+  } else if (vendor && session) place.session = { vendor, sessionId: session };
   // The old Sessions tab with a session open: that session's page.
   if (route === "sessions" && place.session) place.route = "session";
   if (route === "context" && vendor) place.context = { vendor, agent: query.get("agent") || null };
@@ -41,6 +46,8 @@ export function parsePlace(text: string): Place | undefined {
 }
 
 const MAIN = "main";
+/** Live: wait for the next session. */
+const NEW = "new";
 
 function parsePath(raw: string): Place {
   const [path = "", search = ""] = raw.split("?");
@@ -65,6 +72,10 @@ function parsePath(raw: string): Place {
     place.session = { vendor: a, sessionId: parts.slice(2).join("/") };
     const event = query.get("e");
     if (event !== null && /^\d+$/.test(event)) place.event = Number(event);
+  }
+  if (route === "live" && a === NEW && !b) place.live = NEW;
+  if (route === "live" && a && b) {
+    place.live = { vendor: a, sessionId: parts.slice(2).join("/") };
   }
   if (route === "notfound" && a) place.missing = parts.slice(1).join("/");
   return completePlace(place, raw);
@@ -93,6 +104,9 @@ export function formatPlace(place: Place): string {
       const base = `/session/${seg(place.session.vendor)}/${seg(place.session.sessionId)}`;
       return place.event !== undefined ? `${base}?e=${place.event}` : base;
     }
+    case "live":
+      if (place.live === NEW) return `/live/${NEW}`;
+      return place.live ? `/live/${seg(place.live.vendor)}/${seg(place.live.sessionId)}` : "/live";
     case "notfound":
       return place.missing ? `/notfound/${seg(place.missing)}` : "/notfound";
     default:
@@ -112,6 +126,10 @@ export function formatPlaceQuery(place: Place): string {
     query.set("vendor", place.session.vendor);
     query.set("session", place.session.sessionId);
     if (place.event !== undefined) query.set("event", String(place.event));
+  }
+  if (place.route === "live" && place.live) {
+    if (place.live !== NEW) query.set("vendor", place.live.vendor);
+    query.set("session", place.live === NEW ? NEW : place.live.sessionId);
   }
   if (place.route === "notfound" && place.missing) query.set("missing", place.missing);
   return query.toString();

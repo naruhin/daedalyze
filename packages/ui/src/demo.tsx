@@ -4,7 +4,9 @@
  * server. The address opens a place (location.ts):
  *   ?route=context&vendor=codex&agent=reviewer   ?route=item&node=<id>
  *   ?route=sessions   ?route=session&vendor=codex&session=<id>&event=3
+ *   ?route=live   ?route=live&session=new   ?route=live&vendor=claude-code&session=demo
  *   ?route=vendors   ?route=map   ?route=firstrun   ?route=notfound&missing=x
+ * Live plays a made-up session (demoLive.ts).
  * (old `?tab=…` links still open). `?theme=ide|light|dark|daedalyze` picks the theme, else
  * the one saved by the switch. `?palette=<text>` opens the command palette
  * with that text (`?palette=1`: empty); `?queue=open` opens the fix queue
@@ -22,6 +24,7 @@ import data from "../test/data/basic.json" with { type: "json" };
 import { App } from "./App.tsx";
 import { createQueryClient, TransportContext } from "./api.ts";
 import { type DemoMode, demoAnswer, type Lookup } from "./demoData.ts";
+import { demoLive } from "./demoLive.ts";
 import { parsePlace } from "./location.ts";
 import { listPage } from "./screens/sessions/list.ts";
 import { useQueueState } from "./shell/queueState.ts";
@@ -81,9 +84,13 @@ const lookup: Lookup = (method, params) => {
   return hit ? structuredClone(hit.result) : undefined;
 };
 
+const live = demoLive();
+
 const transport: Transport = {
   host: "test",
-  async request(method, params) {
+  async request(method, params, signal) {
+    if (method === "live/list") return live.list() as never;
+    if (method === "live/events") return live.events(params as never, signal) as never;
     if (method === "sessions/events") return events(params as EventPage) as never;
     if (method === "sessions/list") {
       // The recorded history, filtered, sorted and paged like the server does.

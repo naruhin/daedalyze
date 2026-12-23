@@ -117,7 +117,9 @@ were used in the sessions, blue ones are set by the config, dashed grey ones are
 **Usage map** (agents, components in the same groups, sessions; wires and rows coloured from blue to red by the
 tokens they put into contexts or by uses, so the hot spots of the harness stand out; dashed wires
 are dead weight), **Sessions** and one session, **Vendors**,
-**Tests** and **Rules**.
+**Tests**, **Rules** and **Live** (a session running now on the graph of its harness: every call as
+it is logged, nodes that grow with the tokens they add, failures and denials, a feed and what the
+context is made of; it only reads the log and stores nothing).
 
 ## Testing a harness
 

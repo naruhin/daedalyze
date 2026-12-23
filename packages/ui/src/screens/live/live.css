@@ -1,0 +1,443 @@
+/* Live: the running sessions, and one of them on the canvas with its feed. */
+
+/* The dot of a state: filled while it works, a ring while it waits. */
+.lv-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--dz-muted);
+  border-radius: 50%;
+}
+.lv-dot[data-status="busy"] {
+  border-color: var(--dz-ok);
+  background: var(--dz-ok);
+}
+.lv-dot[data-status="idle"] {
+  border-color: var(--dz-ok);
+}
+
+/* ---------- the list ---------- */
+.lv-sessions {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--dz-border);
+  list-style: none;
+}
+.lv-session {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--dz-border);
+  background: none;
+  color: var(--dz-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lv-session:hover {
+  background: var(--dz-hover);
+}
+.lv-session-main,
+.lv-session-side {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.lv-session-main {
+  flex: 1;
+}
+.lv-session b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-session small {
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.lv-session-side {
+  flex: none;
+  text-align: right;
+  font-size: 13px;
+}
+
+/* ---------- the wait ---------- */
+.lv-wait {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 28px 4px;
+  color: var(--dz-fg-2);
+}
+.lv-wait code {
+  font-family: var(--dz-mono);
+  font-size: 12px;
+}
+.lv-radar {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.lv-radar::before,
+.lv-radar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--dz-ok);
+  border-radius: 50%;
+  animation: lv-radar 2.4s ease-out infinite;
+}
+.lv-radar::after {
+  animation-delay: 1.2s;
+}
+@keyframes lv-radar {
+  from {
+    opacity: 0.9;
+    transform: scale(0.15);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lv-radar::before,
+  .lv-radar::after {
+    animation: none;
+  }
+  .lv-radar::after {
+    inset: 14px;
+    background: var(--dz-ok);
+  }
+}
+
+/* ---------- one session ---------- */
+.lv-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 14px;
+  color: var(--dz-fg);
+  overflow-wrap: anywhere;
+}
+.lv-facts {
+  white-space: nowrap;
+}
+.lv-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius-lg);
+  background: var(--dz-panel);
+}
+.lv-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  margin: 0 0 14px;
+}
+.lv-totals dt {
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.lv-totals dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.lv-totals [data-tone="error"] dd {
+  color: var(--dz-error);
+}
+.lv-totals [data-tone="warn"] dd {
+  color: var(--dz-warn);
+}
+.lv-body {
+  --dz-gheight: max(420px, calc(100vh - 330px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 390px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1040px) {
+  .lv-body {
+    --dz-gheight: clamp(360px, 62vh, 620px);
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.lv-graph {
+  min-width: 0;
+}
+.lv-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 28px;
+  margin-bottom: 8px;
+}
+.lv-side {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+@media (min-width: 1041px) {
+  .lv-side {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    height: calc(var(--dz-gheight) + 36px);
+  }
+}
+.lv-side > .dz-seg {
+  justify-self: start;
+}
+.lv-context h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lv-context .dz-sd-head h2 {
+  font-size: 16px;
+}
+.lv-context .lv-context {
+  margin-top: 12px;
+}
+.lv-big {
+  margin: 2px 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.lv-big small,
+.lv-big .text-muted {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--dz-muted);
+}
+.lv-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.lv-bar i {
+  flex: 1 1 0;
+  min-width: 2px;
+}
+.lv-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 2px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--dz-fg-2);
+}
+.lv-parts li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lv-parts i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.lv-parts b {
+  margin-left: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.lv-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+
+/* ---------- the nodes ---------- */
+.lv-nodes {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  overflow: auto;
+  border-collapse: collapse;
+  font-size: 13px;
+  scrollbar-width: thin;
+}
+.lv-nodes small {
+  flex: none;
+}
+.lv-nodes button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lv-nodes td {
+  padding: 4px 6px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.lv-nodes button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-nodes tbody th {
+  max-width: 0;
+  padding: 0;
+  font-weight: 400;
+}
+.lv-nodes thead th {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--dz-border);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dz-muted);
+  text-align: right;
+}
+.lv-nodes thead th:first-child {
+  width: 100%;
+  text-align: left;
+}
+.lv-nodes tr:hover {
+  background: var(--dz-hover);
+}
+.lv-nodes tr[data-selected] {
+  background: var(--dz-selected);
+  color: var(--dz-selected-fg);
+}
+
+/* ---------- the feed ---------- */
+.lv-feed {
+  max-height: 60vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border-top: 1px solid var(--dz-border);
+  list-style: none;
+  font-size: 13px;
+  scrollbar-width: thin;
+}
+.lv-feed button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--dz-border) 55%, transparent);
+  background: none;
+  color: var(--dz-fg-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lv-feed button:hover {
+  background: var(--dz-hover);
+}
+.lv-feed button > svg,
+.lv-feed button > :first-child {
+  align-self: center;
+}
+.lv-feed b {
+  font-weight: 600;
+  color: var(--dz-fg);
+}
+.lv-feed em {
+  margin-right: 6px;
+  font-style: normal;
+  color: var(--dz-kind-agent);
+}
+.lv-feed em::after {
+  content: " ›";
+}
+.lv-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-row-num {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.lv-row-num i {
+  min-width: 34px;
+  font-style: normal;
+  color: var(--dz-muted);
+}
+.lv-row-num .lv-added {
+  min-width: 46px;
+}
+.lv-feed-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--dz-border);
+  background: var(--dz-bg);
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.lv-row-num small {
+  min-width: 62px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.lv-feed [data-kind="reply"] b,
+.lv-feed [data-kind="reply"] button {
+  color: var(--dz-muted);
+  font-weight: 400;
+}
+.lv-feed [data-kind="prompt"] button,
+.lv-feed [data-kind="compacted"] button {
+  background: color-mix(in srgb, var(--dz-accent) 9%, transparent);
+}
+.lv-feed [data-tone="error"] button {
+  box-shadow: inset 3px 0 var(--dz-error);
+}
+.lv-feed [data-tone="error"] small {
+  color: var(--dz-error);
+}
+.lv-feed [data-tone="warn"] button {
+  box-shadow: inset 3px 0 var(--dz-warn);
+}
+.lv-feed [data-tone="warn"] small {
+  color: var(--dz-warn);
+}
+
+/* Next to the canvas the list fills the height it has. */
+@media (min-width: 1041px) {
+  .lv-feed,
+  .lv-nodes {
+    max-height: 100%;
+  }
+}

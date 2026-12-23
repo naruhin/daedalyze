@@ -4,7 +4,8 @@ import { applyTheme, DEFAULT_THEME, type ThemeName } from "./theme.ts";
 
 /**
  * The screens of the UI. `context` is home: the loadout of one agent. `item`
- * is the page of one component, `session` the page of one session. The other
+ * is the page of one component, `session` the page of one session, `live` a
+ * session that runs now. The other
  * routes are lists or overviews. `firstrun` opens at start when nothing is
  * imported yet; `notfound` stands in for an item, session or link that does
  * not exist in the current data.
@@ -19,6 +20,7 @@ export const ROUTES = [
   "structure",
   "tests",
   "rules",
+  "live",
   "firstrun",
   "notfound",
 ] as const;
@@ -27,7 +29,7 @@ export type Route = (typeof ROUTES)[number];
 export const isRoute = (value: unknown): value is Route =>
   (ROUTES as readonly unknown[]).includes(value);
 
-/** The screens of the top navigation, in the order of Alt+1…7. */
+/** The screens of the top navigation, in the order of Alt+1…8. */
 export const NAV_ROUTES = [
   "context",
   "structure",
@@ -36,6 +38,7 @@ export const NAV_ROUTES = [
   "map",
   "tests",
   "rules",
+  "live",
 ] as const satisfies Route[];
 export type NavRoute = (typeof NAV_ROUTES)[number];
 
@@ -49,6 +52,7 @@ export const ROUTE_TITLES: Record<Route, string> = {
   structure: "Structure",
   tests: "Tests",
   rules: "Rules",
+  live: "Live",
   firstrun: "First run",
   notfound: "Not found",
 };
@@ -64,6 +68,7 @@ export const NAV_OF: Record<Route, NavRoute | undefined> = {
   structure: "structure",
   tests: "tests",
   rules: "rules",
+  live: "live",
   firstrun: undefined,
   notfound: undefined,
 };
@@ -97,8 +102,17 @@ export interface Place {
   session?: SessionRef;
   /** `session`: index of the selected event (`EventsResult.events[].index`). */
   event?: number;
+  /** `live`: the running session followed, or `new` to wait for the next one; absent: the list. */
+  live?: SessionRef | "new";
   /** `notfound`: what was asked for (the id, or the link), for the page to name it. */
   missing?: string;
+}
+
+/** The place a top-nav entry opens: Context keeps the agent shown last, Live the session. */
+export function navPlace(route: NavRoute, last: Pick<Place, "context" | "live">): Place {
+  if (route === "context" && last.context) return { route, context: last.context };
+  if (route === "live" && last.live) return { route, live: last.live };
+  return { route };
 }
 
 /** Places kept for "Back"; older ones are dropped. */
@@ -132,6 +146,10 @@ export interface UiState extends Place {
   showNode(nodeId: string): void;
   /** The page of a session, optionally at an event. */
   showSession(session: SessionRef, event?: number): void;
+  /** Follows a running session, waits for the next one (`new`), or shows the list. */
+  showLive(live?: SessionRef | "new"): void;
+  /** The awaited session has started: follows it in place of the wait, without a history entry. */
+  attachLive(session: SessionRef): void;
   /** Selects an event on the session page (no history entry); `undefined` clears it. */
   selectEvent(event: number | undefined): void;
   /** The not-found page for something asked for. */
@@ -161,6 +179,7 @@ export const placeOf = (s: Place): Place => ({
   ...(s.context !== undefined ? { context: s.context } : {}),
   ...(s.session !== undefined ? { session: s.session } : {}),
   ...(s.event !== undefined ? { event: s.event } : {}),
+  ...(s.live !== undefined ? { live: s.live } : {}),
   ...(s.missing !== undefined ? { missing: s.missing } : {}),
 });
 
@@ -168,6 +187,11 @@ export const placeOf = (s: Place): Place => ({
 function subjectOf(p: Place): string {
   if (p.route === "item") return `item:${p.nodeId ?? ""}`;
   if (p.route === "session") return `session:${p.session?.vendor}/${p.session?.sessionId}`;
+  if (p.route === "live") {
+    return typeof p.live === "object"
+      ? `live:${p.live.vendor}/${p.live.sessionId}`
+      : `live:${p.live ?? ""}`;
+  }
   if (p.route === "notfound") return `notfound:${p.missing ?? ""}`;
   return p.route;
 }
@@ -197,6 +221,8 @@ export const useUi = create<UiState>((set, get) => {
         ...(place.nodeId !== undefined ? { nodeId: place.nodeId } : {}),
         ...(place.context !== undefined ? { context: place.context } : {}),
         ...(place.session !== undefined ? { session: place.session } : {}),
+        // Live without a session is its list; other screens leave the followed one as it is.
+        ...(place.route === "live" ? { live: place.live } : {}),
       };
       const same = subjectOf({ ...s, ...next } as Place) === subjectOf(s);
       return same ? next : { ...next, history: [...s.history, placeOf(s)].slice(-HISTORY_LIMIT) };
@@ -216,6 +242,8 @@ export const useUi = create<UiState>((set, get) => {
     showNode: (nodeId) => go({ route: "item", nodeId }),
     showSession: (session, event) =>
       go({ route: "session", session, ...(event !== undefined ? { event } : {}) }),
+    showLive: (live) => go({ route: "live", ...(live ? { live } : {}) }),
+    attachLive: (live) => set({ live }),
     selectEvent: (event) => set({ event }),
     showMissing: (missing) => go({ route: "notfound", missing }),
     back: () =>
@@ -231,6 +259,7 @@ export const useUi = create<UiState>((set, get) => {
         nodeId: undefined,
         context: undefined,
         session: undefined,
+        live: undefined,
         event: undefined,
         missing: undefined,
         placed: true,

@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { useRpc } from "../api.ts";
-import { NAV_ROUTES, useUi } from "../store.ts";
+import { NAV_ROUTES, navPlace, useUi } from "../store.ts";
 import { isTyping } from "./AgentRail.tsx";
 
 /**
  * Keys of the whole app:
  * - Ctrl+K (⌘K): the command palette; `/` too while single-key shortcuts are on.
- * - Alt+1…7: Context, Structure, Sessions, Vendors, Usage map, Tests, Rules (digits alone are taken in VS Code);
- *   Context keeps its agent.
+ * - Alt+1…8: Context, Structure, Sessions, Vendors, Usage map, Tests, Rules, Live (digits alone are taken in VS Code);
+ *   Context keeps its agent, Live its session.
  * - Alt+←: back. In the browser, with an empty in-app history, history.ts handles it.
  * - Esc: closes the fix queue drawer and the agent rail drawer.
  * Screens add their own keys (←/→ on a session, J/K/O/C/D in the fix queue).
@@ -23,12 +23,10 @@ export function useShellKeys(): void {
         return;
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-        const digit = /^Digit([1-7])$/.exec(e.code);
+        const digit = /^Digit([1-8])$/.exec(e.code);
         const route = digit ? NAV_ROUTES[Number(digit[1]) - 1] : undefined;
         if (route) {
-          ui.navigate(
-            route === "context" && ui.context ? { route, context: ui.context } : { route },
-          );
+          ui.navigate(navPlace(route, ui));
           e.preventDefault();
         } else if (e.key === "ArrowLeft" && ui.history.length > 0) {
           ui.back();

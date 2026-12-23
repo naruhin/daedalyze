@@ -89,6 +89,7 @@ export function resetUi(): void {
     nodeId: undefined,
     context: undefined,
     session: undefined,
+    live: undefined,
     event: undefined,
     missing: undefined,
     history: [],

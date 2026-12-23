@@ -7,6 +7,11 @@ The extension keeps its own notes in [`shells/vscode/CHANGELOG.md`](shells/vscod
 
 - New command `dz live`: lists the Claude Code sessions running in the repository and follows one,
   with tools, skills, agents, hooks and tokens as they are logged. Nothing is stored.
+- Web UI: a new **Live** screen (Alt+8). It lists the sessions running in the repository, follows
+  one or waits for the next, and shows it on the graph of its harness: calls fly to their tool,
+  skill, MCP server or subagent and back, nodes grow with the tokens they added, failures, denials
+  and compactions have effects of their own. Next to it: what the context is made of, a feed with
+  the tokens of every call, and the components by tokens.
 - Server: new methods `live/list` and `live/events`.
 
 ## 0.1.1 (2026-12-23)

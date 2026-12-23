@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Live: a running Claude Code session on the graph of its harness, with every call and its tokens.
+
 ## 0.1.1 (2026-12-23)
 
 First public preview.

@@ -9,6 +9,9 @@
  * with dead weight, a crossed budget and findings with impact).
  * `--overflow` also prints what sticks out past the right edge of the viewport
  * (content a narrow panel would cut off), outside boxes meant to scroll sideways.
+ * `--motion` leaves animations on (else reduced motion is asked for, so that a
+ * shot is a still frame); `--after 1500,3000` takes a shot at each of these
+ * times after the load, with the time in the name.
  * Writes to packages/ui/shots/<route>[-<queries>][-<w>x<h>][-dark].png. Builds dist-demo first.
  */
 import { execFileSync, spawn } from "node:child_process";
@@ -19,15 +22,18 @@ import { fileURLToPath } from "node:url";
 
 const here = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const args = process.argv.slice(2);
+const motion = args.includes("--motion");
 const dark = args.includes("--dark");
 const overflow = args.includes("--overflow");
 const sizeAt = args.indexOf("--size");
 const size = (sizeAt >= 0 ? args[sizeAt + 1] : undefined) ?? "1400,900";
 const extra = args.flatMap((a, i) => (args[i - 1] === "--query" ? [a] : []));
+const afterAt = args.indexOf("--after");
 const portAt = args.indexOf("--port");
 const port = portAt >= 0 ? Number(args[portAt + 1]) : 4719;
 const tabs = args.filter(
-  (a, i) => !a.startsWith("--") && !["--size", "--query", "--port"].includes(args[i - 1] ?? ""),
+  (a, i) =>
+    !a.startsWith("--") && !["--size", "--query", "--port", "--after"].includes(args[i - 1] ?? ""),
 );
 // Each port builds into its own directory, so parallel runs do not clash.
 const env = { ...process.env, DZ_DEMO_OUT: `dist-demo/${port}` };
@@ -41,6 +47,7 @@ const browsers = [
 const browser = browsers.find((b) => existsSync(b));
 /** Time after the load for queries, fonts and layout to settle. */
 const SETTLE_MS = 1500;
+const times = afterAt >= 0 ? (args[afterAt + 1] ?? "").split(",").map(Number) : [SETTLE_MS];
 if (!browser) throw new Error("no Chrome or Edge found");
 
 execFileSync(
@@ -218,7 +225,7 @@ try {
     features: [
       { name: "prefers-color-scheme", value: dark ? "dark" : "light" },
       // Entry animations end in a still frame.
-      { name: "prefers-reduced-motion", value: "reduce" },
+      { name: "prefers-reduced-motion", value: motion ? "no-preference" : "reduce" },
     ],
   });
   for (const tab of tabs.length > 0 ? tabs : ["context", "sessions", "vendors", "map"]) {
@@ -230,18 +237,23 @@ try {
     }
     const queries = extra.map((e) => `-${e.replace(/[^a-z0-9]+/gi, "_")}`).join("");
     const sized = size === "1400,900" ? "" : `-${size.replace(",", "x")}`;
-    const name = `${tab}${queries}${sized}${dark ? "-dark" : ""}.png`;
-    const out = join(here, "shots", name);
-    rmSync(out, { force: true });
+    const fileAt = (ms: number) => {
+      const time = afterAt >= 0 ? `-${ms}ms` : "";
+      return join(here, "shots", `${tab}${queries}${sized}${dark ? "-dark" : ""}${time}.png`);
+    };
+    for (const ms of times) rmSync(fileAt(ms), { force: true });
     const loaded = page.once("Page.loadEventFired");
     await page.send("Page.navigate", { url: `http://localhost:${port}/demo.html?${query}` });
     await loaded;
     // The demo answers at once; the time lets queries, fonts and layout settle.
     await page.send("Runtime.evaluate", { expression: "document.fonts.ready", awaitPromise: true });
-    await sleep(SETTLE_MS);
-    const shot = await page.send("Page.captureScreenshot", { format: "png" });
-    writeFileSync(out, Buffer.from(String(shot.data), "base64"));
-    console.log(out);
+    const from = Date.now();
+    for (const ms of times) {
+      await sleep(Math.max(0, from + ms - Date.now()));
+      const shot = await page.send("Page.captureScreenshot", { format: "png" });
+      writeFileSync(fileAt(ms), Buffer.from(String(shot.data), "base64"));
+      console.log(fileAt(ms));
+    }
     if (overflow) {
       const found = await page.send("Runtime.evaluate", {
         expression: `(${findOverflow.toString()})()`,
