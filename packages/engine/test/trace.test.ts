@@ -279,3 +279,20 @@ describe("binding Codex sessions", () => {
     expect(unbound.map((u) => [u.kind, u.name])).toEqual([["skill", "deploy-prod"]]);
   });
 });
+
+describe("a file that holds several components", () => {
+  it("counts a read for each instructed one, not for a hook further down", () => {
+    const custom = HarnessIR.parse(
+      JSON.parse(readFileSync(join(fixtures, "custom-data/expected/custom.ir.json"), "utf8")),
+    );
+    const call = S1.events.find((e) => e.type === "tool.call");
+    if (call?.type !== "tool.call") throw new Error("S1 has no tool call");
+    const read = { ...call, tool: "Read", paths: ["/w/basic/.team/harness.yaml"] };
+    const refs = bindEvents(custom, [read], options).events[0]?.refs ?? [];
+    expect([...refs].sort()).toEqual([
+      "team-data:agent:project:builder",
+      "team-data:agent:project:planner",
+      "team-data:skill:project:review",
+    ]);
+  });
+});

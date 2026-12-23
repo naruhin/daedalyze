@@ -33,6 +33,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   id. Edge lists accept relative paths and objects.
 - Custom sources read YAML, JSON and TOML, several components from one file (`entries`), nested fields, hooks
   and MCP servers. See `docs/custom-harness.md`.
+- Claude Code: files imported with `@path` count towards the context, and links to skills and rules are
+  followed. Budgets of repositories that use them grow. Codex: links to skill folders are followed.
 - New lint rules `sources/*`: globs that match nothing, metadata that is not valid YAML, links that are not
   followed, and directories such as `.ai/` that no source describes.
 

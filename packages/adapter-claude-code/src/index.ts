@@ -10,6 +10,7 @@ import {
   type LayerSet,
   launchDirOf,
   lineAt,
+  linkTarget,
   listDir,
   listHomeDir,
   nodeId,
@@ -21,12 +22,16 @@ import {
   readHomeJsonPart,
   readHomeText,
   readText,
+  realFile,
   redactServer,
   rulesOf,
+  type SourceDiagnostic,
   sortIR,
   underDir,
+  unreadLink,
   walk,
   walkHome,
+  walkLinked,
 } from "@daedalyze/adapter-kit";
 import {
   type Edge,
@@ -42,6 +47,7 @@ import {
 import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser";
 import { resolveContext } from "./context.ts";
 import { headless } from "./headless.ts";
+import { addImports } from "./imports.ts";
 import { followTrace, liveSessions } from "./live.ts";
 import { applyManagedPolicy, managedDir, parseManagedLayer } from "./managed.ts";
 import { model } from "./model.ts";
@@ -209,6 +215,7 @@ export const adapter: HarnessAdapter = {
   managedDir,
   detect,
   parse,
+  diagnose,
   resolveContext,
   traceSources,
   importTrace,
@@ -263,6 +270,8 @@ class Sink {
   readonly edges: Edge[] = [];
   /** `.mcp.json` servers turned off by `disabledMcpjsonServers` of any settings layer. */
   readonly disabledMcpjson = new Set<string>();
+  /** What was skipped or could not be read, for `diagnose`. */
+  readonly diagnostics: SourceDiagnostic[] = [];
   constructor(readonly ruleOptions: RuleOptions) {}
 }
 
@@ -280,6 +289,57 @@ const IN_CLAUDE_DIR = /^(?:(.*)\/)?\.claude\/(rules|skills|agents|commands)\/(.+
 const qualify = (owner: string, name: string): string => (owner === "" ? name : `${owner}:${name}`);
 
 async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<HarnessIR> {
+  const sink = await collect(repo, layers);
+  return sortIR({
+    schemaVersion: IR_SCHEMA_VERSION,
+    vendors: [VENDOR],
+    nodes: sink.nodes,
+    edges: sink.edges,
+  });
+}
+
+async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
+  return (await collect(repo, DEFAULT_LAYERS)).diagnostics;
+}
+
+const AREA = /(?:^|\/)\.claude(?:\/(rules|skills|agents|commands)(?:\/(.+))?)?$/;
+
+/**
+ * Memory files and the files of `.claude/`. Links to skill folders and to rules
+ * are followed, as documented. For agents and commands the documentation does not
+ * say, so a linked directory of them is reported instead of guessed.
+ */
+async function projectFiles(repo: RepoRef, diagnostics: SourceDiagnostic[]): Promise<string[]> {
+  const files: string[] = [];
+  const lost = (file: string, target: "outside" | "missing") =>
+    diagnostics.push(unreadLink(VENDOR, file, target));
+  for (const path of await walk(repo.root, "", (p) => MEMORY.test(p) || AREA.test(p))) {
+    const [, area, inner = ""] = AREA.exec(path) ?? [];
+    const target = AREA.test(path) ? await linkTarget(repo.root, path) : null;
+    if (target === null) {
+      files.push(path);
+    } else if (area === "skills" && inner.includes("/")) {
+      // Links inside a skill folder are its own business.
+    } else if (typeof target === "string") {
+      lost(path, target);
+    } else if (!target.isDirectory) {
+      files.push(path);
+    } else if (area === "agents" || area === "commands") {
+      diagnostics.push({
+        code: "unread-link",
+        vendor: VENDOR,
+        message: `link ${path} is not read: the documentation does not say that Claude Code follows it`,
+        recommendation: "Check in a session that they load, or copy the files instead of linking.",
+        source: { file: path, range: [1, 1] },
+      });
+    } else {
+      files.push(...(await walkLinked(repo.root, path, lost)));
+    }
+  }
+  return files.sort((a, b) => a.localeCompare(b, "en"));
+}
+
+async function collect(repo: RepoRef, layers: LayerSet): Promise<Sink> {
   const launch = launchDirOf(repo);
   const sink = new Sink((await readConfig(repo.root)).rules);
   const wants = (layer: Layer): boolean => layers.includes(layer);
@@ -288,7 +348,12 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
     return text === null ? null : { file, text, layer };
   };
 
-  const files = await walk(repo.root, "", (path) => MEMORY.test(path) || IN_CLAUDE_DIR.test(path));
+  const files = await projectFiles(repo, sink.diagnostics);
+  /** Memory files that may import others. */
+  const memory: { source: Source; node: InstructionNode }[] = [];
+  const remember = (source: Source, load: LoadMode, paths?: string[]) =>
+    memory.push({ source, node: addInstruction(sink, source, load, paths) });
+  const skillFiles = new Set<string>();
 
   for (const file of files) {
     if (MEMORY.test(file)) {
@@ -301,8 +366,8 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
       if (place === "aside") continue;
       const source = await read(file, layer);
       if (!source) continue;
-      if (place === "on-path") addInstruction(sink, source, "always");
-      else addInstruction(sink, source, "conditional", [`${owner}/**`]);
+      if (place === "on-path") remember(source, "always");
+      else remember(source, "conditional", [`${owner}/**`]);
       continue;
     }
 
@@ -321,12 +386,15 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
       // `paths` are relative to the directory that holds `.claude/`.
       const paths = asStringList(parseFrontmatter(source.text).data.paths);
       const scoped = paths ? underDir(owner, paths) : undefined;
-      if (place === "on-path")
-        addInstruction(sink, source, scoped ? "conditional" : "always", scoped);
-      else addInstruction(sink, source, "conditional", scoped ?? [`${owner}/**`]);
+      if (place === "on-path") remember(source, scoped ? "conditional" : "always", scoped);
+      else remember(source, "conditional", scoped ?? [`${owner}/**`]);
     } else if (area === "skills") {
       const parts = inner.split("/");
       if (parts.length !== 2 || parts[1] !== "SKILL.md") continue;
+      // Several links to one skill load it once.
+      const real = await realFile(repo.root, file);
+      if (skillFiles.has(real)) continue;
+      skillFiles.add(real);
       const source = await read(file, "project");
       if (!source) continue;
       const scope = place === "below" ? [`${owner}/**`] : undefined;
@@ -339,6 +407,13 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
       else addCommand(sink, source, qualify(owner, inner.slice(0, -".md".length)));
     }
   }
+
+  await addImports(repo, memory, {
+    nodes: sink.nodes,
+    edges: sink.edges,
+    diagnostics: sink.diagnostics,
+    add: (source, load, paths) => addInstruction(sink, source, load, paths),
+  });
 
   const prefix = launch === "" ? "" : `${launch}/`;
   if (wants("project")) {
@@ -390,13 +465,7 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
   }
   if (policy) applyManagedPolicy(policy, sink.nodes, sink.edges);
   sink.edges.push(...overrideEdges(sink.nodes));
-
-  return sortIR({
-    schemaVersion: IR_SCHEMA_VERSION,
-    vendors: [VENDOR],
-    nodes: sink.nodes,
-    edges: sink.edges,
-  });
+  return sink;
 }
 
 /** `~/.claude`: the user layer. Sensitive files are refused by the `*Home*` helpers. */
@@ -441,7 +510,15 @@ async function parseUserLayer(repo: RepoRef, launch: string, sink: Sink): Promis
   }
 }
 
-function addInstruction(sink: Sink, source: Source, load: LoadMode, paths?: string[]): void {
+/** Imported data and code are context, but hold no rules. */
+const NOT_PROSE = /\.(?:jsonc?|ya?ml|toml|[cm]?[jt]sx?)$/i;
+
+function addInstruction(
+  sink: Sink,
+  source: Source,
+  load: LoadMode,
+  paths?: string[],
+): InstructionNode {
   const { data, body, bodyStartLine } = parseFrontmatter(source.text);
   const instruction: InstructionNode = {
     id: nodeId(VENDOR, "instruction", source.layer, source.file),
@@ -454,9 +531,11 @@ function addInstruction(sink: Sink, source: Source, load: LoadMode, paths?: stri
     ...(paths ? { scope: { paths } } : {}),
     raw: data,
   };
-  const rules = rulesOf(instruction, body, bodyStartLine, sink.ruleOptions);
+  const prose = NOT_PROSE.test(source.file) ? "" : body;
+  const rules = rulesOf(instruction, prose, bodyStartLine, sink.ruleOptions);
   sink.nodes.push(instruction, ...rules.nodes);
   sink.edges.push(...rules.edges);
+  return instruction;
 }
 
 /** Instructions held as a string in a JSON file, e.g. `claudeMd` of managed settings. */

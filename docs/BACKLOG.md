@@ -414,6 +414,11 @@ wrong or empty result without saying so.
    - a custom harness next to each supported vendor, and next to several at once;
    - a user-level custom harness in the home directory, and a launch from a nested directory;
    - budget, lint, drift, coverage and ablation on custom nodes, not only `parse`.
+     State on 2026-12-23. Checked and covered by tests: copies generated into vendor directories, linked
+     directories, `@` imports, one file read by two adapters, several vendors at once, budget, lint, drift.
+     A source next to its vendor copies stays a vendor of its own: `dz drift` compares them, and `dz lint` no
+     longer calls the original unused. Left: content brought in by a hook, the user layer, a launch from a
+     nested directory, coverage on real logs. Ablation of custom components is refused with a reason.
 2. Done on 2026-12-23. Fix the defects: names from the directory for `SKILL.md`, BOM, linked directories,
    relative paths and objects in edge lists, a `root` that leaves the repository.
    Also done: what is lost silently is a finding (`sources/*`): empty globs, broken YAML, links that are

@@ -114,6 +114,20 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. Neutral sources next to vendors: imports, links, copies (I10)
+
+- Trying generated, linked, imported and overlapping harnesses through the CLI showed gaps in the vendor
+  adapters: `@path` imports were missing from the Claude Code budget, linked skills and rules were invisible.
+- Claude Code: `@path` imports are modelled, links to skills and rules are followed. Codex: links to skill
+  folders are followed. Semantics from the documentation, not checked in a session. Links to agents and
+  commands of Claude Code are not documented, so they are reported and not read.
+- `dead/unreferenced-instructed` spares a source whose copy, file or rules a vendor loads by itself.
+- Coverage: a read of a file with several `instructed` components counts for each of them.
+- Decision: a file read by a custom source and by a vendor stays two nodes. Merging them would make
+  `drift` report the component as missing on one side.
+- Budgets of repositories with imports grow, because they were understated before.
+- Left: Claude Code reads `AGENTS.md` when there is no `CLAUDE.md` (since 2.1.277), which is not modelled.
+
 ## 2026-12-23. Custom sources: data formats, hooks and MCP servers (I10)
 
 - Entities in YAML, JSON (with comments) and TOML; `entries` for several in one file; nested fields such as

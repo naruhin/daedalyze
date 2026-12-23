@@ -236,3 +236,49 @@ describe("lint rules on what adapters could not read", () => {
     );
   });
 });
+
+describe("dead/unreferenced-instructed next to a vendor", () => {
+  const custom = (kind: "skill" | "agent", name: string, file: string): IRNode => ({
+    ...base(`team:${kind}:project:${name}`, file),
+    kind,
+    load: "instructed",
+    description: "Checks a change before it is merged.",
+  });
+  const rule = (id: string, file: string, load: "always" | "instructed"): IRNode => ({
+    ...base(id, file),
+    kind: "rule",
+    load,
+    text: "Never push to main.",
+  });
+  const dead = (nodes: IRNode[], edges: HarnessIR["edges"] = []) =>
+    lint(ir(nodes, edges))
+      .filter((f) => f.code === "dead/unreferenced-instructed")
+      .map((f) => f.nodeId);
+
+  it("spares the original of a copy, a shared file and an instruction with the same rules", () => {
+    const policy = "team:instruction:project:policy";
+    expect(
+      dead(
+        [
+          custom("skill", "write_tests", ".ai/skills/write_tests.md"),
+          custom("agent", "planner", ".claude/agents/planner.md"),
+          custom("agent", "lonely", ".ai/agents/lonely.md"),
+          { ...base(policy, ".ai/policy.md"), kind: "instruction", load: "instructed" },
+          rule("team:rule:project:policy#1", ".ai/policy.md", "instructed"),
+          rule("v:rule:project:CLAUDE.md#1", "CLAUDE.md", "always"),
+          {
+            ...base("v:skill:project:write-tests", ".claude/skills/write-tests/SKILL.md"),
+            kind: "skill",
+            load: "on-invoke",
+          },
+          {
+            ...base("v:agent:project:other", ".claude/agents/planner.md"),
+            kind: "agent",
+            load: "on-invoke",
+          },
+        ],
+        [{ type: "contains", from: policy, to: "team:rule:project:policy#1" }],
+      ),
+    ).toEqual(["team:agent:project:lonely"]);
+  });
+});

@@ -102,9 +102,14 @@ class Index {
     );
   }
 
-  /** Nodes whose whole file is the given one (instructions, skills, agents, documents). */
+  /**
+   * Nodes whose whole file is the given one (instructions, skills, agents, documents), and
+   * `instructed` nodes that share it: reading the file is how each of them gets read.
+   */
   file(rel: string): IRNode[] {
-    return (this.byFile.get(normPath(rel)) ?? []).filter((n) => n.source.range[0] === 1);
+    return (this.byFile.get(normPath(rel)) ?? []).filter(
+      (n) => n.source.range[0] === 1 || n.load === "instructed",
+    );
   }
 }
 

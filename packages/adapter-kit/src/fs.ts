@@ -1,4 +1,4 @@
-import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, posix, relative, sep } from "node:path";
 
 const IGNORED_DIRS = new Set(["node_modules", ".git", "dist", "build", "coverage"]);
@@ -83,6 +83,31 @@ export async function leavesRepo(root: string, rel: string): Promise<boolean> {
   if (!contains(root, path)) return true;
   const [realRoot, real] = [await realOf(root), await realOf(path)];
   return realRoot !== null && real !== null && !contains(realRoot, real);
+}
+
+/** Where a link leads: a path of the repository, out of it, or to nothing. */
+export type LinkTarget = { file: string; isDirectory: boolean } | "outside" | "missing";
+
+/** The target of a symlink or junction; null when the path is not a link. */
+export async function linkTarget(root: string, rel: string): Promise<LinkTarget | null> {
+  const path = join(root, rel);
+  const entry = await lstat(path).catch(() => null);
+  if (!entry?.isSymbolicLink()) return null;
+  const [realRoot, real] = [await realOf(root), await realOf(path)];
+  if (realRoot === null || real === null) return "missing";
+  if (!contains(realRoot, real)) return "outside";
+  return {
+    file: toPosix(relative(realRoot, real)),
+    isDirectory: (await stat(real)).isDirectory(),
+  };
+}
+
+/** The repo-relative path of a file behind every link on the way to it. */
+export async function realFile(root: string, rel: string): Promise<string> {
+  const [realRoot, real] = [await realOf(root), await realOf(join(root, rel))];
+  return realRoot !== null && real !== null && contains(realRoot, real)
+    ? toPosix(relative(realRoot, real))
+    : rel;
 }
 
 /**

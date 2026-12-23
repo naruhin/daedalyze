@@ -78,6 +78,40 @@ const REMOTE_EXEC = [
   /\biex\s*\(\s*(?:new-object\s+net\.webclient|iwr|irm)/i,
 ];
 
+/**
+ * Tells whether a vendor loads an `instructed` component by itself, so nothing
+ * has to point at it: the same file (an import, two sources reading one
+ * directory), a skill or agent of the same name (a generated or linked copy), or
+ * an instruction with the same rules. Whether copies still agree is what `drift` says.
+ */
+function carriedByVendor(ir: HarnessIR): (node: IRNode) => boolean {
+  const nameKey = (node: IRNode) =>
+    `${node.kind === "command" ? "skill" : node.kind}\u0000${node.name
+      .slice(node.name.lastIndexOf(":") + 1)
+      .toLowerCase()
+      .replace(/[\s_]+/g, "-")}`;
+  const files = new Set<string>();
+  const names = new Set<string>();
+  const rules = new Set<string>();
+  const byId = new Map<string, IRNode>();
+  for (const node of ir.nodes) {
+    byId.set(node.id, node);
+    if (node.load === "instructed" || node.load === "never") continue;
+    if (node.kind === "rule") rules.add(normalize(node.text));
+    else files.add(node.source.file);
+    if (listed(node)) names.add(nameKey(node));
+  }
+  return (node) => {
+    if (files.has(node.source.file) || (listed(node) && names.has(nameKey(node)))) return true;
+    if (node.kind !== "instruction") return false;
+    const own = ir.edges.flatMap((edge) => {
+      const rule = edge.type === "contains" && edge.from === node.id && byId.get(edge.to);
+      return rule && rule.kind === "rule" ? [rule] : [];
+    });
+    return own.length > 0 && own.every((rule) => rules.has(normalize(rule.text)));
+  };
+}
+
 /** A rule that passes on what the adapters could not read. */
 const sourceRule = (
   code: SourceDiagnostic["code"],
@@ -292,11 +326,15 @@ export const LINT_RULES: readonly LintRule[] = [
     description:
       "A file that only enters the context when told to, but nothing tells the model to read it.",
     check(ir) {
+      const carried = carriedByVendor(ir);
       const referenced = new Set(
         ir.edges.filter((edge) => edge.type !== "contains").map((edge) => edge.to),
       );
       return ir.nodes.flatMap((node) =>
-        node.load === "instructed" && node.kind !== "rule" && !referenced.has(node.id)
+        node.load === "instructed" &&
+        node.kind !== "rule" &&
+        !referenced.has(node.id) &&
+        !carried(node)
           ? [
               {
                 ...at(node),
