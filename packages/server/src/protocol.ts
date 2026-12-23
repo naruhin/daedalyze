@@ -109,6 +109,8 @@ export interface Finding {
    * is about, as in `sessions/events`; absent when it is about the whole session.
    */
   sessions?: (SessionRef & { eventIndex?: number })[];
+  /** For `trace/never-used`: the sessions it was looked for in. */
+  searched?: number;
   /** For budget findings: the vendor and agent (`null`: main agent). */
   vendor?: string;
   agent?: string | null;

@@ -324,6 +324,16 @@ function QueueList({
     if (index >= 0) focusRow(index);
   });
 
+  // A statement of "What matters now" leads to its row.
+  const wanted = useQueueState((s) => s.wanted);
+  useEffect(() => {
+    if (!wanted || compact) return;
+    useQueueState.setState({ wanted: undefined });
+    const about = ordered.filter((r) => r.findings.some((f) => wanted.codes.includes(f.code)));
+    const row = about.find((r) => r.level === wanted.level) ?? about[0];
+    if (row) focusRow(ordered.indexOf(row));
+  });
+
   // A written fix takes its row away, once the server has read the files again: go on to the next.
   const fixing = useFix((s) => s.row?.id);
   const written = useFix((s) => s.written);

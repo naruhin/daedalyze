@@ -1159,6 +1159,25 @@ The JetBrains shell does not require Node to be installed: the engine is the sam
 | Library   | Search across registries, installation preview                                                                                                            |
 | Editor    | Entity forms, the workflow canvas, blueprints                                                                                                             |
 
+### What matters now
+
+One to five statements about the whole harness at the top of the Context screen, in plain words, each with one place to go. They summarise the Fix queue; they are not a second one. The ranking is a pure function (`highlights`, `@daedalyze/server/highlights`) that the UI and the CLI share. At most one statement per topic, in this order:
+
+1. no session is imported: import (only if an adapter can);
+2. findings of level `error`;
+3. components never used that cost tokens at every start, of the vendor where they cost most: tokens and sessions of two vendors do not add up. A size that is not known is said to be unknown;
+4. contexts over the warning threshold of their token budget;
+5. rules broken in test runs;
+6. hooks that block at least half of their runs;
+7. the last session, from 3 denied or 5 failed calls or one compaction on;
+8. other warnings: used but not in the config, broken references;
+9. drift between vendors;
+10. components never used that cost nothing at start.
+
+Other `info` findings stay in the queue. When nothing is left, one line says what was checked. A dismissed finding is not part of any statement. Dismissals are kept without the counts in the message, so that an import does not bring them back.
+
+The block stands above the header of the agent and replaces the short copy of the Fix queue that narrow windows had. Each statement is a list item with its level in words and one button, described by the statement. A button that leads to the queue sets its filter to All and focuses the first row the statement is about. The budget of the agent on screen leads to its row, not to the same page. A session list that could not be read is not taken for an empty one.
+
 ### UI requirements
 
 - Four themes. The default is `ide` in an IDE extension ("Follow editor"; in the browser, "Follow system") and `daedalyze` in the web interface. `ide`: a calm look with gray surfaces, a blue accent, rounded corners, the IDE font and normal case; colors come from the IDE theme variables, and without them from a light or dark palette that follows the OS scheme. `light` and `dark`: the same look with a fixed palette. `daedalyze`: the brand theme with graphite, a red accent and narrow headings. Described in `docs/design/calm.md` and `docs/design/daedalyze.md`. The theme is chosen in the settings menu of the header and in the command palette; in VS Code, with the `daedalyze.theme` setting (default `ide`). Finding levels differ from the accent by hue, icon and word, not only by color; text contrast is at least WCAG AA.

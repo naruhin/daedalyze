@@ -122,6 +122,40 @@ npm (the packages need a build) and a run on the user's workspace.
 - C6 (the action on a real GitHub repository) is closed by the `harness` job of pull request #19: the
   comment was posted and the findings reached code scanning.
 
+## 2026-12-24. M4, step 3: checked against a real server. M4 is done
+
+- `daedalyze serve` on a copy of `fixtures/basic` with its own home and cache, driven by keyboard in
+  headless Chrome at 420 px: import from the block, the queue, dismissing every row, a page reload; and
+  a repository with one instruction file.
+- Fixed: closing a drawer whose opener is gone (its findings were dismissed in it) lost the focus; it goes
+  to the heading of the screen.
+- Not checked: the block inside VS Code and a JetBrains IDE (with C8).
+
+## 2026-12-24. M4, step 2: "What matters now" on Context
+
+- `screens/context/Highlights.tsx` above the header of the agent, in place of the short queue that only
+  windows below 1180 px showed. The "To fix" tile, the bar and the full queue stay.
+- `openQueueAt(codes, level)`: opens the queue (rail or drawer) and focuses the row of the statement.
+- Texts: a budget names its agent and vendor, a single unused component its name; several findings of one
+  kind are said in one phrase.
+- Fixed: `Button` dropped `aria-describedby` without a type error; the not-found page was affected too.
+- Checked: tests of the block; the demo in headless Chrome by keyboard at 1400 and 420 px (every button,
+  the focus after it, Esc from the drawer); nothing sticks out at 420 px.
+- Left: the check against a real server and the pull request (step 3).
+
+## 2026-12-24. M4, step 1: the ranking of "What matters now"
+
+- `packages/server/src/highlights.ts`: `highlights(input)` turns findings, the newest session and rule
+  statuses into one to five statements with a target. Pure, exported as `@daedalyze/server/highlights`;
+  nothing shows it yet.
+- Fixed: a dismissed finding came back after an import, because the key held the counts of its message.
+  Kept dismissals are converted on load (`dismissalKey`).
+- `Finding.searched`: the sessions a never-used component was looked for in. A new optional field.
+- Deviation from the backlog: hooks are judged over all sessions, by `trace/hook-blocks`; the totals of a
+  session do not count blocked hook runs.
+- Checked: tests for no sessions, a healthy and a troubled harness, unknown sizes and two vendors.
+- Left: the block on the Context screen (step 2), the check in a browser (step 3).
+
 ## 2026-12-24. CI: one required check, installed packages, the action on this repository
 
 - `ci-ok` in `ci.yml` passes only when every other job does. It is the check to require in the rules of
