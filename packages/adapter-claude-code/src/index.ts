@@ -117,7 +117,7 @@ export const adapter: HarnessAdapter = {
     traceImport: true,
     headlessRun: true,
     mcpMock: false,
-    write: false,
+    write: true,
   },
   // Names extracted from the bundles of npm releases 1.0.0, 1.0.60, 1.0.128, 2.0.0, 2.0.40
   // (2.0.37 and 2.0.41), 2.0.77, 2.1.0, 2.1.100, 2.1.200, 2.1.280 and 2.1.353. Ranges are

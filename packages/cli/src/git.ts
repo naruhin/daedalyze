@@ -1,7 +1,8 @@
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { GIT_ARGS, GIT_ENV, readGit } from "@daedalyze/server";
 import { UsageError } from "./harness.ts";
 
 /** Files larger than this are not harness configuration and are left out. */
@@ -10,30 +11,10 @@ const MAX_FILE = 512 * 1024;
 const MAX_FILES = 50_000;
 const SKIP_DIRS = new Set(["node_modules", ".git"]);
 
-/**
- * Git is run only with plumbing that reads objects (`rev-parse`, `ls-tree`,
- * `cat-file`): no checkout, so no smudge filters, and no index or worktree
- * access, so no fsmonitor. Both are also switched off explicitly, together
- * with hooks, in case a repository's own config sets them.
- */
-const GIT_ARGS = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"];
-const GIT_ENV = { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" };
-
-function git(cwd: string, args: string[]): Promise<string> {
-  return new Promise((resolve, reject) => {
-    execFile(
-      "git",
-      [...GIT_ARGS, ...args],
-      { cwd, env: GIT_ENV, maxBuffer: 256 * 1024 * 1024, encoding: "buffer" },
-      (error, stdout, stderr) => {
-        if (error) {
-          const message = Buffer.from(stderr).toString("utf8").trim() || error.message;
-          reject(new UsageError(`git ${args[0]}: ${message}`));
-        } else resolve(Buffer.from(stdout).toString("utf8"));
-      },
-    );
+const git = (cwd: string, args: string[]): Promise<string> =>
+  readGit(cwd, args).catch((error: Error) => {
+    throw new UsageError(error.message);
   });
-}
 
 export interface BaseTree {
   /** Directory with the repository's files as of the ref. */

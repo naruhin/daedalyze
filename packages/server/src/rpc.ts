@@ -1,4 +1,4 @@
-import { ConfigError } from "@daedalyze/adapter-kit";
+import { ConfigError, type IRPatchOp } from "@daedalyze/adapter-kit";
 import { z } from "zod";
 import { UsageError } from "./host.ts";
 import { MAX_WAIT_MS } from "./live.ts";
@@ -35,6 +35,51 @@ const EVENT_TYPES = [
   "permission.requested",
   "error",
 ] as const;
+
+const editValue = z.union([z.string().max(100_000), z.array(z.string().max(1000)).max(1000)]);
+const editText = z.string().max(500_000);
+const nodeId = z.string().min(1).max(1000);
+const editField = z.enum(["description", "tools", "model", "paths"]);
+const editOps = z
+  .array(
+    z.discriminatedUnion("op", [
+      z.strictObject({ op: z.literal("remove"), id: nodeId }),
+      z.strictObject({ op: z.literal("setText"), id: nodeId, text: editText }),
+      z.strictObject({
+        op: z.literal("setField"),
+        id: nodeId,
+        field: editField,
+        value: editValue.nullable(),
+      }),
+      z.discriminatedUnion("kind", [
+        z.strictObject({
+          op: z.literal("create"),
+          vendor,
+          kind: z.literal("rule"),
+          in: nodeId,
+          text: editText,
+        }),
+        z.strictObject({
+          op: z.literal("create"),
+          vendor,
+          kind: z.enum(["instruction", "skill", "agent", "command"]),
+          layer: z.enum(["project", "local"]),
+          name: z.string().min(1).max(1000),
+          fields: z.partialRecord(editField, editValue).optional(),
+          text: editText,
+        }),
+      ]),
+    ]),
+  )
+  .min(1)
+  .max(100);
+
+/** A patch as `edit/preview` takes it, e.g. from a file; throws a `UsageError`. */
+export function parsePatch(value: unknown): { ops: IRPatchOp[] } {
+  const parsed = z.strictObject({ ops: editOps }).safeParse(value);
+  if (!parsed.success) throw new UsageError(z.prettifyError(parsed.error));
+  return parsed.data as { ops: IRPatchOp[] };
+}
 
 /** Parameters of each method. Unknown fields are refused, so a typo is an error, not a no-op. */
 const PARAMS: Record<Method, z.ZodType> = {
@@ -107,6 +152,8 @@ const PARAMS: Record<Method, z.ZodType> = {
     })
     .strict()
     .optional(),
+  "edit/preview": z.strictObject({ ops: editOps }),
+  "edit/apply": z.strictObject({ ops: editOps, id: z.string().regex(/^[0-9a-f]{64}$/) }),
 };
 
 type Handler = (service: HarnessService, params: never, context: CallContext) => Promise<unknown>;
@@ -133,6 +180,8 @@ const HANDLERS: Record<Method, Handler> = {
   "live/events": (s, p, c) => s.liveEvents(p, c.signal),
   "tests/get": (s, p) => s.tests(p),
   "rules/get": (s, p) => s.rules(p),
+  "edit/preview": (s, p) => s.editPreview(p),
+  "edit/apply": (s, p) => s.editApply(p),
   "trace/import": (s, p, c) =>
     s.importTraces(p, {
       signal: c.signal,

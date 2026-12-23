@@ -1,4 +1,5 @@
 export * from "./adapter.ts";
+export * from "./apply.ts";
 export * from "./config.ts";
 export * from "./context.ts";
 export * from "./frontmatter.ts";
@@ -6,8 +7,10 @@ export * from "./fs.ts";
 export * from "./hooks.ts";
 export * from "./ids.ts";
 export * from "./jsonl.ts";
+export * from "./lines.ts";
 export * from "./links.ts";
 export * from "./managed.ts";
+export * from "./metadata.ts";
 export * from "./normalize.ts";
 export * from "./overrides.ts";
 export * from "./redact.ts";

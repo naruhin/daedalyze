@@ -115,6 +115,85 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. M1, step 5: the preview, `edit/preview`, `edit/apply`, `dz edit`
+
+- `server/src/edit.ts`: a patch becomes a preview with diffs, components, lint and drift findings and the
+  budget; `applyEdit` works the patch out again and writes it only if the id is the same.
+- `dz edit` asks in a terminal and takes `--confirm <id>` in a script. There is no way to write without
+  a preview. Control and direction characters of the shown text are made visible.
+- Deviation from the plan: the preview does not copy the repository, which is slow on Windows.
+  `withChanges` in `adapter-kit` lays the changes over what the adapters read. The conformance suite
+  compares this with a parse after a real write, for every edit of the fixtures.
+- The warning about uncommitted files compares the text with the blob of `HEAD`; `git status` is not used,
+  because it can start the filters of a foreign repository.
+- Moved from `cli` to `server`: `compareFindings`, `budgetDelta` and the git helper.
+- VS Code does not pass the two methods on yet; the button and the preview in the UI are M2.
+- Not checked: a session of Claude Code or Codex with files written by the tool; Linux and macOS, until CI.
+
+## 2026-12-23. M1, step 4: new components, removal from config.toml
+
+- `create` works in both adapters: instructions, rules, skills, agents, and commands in Claude Code. The name
+  of an instruction is its path, as in the IR. A rule goes below the last rule of its instruction. Nothing
+  is overwritten: an existing file or name is refused, and so is a name that is not safe as a file name.
+- Hooks and MCP servers can be removed from Codex `config.toml`, and MCP servers from `.mcp.json`. A group of
+  hooks goes with its last hook. Comments above a removed table stay. What is written in an inline table or
+  array is refused.
+- The backlog also named agents in `config.toml`. The adapter does not read such agents, only
+  `.codex/agents/*.toml`, so there is nothing to remove; reading them is a separate task.
+- MCP servers of the local scope are kept in `~/.claude.json`; they are refused as outside the repository.
+- `capabilities.write` is true for Claude Code and Codex.
+- Left in M1: the preview, the server methods and `dz edit`.
+
+## 2026-12-23. M1, step 3: texts and fields
+
+- `setText` and `setField` work in both adapters. Claude Code: the text of rules, instructions, skills,
+  agents and commands; `description`, `model`, the `tools` of an agent, the `paths` of a rules file.
+  Codex: the text of rules, instructions, skills and agents, the `description` of skills and agents,
+  the `model` of an agent.
+- `adapter-kit/src/metadata.ts` edits frontmatter in place: comments, quotes and the style of lists stay.
+  `adapter-codex/src/toml.ts` finds TOML statements with a scanner of its own. Every edit is parsed again
+  and refused when anything else would read differently.
+- Refused with a reason, among others: a comment inside the replaced value, invalid YAML, deleting a
+  description the vendor needs, two operations on the same lines, `allowed-tools` as a list of tools
+  (it grants permissions).
+- `writeConformanceSuite`: parse, write and parse again on every component of the fixtures with a harness
+  of the vendor, with LF and CRLF. A value that is already there changes no file.
+- A rule gets a new id with a new text, because its id is a digest of the text. In `strict` mode a text
+  that no longer reads as a requirement is not a rule any more; the preview will show both.
+- Removing `CLAUDE.md` makes Claude Code read `AGENTS.md`: such an ablation compares two instructions.
+- Left: `capabilities.write` stays false until `create` works.
+
+## 2026-12-23. M1, step 2: safe writing
+
+- `adapter-kit/src/apply.ts`: `resolveEdits` works out what every file holds before and after,
+  `changesDigest` identifies that, `writeChanges` writes all of it or nothing. Nothing in the product
+  writes to the real harness yet; ablation uses the same code on its copy.
+- Refused: a path that leaves the repository, also through a link; anything of `.git`; a file that is not
+  UTF-8; one file under two names; a file that changed after the preview.
+- A text behind a link is edited in the target. Deleting a link, or a skill whose directory is a link,
+  removes the link only.
+- Line endings: new lines take the ending used at their place. JSON edits are narrowed to the lines that
+  differ, so the rest of a file with mixed endings stays.
+- A failed step undoes the earlier ones. If a file was saved by somebody else in between, it is not
+  overwritten, and the error names it. Directories left empty by a deletion are removed, as git does.
+- Found and fixed: the copy for runs took absolute links as they were, so in the copy they led to the
+  original files, or to the scenarios in `.daedalyze`. On Windows without the right to create symlinks
+  a repository with a junction could not be copied at all.
+- Left: a power failure in the middle can leave a part of the change; the warning about uncommitted files
+  comes with the preview.
+
+## 2026-12-23. M1, step 1: the write contract
+
+- `SPEC.md`, "Editing": the operations of the first version and how a patch reaches the disk.
+- `adapter.write` returns the edits or a list of refusals, one per operation, instead of throwing.
+  The contract has `setText`, `setField` and `create` next to `remove`; both adapters refuse them so far.
+- `FileEdit` can create a file (never over an existing one) and insert lines with an empty range.
+- Ablation uses the new result; its behaviour is the same.
+- Decision: `setField` uses the names of the IR, not those of the vendor, so that fixes (M2) and
+  `dz optimize` (M3) work for every vendor. Hooks and MCP servers are not created by a patch in M1.
+- Left in M1: safe writing (digests, rollback, links, line endings); `setText` and `setField`; `create`
+  and removal from `config.toml`; the preview, the server methods and `dz edit`.
+
 ## 2026-12-23. Extension on Open VSX
 
 - Extension 0.1.1 is public on Open VSX and the namespace `daedalyze` is verified (claim

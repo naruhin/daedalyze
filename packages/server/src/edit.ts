@@ -1,0 +1,192 @@
+import {
+  changesDigest,
+  type FileChange,
+  type FileEdit,
+  type IRPatch,
+  type IRPatchOp,
+  resolveEdits,
+  WriteError,
+  type WriteRefusal,
+  withChanges,
+  writeChanges,
+} from "@daedalyze/adapter-kit";
+import { lint, lintConfig, type TokenCounter } from "@daedalyze/engine";
+import { compareFindings, type FindingChange } from "./compare.ts";
+import { budgetDelta } from "./delta.ts";
+import { unifiedDiff } from "./diff.ts";
+import { gitStates } from "./git.ts";
+import {
+  ADAPTERS,
+  budgetReports,
+  driftReport,
+  type Harness,
+  type HarnessOptions,
+  loadHarness,
+} from "./host.ts";
+import type { EditFile, EditFinding, EditPreview, EditResult } from "./protocol.ts";
+
+/**
+ * The one way a change reaches the harness: a patch becomes a preview, and a
+ * preview is written by its id. The id is a digest of the files before and
+ * after, so what is written is exactly what was shown.
+ */
+
+/** The files are not what they were when the preview was made. */
+export class StalePreviewError extends Error {}
+
+type Plan = { harness: Harness; changes: FileChange[] } | { refused: WriteRefusal[] };
+
+/** The patch as file changes, from the files as they are now. */
+async function plan(options: HarnessOptions, patch: IRPatch): Promise<Plan> {
+  // Read anew: line numbers of an earlier load may not hold any more.
+  const harness = await loadHarness(options);
+  const refused: WriteRefusal[] = [];
+  const byVendor = new Map<string, { op: IRPatchOp; index: number }[]>();
+  for (const [index, op] of patch.ops.entries()) {
+    const vendor =
+      op.op === "create" ? op.vendor : harness.ir.nodes.find((n) => n.id === op.id)?.vendor;
+    if (vendor === undefined) {
+      const reason = `no component ${"id" in op ? op.id : ""} in the harness`;
+      refused.push({ op: index, reason });
+    } else byVendor.set(vendor, [...(byVendor.get(vendor) ?? []), { op, index }]);
+  }
+
+  const edits: FileEdit[] = [];
+  const editedBy = new Map<string, string>();
+  for (const [vendor, ops] of byVendor) {
+    const adapter = ADAPTERS.find((a) => a.id === vendor);
+    const refuse = (reason: string) => {
+      for (const { index } of ops) refused.push({ op: index, reason });
+    };
+    if (!adapter?.write) {
+      refuse(`components of ${vendor} cannot be edited: it is described by a custom source`);
+      continue;
+    }
+    const patchOfVendor = { ops: ops.map(({ op }) => op) };
+    const result = await adapter.write(harness.ir, patchOfVendor, harness.repo);
+    if ("refused" in result) {
+      for (const r of result.refused) refused.push({ ...r, op: ops[r.op]?.index ?? r.op });
+      continue;
+    }
+    // Line numbers of the one would not hold after the other.
+    const shared = result.edits.find((e) => (editedBy.get(e.file) ?? vendor) !== vendor);
+    if (shared) {
+      refuse(`${shared.file} is edited for ${editedBy.get(shared.file)} in the same patch`);
+      continue;
+    }
+    for (const edit of result.edits) editedBy.set(edit.file, vendor);
+    edits.push(...result.edits);
+  }
+  if (refused.length > 0) return { refused: refused.sort((a, b) => a.op - b.op) };
+  try {
+    return { harness, changes: await resolveEdits(harness.repo.root, edits) };
+  } catch (error) {
+    if (!(error instanceof WriteError)) throw error;
+    return { refused: [{ op: 0, reason: error.message }] };
+  }
+}
+
+async function findingsOf(harness: Harness): Promise<EditFinding[]> {
+  const fromLint = lint(harness.ir, lintConfig(harness.config), harness.diagnostics);
+  const fromDrift = (await driftReport(harness)).findings;
+  const shaped =
+    (source: "lint" | "drift") =>
+    (f: (typeof fromLint)[number] | (typeof fromDrift)[number]): EditFinding => ({
+      source,
+      code: f.code,
+      level: f.level,
+      message: f.message,
+      recommendation: f.recommendation,
+      ...(f.nodeId ? { nodeId: f.nodeId } : {}),
+      ...(f.source ? { location: f.source } : {}),
+      ...(f.related?.length ? { related: f.related } : {}),
+    });
+  return [...fromLint.map(shaped("lint")), ...fromDrift.map(shaped("drift"))];
+}
+
+/** What a patch would do. Nothing is written. */
+export async function previewEdit(
+  options: HarnessOptions,
+  patch: IRPatch,
+  counter: TokenCounter,
+): Promise<EditResult> {
+  const planned = await plan(options, patch);
+  if ("refused" in planned) return { refused: planned.refused };
+  const { harness, changes } = planned;
+  const { root } = harness.repo;
+
+  const analyse = async (h: Harness) => ({
+    nodes: h.ir.nodes,
+    findings: await findingsOf(h),
+    budget: await budgetReports(h, {}, counter, true),
+  });
+  const before = await analyse(harness);
+  const after = await withChanges(root, changes, async () => analyse(await loadHarness(options)));
+
+  const present = new Map(
+    changes.flatMap((c) => (c.before === null ? [] : [[c.target, c.before]])),
+  );
+  const states = await gitStates(root, present);
+  const files = changes.map((c): EditFile => {
+    const git = states.get(c.target);
+    return {
+      file: c.file,
+      ...(c.target !== c.file ? { target: c.target } : {}),
+      change:
+        c.link !== undefined || c.after === null
+          ? "deleted"
+          : c.before === null
+            ? "created"
+            : "changed",
+      ...(c.link !== undefined ? { link: c.link } : {}),
+      diff: c.link !== undefined ? "" : unifiedDiff(c.target, c.before, c.after),
+      ...(git ? { git } : {}),
+    };
+  });
+
+  const ids = (nodes: Harness["ir"]["nodes"]) => new Set(nodes.map((n) => n.id));
+  const [had, has] = [ids(before.nodes), ids(after.nodes)];
+  const brief = (n: Harness["ir"]["nodes"][number]) => ({ id: n.id, kind: n.kind, name: n.name });
+  const findings: FindingChange<EditFinding> = compareFindings(before.findings, after.findings);
+  const { entries } = budgetDelta(before.budget, after.budget);
+  const preview: EditPreview = {
+    id: changesDigest(changes),
+    files,
+    components: {
+      added: after.nodes.filter((n) => !had.has(n.id)).map(brief),
+      removed: before.nodes.filter((n) => !has.has(n.id)).map(brief),
+    },
+    findings: { added: findings.added, fixed: findings.fixed },
+    budget: {
+      counter: (after.budget[0] ?? before.budget[0])?.report.counter ?? null,
+      contexts: entries
+        .filter(
+          (e) => e.lines.length > 0 || e.delta !== 0 || (e.base === null) !== (e.head === null),
+        )
+        .map(({ vendor, agent, base, head, delta }) => ({ vendor, agent, base, head, delta })),
+    },
+  };
+  return { preview };
+}
+
+/**
+ * Writes the patch if it still makes the change with this id; returns the
+ * files written. Throws `StalePreviewError` when it does not.
+ */
+export async function applyEdit(
+  options: HarnessOptions,
+  patch: IRPatch,
+  id: string,
+): Promise<string[]> {
+  const stale = () =>
+    new StalePreviewError("the files changed since the preview was made; look at a new preview");
+  const planned = await plan(options, patch);
+  if ("refused" in planned || changesDigest(planned.changes) !== id) throw stale();
+  try {
+    await writeChanges(planned.harness.repo.root, planned.changes);
+  } catch (error) {
+    if (error instanceof WriteError && error.code === "stale") throw stale();
+    throw error;
+  }
+  return planned.changes.map((c) => c.target);
+}

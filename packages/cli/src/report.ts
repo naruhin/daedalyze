@@ -10,7 +10,15 @@ import {
   type TokenCounter,
   toSarif,
 } from "@daedalyze/engine";
-import { budgetReports, driftReport, type VendorReport } from "@daedalyze/server";
+import {
+  type BudgetDelta,
+  budgetDelta,
+  budgetReports,
+  compareFindings,
+  driftReport,
+  type FindingChange,
+  type VendorReport,
+} from "@daedalyze/server";
 import { type Command, Option } from "commander";
 import {
   type CommonOptions,
@@ -21,26 +29,17 @@ import {
   LEVELS,
   withCommon,
 } from "./common.ts";
-import { type BudgetDelta, budgetDelta } from "./delta.ts";
 import { baseTree } from "./git.ts";
 import { type Harness, loadHarness } from "./harness.ts";
 
 /** First line of the Markdown report; a CI bot finds its earlier comment by it. */
 export const REPORT_MARKER = "<!-- daedalyze-report -->";
 
+type Finding = LintFinding | DriftFinding;
+const where = (f: Finding) => (f.source ? `${f.source.file}:${f.source.range[0]}` : "");
+
 /** At most this many findings are listed in the Markdown report. */
 const MAX_LISTED = 25;
-
-type Finding = LintFinding | DriftFinding;
-
-export interface FindingChange<F extends Finding> {
-  /** In the head, not in the base. */
-  added: F[];
-  /** In the base, not in the head. */
-  fixed: F[];
-  /** In the head, also in the base. */
-  kept: F[];
-}
 
 export interface Report {
   base: { ref: string; commit: string } | null;
@@ -53,46 +52,6 @@ export interface Report {
   };
   /** Why the exit code is 1, empty when it is 0. */
   failures: string[];
-}
-
-const where = (f: Finding) => (f.source ? `${f.source.file}:${f.source.range[0]}` : "");
-const nodeOf = (f: Finding) => f.nodeId ?? where(f);
-
-/**
- * Splits findings into added, fixed and kept. A finding is the same on both
- * sides when its code, node and message match; failing that, when its code,
- * node and related nodes match (the message may carry a size that changed).
- */
-export function compareFindings<F extends Finding>(
-  base: readonly F[] | null,
-  head: readonly F[],
-): FindingChange<F> {
-  if (base === null) return { added: [], fixed: [], kept: [...head] };
-  const exact = (f: F) => `${f.code}\u0000${nodeOf(f)}\u0000${f.message}`;
-  const loose = (f: F) => `${f.code}\u0000${nodeOf(f)}\u0000${[...(f.related ?? [])].sort()}`;
-  const left = [...base];
-  const kept: F[] = [];
-  const unmatched: F[] = [];
-  for (const f of head) {
-    const i = left.findIndex((b) => exact(b) === exact(f));
-    if (i >= 0) {
-      kept.push(f);
-      left.splice(i, 1);
-    } else {
-      unmatched.push(f);
-    }
-  }
-  const added: F[] = [];
-  for (const f of unmatched) {
-    const i = left.findIndex((b) => loose(b) === loose(f));
-    if (i >= 0) {
-      kept.push(f);
-      left.splice(i, 1);
-    } else {
-      added.push(f);
-    }
-  }
-  return { added, fixed: left, kept };
 }
 
 function driftCounts(report: DriftReport): Record<string, number> {

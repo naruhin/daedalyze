@@ -34,7 +34,9 @@ export const METHODS = [
 ] as const satisfies readonly Method[];
 
 // Fails to compile when the protocol gains a method that is missing above.
-type Missing = Exclude<Method, (typeof METHODS)[number]>;
+// The methods that write are left out until the UI has a preview to confirm (M2).
+type Withheld = "edit/preview" | "edit/apply";
+type Missing = Exclude<Method, (typeof METHODS)[number] | Withheld>;
 const allMethods: [Missing] extends [never] ? true : Missing = true;
 void allMethods;
 
