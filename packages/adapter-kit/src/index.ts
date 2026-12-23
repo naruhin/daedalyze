@@ -1,4 +1,5 @@
 export * from "./adapter.ts";
+export * from "./apply.ts";
 export * from "./config.ts";
 export * from "./context.ts";
 export * from "./frontmatter.ts";

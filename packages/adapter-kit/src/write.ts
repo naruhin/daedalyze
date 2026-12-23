@@ -1,5 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, resolve, sep } from "node:path";
+import { dirname } from "node:path";
 import type { HarnessIR, HookNode, IRNode } from "@daedalyze/ir";
 import { applyEdits, type JSONPath, modify } from "jsonc-parser";
 import type {
@@ -10,12 +9,12 @@ import type {
   WriteRefusal,
   WriteResult,
 } from "./adapter.ts";
-import { countLines, readText, walk } from "./fs.ts";
+import { linkTarget, readText, walk } from "./fs.ts";
 
 /**
  * Mechanics of `HarnessAdapter.write` shared by the adapters: what to remove
- * for a node is the adapter's decision, turning it into file edits and
- * applying them is not.
+ * for a node is the adapter's decision, turning it into file edits is not.
+ * `apply.ts` brings the edits to the disk.
  */
 
 /**
@@ -91,8 +90,12 @@ export async function removalEdits(
         refuse(`cannot remove ${node.id}: it is not in a directory of its own`);
         continue;
       }
-      for (const file of await walk(repo.root, dir, () => true)) deleted.add(file);
-      deleted.add(node.source.file);
+      // A linked directory goes by its link: what it leads to may serve others.
+      if (await linkTarget(repo.root, dir)) deleted.add(dir);
+      else {
+        for (const file of await walk(repo.root, dir, () => true)) deleted.add(file);
+        deleted.add(node.source.file);
+      }
     } else if (removal === "lines") cuts.push({ file: node.source.file, range: node.source.range });
     else json.set(node.source.file, [...(json.get(node.source.file) ?? []), removal.json]);
   }
@@ -113,7 +116,8 @@ export async function removalEdits(
     for (const path of ordered) {
       text = applyEdits(text, modify(text, path, undefined, { formattingOptions: FORMAT }));
     }
-    edits.push({ file, range: [1, countLines(before)], newText: text });
+    const edit = changedLines(file, before, text);
+    if (edit) edits.push(edit);
   }
   return { edits };
 }
@@ -131,44 +135,61 @@ function compareJsonPaths(a: JSONPath, b: JSONPath): number {
   return a.length - b.length;
 }
 
-function inside(root: string, file: string): string {
-  const base = resolve(root);
-  const full = resolve(base, file);
-  if (!full.startsWith(`${base}${sep}`)) throw new Error(`${file} is outside ${root}`);
-  return full;
-}
+const LINES = /[^\n]*\n|[^\n]+$/g;
+const endingOf = (line: string | undefined): string | undefined =>
+  line === undefined ? undefined : /\r?\n$/.exec(line)?.[0];
+
+/** Line ending of a text: that of its first line, `\n` when it has none. */
+export const lineEnding = (text: string): string => /\r?\n/.exec(text)?.[0] ?? "\n";
 
 /**
  * Replaces lines `range` (1-based, inclusive) of a text; an empty range
- * `[n, n - 1]` inserts before line `n`. Other lines keep their endings.
+ * `[n, n - 1]` inserts before line `n`. Other lines keep their endings; the
+ * new ones get the ending used at their place. A text that did not end with a
+ * newline still does not.
  */
 export function replaceLines(text: string, range: [number, number], newText: string): string {
-  const lines = text.split("\n");
+  if (text === "") return newText;
+  const lines = text.match(LINES) ?? [];
   const [start, end] = range;
-  const added = newText === "" ? [] : newText.replace(/\n$/, "").split("\n");
+  const ending = endingOf(lines[start - 1]) ?? endingOf(lines[start - 2]) ?? lineEnding(text);
+  const added =
+    newText === ""
+      ? []
+      : newText
+          .replace(/\r?\n$/, "")
+          .split(/\r?\n/)
+          .map((line) => line + ending);
+  const last = lines.length - 1;
+  const open = !text.endsWith("\n");
+  if (open) lines[last] += ending;
   lines.splice(start - 1, end - start + 1, ...added);
-  return lines.join("\n");
+  const result = lines.join("");
+  return open ? result.replace(/\r?\n$/, "") : result;
 }
 
 /**
- * Applies file edits under `root`, in order. For a copy of the repository:
- * the original is never written through this.
+ * The edit that turns `before` into `after`, down to the lines that differ;
+ * null when none do. A final newline, or the lack of one, stays as it was.
  */
-export async function applyFileEdits(root: string, edits: readonly FileEdit[]): Promise<void> {
-  for (const edit of edits) {
-    const full = inside(root, edit.file);
-    if ("delete" in edit) {
-      await rm(full, { force: true });
-      continue;
-    }
-    await mkdir(dirname(full), { recursive: true });
-    if ("create" in edit) {
-      await writeFile(full, edit.create, { flag: "wx" });
-      continue;
-    }
-    const text = await readFile(full, "utf8").catch(() => "");
-    await writeFile(full, replaceLines(text, edit.range, edit.newText));
-  }
+export function changedLines(file: string, before: string, after: string): FileEdit | null {
+  if (before === after) return null;
+  const old = before.match(LINES) ?? [];
+  const now = after.match(LINES) ?? [];
+  let head = 0;
+  while (head < old.length && head < now.length && old[head] === now[head]) head++;
+  let tail = 0;
+  while (
+    tail < old.length - head &&
+    tail < now.length - head &&
+    old[old.length - 1 - tail] === now[now.length - 1 - tail]
+  )
+    tail++;
+  return {
+    file,
+    range: [head + 1, old.length - tail],
+    newText: now.slice(head, now.length - tail).join(""),
+  };
 }
 
 /** One line per edit, for plans and diffs. */

@@ -113,6 +113,25 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. M1, step 2: safe writing
+
+- `adapter-kit/src/apply.ts`: `resolveEdits` works out what every file holds before and after,
+  `changesDigest` identifies that, `writeChanges` writes all of it or nothing. Nothing in the product
+  writes to the real harness yet; ablation uses the same code on its copy.
+- Refused: a path that leaves the repository, also through a link; anything of `.git`; a file that is not
+  UTF-8; one file under two names; a file that changed after the preview.
+- A text behind a link is edited in the target. Deleting a link, or a skill whose directory is a link,
+  removes the link only.
+- Line endings: new lines take the ending used at their place. JSON edits are narrowed to the lines that
+  differ, so the rest of a file with mixed endings stays.
+- A failed step undoes the earlier ones. If a file was saved by somebody else in between, it is not
+  overwritten, and the error names it. Directories left empty by a deletion are removed, as git does.
+- Found and fixed: the copy for runs took absolute links as they were, so in the copy they led to the
+  original files, or to the scenarios in `.daedalyze`. On Windows without the right to create symlinks
+  a repository with a junction could not be copied at all.
+- Left: a power failure in the middle can leave a part of the change; the warning about uncommitted files
+  comes with the preview.
+
 ## 2026-12-23. M1, step 1: the write contract
 
 - `SPEC.md`, "Editing": the operations of the first version and how a patch reaches the disk.

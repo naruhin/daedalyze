@@ -28,7 +28,9 @@ describe("file edits", () => {
       ]);
       expect(readFileSync(join(root, "new/c.md"), "utf8")).toBe("c\n");
       // Creating never overwrites.
-      await expect(applyFileEdits(root, [{ file: "a.md", create: "x" }])).rejects.toThrow(/EEXIST/);
+      await expect(applyFileEdits(root, [{ file: "a.md", create: "x" }])).rejects.toThrow(
+        /exists already/,
+      );
       expect(readFileSync(join(root, "a.md"), "utf8")).toBe("1\n3\n");
       expect(() => readFileSync(join(root, "b.md"))).toThrow();
       await expect(applyFileEdits(root, [{ file: "../x.md", delete: true }])).rejects.toThrow(

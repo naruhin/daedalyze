@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { type IRPatch, type Removal, removalEdits } from "@daedalyze/adapter-kit";
@@ -6,6 +14,7 @@ import { type HarnessIR, IR_SCHEMA_VERSION, type IRNode } from "@daedalyze/ir";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   type Ablation,
+  applyAblation,
   compareArms,
   estimateCost,
   executePlan,
@@ -13,6 +22,7 @@ import {
   loadDataset,
   planRuns,
   prepareAblation,
+  prepareWorkspace,
   resolveComponents,
   ruleStatuses,
   summarize,
@@ -172,6 +182,31 @@ describe("components to ablate", () => {
       /^cannot remove cc:command:x: no command$/,
     );
   });
+});
+
+it("takes a linked skill out of the copy and never follows the link to the original", async () => {
+  const { ".claude/skills/deploy/SKILL.md": skill, ...rest } = FILES;
+  const root = repo({ ...rest, "shared/deploy/SKILL.md": skill });
+  rmSync(join(root, ".claude/skills"), { recursive: true, force: true });
+  mkdirSync(join(root, ".claude/skills"));
+  // An absolute link: taken as it is, it would lead from the copy to the original.
+  symlinkSync(join(root, "shared/deploy"), join(root, ".claude/skills/deploy"), "junction");
+  const ablation = await prepareAblation(IR, IR.nodes[3] as IRNode, adapter, { root });
+  expect(ablation.edits).toEqual([{ file: ".claude/skills/deploy", delete: true }]);
+  expect([...ablation.removed]).toEqual(["cc:skill:deploy"]);
+
+  const workspace = await prepareWorkspace(root);
+  try {
+    await applyAblation(workspace.dir, ablation);
+    expect(existsSync(join(workspace.dir, ".claude/skills/deploy"))).toBe(false);
+    expect(existsSync(join(root, ".claude/skills/deploy/SKILL.md"))).toBe(true);
+    // A link made since that does lead there is refused.
+    const edits = [{ file: "l/SKILL.md", range: [1, 1] as [number, number], newText: "" }];
+    symlinkSync(join(root, "shared/deploy"), join(workspace.dir, "l"), "junction");
+    await expect(applyAblation(workspace.dir, { ...ablation, edits })).rejects.toThrow(/outside/);
+  } finally {
+    await workspace.dispose();
+  }
 });
 
 describe("ablation runs", () => {

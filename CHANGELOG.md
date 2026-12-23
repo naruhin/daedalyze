@@ -39,6 +39,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   with `AGENTS.md` only now show a Claude Code context; `dz drift` and `dz run` do not add the vendor.
 - New lint rules `sources/*`: globs that match nothing, metadata that is not valid YAML, links that are not
   followed, and directories such as `.ai/` that no source describes.
+- Fixed: in the copy of the repository made for a run, absolute links led to the original files. They lead
+  into the copy now. Repositories with junctions can be copied on Windows.
+- Fixed: ablation of a skill whose directory is a link removes the link, not the files it leads to.
 
 ## 0.1.1 (2026-12-23)
 

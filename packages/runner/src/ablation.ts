@@ -77,13 +77,16 @@ export function resolveComponents(
 /** Nodes that go with `node` when `edits` are applied. */
 export function removedBy(ir: HarnessIR, node: IRNode, edits: readonly FileEdit[]): Set<string> {
   const removed = new Set([node.id]);
-  const deleted = new Set(edits.filter((e) => "delete" in e).map((e) => e.file));
+  // A deleted path is a file, or a link to a directory.
+  const deleted = edits.filter((e) => "delete" in e).map((e) => e.file);
+  const isDeleted = (file: string) =>
+    deleted.some((path) => file === path || file.startsWith(`${path}/`));
   const cuts = edits.filter(
     (e): e is Extract<FileEdit, { range: unknown }> => "range" in e && e.newText === "",
   );
   for (const n of ir.nodes) {
     if (n.vendor !== node.vendor) continue;
-    if (deleted.has(n.source.file)) removed.add(n.id);
+    if (isDeleted(n.source.file)) removed.add(n.id);
     else if (
       cuts.some(
         (c) =>
