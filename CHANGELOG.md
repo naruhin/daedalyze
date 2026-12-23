@@ -3,6 +3,12 @@
 One version covers the npm packages `@daedalyze/*`, the VS Code extension and the GitHub Action.
 The extension keeps its own notes in [`shells/vscode/CHANGELOG.md`](shells/vscode/CHANGELOG.md).
 
+## Unreleased
+
+- New command `dz live`: lists the Claude Code sessions running in the repository and follows one,
+  with tools, skills, agents, hooks and tokens as they are logged. Nothing is stored.
+- Server: new methods `live/list` and `live/events`.
+
 ## 0.1.1 (2026-12-23)
 
 - The VS Code extension is published on the VS Code Marketplace.

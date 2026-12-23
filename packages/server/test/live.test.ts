@@ -1,0 +1,154 @@
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { encodeProjectDir } from "@daedalyze/adapter-claude-code";
+import { afterAll, describe, expect, it } from "vitest";
+import { ErrorCodes, HarnessService, type LiveEventsResult, serveHttp } from "../src/index.ts";
+
+const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
+const tmp = mkdtempSync(join(tmpdir(), "dz-server-live-"));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+const ref = { vendor: "claude-code", sessionId: "s1" };
+let count = 0;
+
+function setup() {
+  const base = join(tmp, String(count++));
+  const repo = join(base, "repo");
+  const home = join(base, "home");
+  cpSync(join(fixtures, "basic/repo"), repo, { recursive: true });
+  const logs = join(home, ".claude", "projects", encodeProjectDir(repo));
+  const sessions = join(home, ".claude", "sessions");
+  for (const dir of [logs, sessions]) mkdirSync(dir, { recursive: true });
+  const entry = join(sessions, `${process.pid}.json`);
+  const status = (value: string) =>
+    writeFileSync(
+      entry,
+      JSON.stringify({ sessionId: "s1", cwd: repo, startedAt: Date.now(), status: value }),
+    );
+  status("busy");
+  const service = new HarnessService({ path: repo, store: ":memory:", logsHome: home });
+  let n = 0;
+  const line = (type: string, fields: object) =>
+    `${JSON.stringify({
+      type,
+      timestamp: new Date(1_800_000_000_000 + n++ * 1000).toISOString(),
+      sessionId: "s1",
+      cwd: repo,
+      ...fields,
+    })}\n`;
+  const log = join(logs, "s1.jsonl");
+  const prompt = () => appendFileSync(log, line("user", { message: { content: "private words" } }));
+  const skill = (name: string) =>
+    appendFileSync(
+      log,
+      line("assistant", {
+        message: {
+          id: `m${n}`,
+          model: "claude-x",
+          content: [{ type: "tool_use", id: `t${n}`, name: "Skill", input: { skill: name } }],
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      }),
+    );
+  return { repo, home, log, service, status, prompt, skill, end: () => rmSync(entry) };
+}
+const types = (r: LiveEventsResult) => r.events.map((e) => e.event.type);
+
+describe("live sessions", () => {
+  it("lists a session before it has a log and follows it from its first line", async () => {
+    const t = setup();
+    expect((await t.service.liveList()).sessions).toMatchObject([
+      { ...ref, status: "busy", running: true, started: false },
+    ]);
+    const empty = await t.service.liveEvents(ref);
+    expect(empty).toMatchObject({ reset: true, events: [], more: false });
+    // Waits: the log appears while the call is open.
+    const waiting = t.service.liveEvents({ ...ref, cursor: empty.cursor, waitMs: 5000 });
+    t.prompt();
+    let next = await waiting;
+    if (next.events.length === 0)
+      next = await t.service.liveEvents({ ...ref, cursor: next.cursor, waitMs: 5000 });
+    expect(next.reset).toBe(false);
+    expect(types(next)).toEqual(["session.start", "prompt.submitted"]);
+    expect(JSON.stringify(next)).not.toContain("private words");
+    await t.service.close();
+  });
+
+  it("sends each event once per cursor and binds it to the harness", async () => {
+    const t = setup();
+    t.prompt();
+    const first = await t.service.liveEvents(ref);
+    t.skill("security-checklist");
+    const second = await t.service.liveEvents({ ...ref, cursor: first.cursor, waitMs: 5000 });
+    // The start event comes again: the model is known now.
+    expect(types(second)).toEqual(["session.start", "model.call", "tool.call", "skill.invoked"]);
+    expect(second.events.at(-1)?.event.refs).toEqual([
+      expect.stringContaining("security-checklist"),
+    ]);
+    const third = await t.service.liveEvents({ ...ref, cursor: second.cursor });
+    expect(third).toMatchObject({ reset: false, events: [] });
+    // Another client starts from the beginning and sees every event once.
+    const other = await t.service.liveEvents(ref);
+    expect(other.events.map((e) => e.seq).sort()).toEqual([0, 1, 2, 3, 4]);
+    await t.service.close();
+  });
+
+  it("starts over for a cursor from before a reload", async () => {
+    const t = setup();
+    t.prompt();
+    const { cursor } = await t.service.liveEvents(ref);
+    await t.service.reload();
+    expect(await t.service.liveEvents({ ...ref, cursor })).toMatchObject({ reset: true });
+    await t.service.close();
+  });
+
+  it("tells status changes and the end, and refuses sessions that are not running", async () => {
+    const t = setup();
+    t.prompt();
+    let last = await t.service.liveEvents(ref);
+    t.status("idle");
+    last = await t.service.liveEvents({ ...ref, cursor: last.cursor, waitMs: 5000 });
+    expect(last.session).toMatchObject({ status: "idle", running: true });
+    t.end();
+    last = await t.service.liveEvents({ ...ref, cursor: last.cursor, waitMs: 5000 });
+    expect(last.session).toMatchObject({ running: false });
+    expect((await t.service.liveList()).sessions).toEqual([]);
+    await expect(t.service.liveEvents({ ...ref, sessionId: "nope" })).rejects.toMatchObject({
+      code: ErrorCodes.NotFound,
+    });
+    await t.service.close();
+  });
+
+  it("stops waiting when the caller goes away", async () => {
+    const t = setup();
+    const { cursor } = await t.service.liveEvents(ref);
+    const abort = new AbortController();
+    const waiting = t.service.liveEvents({ ...ref, cursor, waitMs: 20_000 }, abort.signal);
+    abort.abort();
+    await expect(waiting).rejects.toMatchObject({ name: "AbortError" });
+    await t.service.close();
+  });
+
+  it("answers over HTTP and refuses a wait that is too long", async () => {
+    const t = setup();
+    t.prompt();
+    const server = await serveHttp(t.service);
+    const call = async (method: string, params?: object) => {
+      const response = await fetch(`http://127.0.0.1:${server.port}/rpc`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${server.token}`, "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, ...(params ? { params } : {}) }),
+      });
+      return (await response.json()) as { result?: unknown; error?: { code: number } };
+    };
+    expect((await call("live/list")).result).toMatchObject({ vendors: ["claude-code"] });
+    expect((await call("live/events", ref)).result).toMatchObject({ reset: true });
+    expect((await call("live/events", { ...ref, waitMs: 60_000 })).error?.code).toBe(
+      ErrorCodes.InvalidParams,
+    );
+    await server.close();
+    await t.service.close();
+  });
+});

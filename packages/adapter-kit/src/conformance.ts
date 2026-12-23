@@ -1,4 +1,14 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { zstdDecompressSync } from "node:zlib";
 import { HarnessIR, TraceEvent } from "@daedalyze/ir";
@@ -219,6 +229,58 @@ export function traceConformanceSuite(
         const mined = [];
         for await (const p of adapter.minePrompts(source)) mined.push([p.turn, p.ts]);
         expect(mined, relative(source.path)).toEqual(wanted);
+      }
+    });
+
+    it("follows a growing log to the events of the import", async () => {
+      if (!adapter.followTrace || !adapter.traceSources) return;
+      const copy = mkdtempSync(join(tmpdir(), "dz-follow-"));
+      try {
+        const key = (e: TraceEvent) =>
+          [e.source?.file, e.source?.line, e.type, "callId" in e ? e.callId : ""].join("|");
+        const comparable = (events: TraceEvent[], root: string) =>
+          events
+            .filter((e) => e.type !== "session.end")
+            .map((e) => ({
+              ...e,
+              source: e.source && { ...e.source, file: e.source.file.slice(root.length) },
+              // A follower may know the id before the agent's result is logged.
+              ...(e.type === "agent.spawned" ? { agentId: undefined } : {}),
+            }))
+            .sort((x, y) => key(x).localeCompare(key(y)));
+        const imported = await load();
+        for (const source of await adapter.traceSources({ root: project }, { from: project })) {
+          const target = (file: string) => join(copy, file.slice(project.length + 1));
+          cpSync(project, copy, { recursive: true, filter: (from) => !from.endsWith(".jsonl") });
+          const follower = adapter.followTrace({
+            path: target(source.path),
+            ...(source.sessionId ? { sessionId: source.sessionId } : {}),
+            files: source.files.map(target),
+          });
+          const events = new Map<number, TraceEvent>();
+          const poll = async () => {
+            const batch = await follower.poll();
+            expect(batch.reset).toBe(false);
+            for (const { seq, event } of batch.events) events.set(seq, event);
+          };
+          await poll();
+          for (const file of source.files) {
+            const bytes = readFileSync(file);
+            // An odd step cuts lines, and characters, in the middle.
+            const step = Math.max(97, Math.ceil(bytes.length / 60));
+            for (let at = 0; at < bytes.length; at += step) {
+              appendFileSync(target(file), bytes.subarray(at, at + step));
+              await poll();
+            }
+          }
+          for (let i = 0; i < 25; i++) await poll();
+          expect(comparable([...events.values()], copy)).toEqual(
+            comparable(imported[relative(source.path)] ?? [], project),
+          );
+          for (const file of source.files) rmSync(target(file));
+        }
+      } finally {
+        rmSync(copy, { recursive: true, force: true });
       }
     });
 

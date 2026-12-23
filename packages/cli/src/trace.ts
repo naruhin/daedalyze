@@ -39,10 +39,10 @@ const storeOption = () =>
   new Option("--store <file>", "trace store database (default: in the user cache)");
 const openStore = (options: StoreOptions) => TraceStore.open(options.store ?? defaultStoreFile());
 
-const shortId = (id: string) => (id.length > 12 ? id.slice(0, 8) : id);
+export const shortId = (id: string) => (id.length > 12 ? id.slice(0, 8) : id);
 const day = (ts: string | null | undefined) => (ts ? ts.replace("T", " ").slice(0, 16) : "-");
 
-function describeEvent(event: TraceEvent, root: string): string {
+export function describeEvent(event: TraceEvent, root: string): string {
   const rel = (p: string) => relativeToRepo(p, { root });
   switch (event.type) {
     case "session.start":

@@ -1,0 +1,184 @@
+import { relative } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import type { TraceEvent } from "@daedalyze/ir";
+import { HarnessService, type LiveSessionInfo } from "@daedalyze/server";
+import type { Command } from "commander";
+import {
+  type CommonOptions,
+  EXIT,
+  FORMAT_VERSION,
+  harnessOptions,
+  type IO,
+  json,
+  pad,
+  padStart,
+  withCommon,
+} from "./common.ts";
+import { loadHarness, UsageError } from "./harness.ts";
+import { describeEvent, shortId } from "./trace.ts";
+
+export interface LiveHooks {
+  /** Resolves when following should stop; default: SIGINT or SIGTERM. */
+  stopped: () => Promise<void>;
+}
+
+/** How often the list is read while waiting for a session to start. */
+const LIST_MS = 1000;
+/** How long one request waits for news. */
+const WAIT_MS = 25_000;
+
+interface LiveOptions extends CommonOptions {
+  session?: string;
+  new?: boolean;
+  list?: boolean;
+  all?: boolean;
+}
+
+const clock = (ts: string): string => {
+  const date = new Date(ts);
+  return Number.isNaN(date.getTime()) ? pad("", 8) : date.toTimeString().slice(0, 8);
+};
+
+function sessionLine(s: LiveSessionInfo, root: string): string {
+  const where = relative(root, s.cwd).replaceAll("\\", "/") || ".";
+  const started = s.startedAt ? clock(s.startedAt) : "?";
+  return `${pad(shortId(s.sessionId), 10)} ${pad(s.vendor, 12)} ${pad(s.status, 8)} since ${pad(started, 9)} ${pad(s.entrypoint ?? "", 14)} ${where}${s.name ? `  ${s.name}` : ""}`;
+}
+
+/** Tokens in the main agent's context, from its last model call. */
+function contextTokens(events: readonly TraceEvent[]): number | undefined {
+  const last = events.findLast((e) => e.type === "model.call" && e.agentPath.length <= 1);
+  if (last?.type !== "model.call") return undefined;
+  return last.inputTokens + (last.cachedTokens ?? 0) + (last.cacheWriteTokens ?? 0);
+}
+
+export function registerLiveCommand(
+  root: Command,
+  io: IO,
+  onExit: (code: number) => void,
+  hooks: LiveHooks,
+): void {
+  withCommon(
+    root
+      .command("live")
+      .description(
+        "follow a running session: tools, skills, agents, hooks and tokens as they come",
+      ),
+    ["text", "json"],
+  )
+    .option("--session <id>", "session id or its prefix; needed when several are running")
+    .option("--new", "wait for the next session that starts")
+    .option("--list", "only list the running sessions")
+    .option("--all", "print the events from before attaching too")
+    .action(async (path: string, options: LiveOptions) => {
+      if (options.new && options.session)
+        throw new UsageError("--new and --session cannot be used together");
+      const asJson = options.format === "json";
+      const { repo } = await loadHarness(harnessOptions(path, options));
+      const service = new HarnessService({
+        ...harnessOptions(path, options),
+        ...(options.home ? { logsHome: options.home } : {}),
+      });
+      const abort = new AbortController();
+      const { signal } = abort;
+      try {
+        const before = (await service.liveList()).sessions;
+        if (options.list) {
+          if (asJson) io.stdout(json({ sessions: before }));
+          else if (before.length === 0) io.stdout("no running sessions in this repository\n");
+          else io.stdout(before.map((s) => `${sessionLine(s, repo.root)}\n`).join(""));
+          onExit(EXIT.ok);
+          return;
+        }
+        hooks.stopped().then(() => abort.abort());
+
+        const pick = async (): Promise<LiveSessionInfo> => {
+          if (options.session) {
+            const id = options.session;
+            const found = before.filter((s) => s.sessionId.startsWith(id));
+            const exact = found.find((s) => s.sessionId === id) ?? found[0];
+            if (!exact) throw new UsageError(`no running session ${id}; see daedalyze live --list`);
+            if (found.length > 1 && exact.sessionId !== id)
+              throw new UsageError(`session id ${id} is ambiguous`);
+            return exact;
+          }
+          const only = before[0];
+          if (!options.new && before.length === 1 && only) return only;
+          if (!options.new && before.length > 1) {
+            io.stderr(before.map((s) => `${sessionLine(s, repo.root)}\n`).join(""));
+            throw new UsageError(
+              `${before.length} sessions are running: choose one with --session <id>, or --new to wait for the next`,
+            );
+          }
+          io.stderr("waiting for a session to start in this repository\n");
+          const known = new Set(before.map((s) => s.sessionId));
+          for (;;) {
+            await sleep(LIST_MS, undefined, { signal });
+            const started = (await service.liveList()).sessions.find(
+              (s) => !known.has(s.sessionId),
+            );
+            if (started) return started;
+          }
+        };
+
+        const { vendor, sessionId } = await pick();
+        const printed = new Set<number>();
+        const line = (event: TraceEvent) => {
+          const indent = "  ".repeat(Math.max(0, event.agentPath.length - 1));
+          const mark = event.refs.length > 0 ? " *" : "";
+          return `${clock(event.ts)} ${padStart(event.turn ?? "", 3)}  ${indent}${pad(event.type, 20)} ${describeEvent(event, repo.root)}${mark}\n`;
+        };
+        let session: LiveSessionInfo | undefined;
+        let cursor: string | undefined;
+        /** Until the first response without `more`: what happened before attaching. */
+        let history: TraceEvent[] | undefined = [];
+        for (;;) {
+          const batch = await service.liveEvents(
+            { vendor, sessionId, ...(cursor ? { cursor, waitMs: WAIT_MS } : {}) },
+            signal,
+          );
+          cursor = batch.cursor;
+          if (batch.reset) printed.clear();
+          if (JSON.stringify(session) !== JSON.stringify(batch.session)) {
+            if (asJson)
+              io.stdout(
+                `${JSON.stringify({ ...(session ? {} : { formatVersion: FORMAT_VERSION }), session: batch.session })}\n`,
+              );
+            else if (!session) io.stdout(`${sessionLine(batch.session, repo.root)}\n`);
+            else if (session.status !== batch.session.status && batch.session.running)
+              io.stdout(`${clock(new Date().toISOString())}      -- ${batch.session.status}\n`);
+            session = batch.session;
+          }
+          const events = [...batch.events].sort(
+            (a, b) => a.event.ts.localeCompare(b.event.ts) || a.seq - b.seq,
+          );
+          for (const { seq, event } of events) {
+            const again = printed.has(seq);
+            printed.add(seq);
+            if (history && !options.all) history.push(event);
+            else if (asJson) io.stdout(`${JSON.stringify({ seq, event })}\n`);
+            // A change to a printed event is a detail (a hook's decision): only JSON has it.
+            else if (!again) io.stdout(line(event));
+          }
+          if (batch.more) continue;
+          if (history && !options.all && !asJson && history.length > 0) {
+            const context = contextTokens(history);
+            io.stdout(
+              `${history.length} events so far${context ? `, ${context} tokens in context` : ""} (--all prints them); * bound to a component of the config\n`,
+            );
+          }
+          history = undefined;
+          if (!batch.session.running) {
+            if (!asJson) io.stdout("the session ended\n");
+            break;
+          }
+        }
+        onExit(EXIT.ok);
+      } catch (error) {
+        if (!signal.aborted) throw error;
+        onExit(EXIT.ok);
+      } finally {
+        await service.close();
+      }
+    });
+}

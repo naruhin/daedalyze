@@ -76,6 +76,11 @@ dz trace list [path]         # imported sessions, newest first
 dz trace show <id> [path]    # timeline of one session
 dz coverage [path]           # which components the sessions used; unknown components
 
+# Running sessions (Claude Code)
+dz live [path] --list        # sessions running now in the repository
+dz live [path]               # follow one: tools, skills, agents, hooks and tokens as they come
+dz live [path] --new         # wait for the next session; --session <id> picks a running one
+
 # Test
 dz dataset validate [path]           # check scenario files against the format and the harness
 dz dataset grade <scenario> --session <id> [--turn N]   # grade a past session, no agent run

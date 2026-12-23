@@ -1,6 +1,7 @@
 import { ConfigError } from "@daedalyze/adapter-kit";
 import { z } from "zod";
 import { UsageError } from "./host.ts";
+import { MAX_WAIT_MS } from "./live.ts";
 import { ErrorCodes, type Method, type Notifications } from "./protocol.ts";
 import { type HarnessService, MAX_MARKS, RpcError } from "./service.ts";
 
@@ -78,6 +79,14 @@ const PARAMS: Record<Method, z.ZodType> = {
   "usage/map": z.object({ vendor: vendor.optional() }).strict().optional(),
   "structure/get": z.object({ vendor: vendor.optional() }).strict().optional(),
   "trace/import": z.object({ vendor: vendor.optional() }).strict().optional(),
+  "live/list": none,
+  "live/events": z
+    .object({
+      ...sessionRef,
+      cursor: z.string().max(100).optional(),
+      waitMs: count(MAX_WAIT_MS).optional(),
+    })
+    .strict(),
   "tests/get": z
     .object({ batches: z.number().int().positive().max(1000).optional() })
     .strict()
@@ -110,6 +119,8 @@ const HANDLERS: Record<Method, Handler> = {
   "component/get": (s, p) => s.component(p),
   "usage/map": (s, p) => s.usageMap(p),
   "structure/get": (s, p) => s.structure(p),
+  "live/list": (s) => s.liveList(),
+  "live/events": (s, p, c) => s.liveEvents(p, c.signal),
   "tests/get": (s, p) => s.tests(p),
   "rules/get": (s, p) => s.rules(p),
   "trace/import": (s, p, c) =>

@@ -39,10 +39,11 @@ import { type BudgetDelta, budgetDelta } from "./delta.ts";
 import { registerDriftCommand } from "./drift.ts";
 import { baseTree } from "./git.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
+import { registerLiveCommand } from "./live.ts";
 import { registerReportCommand } from "./report.ts";
 import { registerRulesCommands } from "./rules.ts";
 import { registerRunsCommands } from "./runs.ts";
-import { registerServeCommand, type ServeHooks } from "./serve.ts";
+import { registerServeCommand, type ServeHooks, signals } from "./serve.ts";
 import { registerTraceCommands } from "./trace.ts";
 
 export { loadHarness, UsageError } from "./harness.ts";
@@ -350,6 +351,7 @@ export function program(
 
   registerTraceCommands(root, io, onExit);
   registerServeCommand(root, io, onExit, { counter: counterFor, saveCounter, ...serve });
+  registerLiveCommand(root, io, onExit, { stopped: serve.stopped ?? signals });
   registerDriftCommand(root, io, onExit);
   registerDatasetCommands(root, io, onExit, hooks.model);
   registerRunCommand(root, io, onExit, hooks.drivers, hooks.sandbox, hooks.model);

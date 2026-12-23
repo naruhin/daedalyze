@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
+import { open } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 import { createZstdDecompress } from "node:zlib";
@@ -51,6 +52,71 @@ export async function readJsonLines(file: string): Promise<JsonLine[]> {
     }
   }
   return out;
+}
+
+const TAIL_CHUNK = 1 << 20;
+const NEWLINE = 0x0a;
+
+/**
+ * Follows a JSONL file that is being appended to. Each `read` returns the
+ * objects of the lines completed since the last one, numbered as
+ * `readJsonLines` numbers them; a line still being written waits. Not for
+ * `.zst` files, which are never appended to.
+ */
+export class JsonlTail {
+  private offset = 0;
+  private no = 0;
+  private rest: Buffer[] = [];
+
+  constructor(readonly file: string) {}
+
+  /**
+   * `rewritten`: the file got shorter than what was read, so it is another
+   * text now; nothing is returned and the caller starts over with a new tail.
+   * A file that does not exist (yet) has no lines.
+   */
+  async read(): Promise<{ lines: JsonLine[]; rewritten: boolean }> {
+    const lines: JsonLine[] = [];
+    const handle = await open(this.file, "r").catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return undefined;
+      throw error;
+    });
+    if (!handle) return { lines, rewritten: this.offset > 0 };
+    try {
+      if ((await handle.stat()).size < this.offset) return { lines, rewritten: true };
+      for (;;) {
+        const chunk = Buffer.allocUnsafe(TAIL_CHUNK);
+        const { bytesRead } = await handle.read(chunk, 0, TAIL_CHUNK, this.offset);
+        if (bytesRead === 0) break;
+        this.offset += bytesRead;
+        this.split(chunk.subarray(0, bytesRead), lines);
+      }
+    } finally {
+      await handle.close();
+    }
+    return { lines, rewritten: false };
+  }
+
+  private split(chunk: Buffer, out: JsonLine[]): void {
+    let from = 0;
+    for (;;) {
+      const end = chunk.indexOf(NEWLINE, from);
+      if (end < 0) break;
+      const raw = Buffer.concat([...this.rest, chunk.subarray(from, end)]).toString("utf8");
+      this.rest = [];
+      from = end + 1;
+      this.no += 1;
+      if (raw.trim() === "") continue;
+      try {
+        const entry = asObject(JSON.parse(raw));
+        if (entry) out.push({ no: this.no, entry });
+      } catch {
+        // skipped, as in readJsonLines
+      }
+    }
+    // A copy: the rest of a small read must not keep the whole chunk alive.
+    if (from < chunk.length) this.rest.push(Buffer.from(chunk.subarray(from)));
+  }
 }
 
 /** The first object of a JSONL file that satisfies `accept`, reading no further than needed. */

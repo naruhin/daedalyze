@@ -21,6 +21,8 @@ export const METHODS = [
   "usage/map",
   "structure/get",
   "trace/import",
+  "live/list",
+  "live/events",
   "tests/get",
   "rules/get",
 ] as const satisfies readonly Method[];

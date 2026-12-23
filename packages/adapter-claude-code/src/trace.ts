@@ -32,7 +32,7 @@ import type { TraceEvent } from "@daedalyze/ir";
  */
 
 const VENDOR = "claude-code";
-const MAIN = "main";
+export const MAIN = "main";
 
 /** Claude Code turns every character other than a letter or digit into `-`. */
 export const encodeProjectDir = (path: string): string => path.replace(/[^a-zA-Z0-9]/g, "-");
@@ -175,7 +175,7 @@ const sessionHeader = (file: string) =>
     (entry) => typeof entry.sessionId === "string" && typeof entry.cwd === "string",
   );
 
-async function listNames(dir: string): Promise<{ name: string; isDirectory: boolean }[]> {
+export async function listNames(dir: string): Promise<{ name: string; isDirectory: boolean }[]> {
   try {
     return (await readdir(dir, { withFileTypes: true })).map((e) => ({
       name: e.name,
@@ -195,7 +195,7 @@ async function sessionFiles(dir: string): Promise<string[]> {
 }
 
 /** Subagent logs of a session in both on-disk layouts. */
-async function subagentFiles(main: string, sessionId: string): Promise<string[]> {
+export async function subagentFiles(main: string, sessionId: string): Promise<string[]> {
   const dir = dirname(main);
   const nested = join(dir, sessionId, "subagents");
   const files = (await listNames(nested))
@@ -215,6 +215,20 @@ async function sourceOf(main: string): Promise<TraceSource | null> {
   return { path: main, sessionId, files: [main, ...(await subagentFiles(main, sessionId))] };
 }
 
+/** Log directories whose encoded name matches the repository root or a directory below it. */
+export async function projectDirs(repo: RepoRef): Promise<string[]> {
+  const projects = join(homeDirOf(repo), ".claude", "projects");
+  const prefix = encodeProjectDir(repo.root);
+  const matches = (name: string) => {
+    const [a, b] =
+      process.platform === "win32" ? [name.toLowerCase(), prefix.toLowerCase()] : [name, prefix];
+    return a === b || a.startsWith(`${b}-`);
+  };
+  return (await listNames(projects))
+    .filter((e) => e.isDirectory && matches(e.name))
+    .map((e) => join(projects, e.name));
+}
+
 /**
  * Sessions that ran in the repository or below it. Lists the project
  * directories whose encoded name matches the repository root, then keeps the
@@ -231,16 +245,9 @@ export async function traceSources(
     const sources = await Promise.all(mains.map(sourceOf));
     return sources.filter((s): s is TraceSource => s !== null);
   }
-  const projects = join(homeDirOf(repo), ".claude", "projects");
-  const prefix = encodeProjectDir(repo.root);
-  const matches = (name: string) => {
-    const [a, b] =
-      process.platform === "win32" ? [name.toLowerCase(), prefix.toLowerCase()] : [name, prefix];
-    return a === b || a.startsWith(`${b}-`);
-  };
   const sources: TraceSource[] = [];
-  for (const dir of (await listNames(projects)).filter((e) => e.isDirectory && matches(e.name))) {
-    for (const main of await sessionFiles(join(projects, dir.name))) {
+  for (const dir of await projectDirs(repo)) {
+    for (const main of await sessionFiles(dir)) {
       const header = await sessionHeader(main);
       const cwd = str(header?.cwd);
       if (!cwd || !isPathUnder(cwd, repo.root)) continue;
@@ -251,26 +258,84 @@ export async function traceSources(
   return sources;
 }
 
-interface AgentRun {
+/** Token counts of a `model.call` from the usage block of an API response. */
+function usageFields(u: Json) {
+  const cacheRead = int(u.cache_read_input_tokens);
+  const cacheWrite = int(u.cache_creation_input_tokens);
+  return {
+    inputTokens: int(u.input_tokens) ?? 0,
+    outputTokens: int(u.output_tokens) ?? 0,
+    ...(cacheRead !== undefined ? { cachedTokens: cacheRead } : {}),
+    ...(cacheWrite !== undefined ? { cacheWriteTokens: cacheWrite } : {}),
+  };
+}
+
+export interface AgentRun {
   type: string;
   path: string[];
   turn: number | undefined;
 }
 
-/** Converts the lines of one log file to events. Shared state links subagent files to their callers. */
-class SessionReader {
-  readonly events: TraceEvent[] = [];
+/** What the files of one session share: it links subagent files to their callers. */
+export class SessionLinks {
   /** Agent tool calls by tool_use id. */
   readonly agentCalls = new Map<string, AgentRun & { callId: string }>();
   /** Subagent runs by agent id, learned from the tool results of agent calls. */
   readonly agentRuns = new Map<string, AgentRun>();
+
+  /** The call that started the subagent of a log, once a log read before it has shown it. */
+  runOf(agentId: string, meta: Json | undefined): AgentRun | undefined {
+    return this.agentRuns.get(agentId) ?? this.agentCalls.get(str(meta?.toolUseId) ?? "");
+  }
+}
+
+interface LogFile {
+  sessionId: string;
+  file: string;
+  /** Path of the agent the file belongs to. */
+  path: string[];
+  /** A subagent log: its user text is the task, not a prompt. */
+  child: boolean;
+  /** Turn the subagent was started in. */
+  turn?: number | undefined;
+}
+
+/** A user line that names a command; whether it is a prompt depends on the line after it. */
+const commandOf = (entry: Json): string | undefined =>
+  entry.type === "user"
+    ? /<command-name>\/?([^<\s]+)<\/command-name>/.exec(firstText(obj(entry.message)?.content))?.[1]
+    : undefined;
+
+/**
+ * Converts the lines of one log file to events. `read` may be called again
+ * with the lines appended since: the result is the same as in one go. Events
+ * already made can still change (a hook's decision arrives after its run);
+ * `changed` collects those.
+ */
+export class LogReader {
+  readonly events: TraceEvent[] = [];
+  /** Events changed after they were made; a follower empties it. */
+  readonly changed = new Set<TraceEvent>();
   private readonly toolNames = new Map<string, string>();
+  private readonly seen = new Set<string>();
+  private readonly seenBlocks = new Set<string>();
+  /** One API response is written as several lines sharing message.id; the last one has the final usage. */
+  private readonly usage = new Map<string, Json>();
+  /** `model.call` events by message.id. */
+  private readonly reported = new Map<string, TraceEvent>();
+  private turn: number | undefined;
+  private lastTs: string | undefined;
+  /** A command line at the end of what was read: its meaning depends on the next line. */
+  private held: Line | undefined;
 
   constructor(
-    private readonly sessionId: string,
+    private readonly log: LogFile,
+    private readonly links: SessionLinks,
     /** Receives the text of each prompt; only `minePrompts` passes it. */
     private readonly onPrompt?: (prompt: { turn: number; ts: string; text: string }) => void,
-  ) {}
+  ) {
+    this.turn = log.turn;
+  }
 
   private event<T extends TraceEvent["type"]>(
     type: T,
@@ -282,11 +347,11 @@ class SessionReader {
       Extract<TraceEvent, { type: T }>,
       "type" | "ts" | "sessionId" | "agentPath" | "vendor" | "origin" | "refs" | "turn" | "source"
     >,
-  ): void {
-    this.events.push({
+  ): TraceEvent {
+    const event = {
       type,
       ts,
-      sessionId: this.sessionId,
+      sessionId: this.log.sessionId,
       ...(turn !== undefined ? { turn } : {}),
       agentPath: path,
       vendor: VENDOR,
@@ -294,44 +359,50 @@ class SessionReader {
       refs: [],
       source,
       ...fields,
-    } as TraceEvent);
+    } as TraceEvent;
+    this.events.push(event);
+    return event;
   }
 
-  /** Reads one file. `child` files are subagent logs: their user text is the task, not a prompt. */
-  read(
-    file: string,
-    lines: Line[],
-    path: string[],
-    child: boolean,
-    startTurn: number | undefined,
-  ): void {
-    const seen = new Set<string>();
-    const seenBlocks = new Set<string>();
-    // One API response is written as several lines sharing message.id; the last one has the final usage.
-    const usage = new Map<string, Json>();
+  /**
+   * Reads the next lines of the file. With `more` (a session still being
+   * written) a command line at the end waits for the line after it.
+   */
+  read(next: readonly Line[], more = false): void {
+    const { file, path, child } = this.log;
+    const lines = this.held ? [this.held, ...next] : [...next];
+    this.held = undefined;
+    const last = lines.at(-1);
+    if (more && last && commandOf(last.entry)) this.held = lines.pop();
+
     for (const { entry } of lines) {
       const message = obj(entry.message);
       const id = str(message?.id);
-      if (entry.type === "assistant" && id && obj(message?.usage))
-        usage.set(id, obj(message?.usage) as Json);
+      const usage = obj(message?.usage);
+      if (entry.type !== "assistant" || !id || !usage) continue;
+      this.usage.set(id, usage);
+      const call = this.reported.get(id);
+      if (!call) continue;
+      const fields = usageFields(usage);
+      if (Object.entries(fields).every(([k, v]) => call[k as keyof TraceEvent] === v)) continue;
+      Object.assign(call, fields);
+      this.changed.add(call);
     }
-    const reported = new Set<string>();
-    let turn = startTurn;
-    let lastTs: string | undefined;
 
     for (const [index, { no, entry }] of lines.entries()) {
       const uuid = str(entry.uuid);
       if (uuid) {
-        if (seen.has(uuid)) continue; // resume and rewind rewrite lines
-        seen.add(uuid);
+        if (this.seen.has(uuid)) continue; // resume and rewind rewrite lines
+        this.seen.add(uuid);
       }
-      const ts = str(entry.timestamp) ?? lastTs;
+      const ts = str(entry.timestamp) ?? this.lastTs;
       if (!ts) continue;
-      lastTs = ts;
+      this.lastTs = ts;
       // Old builds keep subagent lines inline, marked as sidechain.
       const at = !child && entry.isSidechain === true ? [MAIN, "sidechain"] : path;
       const source = { file, line: no };
       const message = obj(entry.message);
+      const turn = this.turn;
 
       switch (entry.type) {
         case "user": {
@@ -352,15 +423,16 @@ class SessionReader {
           if (child || entry.isSidechain === true) break;
           const text = firstText(content);
           if (HARNESS_TEXT.test(text)) break;
-          const command = /<command-name>\/?([^<\s]+)<\/command-name>/.exec(text)?.[1];
+          const command = commandOf(entry);
           // A command of the harness (or a skill) injects its body as the next, meta line;
           // a local built-in command (/clear, /model, ...) does not and is not a prompt.
           if (command && lines[index + 1]?.entry.isMeta !== true) break;
-          turn = (turn ?? 0) + 1;
-          this.event("prompt.submitted", ts, at, turn, source, { bytes: contentBytes(content) });
-          this.onPrompt?.({ turn, ts, text: promptText(content, command) });
+          const opened = (turn ?? 0) + 1;
+          this.turn = opened;
+          this.event("prompt.submitted", ts, at, opened, source, { bytes: contentBytes(content) });
+          this.onPrompt?.({ turn: opened, ts, text: promptText(content, command) });
           if (command)
-            this.event("skill.invoked", ts, at, turn, source, { skill: command, by: "user" });
+            this.event("skill.invoked", ts, at, opened, source, { skill: command, by: "user" });
           break;
         }
         case "assistant": {
@@ -373,25 +445,19 @@ class SessionReader {
           }
           const id = str(message?.id);
           const model = str(message?.model);
-          if (id && !reported.has(id) && model && model !== "<synthetic>") {
-            reported.add(id);
-            const u = usage.get(id) ?? {};
-            const cacheRead = int(u.cache_read_input_tokens);
-            const cacheWrite = int(u.cache_creation_input_tokens);
-            this.event("model.call", ts, at, turn, source, {
+          if (id && !this.reported.has(id) && model && model !== "<synthetic>") {
+            const call = this.event("model.call", ts, at, turn, source, {
               model,
-              inputTokens: int(u.input_tokens) ?? 0,
-              outputTokens: int(u.output_tokens) ?? 0,
-              ...(cacheRead !== undefined ? { cachedTokens: cacheRead } : {}),
-              ...(cacheWrite !== undefined ? { cacheWriteTokens: cacheWrite } : {}),
+              ...usageFields(this.usage.get(id) ?? {}),
             });
+            this.reported.set(id, call);
           }
           for (const block of Array.isArray(message?.content) ? message.content : []) {
             const b = obj(block);
             const callId = str(b?.id);
             const name = str(b?.name);
-            if (b?.type !== "tool_use" || !callId || !name || seenBlocks.has(callId)) continue;
-            seenBlocks.add(callId);
+            if (b?.type !== "tool_use" || !callId || !name || this.seenBlocks.has(callId)) continue;
+            this.seenBlocks.add(callId);
             this.toolCall(callId, name, obj(b.input), ts, at, turn, source);
           }
           break;
@@ -559,6 +625,7 @@ class SessionReader {
       if (command) open.command = command;
       if (exitCode !== undefined) open.exitCode = Math.trunc(exitCode);
       if (durationMs !== undefined && durationMs >= 0) open.durationMs = durationMs;
+      this.changed.add(open);
       return;
     }
     this.hookRun(ts, at, turn, source, {
@@ -587,7 +654,10 @@ class SessionReader {
       if (run.rawEvent !== rawEvent || !run.command || this.foldedRuns.has(run)) continue;
       if (callId && run.callId && callId !== run.callId && !OWN_CALL_ID.has(rawEvent)) continue;
       this.foldedRuns.add(run);
-      if (decision !== "none" && run.decision !== "block") run.decision = decision;
+      if (decision !== "none" && run.decision !== "block") {
+        run.decision = decision;
+        this.changed.add(run);
+      }
       return true;
     }
     return false;
@@ -657,8 +727,10 @@ class SessionReader {
         );
       // SubagentStop feedback reads the same; without a run line, assume Stop.
       const rawEvent = "Stop";
-      if (run) run.decision = "block";
-      else
+      if (run) {
+        run.decision = "block";
+        this.changed.add(run);
+      } else
         this.hookRun(ts, at, turn, source, {
           rawEvent,
           ...(command ? { command } : {}),
@@ -703,6 +775,7 @@ class SessionReader {
       // The first result line names the command of the run the "Running" line opened.
       pending.command = result[2];
       if (exitCode !== undefined) pending.exitCode = exitCode;
+      this.changed.add(pending);
       return;
     }
     this.hookRun(ts, at, turn, source, {
@@ -750,7 +823,7 @@ class SessionReader {
         });
     } else if (AGENT_TOOLS.has(name)) {
       const type = str(input?.subagent_type) ?? "general-purpose";
-      this.agentCalls.set(callId, { type, path, turn, callId });
+      this.links.agentCalls.set(callId, { type, path, turn, callId });
       this.event("agent.spawned", ts, path, turn, source, { agent: type, callId });
     } else {
       const mcp = parseMcpTool(name);
@@ -782,8 +855,10 @@ class SessionReader {
           (r) => r.rawEvent === "PreToolUse" && r.callId === callId && r.command === block[2],
         )
       : undefined;
-    if (written) written.decision = "block";
-    else if (block?.[2]) {
+    if (written) {
+      written.decision = "block";
+      this.changed.add(written);
+    } else if (block?.[2]) {
       this.hookRun(ts, path, turn, source, {
         rawEvent: "PreToolUse",
         hookName: `PreToolUse:${block[1]}`,
@@ -798,14 +873,14 @@ class SessionReader {
       status,
       resultBytes: contentBytes(result.content),
     });
-    const call = this.agentCalls.get(callId);
+    const call = this.links.agentCalls.get(callId);
     if (!call) return;
     const info = obj(entry.toolUseResult);
     const agentId = str(info?.agentId);
     const returned = int(obj(info?.usage)?.output_tokens);
     const durationMs = num(info?.totalDurationMs);
     const type = str(info?.agentType) ?? call.type;
-    if (agentId) this.agentRuns.set(agentId, { type, path: call.path, turn: call.turn });
+    if (agentId) this.links.agentRuns.set(agentId, { type, path: call.path, turn: call.turn });
     if (str(info?.status) === "async_launched") return; // finishes later, outside this result
     this.event("agent.returned", ts, path, turn, source, {
       agent: type,
@@ -816,14 +891,25 @@ class SessionReader {
     });
   }
 
+  /** Puts `agentId` on the spawn event of the given call, if it is in this file. */
+  tagSpawn(callId: string, agentId: string): void {
+    for (const e of this.events) {
+      if (e.type !== "agent.spawned" || e.callId !== callId || e.agentId) continue;
+      e.agentId = agentId;
+      this.changed.add(e);
+    }
+  }
+
   /** Puts `agentId` on the spawn event of a run whose id was learned from its result. */
   tagSpawns(): void {
     const ids = new Map<string, string>();
     for (const e of this.events)
       if (e.type === "agent.returned" && e.callId && e.agentId) ids.set(e.callId, e.agentId);
     for (const e of this.events) {
-      if (e.type === "agent.spawned" && e.callId && !e.agentId && ids.has(e.callId))
+      if (e.type === "agent.spawned" && e.callId && !e.agentId && ids.has(e.callId)) {
         e.agentId = ids.get(e.callId);
+        this.changed.add(e);
+      }
     }
   }
 }
@@ -871,90 +957,148 @@ export async function* minePrompts(source: TraceSource): AsyncIterable<MinedProm
   const header = lines.find((l) => typeof l.entry.sessionId === "string")?.entry;
   const sessionId = source.sessionId ?? str(header?.sessionId) ?? basename(source.path, ".jsonl");
   const prompts: MinedPrompt[] = [];
-  const reader = new SessionReader(sessionId, (p) => prompts.push({ sessionId, ...p }));
-  reader.read(source.path, lines, [MAIN], false, undefined);
+  const reader = new LogReader(
+    { sessionId, file: source.path, path: [MAIN], child: false },
+    new SessionLinks(),
+    (p) => prompts.push({ sessionId, ...p }),
+  );
+  reader.read(lines);
   yield* prompts;
+}
+
+/**
+ * The `session.start` event, from the first lines of the main log. Recent logs
+ * open with bookkeeping lines (permission mode, snapshots) that carry the
+ * session id but no cwd; the header is the first chained line.
+ */
+export class SessionStart {
+  private firstTs: string | undefined;
+  private firstLine: number | undefined;
+  private header: Json | undefined;
+  private model: string | undefined;
+
+  add(lines: readonly Line[]): void {
+    this.firstLine ??= lines[0]?.no;
+    for (const { entry } of lines) {
+      if (this.firstTs && this.model && typeof this.header?.cwd === "string") return;
+      this.firstTs ??= str(entry.timestamp);
+      const model = str(obj(entry.message)?.model);
+      if (model !== "<synthetic>") this.model ??= model;
+      if (typeof entry.sessionId !== "string") continue;
+      if (!this.header || (typeof entry.cwd === "string" && typeof this.header.cwd !== "string"))
+        this.header = entry;
+    }
+  }
+
+  /** The event as far as it is known; none before the first timestamp. */
+  event(source: TraceSource): Extract<TraceEvent, { type: "session.start" }> | undefined {
+    if (!this.firstTs) return undefined;
+    const { header, model } = this;
+    return {
+      type: "session.start",
+      ts: this.firstTs,
+      sessionId: source.sessionId ?? str(header?.sessionId) ?? basename(source.path, ".jsonl"),
+      agentPath: [MAIN],
+      vendor: VENDOR,
+      origin: "observed",
+      refs: [],
+      source: { file: source.path, line: this.firstLine ?? 1 },
+      from: "log",
+      ...(str(header?.version) ? { vendorVersion: str(header?.version) } : {}),
+      ...(model ? { model } : {}),
+      ...(str(header?.cwd) ? { cwd: str(header?.cwd) } : {}),
+      ...(str(header?.gitBranch) ? { gitBranch: str(header?.gitBranch) } : {}),
+    };
+  }
+}
+
+/** A subagent log that waits for the call that started it. */
+export interface PendingLog {
+  file: string;
+  id: string;
+  meta: Json | undefined;
+}
+
+export const pendingLog = async (file: string): Promise<PendingLog> => ({
+  file,
+  id: /agent-(.+)\.jsonl$/.exec(basename(file))?.[1] ?? basename(file),
+  meta: await readMeta(file),
+});
+
+/**
+ * Reader of a subagent log, placed under the agent that started it. Without
+ * `run` the spawning call is not in the logs (e.g. it was compacted away): the
+ * events stay under the main agent.
+ */
+export function subagentReader(
+  sessionId: string,
+  log: PendingLog,
+  run: AgentRun | undefined,
+  links: SessionLinks,
+): LogReader {
+  const type = str(log.meta?.agentType) ?? run?.type ?? "agent";
+  return new LogReader(
+    {
+      sessionId,
+      file: log.file,
+      path: [...(run?.path ?? [MAIN]), `${type}#${log.id}`],
+      child: true,
+      turn: run?.turn,
+    },
+    links,
+  );
 }
 
 /** Events of one session: the main log, then each subagent log under the agent that spawned it. */
 export async function* importTrace(source: TraceSource): AsyncIterable<TraceEvent> {
   const mainLines = await readLines(source.path);
-  // Recent logs open with bookkeeping lines (permission mode, snapshots) that
-  // carry the session id but no cwd; the header is the first chained line.
-  const header = (
-    mainLines.find(
-      (l) => typeof l.entry.sessionId === "string" && typeof l.entry.cwd === "string",
-    ) ?? mainLines.find((l) => typeof l.entry.sessionId === "string")
-  )?.entry;
-  const sessionId = source.sessionId ?? str(header?.sessionId) ?? basename(source.path, ".jsonl");
-  const reader = new SessionReader(sessionId);
-  const firstTs = mainLines.map((l) => str(l.entry.timestamp)).find((t) => t !== undefined);
-  if (!firstTs) return;
+  const opening = new SessionStart();
+  opening.add(mainLines);
+  const start = opening.event(source);
+  if (!start) return;
+  const { sessionId } = start;
 
-  const firstModel = mainLines
-    .map((l) => str(obj(l.entry.message)?.model))
-    .find((m) => m !== undefined && m !== "<synthetic>");
-  const start: TraceEvent = {
-    type: "session.start",
-    ts: firstTs,
-    sessionId,
-    agentPath: [MAIN],
-    vendor: VENDOR,
-    origin: "observed",
-    refs: [],
-    source: { file: source.path, line: mainLines[0]?.no ?? 1 },
-    from: "log",
-    ...(str(header?.version) ? { vendorVersion: str(header?.version) } : {}),
-    ...(firstModel ? { model: firstModel } : {}),
-    ...(str(header?.cwd) ? { cwd: str(header?.cwd) } : {}),
-    ...(str(header?.gitBranch) ? { gitBranch: str(header?.gitBranch) } : {}),
-  };
-  reader.read(source.path, mainLines, [MAIN], false, undefined);
+  const links = new SessionLinks();
+  const main = new LogReader({ sessionId, file: source.path, path: [MAIN], child: false }, links);
+  main.read(mainLines);
+  const readers = [main];
 
   // Subagent logs: a file can only be placed once its spawning call is known,
   // which for nested agents is in another subagent log.
   const pending = await Promise.all(
     source.files
       .filter((f) => f !== source.path)
-      .map(async (file) => ({
-        file,
-        id: /agent-(.+)\.jsonl$/.exec(basename(file))?.[1] ?? basename(file),
-        meta: await readMeta(file),
-        lines: await readLines(file),
-      })),
+      .map(async (file) => ({ log: await pendingLog(file), lines: await readLines(file) })),
   );
+  const place = (item: (typeof pending)[number], run: AgentRun | undefined) => {
+    const reader = subagentReader(sessionId, item.log, run, links);
+    reader.read(item.lines);
+    readers.push(reader);
+  };
   let progress = true;
   while (pending.length > 0 && progress) {
     progress = false;
     for (let i = 0; i < pending.length; i++) {
       const item = pending[i];
-      if (!item) continue;
-      const run =
-        reader.agentRuns.get(item.id) ??
-        reader.agentCalls.get(str(item.meta?.toolUseId) ?? "") ??
-        undefined;
+      const run = item && links.runOf(item.log.id, item.log.meta);
       if (!run) continue;
-      const type = str(item.meta?.agentType) ?? run.type;
-      reader.read(item.file, item.lines, [...run.path, `${type}#${item.id}`], true, run.turn);
+      place(item, run);
       pending.splice(i, 1);
       i -= 1;
       progress = true;
     }
   }
-  for (const item of pending) {
-    // The spawning call is not in the logs (e.g. it was compacted away): keep the events under the main agent.
-    const type = str(item.meta?.agentType) ?? "agent";
-    reader.read(item.file, item.lines, [MAIN, `${type}#${item.id}`], true, undefined);
-  }
-  reader.tagSpawns();
+  for (const item of pending) place(item, undefined);
+  for (const reader of readers) reader.tagSpawns();
 
+  const events = readers.flatMap((r) => r.events);
   yield start;
-  yield* reader.events;
+  yield* events;
   const lastTs =
-    reader.events
+    events
       .map((e) => e.ts)
       .sort()
-      .at(-1) ?? firstTs;
+      .at(-1) ?? start.ts;
   yield {
     type: "session.end",
     ts: lastTs,

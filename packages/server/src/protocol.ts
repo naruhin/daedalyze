@@ -635,6 +635,56 @@ export interface ImportProgressNotification {
   total: number;
 }
 
+// ---------- live sessions ----------
+
+/** A session of a vendor CLI that is running now, or was when it was attached to. */
+export interface LiveSessionInfo extends SessionRef {
+  /** Directory it works in, as the vendor recorded it. */
+  cwd: string;
+  /** `false`: it ended while it was followed; its events are complete. */
+  running: boolean;
+  /** `busy`: the model or a tool works; `idle`: waits for the user; `unknown`: not told. */
+  status: "busy" | "idle" | "unknown";
+  /** Title given by the vendor. May quote the prompt; never stored. */
+  name?: string;
+  startedAt?: string;
+  vendorVersion?: string;
+  /** Where it runs, in the vendor's words: `cli`, `claude-vscode`. */
+  entrypoint?: string;
+  /** `registry`: listed by the vendor as running; `log`: guessed from a log written just now. */
+  via: "registry" | "log";
+  /** It has a log: work has begun. */
+  started: boolean;
+}
+
+export interface LiveListResult {
+  /** Newest first. */
+  sessions: LiveSessionInfo[];
+  /** Vendors whose running sessions can be followed. */
+  vendors: string[];
+}
+
+export interface LiveEventsParams extends SessionRef {
+  /** `cursor` of the last response; omitted: from the start of the session. */
+  cursor?: string;
+  /** Wait this long for news before an empty response; at most 25 000. Default 0. */
+  waitMs?: number;
+}
+
+export interface LiveEventsResult {
+  session: LiveSessionInfo;
+  cursor: string;
+  /** Forget the events received before: these start from the beginning. */
+  reset: boolean;
+  /**
+   * New and changed events; a known `seq` replaces the event sent before.
+   * Subagents write their own logs: order by `ts` for a timeline.
+   */
+  events: { seq: number; event: TraceEvent }[];
+  /** More events are ready: ask again at once. */
+  more: boolean;
+}
+
 // ---------- tests, rules ----------
 
 export interface TestsParams {
@@ -743,6 +793,8 @@ export interface Methods {
   "usage/map": [UsageMapParams | undefined, UsageMapResult];
   "structure/get": [StructureParams | undefined, StructureResult];
   "trace/import": [ImportParams | undefined, ImportResultMessage];
+  "live/list": [Record<string, never> | undefined, LiveListResult];
+  "live/events": [LiveEventsParams, LiveEventsResult];
   "tests/get": [TestsParams | undefined, TestsResult];
   "rules/get": [RulesParams | undefined, RulesResult];
 }
