@@ -64,7 +64,8 @@ items loaded every time that no session ever used. The fix queue ranks what to c
 
 <img src="docs/assets/screens/context.png" alt="The Context screen: a bar of the items the main agent loads, a skill marked as dead weight, budget limits and the fix queue" width="900">
 
-In the terminal: `dz budget`, `dz lint`, `dz coverage`.
+In the terminal: `dz budget`, `dz lint`, `dz coverage`. **Fix** next to a finding, or `dz lint --fix`, shows the
+change of the files and writes it once you confirm.
 
 ### See how the harness is wired
 
@@ -185,7 +186,8 @@ Codex can be compared in one repository.
 ## Privacy
 
 - **Local, no telemetry.** The few commands that use the network are opt-in and say what they send.
-- **Nothing is written unasked.** Only `dz edit` changes the harness, and only the change you confirm.
+- **Nothing is written unasked.** Only `dz edit`, `dz lint --fix` and **Fix** in the web UI change the harness, and only as
+  you confirmed.
 - **Nothing is executed.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
   `dz run`; its MCP servers never run.
 - **No prompt text from imported sessions.** Import keeps sizes, digests, names and paths.

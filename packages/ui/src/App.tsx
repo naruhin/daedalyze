@@ -1,5 +1,6 @@
 import { useRpc, useWorkspaceChanges } from "./api.ts";
 import { ErrorView, Loading } from "./components.tsx";
+import { FixDialog } from "./shell/FixDialog.tsx";
 import { useFocusOnMove } from "./shell/focus.ts";
 import { useShellKeys, useStartRoute } from "./shell/keys.ts";
 import { useNotices } from "./shell/notices.ts";
@@ -31,6 +32,7 @@ export function App() {
         <Screen />
       </main>
       <CommandPalette />
+      <FixDialog />
     </div>
   );
 }

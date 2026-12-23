@@ -45,7 +45,7 @@
               ".codex/agents",
               ".agents/skills"
             ],
-            "kinds": ["instruction", "rule", "skill", "agent", "hook", "mcpServer"],
+            "kinds": ["instruction", "rule", "skill", "agent", "hook", "mcpServer", "plugin"],
             "traces": true
           }
         ],
@@ -1032,7 +1032,8 @@
               "sessions": [
                 {
                   "vendor": "claude-code",
-                  "sessionId": "S2"
+                  "sessionId": "S2",
+                  "eventIndex": 9
                 }
               ]
             },
@@ -1045,7 +1046,8 @@
               "sessions": [
                 {
                   "vendor": "claude-code",
-                  "sessionId": "S1"
+                  "sessionId": "S1",
+                  "eventIndex": 2
                 }
               ]
             },
@@ -1058,7 +1060,8 @@
               "sessions": [
                 {
                   "vendor": "codex",
-                  "sessionId": "019a0000-0000-7000-8000-000000000001"
+                  "sessionId": "019a0000-0000-7000-8000-000000000001",
+                  "eventIndex": 27
                 }
               ]
             },
@@ -1071,7 +1074,8 @@
               "sessions": [
                 {
                   "vendor": "claude-code",
-                  "sessionId": "S1"
+                  "sessionId": "S1",
+                  "eventIndex": 34
                 }
               ]
             },
@@ -1191,7 +1195,8 @@
             "sessions": [
               {
                 "vendor": "claude-code",
-                "sessionId": "S2"
+                "sessionId": "S2",
+                "eventIndex": 9
               }
             ]
           },
@@ -1204,7 +1209,8 @@
             "sessions": [
               {
                 "vendor": "claude-code",
-                "sessionId": "S1"
+                "sessionId": "S1",
+                "eventIndex": 2
               }
             ]
           },
@@ -1217,7 +1223,8 @@
             "sessions": [
               {
                 "vendor": "codex",
-                "sessionId": "019a0000-0000-7000-8000-000000000001"
+                "sessionId": "019a0000-0000-7000-8000-000000000001",
+                "eventIndex": 27
               }
             ]
           },
@@ -1230,7 +1237,8 @@
             "sessions": [
               {
                 "vendor": "claude-code",
-                "sessionId": "S1"
+                "sessionId": "S1",
+                "eventIndex": 34
               }
             ]
           },
@@ -2061,28 +2069,40 @@
             "level": "warn",
             "message": "hook PostToolUse:MultiEdit was used in 1 session but is not in the config",
             "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
-            "sessions": ["S2"]
+            "sessions": ["S2"],
+            "eventIndex": {
+              "S2": 9
+            }
           },
           {
             "code": "trace/unknown-component",
             "level": "warn",
             "message": "instruction src/api/CLAUDE.md was used in 1 session but is not in the config",
             "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
-            "sessions": ["S1"]
+            "sessions": ["S1"],
+            "eventIndex": {
+              "S1": 2
+            }
           },
           {
             "code": "trace/unknown-component",
             "level": "warn",
             "message": "skill deploy-prod was used in 1 session but is not in the config",
             "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
-            "sessions": ["019a0000-0000-7000-8000-000000000001"]
+            "sessions": ["019a0000-0000-7000-8000-000000000001"],
+            "eventIndex": {
+              "019a0000-0000-7000-8000-000000000001": 27
+            }
           },
           {
             "code": "trace/unknown-component",
             "level": "warn",
             "message": "skill deploy-prod was used in 1 session but is not in the config",
             "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
-            "sessions": ["S1"]
+            "sessions": ["S1"],
+            "eventIndex": {
+              "S1": 34
+            }
           }
         ]
       }
@@ -2499,18 +2519,18 @@
             "startedAt": "2026-12-02T10:00:00.000Z",
             "endedAt": "2026-12-02T10:00:32.000Z",
             "events": 31,
-            "importedAt": "2026-12-22T19:31:12.096Z",
+            "importedAt": "2026-12-23T22:03:52.905Z",
             "importer": "2",
             "sources": [
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
                 "size": 7952,
-                "mtimeMs": 1797967871104
+                "mtimeMs": 1798063431916
               },
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
                 "size": 1500,
-                "mtimeMs": 1797967871105
+                "mtimeMs": 1798063431916
               }
             ],
             "summary": {
@@ -2539,18 +2559,18 @@
             "startedAt": "2026-12-01T10:00:01Z",
             "endedAt": "2026-12-01T10:00:34Z",
             "events": 41,
-            "importedAt": "2026-12-22T19:31:12.087Z",
-            "importer": "4",
+            "importedAt": "2026-12-23T22:03:52.894Z",
+            "importer": "5",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
                 "size": 15726,
-                "mtimeMs": 1797967871102
+                "mtimeMs": 1798063431914
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
                 "size": 2010,
-                "mtimeMs": 1797967871100
+                "mtimeMs": 1798063431913
               }
             ],
             "summary": {
@@ -2579,18 +2599,18 @@
             "startedAt": "2026-11-01T09:00:00Z",
             "endedAt": "2026-11-01T09:00:07Z",
             "events": 16,
-            "importedAt": "2026-12-22T19:31:12.090Z",
-            "importer": "4",
+            "importedAt": "2026-12-23T22:03:52.898Z",
+            "importer": "5",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
                 "size": 4011,
-                "mtimeMs": 1797967871102
+                "mtimeMs": 1798063431914
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
                 "size": 513,
-                "mtimeMs": 1797967871099
+                "mtimeMs": 1798063431912
               }
             ],
             "summary": {
@@ -2628,18 +2648,18 @@
           "startedAt": "2026-12-02T10:00:00.000Z",
           "endedAt": "2026-12-02T10:00:32.000Z",
           "events": 31,
-          "importedAt": "2026-12-22T19:31:12.096Z",
+          "importedAt": "2026-12-23T22:03:52.905Z",
           "importer": "2",
           "sources": [
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
               "size": 7952,
-              "mtimeMs": 1797967871104
+              "mtimeMs": 1798063431916
             },
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
               "size": 1500,
-              "mtimeMs": 1797967871105
+              "mtimeMs": 1798063431916
             }
           ]
         },
@@ -2850,7 +2870,7 @@
             "type": "tool.call",
             "callId": "call_2",
             "tool": "shell",
-            "inputDigest": "sha256:90c8d080a7ec778c2125fa906aba6eac16ad844fa37bed79d10d3956246a9dae",
+            "inputDigest": "sha256:9cf419402e4a44fc88c8e80bdb17c37a63bb403c19704d09bfa7e5d5d1de91ac",
             "paths": ["/w/basic/.agents/skills/security-checklist/SKILL.md"],
             "index": 5
           },
@@ -3538,18 +3558,18 @@
           "startedAt": "2026-12-01T10:00:01Z",
           "endedAt": "2026-12-01T10:00:34Z",
           "events": 41,
-          "importedAt": "2026-12-22T19:31:12.087Z",
-          "importer": "4",
+          "importedAt": "2026-12-23T22:03:52.894Z",
+          "importer": "5",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
               "size": 15726,
-              "mtimeMs": 1797967871102
+              "mtimeMs": 1798063431914
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
               "size": 2010,
-              "mtimeMs": 1797967871100
+              "mtimeMs": 1798063431913
             }
           ]
         },
@@ -3796,7 +3816,7 @@
             "type": "tool.call",
             "callId": "tu_read",
             "tool": "Read",
-            "inputDigest": "sha256:551f0f873533a46eb98e8b302b9127908daeebed771abe65663240176cd7f78a",
+            "inputDigest": "sha256:13e13349fdcbe7758f840201cd16cc3b255741c8721dca871e427c9cc0e8aff6",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 4
           },
@@ -4178,7 +4198,7 @@
             "type": "tool.call",
             "callId": "tu_edit",
             "tool": "Edit",
-            "inputDigest": "sha256:f7d41a3c22ad57e77cb1803e56e27fa7354547c3f6b47ff946c859dda92c3875",
+            "inputDigest": "sha256:28f7a32135a7c9256338a63cdba091722f14cd18de3127abc9fcbd8f6dfe7149",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 24
           },
@@ -4418,7 +4438,7 @@
             "type": "tool.call",
             "callId": "tu_grep",
             "tool": "Grep",
-            "inputDigest": "sha256:f6678505c63ea7b00b9bab3605ec6235cde687c3f3478204f60731f6667aa47a",
+            "inputDigest": "sha256:08b22a1dfb3ba5cc4370c2c50478f065326c79beaaf16c66eb41b642a5a88ba6",
             "index": 37
           },
           {
@@ -4776,18 +4796,18 @@
           "startedAt": "2026-11-01T09:00:00Z",
           "endedAt": "2026-11-01T09:00:07Z",
           "events": 16,
-          "importedAt": "2026-12-22T19:31:12.090Z",
-          "importer": "4",
+          "importedAt": "2026-12-23T22:03:52.898Z",
+          "importer": "5",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
               "size": 4011,
-              "mtimeMs": 1797967871102
+              "mtimeMs": 1798063431914
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
               "size": 513,
-              "mtimeMs": 1797967871099
+              "mtimeMs": 1798063431912
             }
           ]
         },
@@ -5027,7 +5047,7 @@
             "type": "tool.call",
             "callId": "tu_ls",
             "tool": "LS",
-            "inputDigest": "sha256:d23c478137a994c9229a4744ff2714e7157191a5d443369ca6c23c8801fd0f9f",
+            "inputDigest": "sha256:18c5fa216a86f76f29b4c6c14d6bffa8498b6476d22741289b49e665dcd1b4c9",
             "index": 6
           },
           {
@@ -8522,7 +8542,87 @@
           "ablate": "daedalyze run /w/basic --ablate <rule>"
         }
       }
+    },
+    {
+      "method": "edit/preview",
+      "params": {
+        "ops": [
+          {
+            "op": "remove",
+            "id": "claude-code:skill:project:security-checklist"
+          }
+        ]
+      },
+      "result": {
+        "preview": {
+          "id": "3d105da1078e4de2db15aaeb4ceabc851b805e8a10f6bcf9752e3c7c981bbbef",
+          "files": [
+            {
+              "file": ".claude/skills/security-checklist/SKILL.md",
+              "change": "deleted",
+              "diff": "--- a/.claude/skills/security-checklist/SKILL.md\n+++ /dev/null\n@@ -1,10 +0,0 @@\n----\n-name: security-checklist\n-description: Checks a change against the team security checklist. Use when a change touches auth, payments or user data.\n----\n-\n-# Security checklist\n-\n-1. No secrets in code or logs.\n-2. Every new endpoint requires authentication.\n-3. User input is validated before it reaches a query.\n",
+              "git": "none"
+            }
+          ],
+          "components": {
+            "added": [],
+            "removed": [
+              {
+                "id": "claude-code:skill:project:security-checklist",
+                "kind": "skill",
+                "name": "security-checklist"
+              }
+            ]
+          },
+          "findings": {
+            "added": [
+              {
+                "source": "drift",
+                "code": "drift/missing",
+                "level": "info",
+                "message": "skill security-checklist of codex has no counterpart in claude-code",
+                "recommendation": "Port it to the other vendor, pair it under drift.match, or list it under drift.single.",
+                "nodeId": "codex:skill:project:security-checklist",
+                "location": {
+                  "file": ".agents/skills/security-checklist/SKILL.md",
+                  "range": [1, 10]
+                }
+              }
+            ],
+            "fixed": []
+          },
+          "budget": {
+            "counter": {
+              "method": "local",
+              "id": "local:o200k_base"
+            },
+            "contexts": [
+              {
+                "vendor": "claude-code",
+                "agent": null,
+                "base": 195,
+                "head": 170,
+                "delta": -25
+              },
+              {
+                "vendor": "claude-code",
+                "agent": "code-reviewer",
+                "base": 208,
+                "head": 174,
+                "delta": -34
+              }
+            ]
+          }
+        }
+      }
     }
   ],
-  "skipped": ["workspace/reload", "trace/import"]
+  "skipped": [
+    "workspace/reload",
+    "live/list",
+    "live/limits",
+    "live/events",
+    "edit/apply",
+    "trace/import"
+  ]
 }

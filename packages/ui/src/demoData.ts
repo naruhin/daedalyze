@@ -153,6 +153,13 @@ function deadFindings(lookup: Lookup): Finding[] {
     ...(node ? { location: node.source } : {}),
     sessions: [],
     impact: { tokens, per: "session", sessions },
+    fixes: [
+      {
+        title: "Remove skill security-checklist",
+        kind: "choice",
+        patch: { ops: [{ op: "remove", id: DEAD_NODE }] },
+      },
+    ],
   });
   return out;
 }

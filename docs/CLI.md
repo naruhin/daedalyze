@@ -6,6 +6,7 @@
 # See and measure
 dz scan   [path]             # inventory by vendor, kind and load mode, with token estimates
 dz lint   [path]             # static findings; --format text|json|sarif, --fail-on error|warn|info|never
+dz lint   [path] --fix       # the fixes that need no decision: shows the change, writes it once you confirm
 dz budget [path]             # context at session start for the main agent and every agent
 dz budget [path] --base main # change against a git ref, per vendor, agent and component
 dz drift  [path]             # components that differ between the vendors; --all, --fail-on
@@ -57,6 +58,12 @@ dz report [path] --base main # lint, budget change and drift for a pull request;
 session start, and a warning when git could not undo the edit. Then it asks. In a script nothing is
 asked: the preview ends with an id, and the same command with `--confirm <id>` writes exactly that
 change. If a file changed in between, the id does not fit and nothing is written.
+
+`dz lint --fix` does the same with all fixes that leave nothing to decide, as one change: today a rule of a
+file loaded on a condition that another file already brings at every start, and a misspelt name in the
+references of a custom source (Markdown metadata only). Fixes that need a choice or a
+text, and removals of components never used, are in the Fix queue of `dz ui`. Its exit code says whether the
+change was shown or written, not whether findings remain; `--fail-on` has no effect on it.
 
 A component is named by its id, its name, `kind:name` or a part of a rule's text; `--vendor` picks one
 when several vendors have it. `--set` takes one item of a list at a time:

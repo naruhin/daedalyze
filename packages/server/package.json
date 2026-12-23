@@ -14,7 +14,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./protocol": "./src/protocol.ts",
-    "./event-search": "./src/event-search.ts"
+    "./event-search": "./src/event-search.ts",
+    "./visible": "./src/visible.ts"
   },
   "files": [
     "dist"
@@ -33,6 +34,10 @@
       "./event-search": {
         "types": "./dist/event-search.d.ts",
         "default": "./dist/event-search.js"
+      },
+      "./visible": {
+        "types": "./dist/visible.d.ts",
+        "default": "./dist/visible.js"
       }
     }
   },

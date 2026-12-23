@@ -289,6 +289,8 @@ export interface TraceFinding {
   sessions: string[];
   /** Per example session, the position in its timeline of the event the finding is about. */
   eventIndex?: Record<string, number>;
+  /** For `trace/never-used`: the sessions it was looked for in. */
+  searched?: number;
 }
 
 const versionOfSession = (session: TraceSession): string | undefined => {
@@ -500,6 +502,7 @@ export function coverage(
       nodeId: row.nodeId,
       source: row.source,
       sessions: [],
+      searched: pool,
     });
   }
 

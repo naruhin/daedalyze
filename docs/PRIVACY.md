@@ -1,8 +1,8 @@
 # Privacy and safety
 
-- Only `dz edit` changes the harness, and the `edit/apply` method of the local server that does the same.
-  Both write exactly the change you saw and confirmed, only inside the repository, never in `.git`.
-  The IDE extension for VS Code cannot call that method yet. `dataset` and `rules` commands write to
+- Only `dz edit`, `dz lint --fix` and **Fix** in the web UI and the IDEs (`edit/apply` of the local
+  server) change the harness. They write exactly the change you saw and confirmed, only inside the repository, never in
+  `.git`. `dataset` and `rules` commands write to
   `.daedalyze/` as described in their help.
 - Adapters only read files. Hooks and plugins of the analysed repository run only inside the
   Docker sandbox of `daedalyze run`, which is what that command tests. Its MCP servers never run:

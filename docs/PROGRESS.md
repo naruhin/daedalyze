@@ -3,7 +3,7 @@
 Interim results by phase of the specification. Each entry says what was done, how it was checked,
 the decisions and deviations from the plan, and what is left. New entries are added at the top.
 
-## State as of 2026-12-23
+## State as of 2026-12-24
 
 Phase 0 is closed. Phase 1 is closed except for publishing. Phase 2: steps 1–4 are done; steps 5 and
 6 are done in code and checked with a real run on Claude Code (Codex is waiting for a key with quota);
@@ -30,6 +30,7 @@ decision is needed and the work then continues here.
 | C5  | `Ctrl+K` in the VS Code panel reaches the palette and is not intercepted by an editor chord                                                             | maint.   | Phase 1, step 7    |
 | C6  | GitHub Action on a real GitHub repository                                                                                                               | maint.   | Phase 1, step 8    |
 | C7  | Codex semantics (layers, project trust) compared with an installed Codex, not only with the documentation                                               | together | Phase 0            |
+| C8  | The Fix window inside VS Code and a JetBrains IDE: `F`, `Ctrl+Enter`, `Esc`, the queue after writing                                                    | maint.   | M2, step 3         |
 
 ### Publishing (needs the maintainer's accounts)
 
@@ -114,6 +115,76 @@ All five steps of phase 0 are closed. Two things are missing for the phase crite
 npm (the packages need a build) and a run on the user's workspace.
 
 ---
+
+## 2026-12-24. M2, step 5: references of custom sources. M2 is done
+
+- New patch operation `relink {id, field, from, to}`. The `custom` adapter takes it for the frontmatter of
+  Markdown files and refuses every other change; the vendors' adapters refuse it.
+- The adapter says which kinds a field may name (`ext.unresolvedKinds`). The shape of the IR is the same,
+  so `IR_SCHEMA_VERSION` stays; three golden files gained the field.
+- The fix is `mechanical`: the one name of a fitting kind that is a typo away. Versions (`v1`, `v2`), names
+  under four letters and names listed already are not guessed at.
+- Only the name is replaced, in its own quotes; comments and line ends stay. The metadata is read again
+  and compared, so aliases and entries with several names are refused.
+- Checked: tests per notation; the fix applied through the preview, with Windows line ends; `dz lint --fix`
+  on a temporary layout with two misspelt names. References in YAML, JSON and TOML files get no fix.
+
+## 2026-12-24. M2, step 4: `dz lint --fix`
+
+- All `mechanical` fixes of lint findings become one patch, shown and confirmed as in `dz edit`
+  (`previewAndWrite`, now shared). Fixes that do not go together are left for the next run.
+- Findings whose fix needs a decision are counted on stderr. Never-used components are not touched:
+  `lint` does not read logs.
+- Checked: two nested files at once, the wrong and the right id, JSON, nothing to fix, misuse of options.
+- Left: step 5, references of custom sources.
+
+## 2026-12-24. M2, step 3: the preview window
+
+- **Fix** in the Fix queue and on the component page, key `F`: `FixDialog.tsx`, one modal window mounted
+  by the App. It sends `edit/apply` only with the id of the preview on screen. A stale preview is made
+  again and has to be confirmed again. After removing a component its page goes back.
+- The VS Code panel may now call `edit/preview` and `edit/apply`; the JetBrains panel relays every method.
+- `visible` (control and direction characters written out) moved from the CLI to the server package;
+  the diff in the UI uses it too.
+- `test/data/basic.json` was recorded again: it gains `edit/preview` and fields the server has had for a
+  while (`eventIndex`, importer 5).
+- Checked: DOM tests; the built UI in headless Chrome against a real server on a copy of the fixture,
+  keyboard only: a description typed and written, a skill removed, a file changed while the preview was
+  open, `Esc`, a 420 px panel. Not checked by hand: the window inside VS Code and a JetBrains IDE.
+- The online demo has no finding with a fix in its plain recording; `?sample=dead` has one. Writing in
+  the demo answers that it shows sample data.
+- Left: steps 4 and 5.
+
+## 2026-12-23. M2, step 2: removal of never-used components, fixes in `findings/list`
+
+- `trace/never-used` says in how many sessions it looked (`searched`). From 20 on, a skill, agent,
+  command or MCP server gets a removal as a fix of kind `choice`.
+- `fixesFor` (server) asks the adapter whether it accepts each patch, without writing; only accepted
+  ones reach `Finding.fixes`. Answers are kept until the harness is loaded again. A new optional
+  field, so `PROTOCOL_VERSION` stays.
+- Links are followed: a file read by two vendors, directly or through a link, is not removed, and a
+  second path to one file is not taken for a second copy of a rule.
+- Checked: 20 imported sessions, removal of a skill and of an MCP server through the preview; the
+  finding is gone from `findings/list` without a manual reload. With 19 sessions, for hooks and for a
+  skill linked into another vendor's directory there is no fix.
+- Left: steps 3–5.
+
+## 2026-12-23. M2, step 1: fixes of a duplicated rule and a missing description
+
+- `packages/engine/src/fixes.ts`: `fixer(ir)` gives the fixes of a finding (`FindingFix`: title, kind,
+  patch, input), `fixPatch` puts in what the user typed. Works on the findings of any source; nothing
+  shows them yet.
+- A duplicated rule: a copy can go only if another one of the same vendor covers it. Which directory
+  a file speaks for is read from its path: dot directories count as the directory that holds them.
+  A file shared by two vendors keeps the rule until both have another copy.
+- Checked: unit tests of the conditions; tests that apply each fix to files through the preview, for
+  Claude Code and Codex, and check that the finding is gone and no `error` is new.
+- Decisions: 20 sessions for offering the removal of a never-used component; `custom` will get one
+  narrow write, a name in a reference list of Markdown metadata, because only that adapter reports
+  unresolved references.
+- Known limit: a rule written twice in one file is one node, so after its removal the finding stays
+  with the second copy.
+- Left: steps 2–5 (never used and the server, the preview window, `dz lint --fix`, references).
 
 ## 2026-12-23. M1, step 5: the preview, `edit/preview`, `edit/apply`, `dz edit`
 

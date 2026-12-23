@@ -118,6 +118,22 @@ describe("Relay", () => {
     ]);
   });
 
+  it("hands on the preview and the writing of a change, with the id of the preview", async () => {
+    const calls: [string, unknown][] = [];
+    const { relay } = setup(async (method, params) => {
+      calls.push([method, params]);
+      return null;
+    });
+    const ops = [{ op: "remove", id: "claude-code:skill:project:x" }];
+    relay.handle({ type: "rpc", id: 1, method: "edit/preview", params: { ops } });
+    relay.handle({ type: "rpc", id: 2, method: "edit/apply", params: { ops, id: "a" } });
+    await tick();
+    expect(calls).toEqual([
+      ["edit/preview", { ops }],
+      ["edit/apply", { ops, id: "a" }],
+    ]);
+  });
+
   it("posts a null result for an empty answer", async () => {
     const { relay, posted } = setup(async () => undefined);
     relay.handle({ type: "rpc", id: 1, method: "initialize" });

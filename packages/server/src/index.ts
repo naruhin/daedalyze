@@ -16,3 +16,4 @@ export {
 } from "./rpc.ts";
 export * from "./service.ts";
 export * from "./stdio.ts";
+export * from "./visible.ts";

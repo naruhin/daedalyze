@@ -37,6 +37,8 @@ import { dataOf, fieldAt, yamlData } from "./data.ts";
 import { diagnose } from "./diagnose.ts";
 import { type Entity, lifted, readEntities } from "./entities.ts";
 import { type Claimed, collectFiles, rootOf } from "./files.ts";
+import { MENTION_FIELDS, normalizeKey } from "./mentions.ts";
+import { write } from "./write.ts";
 
 export * from "./config.ts";
 
@@ -62,11 +64,13 @@ export const adapter: HarnessAdapter = {
     traceImport: false,
     headlessRun: false,
     mcpMock: false,
-    write: false,
+    // Only names in references; see write.ts.
+    write: true,
   },
   detect,
   parse,
   diagnose,
+  write,
   resolveContext: defaultResolveContext,
 };
 
@@ -96,10 +100,6 @@ async function parse(repo: RepoRef, layers: LayerSet = ["project"]): Promise<Har
   return sortIR({ schemaVersion: IR_SCHEMA_VERSION, vendors, nodes, edges });
 }
 
-/** `coding_standards`, `Coding-Standards` and `coding-standards.md` compare equal. */
-const normalizeKey = (value: string): string =>
-  value.trim().toLowerCase().replace(/^\.\//, "").replace(/\.md$/, "").replace(/_/g, "-");
-
 /** A skill kept as `<name>/SKILL.md` is known by its directory. */
 const skillDir = (entry: Claimed): string | undefined => {
   const dir = posix.dirname(entry.file);
@@ -118,8 +118,6 @@ interface Mention {
   label: string;
   keys: string[];
 }
-
-const MENTION_FIELDS = ["name", "id", "key", "path", "file"] as const;
 
 /** Entries are strings or objects such as `{ name: x }`. Others stay visible as unresolved. */
 function mentionsOf(value: unknown): Mention[] {
@@ -251,6 +249,7 @@ async function parseSource(
   for (const { entity, node } of parsed) {
     const { entry } = entity;
     const unresolved: Record<string, string[]> = {};
+    const unresolvedKinds: Record<string, NodeKind[]> = {};
     for (const [type, fieldOrFields] of Object.entries(entry.spec.edges) as [
       CustomEdgeType,
       string | string[],
@@ -272,11 +271,14 @@ async function parseSource(
             edges.push({ type, from: node.id, to: target.id });
           } else {
             unresolved[field] = [...(unresolved[field] ?? []), label];
+            unresolvedKinds[field] = [
+              ...new Set([...(unresolvedKinds[field] ?? []), ...TARGET_KINDS[type]]),
+            ];
           }
         }
       }
     }
-    if (Object.keys(unresolved).length > 0) node.ext = { ...node.ext, unresolved };
+    if (Object.keys(unresolved).length > 0) node.ext = { ...node.ext, unresolved, unresolvedKinds };
   }
 
   return { nodes, edges: dedupe(edges) };
