@@ -115,6 +115,20 @@ npm (the packages need a build) and a run on the user's workspace.
 
 ---
 
+## 2026-12-23. M2, step 2: removal of never-used components, fixes in `findings/list`
+
+- `trace/never-used` says in how many sessions it looked (`searched`). From 20 on, a skill, agent,
+  command or MCP server gets a removal as a fix of kind `choice`.
+- `fixesFor` (server) asks the adapter whether it accepts each patch, without writing; only accepted
+  ones reach `Finding.fixes`. Answers are kept until the harness is loaded again. A new optional
+  field, so `PROTOCOL_VERSION` stays.
+- Links are followed: a file read by two vendors, directly or through a link, is not removed, and a
+  second path to one file is not taken for a second copy of a rule.
+- Checked: 20 imported sessions, removal of a skill and of an MCP server through the preview; the
+  finding is gone from `findings/list` without a manual reload. With 19 sessions, for hooks and for a
+  skill linked into another vendor's directory there is no fix.
+- Left: steps 3–5.
+
 ## 2026-12-23. M2, step 1: fixes of a duplicated rule and a missing description
 
 - `packages/engine/src/fixes.ts`: `fixer(ir)` gives the fixes of a finding (`FindingFix`: title, kind,

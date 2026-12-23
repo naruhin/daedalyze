@@ -24,7 +24,7 @@ import {
   type SessionSummary,
   TraceStore,
 } from "@daedalyze/store";
-import { applyEdit, previewEdit, StalePreviewError } from "./edit.ts";
+import { applyEdit, type FixesOf, fixesFor, previewEdit, StalePreviewError } from "./edit.ts";
 import { matchesSearch, searchWords } from "./event-search.ts";
 import {
   ADAPTERS,
@@ -233,6 +233,8 @@ export class HarnessService {
   private readonly cache = new Map<string, Promise<unknown>>();
   /** IR with token counts, per loaded harness: a load that a reload overtook cannot leak in. */
   private readonly counted = new WeakMap<Harness, Promise<HarnessIR>>();
+  /** Per loaded harness too: which fixes the adapters accept. */
+  private readonly offered = new WeakMap<Harness, Promise<FixesOf>>();
   /** Results that also depend on the store; dropped when its contents change. */
   private stamp?: string;
   private readonly coverageCache = new Lru<Promise<CoverageResult>>(COVERAGE_CACHE);
@@ -518,6 +520,15 @@ export class HarnessService {
     return this.memo("drift", async () => driftReport(await this.load()));
   }
 
+  private fixes(harness: Harness): Promise<FixesOf> {
+    let fixes = this.offered.get(harness);
+    if (!fixes) {
+      fixes = fixesFor(harness);
+      this.offered.set(harness, fixes);
+    }
+    return fixes;
+  }
+
   async findings(): Promise<FindingsResult> {
     const harness = await this.load();
     const [budgets, coverage, drift, counted] = await Promise.all([
@@ -532,6 +543,7 @@ export class HarnessService {
     const perSession = (tokens: number | null | undefined): Finding["impact"] | undefined =>
       tokens ? { tokens, per: "session" } : undefined;
     const findings: Finding[] = [];
+    const searched = new Map<Finding, number>();
     for (const f of lint(harness.ir, lintConfig(harness.config), harness.diagnostics)) {
       // A duplicate costs its own size again at every start it is loaded at.
       const impact =
@@ -581,7 +593,7 @@ export class HarnessService {
     for (const f of coverage.findings) {
       const tokens = f.code === "trace/never-used" && f.nodeId ? atStart.get(f.nodeId) : undefined;
       const nodeVendor = f.nodeId ? vendorOfNode.get(f.nodeId) : undefined;
-      findings.push({
+      const finding: Finding = {
         source: "trace",
         code: f.code,
         level: f.level,
@@ -605,7 +617,9 @@ export class HarnessService {
               },
             }
           : {}),
-      });
+      };
+      findings.push(finding);
+      if (f.searched !== undefined) searched.set(finding, f.searched);
     }
     for (const f of drift.findings) {
       findings.push({
@@ -619,6 +633,13 @@ export class HarnessService {
         ...(f.related?.length ? { related: f.related } : {}),
       });
     }
+    const fixesOf = await this.fixes(harness);
+    await Promise.all(
+      findings.map(async (finding) => {
+        const fixes = await fixesOf({ ...finding, searched: searched.get(finding) });
+        if (fixes.length > 0) finding.fixes = fixes;
+      }),
+    );
     findings.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
     const counts = { error: 0, warn: 0, info: 0 };
     for (const f of findings) counts[f.level] += 1;

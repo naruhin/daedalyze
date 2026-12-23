@@ -14,6 +14,7 @@ import type {
   BudgetReport,
   CoverageReport,
   DriftReport,
+  FindingFix,
   LintLevel,
 } from "@daedalyze/engine";
 import type {
@@ -113,6 +114,11 @@ export interface Finding {
   agent?: string | null;
   /** What the finding costs, for ranking the Fix queue; absent when not known. */
   impact?: FindingImpact;
+  /**
+   * Ways to repair it, each a patch for `edit/preview`; absent when there is no safe one.
+   * With `input`, the `value` of the operation `input.op` is typed by the user first.
+   */
+  fixes?: FindingFix[];
 }
 
 /**

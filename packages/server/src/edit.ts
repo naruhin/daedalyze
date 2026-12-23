@@ -1,16 +1,27 @@
+import { realpath } from "node:fs/promises";
+import { join } from "node:path";
 import {
   changesDigest,
   type FileChange,
   type FileEdit,
   type IRPatch,
   type IRPatchOp,
+  isOutsideRepo,
   resolveEdits,
   WriteError,
   type WriteRefusal,
   withChanges,
   writeChanges,
 } from "@daedalyze/adapter-kit";
-import { lint, lintConfig, type TokenCounter } from "@daedalyze/engine";
+import {
+  type FindingFix,
+  type FixableFinding,
+  fixer,
+  fixPatch,
+  lint,
+  lintConfig,
+  type TokenCounter,
+} from "@daedalyze/engine";
 import { compareFindings, type FindingChange } from "./compare.ts";
 import { budgetDelta } from "./delta.ts";
 import { unifiedDiff } from "./diff.ts";
@@ -39,7 +50,10 @@ type Plan = { harness: Harness; changes: FileChange[] } | { refused: WriteRefusa
 /** The patch as file changes, from the files as they are now. */
 async function plan(options: HarnessOptions, patch: IRPatch): Promise<Plan> {
   // Read anew: line numbers of an earlier load may not hold any more.
-  const harness = await loadHarness(options);
+  return planIn(await loadHarness(options), patch);
+}
+
+async function planIn(harness: Harness, patch: IRPatch): Promise<Plan> {
   const refused: WriteRefusal[] = [];
   const byVendor = new Map<string, { op: IRPatchOp; index: number }[]>();
   for (const [index, op] of patch.ops.entries()) {
@@ -84,6 +98,48 @@ async function plan(options: HarnessOptions, patch: IRPatch): Promise<Plan> {
     if (!(error instanceof WriteError)) throw error;
     return { refused: [{ op: 0, reason: error.message }] };
   }
+}
+
+export type FixesOf = (finding: FixableFinding) => Promise<FindingFix[]>;
+
+/**
+ * The fixes to offer for findings of a harness: those whose patch the adapter
+ * accepts. Reads files, writes none; the preview still decides what is written.
+ */
+export async function fixesFor(harness: Harness): Promise<FixesOf> {
+  const { root } = harness.repo;
+  const real = new Map<string, string>();
+  const files = new Set(
+    harness.ir.nodes.map((n) => n.source.file).filter((f) => !isOutsideRepo(f)),
+  );
+  await Promise.all(
+    [...files].map(async (file) => {
+      const path = await realpath(join(root, file)).catch(() => undefined);
+      if (path) real.set(file, path);
+    }),
+  );
+  const fixes = fixer(harness.ir, { realFile: (file) => real.get(file) ?? file });
+  const asked = new Map<string, Promise<boolean>>();
+  const accepted = (fix: FindingFix): Promise<boolean> => {
+    // Any value will do to ask whether there is a place for one.
+    const patch = fixPatch(fix, "text");
+    const key = JSON.stringify(patch);
+    let answer = asked.get(key);
+    if (!answer) {
+      answer = planIn(harness, patch).then(
+        (planned) => !("refused" in planned) && planned.changes.length > 0,
+        // A file that cannot be read now cannot be repaired either; the finding stays.
+        () => false,
+      );
+      asked.set(key, answer);
+    }
+    return answer;
+  };
+  return async (finding) => {
+    const found = fixes(finding);
+    const ok = await Promise.all(found.map(accepted));
+    return found.filter((_, i) => ok[i]);
+  };
 }
 
 async function findingsOf(harness: Harness): Promise<EditFinding[]> {

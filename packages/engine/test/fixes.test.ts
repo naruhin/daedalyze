@@ -75,10 +75,68 @@ describe("fixes of a duplicated rule", () => {
     ]);
   });
 
+  it("do not take a second path to the same file for a copy", () => {
+    const ir = harness(file("A.md"), file("B.md"));
+    const [finding] = lint(ir);
+    expect(finding && fixer(ir)(finding)).toHaveLength(1);
+    expect(finding && fixer(ir, { realFile: () => "A.md" })(finding)).toEqual([]);
+  });
+
   it("are left out while another vendor would lose the rule", () => {
     const shared = [file("A.md"), file("B.md"), file("B.md", { vendor: "w" })];
     expect(removable(harness(...shared))).toEqual(["choice A.md"]);
     expect(removable(harness(...shared, file("C.md", { vendor: "w" })))).toContain("choice B.md");
+  });
+});
+
+describe("removal of a component no session used", () => {
+  const skill = (path: string, more: Partial<IRNode> = {}) =>
+    ({
+      id: `v:skill:project:${path}`,
+      kind: "skill",
+      name: "s",
+      description: "Use it when a release is due.",
+      vendor: "v",
+      layer: "project",
+      load: "on-invoke",
+      raw: {},
+      source: { file: `${path}/SKILL.md`, range: [1, 9] },
+      ...more,
+    }) as IRNode;
+  const unused = (node: IRNode, searched = 20) => ({
+    code: "trace/never-used",
+    nodeId: node.id,
+    searched,
+  });
+
+  it("is offered as a choice, from 20 sessions on", () => {
+    const node = skill("a");
+    const fixes = fixer(harness({ nodes: [node], edges: [] }));
+    expect(fixes(unused(node))).toEqual([
+      {
+        title: "Remove skill s",
+        kind: "choice",
+        patch: { ops: [{ op: "remove", id: node.id }] },
+      },
+    ]);
+    expect(fixes(unused(node, 19))).toEqual([]);
+  });
+
+  it("is not offered outside the project, or while another component relies on it", () => {
+    const home = skill("~/a", { layer: "user" });
+    expect(fixer(harness({ nodes: [home], edges: [] }))(unused(home))).toEqual([]);
+    const [node, other] = [skill("a"), skill("b")];
+    const to = (type: "references" | "overrides") =>
+      fixer(harness({ nodes: [node, other], edges: [{ type, from: other.id, to: node.id }] }));
+    expect(to("references")(unused(node))).toEqual([]);
+    expect(to("overrides")(unused(node))).toHaveLength(1);
+  });
+
+  it("is not offered while something else is read from the same file, by a link too", () => {
+    const [node, other] = [skill("a"), skill("b", { vendor: "w" })];
+    const ir = harness({ nodes: [node, other], edges: [] });
+    expect(fixer(ir)(unused(node))).toHaveLength(1);
+    expect(fixer(ir, { realFile: () => "same" })(unused(node))).toEqual([]);
   });
 });
 
