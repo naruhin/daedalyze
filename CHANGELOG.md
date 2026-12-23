@@ -14,7 +14,7 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   more sessions, rules written twice, missing descriptions and misspelt references of custom sources; other
   findings keep their recommendation.
 - A plugin for JetBrains IDEs, 2025.3.1 and later: the UI in a tool window, findings in the editor.
-  Its `.zip` and the `.vsix` are attached to the GitHub release.
+  It is on the JetBrains Marketplace. Its `.zip` and the `.vsix` are attached to the GitHub release.
 - The VS Code extension is on Open VSX, for Cursor, Windsurf and VSCodium; releases publish it there.
 - New command `dz live`: lists the Claude Code sessions running in the repository and follows one,
   with tools, skills, agents, hooks and tokens as they are logged. Nothing is stored.

@@ -13,7 +13,7 @@ manual, because a trusted publisher can only be set on a package that already ex
 | npm trusted publish   | After the first release, on each of the ten packages: Settings → Trusted Publisher → GitHub Actions, repository `naruhin/daedalyze`, workflow `release.yml`, no environment                                                                                                                                                                                        | Done (0.1.1-rc.0) |
 | VS Code Marketplace   | A publisher on marketplace.visualstudio.com/manage (Microsoft account); its id `daedalyze` is the `publisher` of `shells/vscode/package.json`; on the publisher, Trusted Publishing → a policy for `naruhin` / `daedalyze` / `release.yml`, no environment; the repository variable `VSCE_PUBLISH` = `true`. No PAT: global Azure DevOps PATs retire on 2027-01-27 | Done              |
 | Open VSX              | See [below](#open-vsx)                                                                                                                                                                                                                                                                                                                                             | Done              |
-| JetBrains Marketplace | See [below](#jetbrains-marketplace)                                                                                                                                                                                                                                                                                                                                | In review         |
+| JetBrains Marketplace | See [below](#jetbrains-marketplace)                                                                                                                                                                                                                                                                                                                                | Done              |
 
 The release workflow publishes a shell only where it is set up, and skips all of them for a version
 with a suffix: the marketplaces take only `major.minor.patch`. For a plain version it always attaches
@@ -43,10 +43,15 @@ steps, for the record:
 
 ### JetBrains Marketplace
 
+Set up on 2026-12-24: 0.1.1 was uploaded by hand, approved and is
+[public](https://plugins.jetbrains.com/plugin/37673-daedalyze); `JETBRAINS_TOKEN` is set. The first
+upload by the workflow is still to come. The steps, for the record:
+
 1. Sign in to [plugins.jetbrains.com](https://plugins.jetbrains.com) with a JetBrains account and
    create a vendor profile. The id `io.github.naruhin.daedalyze` cannot change after the first upload.
 2. The first version is uploaded by hand: Upload plugin → `daedalyze-jetbrains-X.Y.Z.zip` of the GitHub
-   release, license Apache-2.0, the repository as source code. JetBrains reviews it.
+   release, license Apache-2.0, the repository as source code. JetBrains reviews it. A plugin
+   uploaded as hidden stays hidden after the approval: make it public on its page.
 3. Profile → My Tokens: create a token and save it as the repository secret `JETBRAINS_TOKEN`. Later
    releases are uploaded by the workflow. Add it after the tag of the version uploaded by hand: the
    Marketplace refuses the same version twice.
