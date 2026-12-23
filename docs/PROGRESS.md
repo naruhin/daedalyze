@@ -197,6 +197,12 @@ npm (the packages need a build) and a run on the user's workspace.
   in I10.
 - Only documentation changed in this step.
 
+## 2026-12-23. Time limits of tests in CI
+
+- On the Intel macOS machine, 2 of 7 finished runs failed, both on `main`: tests that take 2 s in a good
+  run went over the 5 s limit, and the hostile text test of `callText` over its own 2 s.
+- `vitest.config.ts`: 20 s for a test in CI, still 5 s locally. `call-text.test.ts`: 10 s instead of 2.
+
 ## 2026-12-23. Technical debt: managed layer, Codex plugins, overrides, event search
 
 ### What was done
