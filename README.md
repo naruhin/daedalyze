@@ -60,7 +60,7 @@ it is built from the sources.
 | 4. Builder and JetBrains | JetBrains plugin built, in review at the Marketplace; no builder yet                 |
 
 Progress, open checks and decisions are logged in [`docs/PROGRESS.md`](docs/PROGRESS.md); the
-specification is [`docs/SPEC.md`](docs/SPEC.md) (both in Russian). To build from the sources or
+specification is [`docs/SPEC.md`](docs/SPEC.md). To build from the sources or
 contribute, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Commands

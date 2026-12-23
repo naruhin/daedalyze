@@ -1,93 +1,94 @@
-# Calm: спокойный вид UI Daedalyze
+# Calm: the calm look of the Daedalyze UI
 
-Спокойный вид веб-UI (`packages/ui`) в панели VS Code, в JCEF и в браузере. Ориентир — настройки
-и панели расширений IDE: нейтральные серые поверхности, один синий акцент, скругления, шрифт
-интерфейса IDE, обычный регистр. Фирменная тема Daedalyze (`docs/design/daedalyze.md`) —
-на выбор: та же раскладка со своей палитрой, шрифтом заголовков и карточками на Context.
+The calm look of the web UI (`packages/ui`) in the VS Code panel, in JCEF and in the browser. The
+reference is IDE settings and extension panels: neutral gray surfaces, one blue accent, rounded
+corners, the IDE's interface font, sentence case. The Daedalyze brand theme
+(`docs/design/daedalyze.md`) is optional: the same layout with its own palette, heading font and cards
+on Context.
 
-## Темы
+## Themes
 
-| `data-theme` | Название в меню                        | Цвета                                                          |
-| ------------ | -------------------------------------- | -------------------------------------------------------------- |
-| `ide`        | Follow editor (VS Code), Follow system | переменные `--vscode-*`; где их нет — палитра ниже по схеме ОС |
-| `light`      | Light                                  | светлая палитра, переменные редактора не используются          |
-| `dark`       | Dark                                   | тёмная палитра, переменные редактора не используются           |
-| `daedalyze`  | Daedalyze                              | фиксированная палитра фирменной темы                           |
+| `data-theme` | Name in the menu                       | Colors                                                                                 |
+| ------------ | -------------------------------------- | -------------------------------------------------------------------------------------- |
+| `ide`        | Follow editor (VS Code), Follow system | the `--vscode-*` variables; where they are missing, the palette below by the OS scheme |
+| `light`      | Light                                  | the light palette, editor variables are not used                                       |
+| `dark`       | Dark                                   | the dark palette, editor variables are not used                                        |
+| `daedalyze`  | Daedalyze                              | the fixed palette of the brand theme                                                   |
 
-- В расширении IDE по умолчанию `ide`: цвета редактора, в том числе высококонтрастной темы.
-  В веб-интерфейсе (`daedalyze ui`) по умолчанию `daedalyze`.
-- Выбор — в меню настроек шапки (иконка с ползунками) и в палитре команд («Theme: …»).
-  В браузере выбор хранится в `localStorage` (`daedalyze.theme`). В VS Code он действует
-  для открытой панели; пункт «Keep it in settings…» открывает настройку `daedalyze.theme`.
-- `?theme=ide|light|dark|daedalyze` в адресе демо выбирает тему для скриншотов.
+- In the IDE extension the default is `ide`: the editor's colors, including those of a high-contrast
+  theme. In the web interface (`daedalyze ui`) the default is `daedalyze`.
+- The choice is in the settings menu of the header (the sliders icon) and in the command palette
+  ("Theme: …"). In the browser it is stored in `localStorage` (`daedalyze.theme`). In VS Code it
+  applies to the open panel; the item "Keep it in settings…" opens the `daedalyze.theme` setting.
+- `?theme=ide|light|dark|daedalyze` in the demo address picks the theme for screenshots.
 
-## Палитра
+## Palette
 
-Задана один раз в `:root` через `light-dark()`: схема берётся из `color-scheme` (ОС в `ide`,
-фиксированная в `light` и `dark`; в VS Code — по классу `body.vscode-light|dark`). Lightning CSS
-при сборке разворачивает `light-dark()` в переменные `--lightningcss-light|dark`.
+Set once in `:root` through `light-dark()`: the scheme comes from `color-scheme` (the OS in `ide`,
+fixed in `light` and `dark`; in VS Code, from the class `body.vscode-light|dark`). At build time
+Lightning CSS expands `light-dark()` into the variables `--lightningcss-light|dark`.
 
-| Роль                          | Светлая                                 | Тёмная                                  |
-| ----------------------------- | --------------------------------------- | --------------------------------------- |
-| страница `--dz-bg`            | `#ffffff`                               | `#1c1c1e`                               |
-| рельсы `--dz-panel`           | `#f5f5f7`                               | `#161618`                               |
-| карточка `--dz-card`          | `#ffffff`                               | `#2c2c2e`                               |
-| меню `--dz-raised`            | `#ffffff`                               | `#2c2c2e`                               |
-| поле `--dz-input`             | `#ffffff`                               | `#2c2c2e`                               |
-| наведение `--dz-hover`        | `#f0f0f2`                               | `#2c2c2e`                               |
-| выбор `--dz-selected`         | `#dcebfd`                               | `#153a63`                               |
-| линия `--dz-border`           | `#e5e5ea`                               | `#303033`                               |
-| рамка `--dz-border-strong`    | `#d2d2d7`                               | `#424245`                               |
-| текст `--dz-fg`               | `#1d1d1f`                               | `#f5f5f7`                               |
-| вторичный `--dz-muted`        | `#636368`                               | `#a1a1a6`                               |
-| акцент                        | `#0071e3`                               | `#0a84ff`                               |
-| кнопка                        | `#0071e3`                               | `#0071e3`                               |
-| ссылка                        | `#0066cc`                               | `#409cff`                               |
-| ошибка / предупр. / инфо / ок | `#c9001a` `#8f5200` `#0066cc` `#1d7a35` | `#ff6961` `#ffb340` `#64b5ff` `#30db5b` |
+| Role                        | Light                                   | Dark                                    |
+| --------------------------- | --------------------------------------- | --------------------------------------- |
+| page `--dz-bg`              | `#ffffff`                               | `#1c1c1e`                               |
+| rails `--dz-panel`          | `#f5f5f7`                               | `#161618`                               |
+| card `--dz-card`            | `#ffffff`                               | `#2c2c2e`                               |
+| menu `--dz-raised`          | `#ffffff`                               | `#2c2c2e`                               |
+| field `--dz-input`          | `#ffffff`                               | `#2c2c2e`                               |
+| hover `--dz-hover`          | `#f0f0f2`                               | `#2c2c2e`                               |
+| selection `--dz-selected`   | `#dcebfd`                               | `#153a63`                               |
+| line `--dz-border`          | `#e5e5ea`                               | `#303033`                               |
+| border `--dz-border-strong` | `#d2d2d7`                               | `#424245`                               |
+| text `--dz-fg`              | `#1d1d1f`                               | `#f5f5f7`                               |
+| secondary `--dz-muted`      | `#636368`                               | `#a1a1a6`                               |
+| accent                      | `#0071e3`                               | `#0a84ff`                               |
+| button                      | `#0071e3`                               | `#0071e3`                               |
+| link                        | `#0066cc`                               | `#409cff`                               |
+| error / warning / info / ok | `#c9001a` `#8f5200` `#0066cc` `#1d7a35` | `#ff6961` `#ffb340` `#64b5ff` `#30db5b` |
 
-Ориентир — macOS: нейтральные серые, системный синий и системные цвета в вариантах для текста.
-Вторичный текст не ниже 5,2:1, ссылки и цвета уровней — не ниже 4,7:1 на любой поверхности,
-белый на кнопке — 4,7:1. В теме `ide` карточка — фон страницы с 3,5 % цвета текста, поэтому она
-чуть отделяется от страницы в любой теме редактора.
+The reference is macOS: neutral grays, the system blue and the system colors in their text variants.
+Secondary text is at least 5.2:1, links and level colors at least 4.7:1 on any surface, white on the
+button 4.7:1. In the `ide` theme a card is the page background with 3.5% of the text color, so it
+stands out slightly from the page in any editor theme.
 
-## Правила
+## Rules
 
-1. **Один акцент.** Синий отмечает основную кнопку, нажатый фильтр, фокус, ссылки и пункт меню
-   под курсором. Текущая вкладка и выбранный сегмент — серые. Уровни находок отличаются оттенком,
-   значком и словом.
-2. **Обычный регистр.** Без капса и узкого шрифта. Системный шрифт (SF на macOS, Segoe UI Variable
-   на Windows). Заголовок страницы 26 px / 700, крупные числа 22–34 px, у них трекинг чуть меньше
-   нуля; секции 14 px / 600.
-3. **Заливка вместо рамки.** Кнопки, чипы и поиск — `--dz-control-fill`. В высококонтрастной теме
-   редактора рамку возвращает `--dz-fill-edge` (`--vscode-contrastBorder`).
-4. **Сегменты как в macOS.** Серый лоток, выбранный пункт приподнят (`--dz-thumb`, мягкая тень).
-5. **Всплывающее полупрозрачно.** Меню и палитра команд — размытие фона и большая мягкая тень;
-   при `prefers-reduced-transparency` и `prefers-contrast: more` — сплошной фон.
-6. **Скругления.** 6 px у мелких элементов, 8 px у кнопок, сегментов и вкладок, 10 px у областей,
-   12 px у всплывающего, пилюли у счётчиков и чипов.
+1. **One accent.** Blue marks the primary button, a pressed filter, focus, links and the menu item
+   under the cursor. The current tab and the selected segment are gray. Finding levels differ by hue,
+   icon and word.
+2. **Sentence case.** No all caps and no condensed font. The system font (SF on macOS, Segoe UI
+   Variable on Windows). The page title is 26 px / 700, large numbers are 22–34 px with tracking
+   slightly below zero; sections are 14 px / 600.
+3. **Fill instead of a border.** Buttons, chips and search use `--dz-control-fill`. In a high-contrast
+   editor theme `--dz-fill-edge` (`--vscode-contrastBorder`) brings the border back.
+4. **Segments as in macOS.** A gray tray, the selected item is raised (`--dz-thumb`, a soft shadow).
+5. **Popups are translucent.** Menus and the command palette have a background blur and a large soft
+   shadow; with `prefers-reduced-transparency` and `prefers-contrast: more`, a solid background.
+6. **Rounded corners.** 6 px on small elements, 8 px on buttons, segments and tabs, 10 px on areas,
+   12 px on popups, pills for counters and chips.
 
-## Строки вместо карточек
+## Rows instead of cards
 
-Списки спокойного вида — таблицы: общие колонки, строки разделены линией 1 px. Рамка остаётся
-у того, что всплывает, и у полей ввода.
+Lists in the calm look are tables: shared columns, rows separated by a 1 px line. Borders remain
+on popups and on input fields.
 
-- **Context.** Показатели — одна полоса без плиток. Компоненты — строки «вид, имя и причина
-  загрузки, использование, токены». Виды списка: Details, What-if, Treemap.
-- **Очередь исправлений.** Первая находка стоит сразу под фильтрами; клавиши — под списком; причина
-  места в очереди — во всплывающей подсказке у числа справа.
-- **Sessions.** Таблица с названиями колонок; исход — точка и слово.
-- **Vendors.** Две стороны одной таблицы. Цвет только у различий; «same» — вторичным текстом.
-- **Страница сессии.** Шапка без карточки; ключевые моменты без рамок, рамка — у текущего.
-- **Карта использования.** Раскрытая группа — заголовок без рамки; строки — заливка и полоска вида.
-- **Не в конфиге.** В интерфейсе — «Not in config», а не «Ghost».
-- **Пометки происхождения** (`logs`, `config`, `est`) — знак и слово без рамки.
-- **Плохая новость не бывает цвета акцента** (мёртвый груз, 0 использований): синий здесь — ссылки.
+- **Context.** The metrics are one strip without tiles. Components are rows of "kind, name and load
+  reason, usage, tokens". List views: Details, What-if, Treemap.
+- **Fix queue.** The first finding comes right below the filters; the keys are below the list; the
+  reason for the place in the queue is in the tooltip of the number on the right.
+- **Sessions.** A table with column names; the outcome is a dot and a word.
+- **Vendors.** Two sides of one table. Only differences have color; "same" is in secondary text.
+- **Session page.** The header has no card; key moments have no borders, except the current one.
+- **Usage map.** An expanded group is a heading without a border; rows are a fill and a kind stripe.
+- **Not in config.** The interface says "Not in config", not "Ghost".
+- **Provenance marks** (`logs`, `config`, `est`) are an icon and a word without a border.
+- **Bad news is never in the accent color** (dead weight, 0 uses): blue here means links.
 
-## Устройство CSS
+## CSS structure
 
-- `src/theme.css`: токены и базовые правила компонентов.
-- `src/calm.css`: раскладка строками (раздел выше), общая для всех тем. Селекторы начинаются
-  с `:root:root`, чтобы побеждать CSS экранов при любом порядке файлов. Строки компонентов Context
-  ограничены `:not([data-theme="daedalyze"])`: фирменная тема показывает их карточками.
-- `src/brand.css`: тема Daedalyze (`docs/design/daedalyze.md`).
-- Текст в разметке не пишется капсом.
+- `src/theme.css`: tokens and base component rules.
+- `src/calm.css`: the row layout (the section above), shared by all themes. Selectors start
+  with `:root:root` to win over the screens' CSS in any file order. The Context component rows
+  are limited by `:not([data-theme="daedalyze"])`: the brand theme shows them as cards.
+- `src/brand.css`: the Daedalyze theme (`docs/design/daedalyze.md`).
+- Text in the markup is never written in all caps.

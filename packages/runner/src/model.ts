@@ -7,8 +7,8 @@ import type { z } from "zod";
 
 /**
  * Model calls of the judge and of `dataset generate`. By default they go
- * through a vendor CLI on the host with the user's own login (SPEC: "Вызовы
- * модели"); tests pass a fake. Every call costs money, so the commands that
+ * through a vendor CLI on the host with the user's own login (SPEC: "Model calls");
+ * tests pass a fake. Every call costs money, so the commands that
  * make them show what they will send and ask first.
  */
 
