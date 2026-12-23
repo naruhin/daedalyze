@@ -313,6 +313,23 @@ export interface SessionStats {
   sparkline: (number | null)[];
 }
 
+export interface LiveLimitsParams {
+  vendor: string;
+}
+
+/** At what size the contexts of a model were compacted, from the imported sessions. */
+export interface CompactionLimit {
+  model: string;
+  /** Median context before a compaction the vendor started by itself. */
+  tokens: number;
+  /** Compactions behind it: the newest ones. */
+  compactions: number;
+}
+
+export interface LiveLimitsResult {
+  limits: CompactionLimit[];
+}
+
 export type SessionListItem = SessionSummary & { summary?: SessionStats };
 
 export interface SessionsResult {
@@ -665,7 +682,16 @@ export interface LiveSessionInfo extends SessionRef {
   started: boolean;
 }
 
+export interface LiveListParams {
+  /** `cursor` of the last response. */
+  cursor?: string;
+  /** With `cursor`: wait up to this long until the list differs from that response. */
+  waitMs?: number;
+}
+
 export interface LiveListResult {
+  /** Names this state of the list. */
+  cursor: string;
   /** Newest first. */
   sessions: LiveSessionInfo[];
   /** Vendors whose running sessions can be followed. */
@@ -821,7 +847,8 @@ export interface Methods {
   "usage/map": [UsageMapParams | undefined, UsageMapResult];
   "structure/get": [StructureParams | undefined, StructureResult];
   "trace/import": [ImportParams | undefined, ImportResultMessage];
-  "live/list": [Record<string, never> | undefined, LiveListResult];
+  "live/list": [LiveListParams | undefined, LiveListResult];
+  "live/limits": [LiveLimitsParams, LiveLimitsResult];
   "live/events": [LiveEventsParams, LiveEventsResult];
   "tests/get": [TestsParams | undefined, TestsResult];
   "rules/get": [RulesParams | undefined, RulesResult];

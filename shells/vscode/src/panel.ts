@@ -91,6 +91,12 @@ export class HarnessPanel {
         // Beside the panel, so the UI stays visible.
         host.open(location, vscode.ViewColumn.Beside);
       },
+      notice: ({ text, session }) => {
+        void vscode.window.showInformationMessage(text, "Show Session").then((choice) => {
+          if (choice)
+            HarnessPanel.show(extensionUri, host, { type: "focus", route: "live", session });
+        });
+      },
       ready: () => {
         this.ready = true;
         // The setting may have changed while the page loaded.

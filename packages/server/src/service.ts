@@ -45,6 +45,7 @@ import { LiveSessions } from "./live.ts";
 import {
   type AgentRun,
   type ChangedNotification,
+  type CompactionLimit,
   type ComponentParams,
   type ComponentResult,
   type ComponentUsage,
@@ -71,6 +72,9 @@ import {
   type LineUsage,
   type LiveEventsParams,
   type LiveEventsResult,
+  type LiveLimitsParams,
+  type LiveLimitsResult,
+  type LiveListParams,
   type LiveListResult,
   type MarksParams,
   type MarksResult,
@@ -138,6 +142,10 @@ const COVERAGE_CACHE = 4;
 export const MAX_MARKS = 20_000;
 /** Totals of sessions for `sessions/list`, by session and import time: a re-import changes the key. */
 const STATS_CACHE = 5000;
+/** Newest sessions searched for compactions, and compactions of one model that count. */
+const LIMIT_SESSIONS = 50;
+const LIMIT_POINTS = 20;
+const LIMIT_TYPES: TraceEvent["type"][] = ["model.call", "context.compacted"];
 /** Points of a session's context sparkline. */
 const SPARKLINE_POINTS = 24;
 /** Sessions listed per component by `component/get`. */
@@ -225,6 +233,7 @@ export class HarnessService {
   private readonly coverageCache = new Lru<Promise<CoverageResult>>(COVERAGE_CACHE);
   private readonly sessions = new Lru<BoundSession>(SESSION_CACHE);
   private readonly stats = new Lru<SessionStats>(STATS_CACHE);
+  private readonly compactions = new Lru<CompactionPoint[]>(STATS_CACHE);
   private usageIndex?: Promise<UsageIndex>;
   private readonly listeners = new Set<Listener>();
   private importing = false;
@@ -1085,9 +1094,29 @@ export class HarnessService {
     };
   }
 
-  /** Sessions of the vendor CLIs running now in the repository. */
-  liveList(): Promise<LiveListResult> {
-    return this.live.list();
+  /** Sessions of the vendor CLIs running now in the repository; see `LiveListParams.waitMs`. */
+  liveList(params?: LiveListParams, signal?: AbortSignal): Promise<LiveListResult> {
+    return this.live.list(params, signal);
+  }
+
+  /** Where the contexts of a vendor's models were compacted in the imported sessions. */
+  async liveLimits(params: LiveLimitsParams): Promise<LiveLimitsResult> {
+    const harness = await this.load();
+    const store = await this.openStore();
+    const points: CompactionPoint[] = [];
+    // Newest first, as `compactionLimits` wants them.
+    for (const s of store
+      .sessions({ under: harness.repo.root, vendor: params.vendor })
+      .slice(0, LIMIT_SESSIONS)) {
+      const key = `${s.vendor}\u0000${s.sessionId}\u0000${s.importedAt}`;
+      let own = this.compactions.get(key);
+      if (!own) {
+        own = compactionPoints(store.events(s.vendor, s.sessionId, { types: LIMIT_TYPES }));
+        this.compactions.set(key, own);
+      }
+      points.push(...own);
+    }
+    return { limits: compactionLimits(points) };
   }
 
   /** Events of a running session (with `past` also of an ended one) after the cursor; see `LiveEventsParams.waitMs`. */
@@ -1244,6 +1273,43 @@ export function downsample(
     out.push(best);
   }
   return out;
+}
+
+interface CompactionPoint {
+  model: string;
+  tokens: number;
+}
+
+/** The compactions the vendor started by itself, newest first, with the model that filled the context. */
+export function compactionPoints(events: readonly TraceEvent[]): CompactionPoint[] {
+  const models = new Map<string, string>();
+  const points: CompactionPoint[] = [];
+  for (const e of [...events].sort((a, b) => a.ts.localeCompare(b.ts))) {
+    const agent = e.agentPath.join("/");
+    if (e.type === "model.call") models.set(agent, e.model);
+    if (e.type !== "context.compacted" || e.trigger === "manual" || e.tokensBefore <= 0) continue;
+    const model = models.get(agent);
+    if (model) points.unshift({ model, tokens: e.tokensBefore });
+  }
+  return points;
+}
+
+/** Per model the median of the newest compactions; `points` newest first. */
+export function compactionLimits(points: readonly CompactionPoint[]): CompactionLimit[] {
+  const byModel = new Map<string, number[]>();
+  for (const { model, tokens } of points) {
+    const list = byModel.get(model) ?? [];
+    if (list.length < LIMIT_POINTS) list.push(tokens);
+    byModel.set(model, list);
+  }
+  return [...byModel].map(([model, list]) => {
+    const sorted = [...list].sort((a, b) => a - b);
+    return {
+      model,
+      tokens: sorted[Math.floor((sorted.length - 1) / 2)] as number,
+      compactions: list.length,
+    };
+  });
 }
 
 /** Totals of one session from its events; see `SessionStats`. */

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { encodeProjectDir } from "@daedalyze/adapter-claude-code";
 import { afterAll, describe, expect, it } from "vitest";
 import { ErrorCodes, HarnessService, type LiveEventsResult, serveHttp } from "../src/index.ts";
+import { compactionLimits, compactionPoints } from "../src/service.ts";
 
 const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
 const tmp = mkdtempSync(join(tmpdir(), "dz-server-live-"));
@@ -74,6 +75,23 @@ describe("live sessions", () => {
     expect(next.reset).toBe(false);
     expect(types(next)).toEqual(["session.start", "prompt.submitted"]);
     expect(JSON.stringify(next)).not.toContain("private words");
+    await t.service.close();
+  });
+
+  it("waits with a cursor until the list changes", async () => {
+    const t = setup();
+    const { cursor } = await t.service.liveList();
+    const same = await t.service.liveList({ cursor, waitMs: 50 });
+    expect(same.cursor).toBe(cursor);
+    const waiting = t.service.liveList({ cursor, waitMs: 10_000 });
+    t.status("idle");
+    const next = await waiting;
+    expect(next.sessions).toMatchObject([{ ...ref, status: "idle" }]);
+    expect(next.cursor).not.toBe(cursor);
+    const stop = new AbortController();
+    const dropped = t.service.liveList({ cursor: next.cursor, waitMs: 10_000 }, stop.signal);
+    stop.abort();
+    await expect(dropped).rejects.toThrow();
     await t.service.close();
   });
 
@@ -200,6 +218,68 @@ describe("live sessions", () => {
       ErrorCodes.InvalidParams,
     );
     await server.close();
+    await t.service.close();
+  });
+});
+
+describe("compaction limits", () => {
+  const base = { sessionId: "s", vendor: "v", origin: "observed" as const, refs: [] };
+  const at = (n: number) => new Date(1_800_000_000_000 + n * 1000).toISOString();
+  const used = (n: number, model: string, agentPath = ["main"]) => ({
+    ...base,
+    ts: at(n),
+    agentPath,
+    type: "model.call" as const,
+    model,
+    inputTokens: 1,
+    outputTokens: 1,
+  });
+  const cut = (n: number, tokensBefore: number, more = {}) => ({
+    ...base,
+    ts: at(n),
+    agentPath: ["main"],
+    type: "context.compacted" as const,
+    tokensBefore,
+    trigger: "auto" as const,
+    ...more,
+  });
+
+  it("belong to the model that filled the context; those the user asked for do not count", () => {
+    const sub = ["main", "x#1"];
+    const points = compactionPoints([
+      used(1, "big"),
+      used(2, "small", sub),
+      cut(3, 370),
+      cut(4, 90, { agentPath: sub }),
+      cut(5, 20, { trigger: "manual" }),
+      cut(6, 368),
+      cut(7, 5, { agentPath: ["main", "unknown#2"] }),
+    ]);
+    expect(points).toEqual([
+      { model: "big", tokens: 368 },
+      { model: "small", tokens: 90 },
+      { model: "big", tokens: 370 },
+    ]);
+  });
+
+  it("are the median of the newest ones, so that a stray one does not matter", () => {
+    const big = (tokens: number) => ({ model: "big", tokens });
+    expect(compactionLimits([370, 225, 368, 369].map(big))).toEqual([
+      { model: "big", tokens: 368, compactions: 4 },
+    ]);
+    const old = Array.from({ length: 30 }, () => big(150));
+    expect(compactionLimits([...Array.from({ length: 20 }, () => big(368)), ...old])).toEqual([
+      { model: "big", tokens: 368, compactions: 20 },
+    ]);
+    expect(compactionLimits([])).toEqual([]);
+  });
+
+  it("come from the imported sessions of the repository", async () => {
+    const t = setup();
+    t.prompt();
+    t.call("Read", {});
+    await t.service.importTraces({});
+    expect(await t.service.liveLimits({ vendor: "claude-code" })).toEqual({ limits: [] });
     await t.service.close();
   });
 });

@@ -13,15 +13,29 @@ import {
 function setup(send: RelayHost["send"]) {
   const posted: WebviewMessage[] = [];
   const opened: unknown[] = [];
+  const notices: unknown[] = [];
   let ready = 0;
   const relay = new Relay({
     send,
     post: (message) => posted.push(message),
     open: (location) => opened.push(location),
+    notice: (notice) => notices.push(notice),
     ready: () => ready++,
   });
-  return { relay, posted, opened, ready: () => ready };
+  return { relay, posted, opened, notices, ready: () => ready };
 }
+
+describe("notices", () => {
+  it("hands on a notice about a session and drops a malformed one", () => {
+    const { relay, notices } = setup(async () => null);
+    const notice = { text: "It waits.", session: { vendor: "claude-code", sessionId: "s1" } };
+    relay.handle({ type: "notice", notice: { ...notice, command: "x" } });
+    relay.handle({ type: "notice", notice: { text: "No session" } });
+    relay.handle({ type: "notice", notice: { ...notice, text: 1 } });
+    relay.handle({ type: "notice", notice: { ...notice, session: { vendor: "claude-code" } } });
+    expect(notices).toEqual([notice]);
+  });
+});
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
