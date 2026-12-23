@@ -15,8 +15,7 @@ pnpm check                         # typecheck, lint and tests
 
 The layout of the monorepo and the other commands are in the
 [Development](README.md#development) section of the README. The specification is
-[`docs/SPEC.md`](docs/SPEC.md) and the implementation log [`docs/PROGRESS.md`](docs/PROGRESS.md)
-(both in Russian).
+[`docs/SPEC.md`](docs/SPEC.md) and the implementation log [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Before a pull request
 

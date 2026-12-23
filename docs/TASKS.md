@@ -1,112 +1,112 @@
-# Задачи фазы 0 после первого прогона на реальном харнессе
+# Phase 0 tasks after the first run on a real harness
 
-Положить в `docs/TASKS.md`. Каждая задача выполняется отдельной сессией агента и заканчивается
-зелёным `pnpm check`. Перед началом агент читает `docs/SPEC.md`, `README.md` и этот файл.
+Put this in `docs/TASKS.md`. Each task is done in a separate agent session and ends with a
+green `pnpm check`. Before starting, the agent reads `docs/SPEC.md`, `README.md` and this file.
 
-## Статус
+## Status
 
-| Задача                                     | Состояние (2026-12-20)                                                                                               |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| 1. IR 0.2.0                                | Готово. `scope` дополнительно перенесён в общие поля узла (нужен вложенным скиллам)                                  |
-| 2. Корни workspace и пользовательский слой | Готово для Claude Code; Codex — семантика каталога запуска без пользовательского слоя. Расхождения с планом — в SPEC |
-| 3. Адаптер `custom`                        | Готово, `linkReferences` в `adapter-kit`                                                                             |
-| 4. Отбор правил                            | Готово; к маркерам добавлен сигнал повелительного наклонения, см. SPEC «Отбор правил»                                |
-| После четырёх задач, шаг 2 (`scan.ts`)     | Готово                                                                                                               |
-| После четырёх задач, шаги 1 и 3            | Ждут реального workspace: положить конфиг и повторить прогон                                                         |
+| Task                                     | State (2026-12-20)                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 1. IR 0.2.0                              | Done. `scope` was also moved to the common node fields (nested skills need it)                                            |
+| 2. Workspace roots and the user layer    | Done for Claude Code; for Codex, launch directory semantics without the user layer. Differences from the plan are in SPEC |
+| 3. The `custom` adapter                  | Done, `linkReferences` is in `adapter-kit`                                                                                |
+| 4. Rule selection                        | Done; an imperative mood signal was added to the markers, see "Rule selection" in SPEC                                    |
+| After the four tasks, step 2 (`scan.ts`) | Done                                                                                                                      |
+| After the four tasks, steps 1 and 3      | Waiting for the real workspace: add the config and repeat the run                                                         |
 
-## Что показал прогон
+## What the run showed
 
-Адаптер Claude Code на реальном workspace нашёл 3 инструкции, 4 хука и 6 MCP-серверов и не нашёл
-ни одного агента и скилла. Причины:
+On a real workspace the Claude Code adapter found 3 instructions, 4 hooks and 6 MCP servers, and not
+a single agent or skill. The reasons:
 
-1. **Харнесс лежит в нейтральной раскладке**, а не в формате вендора: каталог `.ai/` с
-   `agents/*.md`, `skills/*.md`, `policies/`, `context/`, `references/`, `knowledge/` и манифестом
-   `_index.yaml`. Файлы вендоров (`CLAUDE.md`, `AGENTS.md`) генерируются из манифеста и только
-   ссылаются на `.ai/`.
-2. **Содержимое `.ai/` попадает в контекст по инструкции**: `CLAUDE.md` велит модели прочитать
-   файл («Always read», таблица «тип задачи → файлы»). Это не `always` и не `on-invoke`:
-   загрузка зависит от того, послушалась ли модель.
-3. **Workspace состоит из нескольких репозиториев** со своими `.claude/` во вложенных каталогах.
-4. **Пользовательский слой** (`~/.claude`: skills, plugins, settings.json) не читается.
-5. **Правилом считается любой пункт списка**: 82 «правила» из трёх файлов, большая часть из них
-   справочные пункты вида `**Stack**: ...`.
+1. **The harness is in a neutral layout**, not in a vendor's format: a `.ai/` directory with
+   `agents/*.md`, `skills/*.md`, `policies/`, `context/`, `references/`, `knowledge/` and an
+   `_index.yaml` manifest. The vendor files (`CLAUDE.md`, `AGENTS.md`) are generated from the manifest
+   and only point to `.ai/`.
+2. **The contents of `.ai/` enter the context by instruction**: `CLAUDE.md` tells the model to read
+   a file ("Always read", a "task type → files" table). This is neither `always` nor `on-invoke`:
+   loading depends on whether the model complied.
+3. **The workspace consists of several repositories** with their own `.claude/` in nested directories.
+4. **The user layer** (`~/.claude`: skills, plugins, settings.json) is not read.
+5. **Any list item counts as a rule**: 82 "rules" from three files, most of them reference items
+   like `**Stack**: ...`.
 
-У сущностей нейтральной раскладки frontmatter богаче вендорского:
+Entities of the neutral layout have richer frontmatter than the vendor's:
 
-- агент: `name`, `role`, `status` (`active`, `proposed`, `deprecated`), `owns`, `reads`, `skills`,
+- agent: `name`, `role`, `status` (`active`, `proposed`, `deprecated`), `owns`, `reads`, `skills`,
   `constraints`, `escalates_to`, `invoked_by`;
-- скилл: `name`, `summary`, `applies_to_agents`, `task_types`, `trigger_phrases`, `inputs`,
+- skill: `name`, `summary`, `applies_to_agents`, `task_types`, `trigger_phrases`, `inputs`,
   `outputs`, `preconditions`, `safety_flags`, `related_skills`.
 
-Из этих полей связи между узлами строятся явно, без догадок.
+These fields give explicit edges between nodes, with no guessing.
 
-## Задача 1. IR 0.2.0
+## Task 1. IR 0.2.0
 
-Изменения в `packages/ir`:
+Changes in `packages/ir`:
 
-- `NodeKind` получает `document`: файл знаний, контекста или справочник. Узел `DocumentNode` с
-  необязательным `docKind: string` (значение задаёт адаптер: `context`, `reference`, `knowledge`).
-- `EdgeType` получает `references`: узел ссылается на файл другого узла.
-- `LoadMode` получает `instructed`: содержимое попадает в контекст, только если модель выполнит
-  инструкцию прочитать файл. Документировать отличие от `on-invoke` в комментарии к схеме.
-- `AgentNode` получает `status?: "active" | "proposed" | "deprecated"`.
-- `SkillNode` получает `triggers?: string[]`.
-- `IR_SCHEMA_VERSION` становится `0.2.0`.
+- `NodeKind` gets `document`: a knowledge, context or reference file. The node is `DocumentNode` with
+  an optional `docKind: string` (the adapter sets the value: `context`, `reference`, `knowledge`).
+- `EdgeType` gets `references`: the node refers to the file of another node.
+- `LoadMode` gets `instructed`: the content enters the context only if the model follows the
+  instruction to read the file. Document the difference from `on-invoke` in a comment on the schema.
+- `AgentNode` gets `status?: "active" | "proposed" | "deprecated"`.
+- `SkillNode` gets `triggers?: string[]`.
+- `IR_SCHEMA_VERSION` becomes `0.2.0`.
 
-Сопутствующее:
+Related work:
 
-- `defaultResolveContext` не включает узлы `instructed` ни в одной фазе. Добавить в
-  `adapter-kit` функцию `instructedBy(ir, nodeId)`, которая возвращает узлы с ребром `references`
-  на данный узел.
-- `pnpm schema`, `pnpm test:update`, просмотреть дифф эталонов.
-- Обновить раздел «Модель данных: Harness IR» в `docs/SPEC.md`.
+- `defaultResolveContext` does not include `instructed` nodes in any phase. Add a function
+  `instructedBy(ir, nodeId)` to `adapter-kit` that returns the nodes with a `references` edge
+  to the given node.
+- `pnpm schema`, `pnpm test:update`, review the diff of the golden files.
+- Update the section "Data model: Harness IR" in `docs/SPEC.md`.
 
-Готово, когда: тесты `ir` покрывают новые виды и режим; старые эталоны изменились только в
+Done when: the `ir` tests cover the new kinds and the new mode; the old golden files changed only in
 `schemaVersion`.
 
-## Задача 2. Корни workspace и пользовательский слой
+## Task 2. Workspace roots and the user layer
 
-Перед реализацией сверить с актуальной документацией Claude Code и Codex, как именно вендор
-обрабатывает вложенные каталоги конфигурации и откуда читает пользовательский слой. Расхождения
-с описанием ниже записать в `docs/SPEC.md`, а не подгонять код под это описание.
+Before implementing, check against the current Claude Code and Codex documentation how exactly the
+vendor handles nested configuration directories and where it reads the user layer from. Record
+differences from the description below in `docs/SPEC.md` instead of bending the code to fit it.
 
-- `adapter-kit`: `discoverRoots(repo)` возвращает repo-relative каталоги с признаками харнесса
-  (`.claude/`, `.codex/`, `.agents/`, `.opencode/`, `CLAUDE.md`, `AGENTS.md`), пропуская
-  игнорируемые каталоги.
-- `RepoRef` получает `launchDir?: string` (repo-relative, по умолчанию корень) и
-  `homeDir?: string` (по умолчанию домашний каталог пользователя; в тестах подменяется).
-- Адаптер Claude Code читает `.claude/` каталога запуска как сейчас, а `.claude/` вложенных
-  корней добавляет с `load: "conditional"` и `scope.paths: ["<dir>/**"]`.
-- Слой `user`: при `layers`, содержащем `user`, адаптер читает из `homeDir` инструкции, скиллы,
-  агентов, команды и хуки из `settings.json`. Плагины на этом шаге только перечисляются узлами
-  `plugin` без разбора содержимого. `source.file` таких узлов начинается с `~/`.
-- Conformance-набор умеет проверять существование файлов с префиксом `~/` через `homeDir`.
-- Никогда не читать `.credentials.json`, `history.jsonl`, каталоги `projects/` и `sessions/`.
+- `adapter-kit`: `discoverRoots(repo)` returns the repo-relative directories with signs of a harness
+  (`.claude/`, `.codex/`, `.agents/`, `.opencode/`, `CLAUDE.md`, `AGENTS.md`), skipping
+  ignored directories.
+- `RepoRef` gets `launchDir?: string` (repo-relative, the root by default) and
+  `homeDir?: string` (the user's home directory by default; replaced in tests).
+- The Claude Code adapter reads `.claude/` of the launch directory as it does now, and adds `.claude/`
+  of nested roots with `load: "conditional"` and `scope.paths: ["<dir>/**"]`.
+- The `user` layer: when `layers` contains `user`, the adapter reads instructions, skills,
+  agents, commands and the hooks from `settings.json` from `homeDir`. At this step plugins are only
+  listed as `plugin` nodes, without parsing their contents. `source.file` of such nodes starts with `~/`.
+- The conformance suite can check that files with the `~/` prefix exist, through `homeDir`.
+- Never read `.credentials.json`, `history.jsonl`, or the `projects/` and `sessions/` directories.
 
-Фикстура `fixtures/workspace`: корневой `CLAUDE.md`, два вложенных проекта (один со своим
-`.claude/skills`), поддельный домашний каталог `home/.claude` со скиллом и `settings.json`.
+The fixture `fixtures/workspace`: a root `CLAUDE.md`, two nested projects (one with its own
+`.claude/skills`), a fake home directory `home/.claude` with a skill and `settings.json`.
 
-Готово, когда: на фикстуре найдены вложенные скиллы и узлы слоя `user`; смена `launchDir` меняет
-`load` у инструкций и скиллов вложенного проекта.
+Done when: nested skills and `user` layer nodes are found on the fixture; changing `launchDir` changes
+`load` of the nested project's instructions and skills.
 
-## Задача 3. Адаптер `custom`
+## Task 3. The `custom` adapter
 
-Новый пакет `packages/adapter-custom`: строит IR из произвольной раскладки по описанию в
-`.daedalyze/config.yaml` разбираемого репозитория. Схема конфига описана в Zod.
+A new package `packages/adapter-custom`: it builds the IR from an arbitrary layout described in
+`.daedalyze/config.yaml` of the parsed repository. The config schema is written in Zod.
 
-Пример конфига для раскладки из прогона:
+An example config for the layout from the run:
 
 ```yaml
 sources:
   - adapter: custom
-    id: ai-spec # станет vendor узлов
+    id: ai-spec # becomes the vendor of the nodes
     root: ai-specs/.ai
     entities:
       agent:
         files: ["agents/*.md"]
         exclude: ["agents/agents.md"]
         fields: { description: role, status: status }
-        rules: constraints # список строк во frontmatter -> узлы rule
+        rules: constraints # list of strings in the frontmatter -> rule nodes
         edges:
           canInvoke: skills
           references: reads
@@ -123,74 +123,74 @@ sources:
         - { files: ["context/*.md"], docKind: context }
         - { files: ["references/*.md"], docKind: reference }
         - { files: ["knowledge/**/*.md"], docKind: knowledge }
-    index: # необязательно: манифест «короткое имя -> путь»
+    index: # optional: a "short name -> path" manifest
       file: _index.yaml
       entries: spec_files
       pathField: path
 ```
 
-Поведение:
+Behavior:
 
-- Имя узла: `name` из frontmatter, иначе имя файла без расширения.
-- Все узлы получают `load: "instructed"` и слой `project`.
-- Значения в списках связей разрешаются в узлы по имени, по имени файла и через `index`.
-  Дефис и подчёркивание при сравнении равны (`coding_standards` = `coding-standards`).
-- Неразрешённые имена не теряются: они записываются в `ext.unresolved` узла-источника.
-- `rules` превращает строки frontmatter в узлы `rule` с ребром `contains` от агента. Тела
-  инструкций проходят обычное извлечение правил.
-- `detect` возвращает результат, только если конфиг есть и хотя бы один glob что-то нашёл.
-- Шаблоны с плейсхолдерами `{{...}}` в имени (каталог `_templates`) пропускаются.
+- Node name: `name` from the frontmatter, otherwise the file name without its extension.
+- All nodes get `load: "instructed"` and the `project` layer.
+- Values in the edge lists are resolved to nodes by name, by file name and through `index`.
+  A hyphen and an underscore compare as equal (`coding_standards` = `coding-standards`).
+- Unresolved names are not lost: they are written to `ext.unresolved` of the source node.
+- `rules` turns frontmatter strings into `rule` nodes with a `contains` edge from the agent. The bodies
+  of instructions go through the usual rule extraction.
+- `detect` returns a result only if the config exists and at least one glob matched something.
+- Templates with `{{...}}` placeholders in the name (the `_templates` directory) are skipped.
 
-Связь с файлами вендоров, в `adapter-kit`:
+Linking to vendor files, in `adapter-kit`:
 
-- `linkReferences(ir, repo)`: проходит по телам узлов `instruction` всех вендоров, находит пути в
-  обратных кавычках и Markdown-ссылках, и если путь (или имя файла) однозначно указывает на файл
-  другого узла, добавляет ребро `references`. Вызывается после `mergeIR`.
-- Неоднозначные совпадения по одному имени файла ребра не создают.
+- `linkReferences(ir, repo)`: goes through the bodies of `instruction` nodes of all vendors, finds paths
+  in backticks and Markdown links, and if a path (or a file name) points unambiguously to the file of
+  another node, adds a `references` edge. It is called after `mergeIR`.
+- Ambiguous matches by file name alone do not create an edge.
 
-Фикстура `fixtures/custom-spec`: синтетический `.ai/` (3 агента, один `deprecated`; 4 скилла;
-2 политики; по одному файлу контекста, справочника и знаний; `_index.yaml`), корневой `CLAUDE.md`
-с секцией «Always read» и таблицей маршрутизации, одна висячая ссылка в `reads`. Содержимое
-выдуманное, без данных реального проекта.
+The fixture `fixtures/custom-spec`: a synthetic `.ai/` (3 agents, one `deprecated`; 4 skills;
+2 policies; one file each of context, reference and knowledge; `_index.yaml`), a root `CLAUDE.md`
+with an "Always read" section and a routing table, one dangling reference in `reads`. The contents
+are made up, with no data from the real project.
 
-Готово, когда: эталон фикстуры содержит агентов, скиллы, документы и рёбра `canInvoke`,
-`canDelegate`, `references`; висячая ссылка лежит в `ext.unresolved`; после `mergeIR` и
-`linkReferences` есть рёбра от `CLAUDE.md` (vendor `claude-code`) к узлам `ai-spec`.
+Done when: the golden file of the fixture contains agents, skills, documents and the edges `canInvoke`,
+`canDelegate`, `references`; the dangling reference is in `ext.unresolved`; after `mergeIR` and
+`linkReferences` there are edges from `CLAUDE.md` (vendor `claude-code`) to `ai-spec` nodes.
 
-## Задача 4. Отбор правил
+## Task 4. Rule selection
 
-Сейчас `extractRules` берёт каждый пункт списка верхнего уровня. Нужно отделить требования от
-справочных пунктов, оставаясь детерминированным.
+At the moment `extractRules` takes every top-level list item. Requirements have to be separated from
+reference items while staying deterministic.
 
-- Каждому извлечённому пункту присвоить `ext.ruleConfidence`: `high` или `low`.
-- `high`, если пункт содержит директивный маркер: `must`, `never`, `always`, `do not`, `don't`,
+- Give every extracted item `ext.ruleConfidence`: `high` or `low`.
+- `high` if the item contains a directive marker: `must`, `never`, `always`, `do not`, `don't`,
   `should`, `only`, `avoid`, `всегда`, `никогда`, `нельзя`, `запрещено`, `должен`, `нужно`,
-  `обязательно`. Список маркеров расширяется в конфиге.
-- `low`, если пункт имеет вид определения (`**Метка**: значение`), состоит только из пути, ссылки
-  или кода, либо маркеров в нём нет.
-- Режим в конфиге: `rules.mode: strict | all`, по умолчанию `strict` (в IR попадают только
-  `high`).
-- Пункты нумерованных списков внутри разделов с заголовком вида «Steps», «Шаги», «Verification»
-  правилами не считаются.
+  `обязательно`. The list of markers can be extended in the config.
+- `low` if the item looks like a definition (`**Label**: value`), consists only of a path, a link
+  or code, or has no markers.
+- A mode in the config: `rules.mode: strict | all`, `strict` by default (only `high` items
+  get into the IR).
+- Items of numbered lists inside sections with a heading like "Steps", "Шаги" or "Verification"
+  do not count as rules.
 
-Готово, когда: на фикстуре со списком вида `**Stack**: ...` и списком требований в режиме `strict`
-извлекаются только требования; тесты покрывают оба режима и расширение маркеров.
+Done when: on a fixture with a list like `**Stack**: ...` and a list of requirements, `strict` mode
+extracts only the requirements; tests cover both modes and extending the markers.
 
-Точная гранулярность правил остаётся открытым вопросом спеки; классификация моделью появится в
-наборе `--deep`.
+The exact granularity of rules remains an open question of the spec; classification by a model will
+come in the `--deep` set.
 
-## После четырёх задач
+## After the four tasks
 
-1. Положить конфиг из задачи 3 в `.daedalyze/config.yaml` реального workspace.
-2. Обновить `scripts/scan.ts`: добавить адаптер `custom`, `mergeIR`, `linkReferences`, вывод
-   корней из `discoverRoots` и содержимого `ext.unresolved`.
-3. Повторить прогон и сравнить с ожидаемым: около 22 агентов, 45 скиллов, 6 политик, документы
-   контекста, справочники и база знаний, 4 вложенных скилла, узлы пользовательского слоя.
+1. Put the config from task 3 into `.daedalyze/config.yaml` of the real workspace.
+2. Update `scripts/scan.ts`: add the `custom` adapter, `mergeIR`, `linkReferences`, and output of the
+   roots from `discoverRoots` and the contents of `ext.unresolved`.
+3. Repeat the run and compare with what is expected: about 22 agents, 45 skills, 6 policies, context
+   documents, references and the knowledge base, 4 nested skills, user layer nodes.
 
-## Задел на фазу 1
+## Groundwork for phase 1
 
-Первая проверка по трейсам для этого харнесса: соблюдение инструкций на чтение. Правило
-«Always read `<файл>`» проверяется детерминированно: был ли в сессии вызов Read с этим путём.
-То же для таблицы маршрутизации: открывались ли файлы, назначенные типу задачи. Отчёт:
-доля сессий, в которых каждый узел `instructed` был реально прочитан, и узлы, не прочитанные
-ни разу.
+The first trace-based check for this harness: compliance with the instructions to read. The rule
+"Always read `<file>`" is checked deterministically: did the session contain a Read call with that path.
+The same goes for the routing table: were the files assigned to the task type opened. The report:
+the share of sessions in which each `instructed` node was actually read, and the nodes that were never
+read.

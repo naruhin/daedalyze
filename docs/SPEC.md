@@ -1,134 +1,134 @@
-# Daedalyze — спецификация реализации
+# Daedalyze: implementation specification
 
 2026-12-20
 
-## Цель и аудитория
+## Goal and audience
 
-Daedalyze — открытый инструмент, который показывает, измеряет, тестирует и правит агентный харнесс команды: инструкции, правила, скиллы, агентов, хуки и MCP-серверы.
+Daedalyze is an open-source tool that shows, measures, tests and edits a team's agentic harness: instructions, rules, skills, agents, hooks and MCP servers.
 
-**Проблема.** Харнесс состоит из десятков файлов. Никто не видит, что из них реально попадает в контекст, что срабатывает и какие правила модель соблюдает.
+**Problem.** A harness consists of dozens of files. Nobody sees which of them actually reach the context, what fires and which rules the model follows.
 
-**Аудитория.** Разработчики, AI-инженеры, архитекторы и техлиды, которые поддерживают харнесс для Claude Code, Codex, Copilot CLI или OpenCode.
+**Audience.** Developers, AI engineers, architects and tech leads who maintain a harness for Claude Code, Codex, Copilot CLI or OpenCode.
 
-**Отличие от существующих инструментов.** Линтеры видят только конфиг, просмотрщики сессий видят только трейсы. Daedalyze связывает одно с другим и делает это одинаково для нескольких вендоров.
+**Difference from existing tools.** Linters see only the config, session viewers see only the traces. Daedalyze binds the two together and does it the same way for several vendors.
 
-**Имена.** Пакеты публикуются в npm-скоупе `@daedalyze/*`, команда CLI — `daedalyze` с коротким алиасом `dz`, конфиг репозитория — `.daedalyze/config.yaml`, расширение VS Code — `daedalyze-vscode`. Прежнее рабочее название — Harness DevTools (`hdt`).
+**Names.** Packages are published in the npm scope `@daedalyze/*`, the CLI command is `daedalyze` with the short alias `dz`, the repository config is `.daedalyze/config.yaml`, the VS Code extension is `daedalyze-vscode`. The former working name is Harness DevTools (`hdt`).
 
-**Форма продукта.** Headless-движок (библиотека, CLI, локальный сервер), тонкие оболочки под IDE и адаптеры под вендоров. Проект полностью бесплатный, лицензия Apache-2.0.
+**Product form.** A headless engine (library, CLI, local server), thin shells for IDEs and adapters for vendors. The project is completely free, the license is Apache-2.0.
 
-### Не-цели
+### Non-goals
 
-- No-code конструктор прод-агентов для бизнеса. Эту нишу закрывают n8n и Dify.
-- Собственный рантайм агентов. Сценарии всегда исполняет харнесс вендора.
-- Собственный реестр скиллов и MCP. Инструмент подключается к существующим.
-- SaaS, хостинг, платные функции, телеметрия.
+- A no-code builder of production agents for business. n8n and Dify cover this niche.
+- An agent runtime of our own. Scenarios are always executed by the vendor's harness.
+- A registry of skills and MCP servers of our own. The tool connects to existing ones.
+- SaaS, hosting, paid features, telemetry.
 
-## Принципы проектирования
+## Design principles
 
-Восемь правил, которым подчиняются все решения ниже.
+Eight rules that govern all the decisions below.
 
-1. **Файлы — источник правды.** О харнессе инструмент хранит только кэш и результаты прогонов. Всё остальное лежит в репозитории.
-2. **Local-first.** Конфиги, трейсы и ключи не покидают машину. Телеметрии нет.
-3. **Сущности в ядре, семантика в адаптере.** Ядро не знает, когда вендор загружает инструкцию и чей слой приоритетнее. Оно спрашивает адаптер.
-4. **Честность источника.** Каждый факт помечен как `observed` (наблюдался в трейсе), `computed` (вычислен по правилам вендора) или `unknown`.
-5. **Headless first.** Любая функция сначала доступна из CLI и API, потом из UI.
-6. **Частоты вместо pass/fail.** Агент недетерминирован, поэтому каждый сценарий идёт N раз, отчёт показывает доли.
-7. **Стоимость видна до запуска.** Перед прогоном показывается оценка, жёсткий потолок обязателен.
-8. **Чтение без исполнения, запись минимальным диффом.** Разбор конфига не запускает хуки и плагины. Правка меняет только затронутые строки.
+1. **Files are the source of truth.** The only things the tool stores about a harness are a cache and run results. Everything else lives in the repository.
+2. **Local-first.** Configs, traces and keys never leave the machine. There is no telemetry.
+3. **Entities in the core, semantics in the adapter.** The core does not know when a vendor loads an instruction or whose layer takes precedence. It asks the adapter.
+4. **Honesty about the source.** Every fact is marked as `observed` (seen in a trace), `computed` (derived from the vendor's rules) or `unknown`.
+5. **Headless first.** Every feature is available from the CLI and API first, then from the UI.
+6. **Frequencies instead of pass/fail.** An agent is nondeterministic, so every scenario runs N times and the report shows rates.
+7. **Cost is visible before launch.** An estimate is shown before a run, and a hard cap is mandatory.
+8. **Read without executing, write with a minimal diff.** Parsing a config does not run hooks or plugins. An edit changes only the affected lines.
 
-## Архитектура
+## Architecture
 
-Один движок на TypeScript обслуживает CLI, CI и все оболочки IDE; вендорская специфика изолирована в адаптерах.
+One TypeScript engine serves the CLI, CI and all the IDE shells; vendor specifics are isolated in the adapters.
 
 ```mermaid
 flowchart TD
-    VS[Расширение VS Code] --> UI
-    JB[Плагин JetBrains] --> UI
-    BR["Браузер, daedalyze ui"] --> UI
-    UI["Web UI: один React-бандл"] -->|JSON-RPC или WebSocket| SRV["Local server: JSON-RPC, HTTP, WebSocket"]
+    VS[VS Code extension] --> UI
+    JB[JetBrains plugin] --> UI
+    BR["Browser, daedalyze ui"] --> UI
+    UI["Web UI: one React bundle"] -->|JSON-RPC or WebSocket| SRV["Local server: JSON-RPC, HTTP, WebSocket"]
     SRV --> ENG
-    CLI[CLI и CI] -->|напрямую| ENG
-    subgraph ENG["Engine: общая логика для всех вендоров"]
-        IR[IR и схема событий]
-        AN[Анализатор, бюджет]
-        ST[Хранилище трейсов]
-        RN[Раннер, грейдеры]
+    CLI[CLI and CI] -->|directly| ENG
+    subgraph ENG["Engine: logic shared by all vendors"]
+        IR[IR and event schema]
+        AN[Analyzer, budget]
+        ST[Trace store]
+        RN[Runner, graders]
     end
     ENG -->|"parse, resolveContext, run, importTrace, write"| AD
-    subgraph AD["Адаптеры: отдельный пакет на вендора"]
+    subgraph AD["Adapters: a separate package per vendor"]
         A1[Claude Code]
         A2[Codex]
         A3[Copilot CLI]
         A4[OpenCode]
     end
-    AD --> F[Файлы харнесса в репозитории]
-    AD --> L[Логи сессий и headless-CLI вендора]
+    AD --> F[Harness files in the repository]
+    AD --> L[Session logs and the vendor's headless CLI]
 ```
 
-Оболочки IDE ходят в движок через локальный сервер, CLI вызывает его напрямую. Движок не читает файлы вендоров сам: всё идёт через пять методов адаптера.
+The IDE shells reach the engine through the local server, the CLI calls it directly. The engine does not read vendor files itself: everything goes through five adapter methods.
 
-| Компонент       | Что делает                                                                                        | Форма                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Engine          | IR, анализатор, расчёт бюджета, хранилище трейсов, раннер сценариев, грейдеры, отчёты             | npm-библиотека                                                  |
-| Adapters        | Разбор конфигов вендора, семантика загрузки, headless-запуск, нормализация трейсов, запись правок | Отдельный npm-пакет на вендора                                  |
-| CLI `daedalyze` | Все функции движка в терминале и CI                                                               | Бинарник и npm-пакет                                            |
-| Local server    | JSON-RPC по stdio для оболочек IDE, HTTP и WebSocket на localhost для браузера                    | Режим `daedalyze serve`                                         |
-| Web UI          | Экраны контекста, компонентов, графа харнесса, сессий, тестов, редактора                          | Один React-бандл                                                |
-| Shells          | Встраивают бандл и запускают сервер                                                               | Расширение VS Code, плагин JetBrains, `daedalyze ui` в браузере |
+| Component       | What it does                                                                                      | Form                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Engine          | IR, analyzer, budget calculation, trace store, scenario runner, graders, reports                  | npm library                                                        |
+| Adapters        | Parsing of vendor configs, load semantics, headless launch, trace normalization, writing of edits | A separate npm package per vendor                                  |
+| CLI `daedalyze` | All engine features in the terminal and CI                                                        | Binary and npm package                                             |
+| Local server    | JSON-RPC over stdio for the IDE shells, HTTP and WebSocket on localhost for the browser           | The `daedalyze serve` mode                                         |
+| Web UI          | Screens for the context, components, harness graph, sessions, tests, editor                       | One React bundle                                                   |
+| Shells          | Embed the bundle and start the server                                                             | VS Code extension, JetBrains plugin, `daedalyze ui` in the browser |
 
-### Потоки данных
+### Data flows
 
-1. **Статика.** Файлы репозитория → `adapter.parse` → IR → анализатор и бюджет → находки.
-2. **Факты.** Логи прошлых сессий и новые прогоны → `adapter.importTrace` / `adapter.run` → события общей схемы → хранилище.
-3. **Связка.** События ссылаются на узлы IR. Из связки строятся покрытие, статусы правил и находки вида «загружается всегда, не используется никогда».
-4. **Правка.** UI → патч IR → `adapter.write` → дифф файлов → подтверждение → запись.
+1. **Statics.** Repository files → `adapter.parse` → IR → analyzer and budget → findings.
+2. **Facts.** Logs of past sessions and new runs → `adapter.importTrace` / `adapter.run` → events of the common schema → store.
+3. **Binding.** Events refer to IR nodes. The binding yields coverage, rule statuses and findings such as "always loaded, never used".
+4. **Editing.** UI → IR patch → `adapter.write` → file diff → confirmation → write.
 
-### Хранение
+### Storage
 
-- `.daedalyze/` в репозитории, коммитится: конфиг, сценарии, проверки правил, раскладка графа, lock-файл установленных компонентов.
-- Кэш пользователя вне репозитория (`$XDG_CACHE_HOME`, `%LOCALAPPDATA%`, `~/.cache`): SQLite с
-  трейсами и кэш подсчёта токенов; его можно удалить и собрать заново.
-- Каталог данных пользователя (`$XDG_DATA_HOME`, `%APPDATA%`, `~/Library/Application Support`,
-  `~/.local/share`): `runs.sqlite` с результатами прогонов. Они стоят денег и не восстанавливаются,
-  поэтому лежат не в кэше. База из каталога кэша (до 2026-12-22) переносится при первом обращении;
-  если файл занят другим процессом, остаётся старый путь.
+- `.daedalyze/` in the repository, committed: config, scenarios, rule checks, graph layout, lock file of installed components.
+- The user cache outside the repository (`$XDG_CACHE_HOME`, `%LOCALAPPDATA%`, `~/.cache`): SQLite with
+  the traces and the token counting cache; it can be deleted and rebuilt.
+- The user data directory (`$XDG_DATA_HOME`, `%APPDATA%`, `~/Library/Application Support`,
+  `~/.local/share`): `runs.sqlite` with the run results. They cost money and cannot be restored,
+  so they are not kept in the cache. A database in the cache directory (before 2026-12-22) is moved
+  on first access; if the file is held by another process, the old path stays in use.
 
-## Модель данных: Harness IR
+## Data model: Harness IR
 
-IR — это типизированный граф компонентов харнесса, одинаковый для всех вендоров; всё, что не укладывается в общие поля, хранится в расширениях узла, а не теряется.
+The IR is a typed graph of harness components, the same for all vendors; whatever does not fit the common fields is kept in the node's extensions instead of being lost.
 
-### Узлы
+### Nodes
 
-| Вид           | Что это                                        | Примеры источников                                                                   |
-| ------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `Instruction` | Постоянное или привязанное к путям руководство | CLAUDE.md, AGENTS.md, `.claude/rules/*.md`, `.github/instructions/*.instructions.md` |
-| `Rule`        | Одно атомарное требование внутри инструкции    | Пункт списка или абзац инструкции                                                    |
-| `Skill`       | Пакет инструкций, подгружаемый по описанию     | `SKILL.md`                                                                           |
-| `Agent`       | Сабагент или кастомный агент                   | `.claude/agents/*.md`, `.codex/agents/*.toml`, `.github/agents/*.agent.md`           |
-| `Command`     | Слэш-команда или сохранённый промпт            | `.claude/commands/`, `.opencode/commands/`                                           |
-| `Hook`        | Обработчик события жизненного цикла            | `settings.json`, `hooks.json`, плагин OpenCode                                       |
-| `McpServer`   | Подключённый MCP-сервер                        | `.mcp.json`, `config.toml`, `opencode.json`                                          |
-| `Tool`        | Встроенный или MCP-инструмент                  | Список тулов вендора, `tools/list` сервера                                           |
-| `Permission`  | Правило разрешения или запрета                 | allow/deny в настройках                                                              |
-| `Plugin`      | Бандл компонентов                              | Манифест плагина                                                                     |
-| `Document`    | Файл знаний, контекста или справочник          | `.ai/context/*.md`, `.ai/references/*.md`; подвид в `docKind` задаёт адаптер         |
+| Kind          | What it is                                          | Example sources                                                                      |
+| ------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `Instruction` | Permanent or path-scoped guidance                   | CLAUDE.md, AGENTS.md, `.claude/rules/*.md`, `.github/instructions/*.instructions.md` |
+| `Rule`        | One atomic requirement inside an instruction        | A list item or paragraph of an instruction                                           |
+| `Skill`       | A package of instructions loaded by its description | `SKILL.md`                                                                           |
+| `Agent`       | A subagent or custom agent                          | `.claude/agents/*.md`, `.codex/agents/*.toml`, `.github/agents/*.agent.md`           |
+| `Command`     | A slash command or saved prompt                     | `.claude/commands/`, `.opencode/commands/`                                           |
+| `Hook`        | A lifecycle event handler                           | `settings.json`, `hooks.json`, an OpenCode plugin                                    |
+| `McpServer`   | A connected MCP server                              | `.mcp.json`, `config.toml`, `opencode.json`                                          |
+| `Tool`        | A built-in or MCP tool                              | The vendor's tool list, `tools/list` of the server                                   |
+| `Permission`  | An allow or deny rule                               | allow/deny in the settings                                                           |
+| `Plugin`      | A bundle of components                              | The plugin manifest                                                                  |
+| `Document`    | A knowledge, context or reference file              | `.ai/context/*.md`, `.ai/references/*.md`; the adapter sets the subkind in `docKind` |
 
-### Рёбра
+### Edges
 
-- `contains`: инструкция → правило, плагин → компонент, сервер → тул.
-- `canDelegate`: агент → агент.
-- `canUse`: агент или скилл → тул.
-- `canInvoke`: агент → скилл или команда.
-- `matches`: хук → событие и тул.
-- `scopedTo`: инструкция → glob путей.
-- `overrides`: узел слоя выше → одноимённый узел слоя ниже.
-- `references`: узел ссылается на файл другого узла (путь или ссылка в тексте, список в frontmatter).
+- `contains`: instruction → rule, plugin → component, server → tool.
+- `canDelegate`: agent → agent.
+- `canUse`: agent or skill → tool.
+- `canInvoke`: agent → skill or command.
+- `matches`: hook → event and tool.
+- `scopedTo`: instruction → path glob.
+- `overrides`: node of a higher layer → node of the same name in a lower layer.
+- `references`: a node refers to the file of another node (a path or link in the text, a list in the frontmatter).
 
-### Общие поля узла
+### Common node fields
 
 ```ts
 interface IRNode {
-  id: string; // стабильный: vendor + kind + layer + name
+  id: string; // stable: vendor + kind + layer + name
   kind: NodeKind;
   name: string;
   vendor: VendorId;
@@ -136,8 +136,8 @@ interface IRNode {
   source: { file: string; range: [start: number, end: number] };
   tokens?: { count: number; method: "api" | "local" };
   load: "always" | "conditional" | "on-invoke" | "instructed" | "never";
-  raw: unknown; // исходные поля вендора без изменений
-  ext?: Record<string, unknown>; // типизированные расширения адаптера
+  raw: unknown; // the vendor's original fields, unchanged
+  ext?: Record<string, unknown>; // typed adapter extensions
 }
 
 interface AgentNode extends IRNode {
@@ -149,133 +149,133 @@ interface AgentNode extends IRNode {
 
 interface SkillNode extends IRNode {
   description?: string;
-  triggers?: string[]; // фразы, по которым модель выбирает скилл
+  triggers?: string[]; // phrases by which the model picks the skill
 }
 
 interface DocumentNode extends IRNode {
-  docKind?: string; // context, reference, knowledge и т.п.
+  docKind?: string; // context, reference, knowledge, etc.
 }
 
 interface HookNode extends IRNode {
-  event: HookEvent; // нормализованное имя
-  rawEvent: string; // имя у вендора
+  event: HookEvent; // normalized name
+  rawEvent: string; // the vendor's name
   matcher?: string;
   handler:
     | { type: "command"; command: string }
-    | { type: "code"; file: string } // плагины OpenCode
+    | { type: "code"; file: string } // OpenCode plugins
     | { type: "opaque" };
 }
 ```
 
-### Режимы загрузки
+### Load modes
 
-| `load`        | Кто загружает                                                                                                                                                                                                                                                                                                     |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `always`      | Харнесс на старте сессии                                                                                                                                                                                                                                                                                          |
-| `conditional` | Харнесс при выполнении условия, например доступ к файлу из `scope.paths`                                                                                                                                                                                                                                          |
-| `on-invoke`   | Имя и описание видны модели для выбора; тело загружает харнесс при вызове                                                                                                                                                                                                                                         |
-| `instructed`  | Харнесс не загружает никогда. Содержимое попадает в контекст, только если модель выполнит инструкцию прочитать файл. В отличие от `on-invoke`, модели ничего не перечисляется, загрузка — обычное чтение файла, и факт загрузки зависит от того, послушалась ли модель. Источники инструкции — рёбра `references` |
-| `never`       | Не попадает в контекст модели (хуки, разрешения)                                                                                                                                                                                                                                                                  |
+| `load`        | Who loads it                                                                                                                                                                                                                                                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `always`      | The harness at session start                                                                                                                                                                                                                                                                                                       |
+| `conditional` | The harness when a condition is met, for example access to a file from `scope.paths`                                                                                                                                                                                                                                               |
+| `on-invoke`   | The name and description are visible to the model for selection; the harness loads the body on invocation                                                                                                                                                                                                                          |
+| `instructed`  | The harness never loads it. The content reaches the context only if the model follows an instruction to read the file. Unlike `on-invoke`, nothing is listed to the model, loading is an ordinary file read, and whether it happens depends on whether the model obeyed. The sources of the instruction are the `references` edges |
+| `never`       | Does not reach the model's context (hooks, permissions)                                                                                                                                                                                                                                                                            |
 
-`resolveContext` по умолчанию не включает узлы `instructed` ни в одной фазе. Кто велит их прочитать, отвечает `instructedBy(ir, nodeId)` из `adapter-kit`. Факт чтения проверяется только по трейсам.
+By default `resolveContext` does not include `instructed` nodes in any phase. `instructedBy(ir, nodeId)` from `adapter-kit` answers who tells the model to read them. Whether they were read can be checked only from traces.
 
-Версия схемы IR: `0.2.0`.
+IR schema version: `0.2.0`.
 
-### Отбор правил
+### Rule selection
 
-Кандидат в правило — пункт списка верхнего уровня с его строками продолжения. Код в ограждениях пропускается, нумерованные пункты в разделах с заголовком вида «Steps», «Шаги», «Verification», «Проверка» считаются шагами процедуры и правилами не становятся. Каждый кандидат получает `ext.ruleConfidence` (`high` или `low`) и `ext.ruleSignal` — причину оценки. Порядок проверок:
+A rule candidate is a top-level list item with its continuation lines. Fenced code is skipped; numbered items in sections with a heading such as "Steps", "Шаги", "Verification", "Проверка" count as procedure steps and do not become rules. Every candidate gets `ext.ruleConfidence` (`high` or `low`) and `ext.ruleSignal`, the reason for the rating. The order of the checks:
 
-1. Пункт состоит только из пути, ссылки или кода — `low` (`path`, `link`, `code`).
-2. Пункт имеет вид определения `**Метка**: значение` — `low` (`definition`), даже если в значении есть маркер.
-3. В пункте есть директивный маркер (`must`, `never`, `always`, `do not`, `don't`, `should`, `only`, `avoid`, `всегда`, `никогда`, `нельзя`, `запрещено`, `должен` и его формы, `нужно`, `обязательно`) — `high` (`marker:<маркер>`).
-4. Пункт начинается с глагола в повелительном наклонении (`Run ...`, `Keep ...`, `Используй ...`, `Пишите ...`) или с отрицания `Не ...`, `No ...` — `high` (`imperative:<слово>`). Английские глаголы берутся из словаря, русские распознаются по окончаниям повелительного наклонения и короткому словарю.
-5. Иначе — `low` (`no-marker`).
+1. The item consists only of a path, a link or code: `low` (`path`, `link`, `code`).
+2. The item has the form of a definition, `**Label**: value`: `low` (`definition`), even if the value contains a marker.
+3. The item contains a directive marker (`must`, `never`, `always`, `do not`, `don't`, `should`, `only`, `avoid`, `всегда`, `никогда`, `нельзя`, `запрещено`, `должен` and its forms, `нужно`, `обязательно`): `high` (`marker:<marker>`).
+4. The item starts with a verb in the imperative (`Run ...`, `Keep ...`, `Используй ...`, `Пишите ...`) or with a negation `Не ...`, `No ...`: `high` (`imperative:<word>`). English verbs come from a dictionary; Russian ones are recognized by imperative endings and a short dictionary.
+5. Otherwise: `low` (`no-marker`).
 
-Пункт 4 — уточнение исходного плана: без него режим `strict` отбрасывал большую часть настоящих требований, потому что они записаны повелительным наклонением без маркеров.
+Item 4 refines the original plan: without it the `strict` mode discarded most of the real requirements, because they are written in the imperative without markers.
 
 ```yaml
 # .daedalyze/config.yaml
 rules:
-  mode: strict # strict: в IR только high; all: все кандидаты
-  markers: [prefer, рекомендуется] # добавляются к встроенному списку
+  mode: strict # strict: only high goes into the IR; all: every candidate
+  markers: [prefer, рекомендуется] # added to the built-in list
 ```
 
-Конфиг читает `readConfig` из `adapter-kit`; неверный конфиг — ошибка `ConfigError`, а не тихое игнорирование. Точная гранулярность правил остаётся открытым вопросом; классификация моделью появится в наборе `--deep`.
+The config is read by `readConfig` from `adapter-kit`; an invalid config is a `ConfigError`, it is not silently ignored. The exact granularity of rules remains an open question; classification by a model will appear in the `--deep` set.
 
-### Требования к IR
+### IR requirements
 
-- `source` обязателен у каждого узла: на нём держатся переход к файлу, запись без потерь и диагностики в IDE.
-- `Rule` получает идентификатор из хэша нормализованного текста. Если текст правила изменился, привязанные к нему проверки помечаются устаревшими.
-- Схема описана в Zod и публикуется как JSON Schema с версией. Несовместимое изменение поднимает мажорную версию и ломает conformance-тесты адаптеров явно.
-- Несколько вендоров в одном репозитории дают один IR с несколькими поддеревьями. На этом строится отчёт о дрейфе.
+- `source` is mandatory for every node: jumping to the file, lossless writes and IDE diagnostics depend on it.
+- A `Rule` gets an identifier from a hash of its normalized text. If the text of a rule has changed, the checks attached to it are marked stale.
+- The schema is described in Zod and published as a versioned JSON Schema. An incompatible change raises the major version and breaks the adapters' conformance tests explicitly.
+- Several vendors in one repository give one IR with several subtrees. The drift report is built on this.
 
-## Схема трейсов
+## Trace schema
 
-Все вендорские логи и события прогонов приводятся к одной схеме событий; на ней строятся покрытие, анализ контекста и статусы правил.
+All vendor logs and run events are brought to one event schema; coverage, context analysis and rule statuses are built on it.
 
-| Событие                           | Ключевые поля                                                          |
-| --------------------------------- | ---------------------------------------------------------------------- |
-| `session.start`, `session.end`    | вендор, версия, модель, рабочая директория, источник (лог или прогон)  |
-| `instruction.loaded`              | узел IR, причина (старт, ленивая подгрузка по пути), токены            |
-| `prompt.submitted`                | размер в токенах, ссылка на сценарий                                   |
-| `model.call`                      | модель, входные, выходные и кэшированные токены, длительность          |
-| `tool.call`, `tool.result`        | тул, дайджест входа, размер результата в токенах, статус, длительность |
-| `skill.invoked`                   | узел IR, кто вызвал                                                    |
-| `agent.spawned`, `agent.returned` | узел IR, родитель, токены возвращённого результата                     |
-| `hook.fired`                      | узел IR, событие, решение (allow, block, modify), длительность         |
-| `mcp.call`                        | сервер, тул, размер ответа                                             |
-| `context.compacted`               | токены до и после                                                      |
-| `permission.requested`            | тул, решение                                                           |
-| `error`                           | тип, сообщение                                                         |
+| Event                             | Key fields                                                     |
+| --------------------------------- | -------------------------------------------------------------- |
+| `session.start`, `session.end`    | vendor, version, model, working directory, source (log or run) |
+| `instruction.loaded`              | IR node, reason (start, lazy load by path), tokens             |
+| `prompt.submitted`                | size in tokens, reference to the scenario                      |
+| `model.call`                      | model, input, output and cached tokens, duration               |
+| `tool.call`, `tool.result`        | tool, input digest, result size in tokens, status, duration    |
+| `skill.invoked`                   | IR node, who invoked it                                        |
+| `agent.spawned`, `agent.returned` | IR node, parent, tokens of the returned result                 |
+| `hook.fired`                      | IR node, event, decision (allow, block, modify), duration      |
+| `mcp.call`                        | server, tool, response size                                    |
+| `context.compacted`               | tokens before and after                                        |
+| `permission.requested`            | tool, decision                                                 |
+| `error`                           | type, message                                                  |
 
-### Общие поля события
+### Common event fields
 
-- `ts`, `sessionId`, `turn`, `agentPath` (путь от корневого агента до сабагента).
-- `vendor` и `origin`: `observed` или `computed`.
-- `refs`: идентификаторы узлов IR, к которым относится событие.
+- `ts`, `sessionId`, `turn`, `agentPath` (the path from the root agent to the subagent).
+- `vendor` and `origin`: `observed` or `computed`.
+- `refs`: identifiers of the IR nodes the event relates to.
 
-### Требования
+### Requirements
 
-- Имена атрибутов следуют OpenTelemetry GenAI semantic conventions там, где они существуют. Экспорт в OTLP обязателен, чтобы трейсы открывались в Langfuse, Phoenix и подобных.
-- Событие, которое не удалось привязать к узлу IR, не отбрасывается. Оно становится находкой: вызван компонент, которого нет в конфиге, или конфиг изменился после сессии.
-- Тела промптов и результатов тулов по умолчанию не сохраняются, только размеры и дайджесты. Полное содержимое включается флагом и остаётся локально.
-- Хранилище — SQLite. Сырые логи вендора не копируются, хранится ссылка на файл и смещение.
+- Attribute names follow the OpenTelemetry GenAI semantic conventions where those exist. Export to OTLP is mandatory, so that traces open in Langfuse, Phoenix and the like.
+- An event that could not be bound to an IR node is not discarded. It becomes a finding: a component that is not in the config was invoked, or the config changed after the session.
+- Bodies of prompts and tool results are not stored by default, only sizes and digests. Full content is enabled by a flag and stays local.
+- The store is SQLite. Raw vendor logs are not copied; a reference to the file and an offset are stored.
 
-### Поля, добавленные в IR 0.3.0
+### Fields added in IR 0.3.0
 
-Схема событий версионируется вместе с IR (`IR_SCHEMA_VERSION`).
+The event schema is versioned together with the IR (`IR_SCHEMA_VERSION`).
 
-| Поле                                             | Где                               | Зачем                                                               |
-| ------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------- |
-| `source {file, line}`                            | общее                             | ссылка на строку лога вместо копии                                  |
-| `from: "log" \| "run"`                           | `session.start`                   | бывшее `source`; имя занято ссылкой на лог                          |
-| `gitBranch`                                      | `session.start`                   | ветка, в которой шла сессия                                         |
-| `file`                                           | `instruction.loaded`              | путь загруженного файла; по нему событие привязывается к узлу       |
-| `bytes`                                          | `prompt.submitted`                | размер промпта без текста                                           |
-| `cacheWriteTokens`                               | `model.call`                      | запись в кэш промпта, отдельно от чтения (`cachedTokens`)           |
-| `paths`, `inputDigest`                           | `tool.call`                       | файлы файловых тулов; SHA-256 входа вместо входа                    |
-| `resultBytes`                                    | `tool.result`                     | точный размер результата; токены по результату вендор не сообщает   |
-| `by`, `callId`                                   | `skill.invoked`                   | кто вызвал (модель или пользователь командой), связь с вызовом тула |
-| `agentId`, `callId`, `totalTokens`, `durationMs` | `agent.spawned`, `agent.returned` | связь сабагента с вызовом и с его событиями (`agentPath`)           |
-| `hookName`, `command`, `exitCode`, `callId`      | `hook.fired`                      | привязка к узлу хука по событию, матчеру и команде                  |
-| `tokensAfter` необязательно, `trigger`           | `context.compacted`               | старые версии Claude Code не пишут размер после компакции           |
+| Field                                            | Where                             | Why                                                                           |
+| ------------------------------------------------ | --------------------------------- | ----------------------------------------------------------------------------- |
+| `source {file, line}`                            | common                            | a reference to the log line instead of a copy                                 |
+| `from: "log" \| "run"`                           | `session.start`                   | the former `source`; that name is taken by the log reference                  |
+| `gitBranch`                                      | `session.start`                   | the branch the session ran on                                                 |
+| `file`                                           | `instruction.loaded`              | path of the loaded file; the event is bound to a node by it                   |
+| `bytes`                                          | `prompt.submitted`                | prompt size without the text                                                  |
+| `cacheWriteTokens`                               | `model.call`                      | writes to the prompt cache, separate from reads (`cachedTokens`)              |
+| `paths`, `inputDigest`                           | `tool.call`                       | files of the file tools; SHA-256 of the input instead of the input            |
+| `resultBytes`                                    | `tool.result`                     | exact size of the result; the vendor does not report tokens per result        |
+| `by`, `callId`                                   | `skill.invoked`                   | who invoked it (the model, or the user with a command), link to the tool call |
+| `agentId`, `callId`, `totalTokens`, `durationMs` | `agent.spawned`, `agent.returned` | link from the subagent to the call and to its own events (`agentPath`)        |
+| `hookName`, `command`, `exitCode`, `callId`      | `hook.fired`                      | binding to the hook node by event, matcher and command                        |
+| `tokensAfter` optional, `trigger`                | `context.compacted`               | old Claude Code versions do not write the size after compaction               |
 
-### Связка событий с IR
+### Binding events to the IR
 
-Привязку делает движок (`bindEvents`), без знания о вендоре.
+The engine does the binding (`bindEvents`), with no knowledge of the vendor.
 
-- По имени, только среди узлов вендора сессии: `skill.invoked` → скилл или команда; `agent.*` → агент; `mcp.call` → MCP-сервер; `hook.fired` → хук с тем же сырым событием, совпадающим матчером и той же командой. Имя совпадает точно или в квалифицированной форме (`owner:name`, `plugin:name`).
-- По пути, у любого вендора: `instruction.loaded.file` и `tool.call.paths` → узел, чей файл целиком совпадает с путём относительно корня репозитория (или `~/`). Так видно чтение `instructed`-файлов адаптера `custom` из сессии Claude Code.
-- Событие с именем, которого нет в конфиге, — находка `trace/unknown-component`. Компоненты, которые вендор поставляет сам, адаптер перечисляет в `builtins`; на них находки нет. Имя с `*` в конце задаёт префикс: так Claude Code перечисляет коннекторы аккаунта claude.ai (`claude_ai_*`), которые не описаны ни в одном файле конфига. Запись `{name, since, until}` ограничивает имя версиями вендора (`since` включительно, `until` нет); имя сверяется с `vendorVersion` сессии, а сессия без версии совпадает с любой записью. Списки Claude Code извлечены из бандлов npm-релизов от 1.0.0 до 2.1.353 по выборке версий; диапазон расширен до соседних проверенных релизов, имя за флагом или тарифом считается встроенным.
+- By name, only among nodes of the session's vendor: `skill.invoked` → skill or command; `agent.*` → agent; `mcp.call` → MCP server; `hook.fired` → a hook with the same raw event, a matching matcher and the same command. The name matches exactly or in qualified form (`owner:name`, `plugin:name`).
+- By path, for any vendor: `instruction.loaded.file` and `tool.call.paths` → the node whose file equals the whole path relative to the repository root (or `~/`). This makes reads of `instructed` files of the `custom` adapter from a Claude Code session visible.
+- An event with a name that is not in the config is a `trace/unknown-component` finding. The adapter lists the components the vendor ships itself in `builtins`; they give no finding. A name with `*` at the end sets a prefix: this is how Claude Code lists the connectors of a claude.ai account (`claude_ai_*`), which are not described in any config file. An entry `{name, since, until}` limits the name to vendor versions (`since` inclusive, `until` exclusive); the name is checked against the session's `vendorVersion`, and a session without a version matches any entry. The Claude Code lists were extracted from the bundles of npm releases 1.0.0 to 2.1.353 on a sample of versions; a range is extended to the neighboring checked releases, and a name behind a flag or a plan counts as built-in.
 
-## Контракт адаптера
+## Adapter contract
 
-Поддержка вендора добавляется отдельным пакетом, который реализует один интерфейс и объявляет, какие возможности он умеет; ядро не меняется.
+Support for a vendor is added as a separate package that implements one interface and declares which capabilities it has; the core does not change.
 
 ```ts
 interface HarnessAdapter {
   id: VendorId; // "claude-code" | "codex" | "copilot-cli" | "opencode" | string
-  upstream: string; // поддерживаемый диапазон версий вендора
+  upstream: string; // supported range of vendor versions
   capabilities: {
     instructionLoad: "observed" | "computed" | "unknown";
     hooks: "declarative" | "code" | "none";
@@ -288,251 +288,255 @@ interface HarnessAdapter {
   detect(repo: RepoRef): Promise<Detection | null>;
   parse(repo: RepoRef, layers: LayerSet): Promise<HarnessIR>;
   resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[];
-  builtins?: { agents?: BuiltinName[]; skills?: BuiltinName[]; mcpServers?: BuiltinName[] }; // компоненты самого вендора; `*` в конце — префикс; BuiltinName = string | {name, since?, until?}
+  builtins?: {
+    agents?: BuiltinName[];
+    skills?: BuiltinName[];
+    mcpServers?: BuiltinName[];
+  }; // components of the vendor itself; `*` at the end is a prefix; BuiltinName = string | {name, since?, until?}
   traceSources?(repo: RepoRef, options?: { from?: string }): Promise<TraceSource[]>;
   importTrace?(source: TraceSource): AsyncIterable<TraceEvent>;
-  traceVersion?: number; // поднимается, когда исправление импорта меняет события неизменённых логов
+  traceVersion?: number; // raised when an import fix changes the events of unchanged logs
   run?(scenario: Scenario, sandbox: Sandbox, limits: RunLimits): AsyncIterable<TraceEvent>;
   write?(ir: HarnessIR, patch: IRPatch, repo: RepoRef): Promise<FileEdit[]>;
-  entitySchemas?(): Record<NodeKind, JSONSchema>; // формы редактора
+  entitySchemas?(): Record<NodeKind, JSONSchema>; // editor forms
 }
 ```
 
-### Что делает каждый метод
+### What each method does
 
-- `detect` находит файлы вендора и версию установленного CLI.
-- `parse` строит IR из файлов всех слоёв. Код харнесса не исполняется.
-- `resolveContext` отвечает, что попадёт в контекст заданного агента в заданной точке: старт сессии, работа с файлом по пути, вызов скилла. Здесь живёт вся семантика загрузки и приоритетов.
-- `traceSources` находит сессии вендора, которые шли в репозитории или ниже. Он читает списки каталогов и рабочий каталог, записанный в логе, и не открывает логи других проектов. С `from` берёт сессии из указанного файла или каталога как есть.
-- `importTrace` читает логи одной сессии (`TraceSource`: основной файл и логи сабагентов) и отдаёт события. Промпты, входы и результаты тулов сводятся к размерам и дайджестам внутри метода.
-- `headless` описывает CLI вендора для прогона в песочнице раннера: npm-пакет и версию, переменные авторизации, команду запуска (`invocation`), разрешённые хосты, файлы для пустого домашнего каталога и чтение итога (`collect`: статус, стоимость, события из лога сессии, вводы тулов, последний ответ). Поле `supports` говорит, какие лимиты CLI соблюдает сам.
-- `run` — запасной путь для вендора, который запускает себя сам, без песочницы раннера.
-- `write` превращает патч IR в минимальные правки файлов с сохранением форматирования и комментариев. Сам файлы не пишет. Правка — замена строк (`range`, `newText`) или удаление файла. Пока есть одна операция, `remove` (для абляции); операции редактора придут в фазе 3.
+- `detect` finds the vendor's files and the version of the installed CLI.
+- `parse` builds the IR from the files of all layers. Harness code is not executed.
+- `resolveContext` answers what reaches the context of a given agent at a given point: session start, work with a file by path, a skill invocation. All the semantics of loading and precedence live here.
+- `traceSources` finds the vendor's sessions that ran in the repository or below it. It reads directory listings and the working directory recorded in the log, and does not open logs of other projects. With `from` it takes the sessions from the given file or directory as is.
+- `importTrace` reads the logs of one session (`TraceSource`: the main file and the subagent logs) and yields events. Prompts, tool inputs and tool results are reduced to sizes and digests inside the method.
+- `headless` describes the vendor's CLI for a run in the runner's sandbox: the npm package and version, authorization variables, the launch command (`invocation`), allowed hosts, files for an empty home directory and reading of the outcome (`collect`: status, cost, events from the session log, tool inputs, the last answer). The `supports` field says which limits the CLI enforces itself.
+- `run` is a fallback for a vendor that launches itself, without the runner's sandbox.
+- `write` turns an IR patch into minimal file edits that preserve formatting and comments. It does not write files itself. An edit is a replacement of lines (`range`, `newText`) or a deletion of a file. So far there is one operation, `remove` (for ablation); the editor operations will come in phase 3.
 
-### Базовые вендоры
+### Base vendors
 
-| Вендор                                                                                | Инструкции                                                                             | Агенты и скиллы                                | Хуки                                                      | Загрузка инструкций                 | Headless                     |
-| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------- | ----------------------------------- | ---------------------------- |
-| [Claude Code](https://code.claude.com/docs/en/hooks)                                  | CLAUDE.md, `.claude/rules/`                                                            | `.claude/agents/*.md`, `.claude/skills/`       | декларативные, `settings.json`                            | observed (хук `InstructionsLoaded`) | `claude -p`                  |
-| [Codex](https://developers.openai.com/codex/config-advanced)                          | AGENTS.md                                                                              | `.codex/agents/*.toml`, `.agents/skills/`      | декларативные, `hooks.json` или `[hooks]` в `config.toml` | computed                            | `codex exec`                 |
-| [Copilot CLI](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, AGENTS.md | `.github/agents/*.agent.md`, `.github/skills/` | декларативные, `.github/hooks/*.json`                     | computed                            | уточнить при реализации      |
-| [OpenCode](https://opencode.ai/docs/config)                                           | AGENTS.md                                                                              | `.opencode/agents/*.md`, `.opencode/skills/`   | код, плагины `.opencode/plugins/*.ts`                     | computed                            | `opencode run --format json` |
+| Vendor                                                                                | Instructions                                                                           | Agents and skills                              | Hooks                                                   | Instruction loading                      | Headless                              |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------- | ---------------------------------------- | ------------------------------------- |
+| [Claude Code](https://code.claude.com/docs/en/hooks)                                  | CLAUDE.md, `.claude/rules/`                                                            | `.claude/agents/*.md`, `.claude/skills/`       | declarative, `settings.json`                            | observed (the `InstructionsLoaded` hook) | `claude -p`                           |
+| [Codex](https://developers.openai.com/codex/config-advanced)                          | AGENTS.md                                                                              | `.codex/agents/*.toml`, `.agents/skills/`      | declarative, `hooks.json` or `[hooks]` in `config.toml` | computed                                 | `codex exec`                          |
+| [Copilot CLI](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, AGENTS.md | `.github/agents/*.agent.md`, `.github/skills/` | declarative, `.github/hooks/*.json`                     | computed                                 | to be clarified during implementation |
+| [OpenCode](https://opencode.ai/docs/config)                                           | AGENTS.md                                                                              | `.opencode/agents/*.md`, `.opencode/skills/`   | code, plugins `.opencode/plugins/*.ts`                  | computed                                 | `opencode run --format json`          |
 
-Таблица фиксирует состояние на декабрь 2026 года по документации вендоров. Форматы меняются быстро, поэтому каждая ячейка перепроверяется при написании адаптера.
+The table records the state as of December 2026 according to the vendors' documentation. Formats change quickly, so every cell is rechecked when the adapter is written.
 
-### Каталог запуска, вложенные каталоги и пользовательский слой
+### Launch directory, nested directories and the user layer
 
-`RepoRef` несёт `launchDir` (каталог запуска CLI относительно корня, по умолчанию корень) и `homeDir` (домашний каталог для слоя `user`, в тестах подменяется). `discoverRoots(repo)` из `adapter-kit` возвращает каталоги с признаками харнесса (`.claude/`, `.codex/`, `.agents/`, `.opencode/`, `CLAUDE.md`, `AGENTS.md`). Файлы слоя `user` в `source.file` начинаются с `~/`.
+`RepoRef` carries `launchDir` (the directory the CLI is launched from, relative to the root; the root by default) and `homeDir` (the home directory for the `user` layer, substituted in tests). `discoverRoots(repo)` from `adapter-kit` returns the directories with signs of a harness (`.claude/`, `.codex/`, `.agents/`, `.opencode/`, `CLAUDE.md`, `AGENTS.md`). For files of the `user` layer, `source.file` starts with `~/`.
 
-Поведение сверено с документацией вендоров 2026-12-20 (Claude Code: страницы memory, skills, sub-agents, settings, mcp, plugins, claude-directory; Codex: AGENTS.md, skills, config-advanced, hooks, subagents — документация Codex переехала на `learn.chatgpt.com/docs`).
+The behavior was checked against the vendors' documentation on 2026-12-20 (Claude Code: the pages memory, skills, sub-agents, settings, mcp, plugins, claude-directory; Codex: AGENTS.md, skills, config-advanced, hooks, subagents; the Codex documentation has moved to `learn.chatgpt.com/docs`).
 
-| Что                               | Claude Code                                                                                                                                            | Codex                                                                                                                                     |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Каталог запуска и предки до корня | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules`, `.claude/skills`, `.claude/agents` грузятся на старте; при конфликте имён агентов ближайший побеждает | `AGENTS.md` от корня проекта до cwd, по одному файлу на каталог, `AGENTS.override.md` первым; `.agents/skills` от cwd до корня            |
-| Ниже каталога запуска             | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules`, `.claude/skills` любого подкаталога — по требованию, когда модель читает или правит файл в нём        | Ничего не грузится                                                                                                                        |
-| `settings.json`, `.mcp.json`      | Только каталог запуска; родительские и вложенные не читаются                                                                                           | `.codex/config.toml` и `.codex/hooks.json` всех каталогов от корня до cwd, только для доверенного проекта                                 |
-| Пользовательский слой             | `~/.claude/`: `CLAUDE.md`, `rules/`, `skills/`, `agents/`, `commands/`, `settings.json`; MCP пользователя — в `~/.claude.json`                         | `~/.codex/`: `AGENTS[.override].md`, `config.toml`, `hooks.json`, `agents/`; скиллы в `~/.agents/skills` (и устаревший `~/.codex/skills`) |
+| What                                              | Claude Code                                                                                                                                              | Codex                                                                                                                                            |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Launch directory and its ancestors up to the root | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules`, `.claude/skills`, `.claude/agents` are loaded at start; when agent names conflict, the nearest one wins | `AGENTS.md` from the project root to cwd, one file per directory, `AGENTS.override.md` first; `.agents/skills` from cwd to the root              |
+| Below the launch directory                        | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules`, `.claude/skills` of any subdirectory: on demand, when the model reads or edits a file in it             | Nothing is loaded                                                                                                                                |
+| `settings.json`, `.mcp.json`                      | Only the launch directory; parent and nested ones are not read                                                                                           | `.codex/config.toml` and `.codex/hooks.json` of all directories from the root to cwd, only for a trusted project                                 |
+| User layer                                        | `~/.claude/`: `CLAUDE.md`, `rules/`, `skills/`, `agents/`, `commands/`, `settings.json`; the user's MCP servers are in `~/.claude.json`                  | `~/.codex/`: `AGENTS[.override].md`, `config.toml`, `hooks.json`, `agents/`; skills in `~/.agents/skills` (and the deprecated `~/.codex/skills`) |
 
-Как это отражено в IR:
+How this is reflected in the IR:
 
-- Claude Code. Узлы каталога запуска и предков — `always` или `on-invoke`. `CLAUDE.md`, правила и скиллы подкаталогов — `conditional` со `scope.paths: ["<dir>/**"]` (у правил с `paths` — их globs с префиксом каталога). Скиллы, агенты и команды не из корня получают имя `<dir>:<name>`, как в самом Claude Code (`/apps/web:deploy`). Каталоги вне пути запуска не читаются. Плагины перечисляются из `enabledPlugins` узлами `plugin` с `ext.enabled` и версией из `~/.claude/plugins/installed_plugins.json`. С пользовательским слоем включённый плагин (решает слой настроек с наибольшим приоритетом) открывается из установленной копии: `installPath`, если он внутри домашнего каталога, иначе `~/.claude/plugins/cache/<маркетплейс>/<плагин>/<версия>/`. Читаются `.claude-plugin/plugin.json` (необязателен; `name` — пространство имён), скиллы `skills/*/SKILL.md` и пути `skills` манифеста, команды и агенты (пути манифеста заменяют каталоги по умолчанию), хуки `hooks/hooks.json` и манифеста, MCP-серверы `.mcp.json` и манифеста (одинаковое имя — побеждает позднее). Компоненты получают слой `plugin`, имя `<плагин>:<имя>`, у MCP-серверов `plugin_<плагин>_<сервер>`, как в именах тулов логов, и ребро `contains` от узла плагина. Пути манифеста должны начинаться с `./` и не выходить из каталога плагина; бандлы `.mcpb`, LSP-серверы, стили вывода, мониторы и `bin/` не читаются. Записи MCP-серверов плагинов вырезаются так же, как в `~/.claude.json`.
-- Codex. `AGENTS.md`, который вендор в этой сессии не загрузит (ниже cwd, вне пути, перекрыт override, пустой), остаётся в IR с `load: "never"` и причиной в `ext.notLoaded`.
-- `scope` перенесён в общие поля узла: условной бывает не только инструкция, но и вложенный скилл. Для скилла в фазе `file-access` в контекст попадают только метаданные.
+- Claude Code. Nodes of the launch directory and its ancestors are `always` or `on-invoke`. `CLAUDE.md`, rules and skills of subdirectories are `conditional` with `scope.paths: ["<dir>/**"]` (for rules with `paths`, their globs prefixed with the directory). Skills, agents and commands that are not from the root get the name `<dir>:<name>`, as in Claude Code itself (`/apps/web:deploy`). Directories off the launch path are not read. Plugins are listed from `enabledPlugins` as `plugin` nodes with `ext.enabled` and the version from `~/.claude/plugins/installed_plugins.json`. With the user layer, an enabled plugin (the settings layer with the highest precedence decides) is opened from the installed copy: `installPath` if it is inside the home directory, otherwise `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/`. What is read: `.claude-plugin/plugin.json` (optional; `name` is the namespace), the skills `skills/*/SKILL.md` and the manifest's `skills` paths, commands and agents (manifest paths replace the default directories), hooks from `hooks/hooks.json` and the manifest, MCP servers from `.mcp.json` and the manifest (for equal names the later one wins). The components get the `plugin` layer, the name `<plugin>:<name>` (for MCP servers `plugin_<plugin>_<server>`, as in the tool names in the logs) and a `contains` edge from the plugin node. Manifest paths must start with `./` and must not leave the plugin directory; `.mcpb` bundles, LSP servers, output styles, monitors and `bin/` are not read. Entries of plugin MCP servers are redacted the same way as in `~/.claude.json`.
+- Codex. An `AGENTS.md` that the vendor will not load in this session (below cwd, off the path, shadowed by an override, empty) stays in the IR with `load: "never"` and the reason in `ext.notLoaded`.
+- `scope` was moved to the common node fields: not only an instruction can be conditional, but also a nested skill. For a skill in the `file-access` phase, only the metadata reaches the context.
 
-Расхождения с исходным планом (`docs/TASKS.md`, задача 2):
+Differences from the original plan (`docs/TASKS.md`, task 2):
 
-1. План: «`.claude/` вложенных корней — `conditional`». Факт: условно грузятся только `CLAUDE.md`, правила и скиллы. Агенты и команды вложенных каталогов не документированы и не читаются; `settings.json` вложенного каталога никогда не читается, поэтому его хуки в IR появляются только при запуске из этого каталога.
-2. План не учитывал предков каталога запуска. Claude Code грузит их конфигурацию на старте, адаптер тоже.
-3. Codex ничего ниже cwd не грузит. Прежняя трактовка вложенного `AGENTS.md` как `conditional` была ошибкой и исправлена.
-4. Список запретных файлов домашнего каталога шире, чем `.credentials.json`, `history.jsonl`, `projects/`, `sessions/`. Полный список — `isSensitiveHomePath` в `adapter-kit`: транскрипты, кэши, состояние сессий, `plugins/data/`, `~/.claude.json`, у Codex `auth.json`, `history.jsonl`, `sessions/`, `archived_sessions/`, `log/`, `memories/`. Чтение и обход домашнего каталога идут только через проверяющие хелперы.
-5. `~/.claude.json` остаётся в списке запретных. С пользовательским слоем адаптер Claude Code берёт из него только MCP-серверы пользовательского скоупа (`mcpServers`), локального скоупа и `disabledMcpjsonServers` каталога запуска (`projects[<каталог>]`) через `readHomeJsonPart` из `adapter-kit`: текст файла не выходит из хелпера. Записи серверов урезаются до `type`, `command`, `args`, `url`, `env`, `headers`; значения `env` и `headers` заменяются на `<redacted>`, кроме ссылок `${VAR}`; у URL отбрасываются запрос и учётные данные; аргументы, похожие на секрет или идущие за флагом вида `--api-key`, заменяются. Сервер `.mcp.json` из `disabledMcpjsonServers` любого слоя получает `load: "never"`.
+1. Plan: "`.claude/` of nested roots is `conditional`". Fact: only `CLAUDE.md`, rules and skills are loaded conditionally. Agents and commands of nested directories are not documented and are not read; the `settings.json` of a nested directory is never read, so its hooks appear in the IR only when launched from that directory.
+2. The plan did not account for ancestors of the launch directory. Claude Code loads their configuration at start, and so does the adapter.
+3. Codex loads nothing below cwd. The earlier treatment of a nested `AGENTS.md` as `conditional` was a mistake and has been fixed.
+4. The list of forbidden files in the home directory is wider than `.credentials.json`, `history.jsonl`, `projects/`, `sessions/`. The full list is `isSensitiveHomePath` in `adapter-kit`: transcripts, caches, session state, `plugins/data/`, `~/.claude.json`, and for Codex `auth.json`, `history.jsonl`, `sessions/`, `archived_sessions/`, `log/`, `memories/`. The home directory is read and walked only through helpers that make this check.
+5. `~/.claude.json` stays on the forbidden list. With the user layer, the Claude Code adapter takes from it only the MCP servers of the user scope (`mcpServers`), those of the local scope and the `disabledMcpjsonServers` of the launch directory (`projects[<directory>]`), through `readHomeJsonPart` from `adapter-kit`: the text of the file does not leave the helper. Server entries are cut down to `type`, `command`, `args`, `url`, `env`, `headers`; the values of `env` and `headers` are replaced with `<redacted>`, except `${VAR}` references; the query and the credentials are dropped from a URL; arguments that look like a secret or follow a flag such as `--api-key` are replaced. A server from `.mcp.json` that is listed in the `disabledMcpjsonServers` of any layer gets `load: "never"`.
 
-Не реализовано и остаётся в работе:
+Not implemented and still to be done:
 
-- Claude Code: managed-слой, `CLAUDE_CONFIG_DIR`, импорты `@path` (содержимое импорта грузится вместе с `CLAUDE.md`, то есть это `always`, а не `instructed`), чтение `AGENTS.md` самим Claude Code при отсутствии `CLAUDE.md`, `settings.local.json` в корне git-репозитория (кроме Windows), рёбра `overrides` между слоями.
-- Codex: пользовательский слой, `.codex/` промежуточных каталогов, доверие к проекту, `project_doc_max_bytes`.
-- Автопамять Claude Code (`~/.claude/projects/<p>/memory/MEMORY.md`) грузится на старте, но лежит в запретном `projects/`. Это осознанное слепое пятно ради приватности.
+- Claude Code: the managed layer, `CLAUDE_CONFIG_DIR`, `@path` imports (the content of an import is loaded together with `CLAUDE.md`, so it is `always`, not `instructed`), reading of `AGENTS.md` by Claude Code itself when there is no `CLAUDE.md`, `settings.local.json` in the root of the git repository (except on Windows), `overrides` edges between layers.
+- Codex: the user layer, `.codex/` of intermediate directories, project trust, `project_doc_max_bytes`.
+- Claude Code auto memory (`~/.claude/projects/<p>/memory/MEMORY.md`) is loaded at start but lies in the forbidden `projects/`. This is a deliberate blind spot for the sake of privacy.
 
-### Состав контекста у вендоров (`resolveContext`)
+### Context composition by vendor (`resolveContext`)
 
-`LoadedItem` описывает, что именно из узла попадает в контекст: `part` — `full` (содержимое), `metadata` (имя и описание), `name` (только имя и путь); `truncate` — лимит вендора в символах или байтах; `origin: "unknown"` — допущение, которого нет в документации вендора. Числа лимитов — параметры адаптера (`CLAUDE_CODE_LIMITS`, `CODEX_LIMITS`), в `ir` и `adapter-kit` их нет.
+`LoadedItem` describes what exactly from a node reaches the context: `part` is `full` (the content), `metadata` (name and description) or `name` (only the name and path); `truncate` is the vendor's limit in characters or bytes; `origin: "unknown"` is an assumption that is not in the vendor's documentation. The limit values are adapter parameters (`CLAUDE_CODE_LIMITS`, `CODEX_LIMITS`); they are not in `ir` or `adapter-kit`.
 
-| Точка                        | Claude Code                                                                                                                                                                                                                                                           | Codex                                                                                                                                                                                     |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Старт, главный агент         | Цепочка `CLAUDE.md` и правила без `paths` целиком; скиллы и команды — имя и описание (описание обрезается до 1536 символов), кроме `disable-model-invocation`; описания всех сабагентов; MCP — только имена (tool search откладывает схемы), целиком при `alwaysLoad` | Цепочка `AGENTS.md` под общим бюджетом `project_doc_max_bytes` (32 KiB, обрезается самый глубокий файл); скиллы — имя и путь (с 0.176 без описаний); описания агентов; MCP — только имена |
-| Старт, сабагент              | Тело агента как системный промпт; та же цепочка `CLAUDE.md`, если нет `omitClaudeMd`; полные тела первых 32 скиллов из `skills`; MCP родителя. Список скиллов сабагента не документирован — `origin: "unknown"`                                                       | TOML агента целиком; та же цепочка `AGENTS.md`; список скиллов и MCP родителя                                                                                                             |
-| Доступ к файлу, вызов скилла | По `load` и `scope` (общая реализация)                                                                                                                                                                                                                                | По `load` и `scope`                                                                                                                                                                       |
+| Point                         | Claude Code                                                                                                                                                                                                                                                                                         | Codex                                                                                                                                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Start, main agent             | The `CLAUDE.md` chain and rules without `paths` in full; skills and commands: name and description (the description is truncated to 1536 characters), except `disable-model-invocation`; descriptions of all subagents; MCP: names only (tool search defers the schemas), in full with `alwaysLoad` | The `AGENTS.md` chain under the shared budget `project_doc_max_bytes` (32 KiB, the deepest file is truncated); skills: name and path (without descriptions since 0.176); agent descriptions; MCP: names only |
+| Start, subagent               | The agent body as the system prompt; the same `CLAUDE.md` chain unless `omitClaudeMd` is set; full bodies of the first 32 skills from `skills`; the parent's MCP. The subagent's skill list is not documented: `origin: "unknown"`                                                                  | The agent's TOML in full; the same `AGENTS.md` chain; the parent's skill list and MCP                                                                                                                        |
+| File access, skill invocation | By `load` and `scope` (common implementation)                                                                                                                                                                                                                                                       | By `load` and `scope`                                                                                                                                                                                        |
 
-Пока не моделируется: импорты `@path`, автопамять `MEMORY.md`, бюджет списка скиллов (1% окна контекста у Claude Code, 2% у Codex — нужен размер окна модели), `claudeMdExcludes`, глобальный `~/.codex/AGENTS.md`, `allow_implicit_invocation` и `skills.config` у Codex, `enabled_tools`/`disabled_tools`, усечение по требованию у вложенных файлов Claude Code (40 000 / 150 000 символов).
+Not modeled yet: `@path` imports, the `MEMORY.md` auto memory, the skill list budget (1% of the context window in Claude Code, 2% in Codex; the size of the model's window is needed), `claudeMdExcludes`, the global `~/.codex/AGENTS.md`, `allow_implicit_invocation` and `skills.config` in Codex, `enabled_tools`/`disabled_tools`, truncation of nested Claude Code files loaded on demand (40,000 / 150,000 characters).
 
-### Логи сессий Claude Code (`importTrace`)
+### Claude Code session logs (`importTrace`)
 
-Формат внутренний и меняется между версиями ([документация](https://code.claude.com/docs/en/agent-sdk/sessions)). Парсер пропускает незнакомые типы строк и поля. Описание собрано по документации, коду [claude-code-log](https://github.com/daaain/claude-code-log), обсуждениям [ccusage](https://github.com/ccusage/ccusage/issues/938) и issues Claude Code. Локальные логи пользователя при разработке не открывались; фикстура `fixtures/traces/claude-code` синтетическая.
+The format is internal and changes between versions ([documentation](https://code.claude.com/docs/en/agent-sdk/sessions)). The parser skips unknown line types and fields. The description was compiled from the documentation, the code of [claude-code-log](https://github.com/daaain/claude-code-log), discussions in [ccusage](https://github.com/ccusage/ccusage/issues/938) and Claude Code issues. The user's local logs were not opened during development; the fixture `fixtures/traces/claude-code` is synthetic.
 
-| Что                  | Как записано                                                                                                                                                                                                         | Событие                                    |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Где лежат            | `~/.claude/projects/<cwd, где всё кроме букв и цифр заменено на ->/<session>.jsonl`; сабагенты — `<session>/subagents/agent-<id>.jsonl` (+ `.meta.json`), раньше — `agent-<id>.jsonl` рядом или строки `isSidechain` | —                                          |
-| Ответ модели         | несколько строк `assistant` с одним `message.id`; итоговый `usage` в последней                                                                                                                                       | `model.call` один раз на ответ             |
-| Промпт               | строка `user` без `tool_result`, не `isMeta`, не служебный тег (`<local-command-…>`, `<bash-…>`, `<task-notification>` и т.п.)                                                                                       | `prompt.submitted`, новый ход              |
-| Команда пользователя | `<command-name>/x</command-name>`; если следом идёт строка `isMeta` с телом — команда харнесса, иначе встроенная локальная                                                                                           | `skill.invoked {by: "user"}`               |
-| Скилл                | `tool_use` `Skill {skill}`; раньше `SlashCommand {command}`                                                                                                                                                          | `skill.invoked {by: "model"}`              |
-| Сабагент             | `tool_use` `Agent` (до 2.1.63 `Task`) `{subagent_type}`; `toolUseResult.agentId` и `meta.json.toolUseId` связывают файл сабагента                                                                                    | `agent.spawned`, `agent.returned`          |
-| MCP                  | имя тула `mcp__<server>__<tool>`                                                                                                                                                                                     | `mcp.call`                                 |
-| Отказ                | `tool_result` с `is_error` и текстом «The user doesn't want to proceed…», `toolUseResult: "User rejected tool use"`                                                                                                  | `tool.result {status: "denied"}`           |
-| Хук                  | вложения `hook_*`, `stop_hook_summary`, `hook_progress`, блоки в `tool_result` и мета-строках; в 1.0.x — строки `system` (подробно ниже)                                                                             | `hook.fired`; блок → `decision: "block"`   |
-| Ленивая инструкция   | вложение `nested_memory {path}` для вложенного CLAUDE.md                                                                                                                                                             | `instruction.loaded {reason: "lazy-path"}` |
-| Компакция            | `system` `compact_boundary`, `compactMetadata {trigger, preTokens, postTokens?}`                                                                                                                                     | `context.compacted`                        |
-| Ошибки API           | `assistant` с `isApiErrorMessage`; `system` `api_error`                                                                                                                                                              | `error`                                    |
+| What             | How it is recorded                                                                                                                                                                                                                   | Event                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| Location         | `~/.claude/projects/<cwd with everything except letters and digits replaced by ->/<session>.jsonl`; subagents: `<session>/subagents/agent-<id>.jsonl` (+ `.meta.json`), earlier `agent-<id>.jsonl` next to it or `isSidechain` lines | —                                           |
+| Model response   | several `assistant` lines with one `message.id`; the final `usage` is in the last one                                                                                                                                                | `model.call` once per response              |
+| Prompt           | a `user` line without `tool_result`, not `isMeta`, not a service tag (`<local-command-…>`, `<bash-…>`, `<task-notification>`, etc.)                                                                                                  | `prompt.submitted`, a new turn              |
+| User command     | `<command-name>/x</command-name>`; if an `isMeta` line with the body follows, it is a harness command, otherwise a built-in local one                                                                                                | `skill.invoked {by: "user"}`                |
+| Skill            | `tool_use` `Skill {skill}`; earlier `SlashCommand {command}`                                                                                                                                                                         | `skill.invoked {by: "model"}`               |
+| Subagent         | `tool_use` `Agent` (before 2.1.63 `Task`) `{subagent_type}`; `toolUseResult.agentId` and `meta.json.toolUseId` link the subagent's file                                                                                              | `agent.spawned`, `agent.returned`           |
+| MCP              | tool name `mcp__<server>__<tool>`                                                                                                                                                                                                    | `mcp.call`                                  |
+| Denial           | `tool_result` with `is_error` and the text "The user doesn't want to proceed…", `toolUseResult: "User rejected tool use"`                                                                                                            | `tool.result {status: "denied"}`            |
+| Hook             | `hook_*` attachments, `stop_hook_summary`, `hook_progress`, blocks in `tool_result` and meta lines; in 1.0.x, `system` lines (details below)                                                                                         | `hook.fired`; a block → `decision: "block"` |
+| Lazy instruction | a `nested_memory {path}` attachment for a nested CLAUDE.md                                                                                                                                                                           | `instruction.loaded {reason: "lazy-path"}`  |
+| Compaction       | `system` `compact_boundary`, `compactMetadata {trigger, preTokens, postTokens?}`                                                                                                                                                     | `context.compacted`                         |
+| API errors       | `assistant` with `isApiErrorMessage`; `system` `api_error`                                                                                                                                                                           | `error`                                     |
 
-Не наблюдается в логах: загрузка CLAUDE.md и правил на старте и загрузка правил по путям. Поэтому `capabilities.instructionLoad` остаётся `computed`, а покрытие показывает такие инструкции как `n/a`. Повторно записанные строки (resume, rewind) отбрасываются по `uuid`.
+Not observed in the logs: loading of CLAUDE.md and rules at start and loading of rules by path. That is why `capabilities.instructionLoad` stays `computed`, and coverage shows such instructions as `n/a`. Lines written twice (resume, rewind) are dropped by `uuid`.
 
-#### Хуки в логах Claude Code
+#### Hooks in Claude Code logs
 
-Сверено по минифицированным бандлам опубликованных версий npm-пакета `@anthropic-ai/claude-code` (от 1.0.0 до 2.1.353): где пишется запись, какие поля, что отбрасывает фильтр транскрипта. Каждый вид записи покрыт фикстурами `S2` (1.0.x), `S3` (2.1.97+), `S4` (2.1.8–2.1.84).
+Checked against the minified bundles of the published versions of the npm package `@anthropic-ai/claude-code` (1.0.0 to 2.1.353): where a record is written, which fields it has, what the transcript filter drops. Every kind of record is covered by the fixtures `S2` (1.0.x), `S3` (2.1.97+), `S4` (2.1.8–2.1.84).
 
-| Запись                                                                                                                                                                                                   | Что значит                                                                                                                                    | Что делает парсер                                                                         |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| вложения `hook_success`, `hook_non_blocking_error`, `hook_blocking_error` (команда в `blockingError.command`), `hook_cancelled`, `hook_error_during_execution`, `async_hook_response`                    | запуск одного хука                                                                                                                            | `hook.fired`; `hook_blocking_error` → `decision: "block"`                                 |
-| вложения `hook_additional_context`, `hook_system_message`                                                                                                                                                | спутники, пишутся после запуска                                                                                                               | сливаются с запуском того же события (`modify` / без решения), иначе — запуск без команды |
-| вложение `hook_stopped_continuation`                                                                                                                                                                     | пишется до своего запуска; у PostToolUse вместо него                                                                                          | открывает запуск с `block`, следующий запуск того же события и `toolUseID` его дополняет  |
-| вложения `hook_permission_decision`, `hook_deferred_tool`; `hook_cancelled` без команды                                                                                                                  | последствия и отмена на уровне вызывающего, не запуски                                                                                        | пропускаются                                                                              |
-| `system` `stop_hook_summary` (с 2.0.41)                                                                                                                                                                  | все хуки Stop/SubagentStop одного срабатывания, включая молчаливые: `hookInfos[{command, durationMs}]`, `hookErrors`, `preventedContinuation` | запуски, которых ещё нет в цикле; событие берётся у запуска с тем же `toolUseID`          |
-| `progress` `{type: "hook_progress", hookEvent, hookName, command}` (2.1.8–2.1.84)                                                                                                                        | по строке на каждый подходящий хук до запуска                                                                                                 | `hook.fired` без результата                                                               |
-| `tool_result` «`PreToolUse:<Tool> hook error: [<cmd>]: …`»                                                                                                                                               | блок PreToolUse кодом 2; при JSON-выводе пишется ещё и `hook_success` с `exitCode: 2`                                                         | `block` у запуска с тем же `toolUseID` и командой, иначе новый запуск                     |
-| мета-строка `user` «`Stop hook feedback:\n[<cmd>]: …`»                                                                                                                                                   | блок Stop или SubagentStop кодом 2                                                                                                            | `block` у запуска текущего цикла Stop, иначе новый запуск Stop                            |
-| `system` «Running Event:Tool…» и строки результата «… completed successfully», «failed with non-blocking status code N», «failed to run», «cancelled», «JSON validation failed» (1.0.x, имя хука в ANSI) | только PostToolUse, «Running» — по разу на событие                                                                                            | ANSI снимается, первая строка результата дополняет ожидающий запуск                       |
+| Record                                                                                                                                                                                                          | What it means                                                                                                                               | What the parser does                                                                              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| attachments `hook_success`, `hook_non_blocking_error`, `hook_blocking_error` (the command is in `blockingError.command`), `hook_cancelled`, `hook_error_during_execution`, `async_hook_response`                | a run of one hook                                                                                                                           | `hook.fired`; `hook_blocking_error` → `decision: "block"`                                         |
+| attachments `hook_additional_context`, `hook_system_message`                                                                                                                                                    | companions, written after the run                                                                                                           | merged into the run of the same event (`modify` / no decision), otherwise a run without a command |
+| attachment `hook_stopped_continuation`                                                                                                                                                                          | written before its run; for PostToolUse, instead of it                                                                                      | opens a run with `block`; the next run with the same event and `toolUseID` completes it           |
+| attachments `hook_permission_decision`, `hook_deferred_tool`; `hook_cancelled` without a command                                                                                                                | consequences and a cancellation at the caller's level, not runs                                                                             | skipped                                                                                           |
+| `system` `stop_hook_summary` (since 2.0.41)                                                                                                                                                                     | all Stop/SubagentStop hooks of one firing, including silent ones: `hookInfos[{command, durationMs}]`, `hookErrors`, `preventedContinuation` | runs that are not in the cycle yet; the event is taken from the run with the same `toolUseID`     |
+| `progress` `{type: "hook_progress", hookEvent, hookName, command}` (2.1.8–2.1.84)                                                                                                                               | one line per matching hook, before the run                                                                                                  | `hook.fired` without a result                                                                     |
+| `tool_result` "`PreToolUse:<Tool> hook error: [<cmd>]: …`"                                                                                                                                                      | a PreToolUse block with code 2; with JSON output, a `hook_success` with `exitCode: 2` is written as well                                    | `block` on the run with the same `toolUseID` and command, otherwise a new run                     |
+| `user` meta line "`Stop hook feedback:\n[<cmd>]: …`"                                                                                                                                                            | a Stop or SubagentStop block with code 2                                                                                                    | `block` on a run of the current Stop cycle, otherwise a new Stop run                              |
+| `system` "Running Event:Tool…" and the result lines "… completed successfully", "failed with non-blocking status code N", "failed to run", "cancelled", "JSON validation failed" (1.0.x, the hook name in ANSI) | PostToolUse only; "Running" is written once per event                                                                                       | ANSI is stripped, the first result line completes the pending run                                 |
 
-`toolUseID` вложения `hook_additional_context` у UserPromptSubmit — свой `hook-<uuid>`, у SessionStart — одна общая строка с `toolUseID: "SessionStart"`; у Pre/PostToolUse и Stop он совпадает с запуском. Одинаковые командные хуки из разных слоёв настроек дедуплицируются и запускаются один раз.
+For UserPromptSubmit, the `toolUseID` of a `hook_additional_context` attachment is its own `hook-<uuid>`; for SessionStart there is one shared line with `toolUseID: "SessionStart"`; for Pre/PostToolUse and Stop it matches the run. Identical command hooks from different settings layers are deduplicated and run once.
 
-Фильтр транскрипта по версиям:
+The transcript filter by version:
 
-| Версии        | Что остаётся в логе                                                                                  | Пробел (`traceGaps.hooks`)                     |
-| ------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| 1.0.x         | строки `system` «Running…» и результата, только PostToolUse                                          | `silent`: молчаливые и другие события не видны |
-| 2.0.0–2.0.40  | ничего: вложения и progress отбрасываются                                                            | `all`                                          |
-| 2.0.41–2.1.7  | только `stop_hook_summary`                                                                           | `all`, кроме Stop и SubagentStop               |
-| 2.1.8–2.1.84  | `stop_hook_summary` и `hook_progress`                                                                | нет                                            |
-| 2.1.85–2.1.96 | только `stop_hook_summary`                                                                           | `all`, кроме Stop и SubagentStop               |
-| 2.1.97+       | `stop_hook_summary` и вложения; `hook_success` с пустыми `content`, `stdout`, `stderr` отбрасывается | `silent`, кроме Stop и SubagentStop            |
+| Versions      | What stays in the log                                                                                     | Gap (`traceGaps.hooks`)                                 |
+| ------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| 1.0.x         | `system` lines "Running…" and result lines, PostToolUse only                                              | `silent`: silent hooks and other events are not visible |
+| 2.0.0–2.0.40  | nothing: attachments and progress are dropped                                                             | `all`                                                   |
+| 2.0.41–2.1.7  | only `stop_hook_summary`                                                                                  | `all`, except Stop and SubagentStop                     |
+| 2.1.8–2.1.84  | `stop_hook_summary` and `hook_progress`                                                                   | none                                                    |
+| 2.1.85–2.1.96 | only `stop_hook_summary`                                                                                  | `all`, except Stop and SubagentStop                     |
+| 2.1.97+       | `stop_hook_summary` and attachments; a `hook_success` with empty `content`, `stdout`, `stderr` is dropped | `silent`, except Stop and SubagentStop                  |
 
-Хуки SessionEnd, Notification, StopFailure и InstructionsLoaded не пишутся ни в одной версии (`all`).
+The hooks SessionEnd, Notification, StopFailure and InstructionsLoaded are not written in any version (`all`).
 
-Адаптер объявляет пробелы в `HarnessAdapter.traceGaps.hooks` (`{since?, until?, events?, except?, missing}`), движок сверяет их с версией каждой сессии. Хук, у которого все сессии вендора попадают в пробел `all`, в покрытии показан как `n/a`. Если пробел есть хотя бы у одной сессии, число — нижняя граница и выводится как `≥N`. Версия формата импорта (`traceVersion`, сейчас 4) хранится в сессии, и при её смене `trace import` перечитывает файлы.
+The adapter declares gaps in `HarnessAdapter.traceGaps.hooks` (`{since?, until?, events?, except?, missing}`), and the engine checks them against the version of every session. A hook for which all sessions of the vendor fall into an `all` gap is shown in coverage as `n/a`. If at least one session has a gap, the number is a lower bound and is printed as `≥N`. The import format version (`traceVersion`, now 4) is stored in the session, and when it changes, `trace import` rereads the files.
 
-### Логи сессий Codex (`importTrace`)
+### Codex session logs (`importTrace`)
 
-Описание собрано по исходникам [openai/codex](https://github.com/openai/codex) (`codex-rs`: `RolloutLine`, `SessionMeta`, `ResponseItem`, `rollout/policy.rs`), версии с 0.20 по 0.180-alpha, и по [руководству ccusage](https://ccusage.com/guide/codex/). Фикстура `fixtures/traces/codex` синтетическая.
+The description was compiled from the sources of [openai/codex](https://github.com/openai/codex) (`codex-rs`: `RolloutLine`, `SessionMeta`, `ResponseItem`, `rollout/policy.rs`), versions 0.20 to 0.180-alpha, and from the [ccusage guide](https://ccusage.com/guide/codex/). The fixture `fixtures/traces/codex` is synthetic.
 
-| Что            | Как записано                                                                                                                                                                              | Событие                                                       |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Где лежат      | `~/.codex/sessions/YYYY/MM/DD/rollout-<время>-<uuid>.jsonl`, в новых версиях может быть `.jsonl.zst`; по проектам не разложены                                                            | —                                                             |
-| Формат         | с v0.33 каждая строка `{timestamp, type, payload}`, первая — `session_meta {id, cwd, cli_version, git, source}`; модель — в `turn_context.model`                                          | `session.start`                                               |
-| Промпт         | `event_msg` `user_message` — только набранный текст; внедрённые AGENTS.md, `<environment_context>` и т.п. приходят как `response_item` `message` и пропускаются                           | `prompt.submitted`, новый ход                                 |
-| Расход         | `token_usage_record` (с ~0.165) на каждый ответ; раньше — `event_msg` `token_count.last_token_usage`, повторы с тем же итогом отбрасываются. `input_tokens` включает кэш                  | `model.call`, кэш вычитается из входа                         |
-| Тулы           | `response_item` `function_call` / `custom_tool_call` / `local_shell_call` и их `*_output`, связь по `call_id`                                                                             | `tool.call`, `tool.result`                                    |
-| Файлы          | у shell-команд — аргументы читателей (`cat`, `sed`, `head`, `tail`, `nl`, …); у `apply_patch` — строки `*** Add/Update/Delete File`, `*** Move to`; относительно `workdir` или `cwd` хода | `tool.call.paths`                                             |
-| Скилл          | чтение `…/<имя>/SKILL.md` или тул `skills.read {package}`                                                                                                                                 | `skill.invoked {by: "model"}`                                 |
-| MCP            | `namespace: "mcp__<server>"` + имя тула; в 0.50–0.100 — имя `mcp__<server>__<tool>`; `event_msg` `mcp_tool_call_end` в новых версиях                                                      | `mcp.call`                                                    |
-| Сабагент       | `spawn_agent`; ребёнок пишет свой rollout с `session_meta.source.subagent.thread_spawn.parent_thread_id`                                                                                  | `agent.spawned`; события ребёнка в `agentPath`                |
-| Отказ и ошибки | вывод «exec command rejected by user», «patch rejected by user»; ненулевой код выхода, «execution error:»; `turn_aborted`, `task_complete.error`                                          | `tool.result.status`, `error`                                 |
-| Компакция      | строка `compacted` (или `response_item` `compaction`); числа токенов нет                                                                                                                  | `context.compacted`, `tokensBefore` — вход последнего запроса |
+| What              | How it is recorded                                                                                                                                                                                             | Event                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Location          | `~/.codex/sessions/YYYY/MM/DD/rollout-<time>-<uuid>.jsonl`, in newer versions possibly `.jsonl.zst`; not sorted by project                                                                                     | —                                                                    |
+| Format            | since v0.33 every line is `{timestamp, type, payload}`, the first is `session_meta {id, cwd, cli_version, git, source}`; the model is in `turn_context.model`                                                  | `session.start`                                                      |
+| Prompt            | `event_msg` `user_message`: only the typed text; injected AGENTS.md, `<environment_context>`, etc. arrive as `response_item` `message` and are skipped                                                         | `prompt.submitted`, a new turn                                       |
+| Usage             | `token_usage_record` (since ~0.165) for every response; earlier `event_msg` `token_count.last_token_usage`, repeats with the same total are dropped. `input_tokens` includes the cache                         | `model.call`, the cache is subtracted from the input                 |
+| Tools             | `response_item` `function_call` / `custom_tool_call` / `local_shell_call` and their `*_output`, linked by `call_id`                                                                                            | `tool.call`, `tool.result`                                           |
+| Files             | for shell commands, the arguments of readers (`cat`, `sed`, `head`, `tail`, `nl`, …); for `apply_patch`, the lines `*** Add/Update/Delete File`, `*** Move to`; relative to `workdir` or the `cwd` of the turn | `tool.call.paths`                                                    |
+| Skill             | a read of `…/<name>/SKILL.md` or the tool `skills.read {package}`                                                                                                                                              | `skill.invoked {by: "model"}`                                        |
+| MCP               | `namespace: "mcp__<server>"` + the tool name; in 0.50–0.100, the name `mcp__<server>__<tool>`; `event_msg` `mcp_tool_call_end` in newer versions                                                               | `mcp.call`                                                           |
+| Subagent          | `spawn_agent`; the child writes its own rollout with `session_meta.source.subagent.thread_spawn.parent_thread_id`                                                                                              | `agent.spawned`; the child's events in `agentPath`                   |
+| Denial and errors | the output "exec command rejected by user", "patch rejected by user"; a nonzero exit code, "execution error:"; `turn_aborted`, `task_complete.error`                                                           | `tool.result.status`, `error`                                        |
+| Compaction        | a `compacted` line (or `response_item` `compaction`); there is no token count                                                                                                                                  | `context.compacted`, `tokensBefore` is the input of the last request |
 
-Ограничения:
+Limitations:
 
-- Логи Codex не сгруппированы по проектам. Чтобы найти сессии репозитория, `traceSources` читает первую строку каждого rollout (`session_meta`, из неё нужен только `cwd`). Остальные строки чужих сессий не читаются.
-- Не логируются: запуски хуков, одобрения команд, какие файлы AGENTS.md загружены. `instructionLoad` остаётся `computed`.
-- Вызов `spawn_agent` не связан в логе с файлом ребёнка. Ребёнок ставится под родителя по `parent_thread_id` и получает ход родителя на момент своего старта; `agent.returned` не формируется.
-- Файлы до v0.33 (без конверта и времени строк) пропускаются.
+- Codex logs are not grouped by project. To find the sessions of a repository, `traceSources` reads the first line of every rollout (`session_meta`, only `cwd` is needed from it). The other lines of unrelated sessions are not read.
+- Not logged: hook runs, command approvals, which AGENTS.md files were loaded. `instructionLoad` stays `computed`.
+- A `spawn_agent` call is not linked to the child's file in the log. The child is placed under its parent by `parent_thread_id` and gets the parent's turn at the moment the child started; `agent.returned` is not produced.
+- Files before v0.33 (without the envelope and line timestamps) are skipped.
 
-### Адаптер `custom`
+### The `custom` adapter
 
-Пакет `adapter-custom` строит IR из нейтральной раскладки (каталог вроде `.ai/` с агентами, скиллами, политиками и файлами знаний), описанной в `sources` файла `.daedalyze/config.yaml`. Схема записи — Zod (`CustomSource`), ошибка в ней — `ConfigError`.
+The `adapter-custom` package builds the IR from a neutral layout (a directory such as `.ai/` with agents, skills, policies and knowledge files) described in the `sources` of the `.daedalyze/config.yaml` file. The schema of an entry is in Zod (`CustomSource`); a mistake in it is a `ConfigError`.
 
-- Каждая запись `adapter: custom` становится отдельным вендором с именем из `id`.
-- `entities` описывает виды `agent`, `skill`, `command`, `instruction`, `document`: globs `files` и `exclude` относительно `root`, отображение полей IR на поля frontmatter (`fields`), список строк frontmatter, превращаемый в узлы `rule` (`rules`), и списки имён для рёбер `canInvoke`, `canDelegate`, `canUse`, `references` (`edges`). У документов `docKind`.
-- Все узлы — слой `project`, `load: "instructed"`. Имя — `name` из frontmatter, иначе имя файла; одинаковые имена одного вида различаются путём.
-- Имена в списках связей разрешаются по имени узла, имени файла, пути и через манифест `index`; `-` и `_` равны. Неразрешённые и неоднозначные имена записываются в `ext.unresolved` узла-источника по имени поля.
-- Шаблоны (`{{...}}` в имени, каталог `_templates`) пропускаются; файл, подходящий под несколько видов, достаётся первому из `agent, skill, command, instruction, document`.
+- Every `adapter: custom` entry becomes a separate vendor named by its `id`.
+- `entities` describes the kinds `agent`, `skill`, `command`, `instruction`, `document`: the globs `files` and `exclude` relative to `root`, a mapping of IR fields to frontmatter fields (`fields`), a frontmatter list of strings that is turned into `rule` nodes (`rules`), and lists of names for the edges `canInvoke`, `canDelegate`, `canUse`, `references` (`edges`). Documents have `docKind`.
+- All nodes have the layer `project` and `load: "instructed"`. The name is `name` from the frontmatter, otherwise the file name; equal names of one kind are told apart by path.
+- Names in the edge lists are resolved by node name, file name, path and through the `index` manifest; `-` and `_` are equal. Unresolved and ambiguous names are recorded in `ext.unresolved` of the source node under the field name.
+- Templates (`{{...}}` in the name, a `_templates` directory) are skipped; a file that matches several kinds goes to the first of `agent, skill, command, instruction, document`.
 
-`linkReferences(ir, repo)` из `adapter-kit` вызывается после `mergeIR`: в телах инструкций всех вендоров ищет пути в обратных кавычках и целях Markdown-ссылок и добавляет ребро `references`, если путь (относительно файла или корня) или однозначное имя файла указывает на файл ровно одного узла.
+`linkReferences(ir, repo)` from `adapter-kit` is called after `mergeIR`: in the instruction bodies of all vendors it looks for paths in backticks and in Markdown link targets, and adds a `references` edge if the path (relative to the file or the root) or an unambiguous file name points to the file of exactly one node.
 
-### Правила для адаптеров
+### Rules for adapters
 
-- **Conformance-тесты.** Пакет `adapter-kit` содержит репозитории-фикстуры и эталонный IR. Адаптер считается рабочим, когда проходит их и тест «parse → write → parse без диффа».
-- **Деградация по возможностям.** Функция, которую адаптер не объявил, в UI видна как недоступная с причиной, а не скрыта.
-- **Версии апстрима.** Адаптер предупреждает, если установленная версия вендора вне проверенного диапазона.
-- **Copilot — несколько поверхностей.** Набор поддерживаемых кастомизаций разный в CLI, VS Code и других IDE. Базовый адаптер целится в Copilot CLI.
-- **Сторонние адаптеры.** Загружаются только по явному указанию в конфиге, потому что исполняются в процессе движка.
+- **Conformance tests.** The `adapter-kit` package contains fixture repositories and the reference IR. An adapter is considered working when it passes them and the "parse → write → parse with no diff" test.
+- **Degradation by capability.** A feature the adapter has not declared is shown in the UI as unavailable, with the reason, and is not hidden.
+- **Upstream versions.** The adapter warns if the installed vendor version is outside the checked range.
+- **Copilot is several surfaces.** The set of supported customizations differs between the CLI, VS Code and other IDEs. The base adapter targets Copilot CLI.
+- **Third-party adapters.** They are loaded only when named explicitly in the config, because they execute in the engine's process.
 
-## Анализ, визуализация и дрейф
+## Analysis, visualization and drift
 
-Анализ работает в двух режимах: статический линт по конфигу без вызовов модели и связка конфига с трейсами, которая показывает фактическое поведение.
+Analysis works in two modes: a static lint of the config with no model calls, and a binding of the config to traces that shows actual behavior.
 
-### Статический линт
+### Static lint
 
-| Категория          | Примеры правил                                                                                                                          |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Контекст           | Постоянный контекст агента выше бюджета; схемы тулов MCP-сервера тяжелее порога; одна инструкция дублируется в двух слоях               |
-| Триггеры           | Описания двух скиллов пересекаются; описание слишком общее; у агента нет описания, по которому его можно выбрать                        |
-| Мёртвые компоненты | На скилл, агента или команду ничто не ссылается; matcher хука не совпадает ни с одним тулом; все тулы MCP-сервера запрещены             |
-| Конфликты          | Хук блокирует тул, который требуется агенту; запрет в настройках противоречит списку тулов скилла; два правила требуют противоположного |
-| Безопасность       | Хук скачивает и исполняет удалённый скрипт; секрет записан в конфиге MCP; разрешение на shell без ограничений                           |
-| Проверяемость      | Правило без проверки; формулировка, которую нельзя проверить                                                                            |
+| Category        | Example rules                                                                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Context         | An agent's always-loaded context is over budget; the tool schemas of an MCP server are heavier than the threshold; one instruction is duplicated in two layers |
+| Triggers        | The descriptions of two skills overlap; a description is too general; an agent has no description by which it could be chosen                                  |
+| Dead components | Nothing references a skill, agent or command; a hook's matcher matches no tool; all tools of an MCP server are denied                                          |
+| Conflicts       | A hook blocks a tool that an agent needs; a deny in the settings contradicts a skill's tool list; two rules demand opposite things                             |
+| Security        | A hook downloads and executes a remote script; a secret is written in the MCP config; an unrestricted shell permission                                         |
+| Checkability    | A rule without a check; wording that cannot be checked                                                                                                         |
 
-Требования к линту:
+Lint requirements:
 
-- У каждого правила есть стабильный код, уровень (`error`, `warn`, `info`), ссылка на файл и диапазон, объяснение и рекомендация.
-- Правила включаются, отключаются и перенастраиваются в `.daedalyze/config.yaml`.
-- Вывод: текст, JSON, SARIF.
-- Семантические правила (пересечение описаний, противоречия) требуют модели и вынесены в отдельный набор `--deep`. Базовый линт работает офлайн.
+- Every rule has a stable code, a level (`error`, `warn`, `info`), a link to the file and range, an explanation and a recommendation.
+- Rules are enabled, disabled and reconfigured in `.daedalyze/config.yaml`.
+- Output: text, JSON, SARIF.
+- Semantic rules (overlapping descriptions, contradictions) need a model and are kept in a separate `--deep` set. The base lint works offline.
 
-### Находки из связки с трейсами
+### Findings from trace binding
 
-- Компонент загружается в каждой сессии, но не сработал ни разу за N сессий.
-- Хук не сработал ни разу. Считаются только сессии, в логах которых видны все его запуски (без пробела в `traceGaps.hooks`): там, где молчаливые запуски не пишутся, ноль в логе ничего не доказывает.
-- Сабагент возвращает родителю больше токенов, чем задано порогом.
-- Хук срабатывает часто и блокирует большую долю вызовов.
-- У MCP-сервера используется малая доля тулов, а схемы всех лежат в контексте.
-- Результаты одного тула занимают непропорциональную часть контекста.
-- Один файл читается повторно много раз за сессию.
-- Компакция контекста случается чаще порога.
+- A component is loaded in every session but has not fired once in N sessions.
+- A hook has never fired. Only sessions whose logs show all of its runs are counted (no gap in `traceGaps.hooks`): where silent runs are not logged, a zero in the log proves nothing.
+- A subagent returns more tokens to its parent than the threshold allows.
+- A hook fires often and blocks a large share of calls.
+- Only a small share of an MCP server's tools is used, while the schemas of all of them sit in the context.
+- The results of one tool take up a disproportionate part of the context.
+- One file is re-read many times in a session.
+- Context compaction happens more often than the threshold.
 
-### Визуализации
+### Visualizations
 
-| Экран               | Что показывает                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Источник                     |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
-| Структура           | Экран «Структура»: граф всего харнесса в духе Obsidian, свёрнутый в группы вендор → вид → папки. Сначала видны группы верхнего уровня; группа раскрывается в подгруппы и компоненты, связи свёрнутой группы суммируются в одну линию. Связи — из модели контекста вендора (что грузится на старте, что агент может вызвать, кому делегировать) и рёбра IR. Цвет и штрих связи: использована в сессиях (оранжевая), задана конфигом (синяя), только возможна (серый пунктир). Силовая раскладка на canvas; дерево групп и таблица для клавиатуры и экранных читалок | IR, модель контекста, трейсы |
-| Карта использования | Три колонки: агенты → компоненты → сессии. Колонка компонентов — те же группы, что на «Структуре»: свёрнутая группа — одна строка, которая несёт связи всего, что внутри. Связи и строки окрашены тепловой шкалой от синего (меньше всего) через зелёный и жёлтый к красному (больше всего) по токенам, которые они внесли в контексты за импортированные сессии (оценка), или по числу использований: где харнесс тратит токены и что вызывали сессии. Мёртвый вес — пунктир                                                                                      | IR, модель контекста, трейсы |
-| Сессия              | Дерево агентов и временная шкала: тулы, скиллы, хуки, рост контекста по ходам                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Трейсы                       |
-| Контекст            | Состав контекста по агентам и категориям                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | IR, трейсы                   |
-| Покрытие            | Матрица «сценарий × компонент»                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Прогоны                      |
+| Screen    | What it shows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Source                    |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Structure | The "Structure" screen: a graph of the whole harness in the spirit of Obsidian, folded into groups vendor → kind → folders. At first the top-level groups are visible; a group opens into subgroups and components, and the links of a folded group are summed into one line. Links come from the vendor's context model (what is loaded at start, what an agent can invoke, whom it can delegate to) and from IR edges. Link color and dash: used in sessions (orange), set by the config (blue), only possible (gray dashed). Force layout on canvas; a group tree and a table for the keyboard and screen readers | IR, context model, traces |
+| Usage map | Three columns: agents → components → sessions. The component column has the same groups as "Structure": a folded group is one row that carries the links of everything inside it. Links and rows are colored on a heat scale from blue (least) through green and yellow to red (most) by the tokens they put into contexts over the imported sessions (an estimate), or by the number of uses: where the harness spends tokens and what the sessions invoked. Dead weight is dashed                                                                                                                                  | IR, context model, traces |
+| Session   | Agent tree and timeline: tools, skills, hooks, context growth by turn                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Traces                    |
+| Context   | Context composition by agent and category                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | IR, traces                |
+| Coverage  | The "scenario × component" matrix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Runs                      |
 
-Граф показывает возможные связи, а не порядок исполнения: какого агента или скилл вызвать, модель решает в рантайме. Реальные воркфлоу видны только на экране сессии. Клик по любому узлу или находке открывает исходный файл на нужной строке.
+The graph shows possible links, not the order of execution: the model decides at runtime which agent or skill to invoke. Real workflows are visible only on the session screen. A click on any node or finding opens the source file at the right line.
 
-### Дрейф между харнессами
+### Drift between harnesses
 
-Когда в репозитории настроено несколько вендоров, `daedalyze drift` сопоставляет их компоненты и показывает расхождения.
+When several vendors are configured in a repository, `daedalyze drift` matches their components and shows the differences.
 
-- Сопоставление идёт по имени, затем по хэшу нормализованного текста, затем по текстовой близости.
-- Статусы: совпадает, расходится, есть только у одного вендора, не имеет аналога у вендора.
-- Соответствия, которые инструмент угадал неверно, правятся вручную и сохраняются в конфиге.
-- Синхронизация в одну сторону (перенести правило в формат другого вендора) появляется вместе с редактированием.
+- Matching goes by name, then by the hash of the normalized text, then by text similarity.
+- Statuses: same, diverged, present at one vendor only, has no counterpart at the vendor.
+- Matches that the tool guessed wrong are corrected by hand and saved in the config.
+- One-way synchronization (moving a rule into another vendor's format) arrives together with editing.
 
-Реализация (`engine/src/drift.ts`, `daedalyze drift`):
+Implementation (`engine/src/drift.ts`, `daedalyze drift`):
 
-| Семейство     | Виды узлов         | Ключ имени                                                                                                         | Что сравнивается                   |
-| ------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
-| `instruction` | `instruction`      | Каталог, к которому применяется файл (`scope` вида `dir/**` или каталог файла; `.claude/rules` без путей — корень) | Тело без frontmatter               |
-| `rule`        | `rule`             | Нет: только текст                                                                                                  | Текст правила                      |
-| `skill`       | `skill`, `command` | Имя без квалификатора владельца                                                                                    | Описание и тело                    |
-| `agent`       | `agent`            | Имя                                                                                                                | Описание и тело                    |
-| `hook`        | `hook`             | Нормализованное событие и матчер (`^Bash$` = `Bash`)                                                               | Команда                            |
-| `mcpServer`   | `mcpServer`        | Имя                                                                                                                | Транспорт, команда, аргументы, URL |
+| Family        | Node kinds         | Name key                                                                                                                               | What is compared                   |
+| ------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `instruction` | `instruction`      | The directory the file applies to (a `scope` of the form `dir/**`, or the file's directory; `.claude/rules` without paths is the root) | Body without frontmatter           |
+| `rule`        | `rule`             | None: text only                                                                                                                        | Rule text                          |
+| `skill`       | `skill`, `command` | Name without the owner qualifier                                                                                                       | Description and body               |
+| `agent`       | `agent`            | Name                                                                                                                                   | Description and body               |
+| `hook`        | `hook`             | Normalized event and matcher (`^Bash$` = `Bash`)                                                                                       | Command                            |
+| `mcpServer`   | `mcpServer`        | Name                                                                                                                                   | Transport, command, arguments, URL |
 
-- Текст нормализуется: регистр, Markdown-разметка, пробелы; имена вендоров и файлов инструкций (`CLAUDE.md`, `AGENTS.md`, Claude, Codex) заменяются одним маркером.
-- Порядок: ручные пары, равный ключ (при нескольких кандидатах — ближайший по тексту), равный нормализованный текст, затем пары с наибольшим коэффициентом Дайса по множествам слов не ниже `drift.similarity` (0.6).
-- Статусы в JSON: `same`, `diverged`, `only`, `no-counterpart` (у другого вендора нет такого вида; виды вендора — `HarnessAdapter.kinds`).
-- Находки: `drift/diverged` (warn), `drift/missing` (info, кроме `drift.single`), `drift/unknown-id` (warn). Код выхода — по `--fail-on`, по умолчанию `error`, то есть 0.
+- Text is normalized: case, Markdown markup, whitespace; the names of vendors and instruction files (`CLAUDE.md`, `AGENTS.md`, Claude, Codex) are replaced with a single marker.
+- Order: manual pairs, equal key (with several candidates, the closest by text), equal normalized text, then the pairs with the highest Dice coefficient over word sets, not below `drift.similarity` (0.6).
+- Statuses in JSON: `same`, `diverged`, `only`, `no-counterpart` (the other vendor has no such kind; a vendor's kinds are `HarnessAdapter.kinds`).
+- Findings: `drift/diverged` (warn), `drift/missing` (info, except `drift.single`), `drift/unknown-id` (warn). The exit code follows `--fail-on`, `error` by default, that is 0.
 
 ```yaml
 drift:
@@ -543,37 +547,37 @@ drift:
   similarity: 0.6
 ```
 
-## Контекст и бюджеты
+## Context and budgets
 
-Инструмент считает, из чего состоит контекст каждого агента, и сравнивает результат с порогами из конфига; жёстко ограничить контекст в чужом рантайме он не может.
+The tool calculates what each agent's context consists of and compares the result with thresholds from the config; it cannot put a hard limit on the context in someone else's runtime.
 
-### Статический расчёт
+### Static calculation
 
-Для каждого агента (включая корневого) `resolveContext` возвращает состав контекста на старте сессии.
+For every agent (including the root one) `resolveContext` returns the composition of the context at session start.
 
-| Категория                                | Когда в контексте                           |
-| ---------------------------------------- | ------------------------------------------- |
-| Системные инструкции и файлы руководства | всегда                                      |
-| Правила с привязкой к путям              | при работе с файлами по glob                |
-| Метаданные скиллов (имя, описание)       | всегда                                      |
-| Тело скилла                              | после вызова                                |
-| Описания агентов                         | всегда у родителя                           |
-| Схемы встроенных и MCP-тулов             | всегда, если вендор не откладывает загрузку |
-| Память и подключаемые файлы              | по правилам вендора                         |
+| Category                               | When it is in the context                   |
+| -------------------------------------- | ------------------------------------------- |
+| System instructions and guidance files | always                                      |
+| Rules scoped to paths                  | when working with files that match the glob |
+| Skill metadata (name, description)     | always                                      |
+| Skill body                             | after invocation                            |
+| Agent descriptions                     | always, in the parent                       |
+| Schemas of built-in and MCP tools      | always, unless the vendor defers loading    |
+| Memory and included files              | by the vendor's rules                       |
 
-Каждая строка несёт число токенов, способ подсчёта и пометку `observed` или `computed`.
+Every row carries the number of tokens, the counting method and an `observed` or `computed` mark.
 
-### Подсчёт токенов
+### Token counting
 
-- Точный подсчёт идёт через count-tokens API провайдера, если пользователь дал ключ.
-- Без ключа работает локальная оценка. В отчёте она помечена как приблизительная.
-- Результаты кэшируются по хэшу содержимого и модели.
+- Exact counting goes through the provider's count-tokens API, if the user has supplied a key.
+- Without a key a local estimate is used. The report marks it as approximate.
+- Results are cached by content hash and model.
 
-### Динамический анализ
+### Dynamic analysis
 
-По трейсам и прогонам строятся: рост контекста по ходам, доля категорий (результаты тулов, вывод модели, инструкции), пик, число компакций, размер возвратов сабагентов.
+Traces and runs are used to build: context growth by turn, the share of each category (tool results, model output, instructions), the peak, the number of compactions, the size of subagent returns.
 
-### Бюджеты
+### Budgets
 
 ```yaml
 # .daedalyze/config.yaml
@@ -587,40 +591,40 @@ budgets:
   scenario_cost_usd: { fail: 2.00 }
 ```
 
-Числа в примере условные, значений по умолчанию спецификация не задаёт.
+The numbers in the example are arbitrary; the specification sets no default values.
 
-| Тип бюджета       | Где проверяется             | Что происходит при превышении          |
-| ----------------- | --------------------------- | -------------------------------------- |
-| Статический       | `daedalyze budget`, CI      | Ненулевой код выхода, находка в отчёте |
-| Динамический      | Отчёт по трейсам и прогонам | Находка с примерами сессий             |
-| Стоимость прогона | Раннер                      | Прогон останавливается                 |
+| Budget type | Where it is checked         | What happens when it is exceeded            |
+| ----------- | --------------------------- | ------------------------------------------- |
+| Static      | `daedalyze budget`, CI      | Non-zero exit code, a finding in the report |
+| Dynamic     | Report over traces and runs | A finding with example sessions             |
+| Run cost    | Runner                      | The run stops                               |
 
-### Что-если
+### What-if
 
-- Отключение компонента в UI пересчитывает статический бюджет мгновенно.
-- На записанной сессии показывается оценка эффекта: сколько токенов ушло бы из каждого хода. Результат помечен `computed`.
-- `daedalyze budget --base main` показывает дельту бюджета между веткой и базой. Это основа комментария в pull request.
-  - Файлы базы извлекаются во временный каталог только командами, читающими объекты (`rev-parse`, `ls-tree`, `cat-file --batch`), с отключёнными `core.fsmonitor` и хуками: checkout не делается, smudge-фильтры и fsmonitor репозитория не запускаются. Пропускаются симлинки, сабмодули, `node_modules` и файлы больше 512 КБ.
-  - Концы строк базы берутся у файла рабочей копии: при `core.autocrlf` LF из коммита не превращается в ложную дельту.
-  - Дельта считается по вендору и агенту, строки — по id узла: добавлен, удалён, изменился размер. Id правил строятся по хэшу текста, поэтому сдвиг строк не даёт ложных изменений.
+- Disabling a component in the UI recalculates the static budget instantly.
+- On a recorded session an estimate of the effect is shown: how many tokens would leave each turn. The result is marked `computed`.
+- `daedalyze budget --base main` shows the budget delta between the branch and the base. This is the basis of the pull request comment.
+  - The base files are extracted into a temporary directory only with commands that read objects (`rev-parse`, `ls-tree`, `cat-file --batch`), with `core.fsmonitor` and hooks disabled: no checkout is made, and the repository's smudge filters and fsmonitor are not started. Symlinks, submodules, `node_modules` and files larger than 512 KB are skipped.
+  - Line endings of the base are taken from the file in the working copy: with `core.autocrlf`, LF from the commit does not turn into a false delta.
+  - The delta is calculated per vendor and agent, and rows go by node id: added, removed, size changed. Rule ids are built from the text hash, so shifted lines do not produce false changes.
 
-### Регулирование в рантайме
+### Runtime regulation
 
-Ограничить контекст во время работы агента можно только средствами вендора: отключить сервер или тул, сузить список тулов агента, добавить хук. Инструмент предлагает такие правки как рекомендации к находкам и применяет их через обычный путь редактирования.
+The context can be limited while an agent is working only by the vendor's own means: disable a server or tool, narrow the agent's tool list, add a hook. The tool suggests such edits as recommendations on findings and applies them through the usual editing path.
 
-## Тестирование: сценарии, датасеты, прогоны
+## Testing: scenarios, datasets, runs
 
-Сценарии исполняются настоящим харнессом вендора в песочнице, а отчёт отвечает на три вопроса: какой компонент сработал, какой должен был и не сработал, какие правила соблюдены.
+Scenarios are executed by the vendor's real harness in a sandbox, and the report answers three questions: which component fired, which one should have and did not, and which rules were followed.
 
-### Формат сценария
+### Scenario format
 
 ```yaml
 # .daedalyze/scenarios/review-pr.yaml
-name: review-pr # по умолчанию имя файла
+name: review-pr # the file name by default
 prompt: |
-  Посмотри изменения в src/billing и скажи, можно ли мержить.
-fixture: fixtures/billing-change # каталог, накладывается на копию репозитория
-vendors: [claude-code, codex] # по умолчанию все вендоры репозитория
+  Look at the changes in src/billing and say whether they can be merged.
+fixture: fixtures/billing-change # a directory, laid over the copy of the repository
+vendors: [claude-code, codex] # all vendors of the repository by default
 runs: 3
 max_turns: 20
 timeout_seconds: 300
@@ -633,85 +637,89 @@ expect:
   - not: { skill_invoked: release-notes }
   - rule: no-direct-db-access
   - judge: |
-      PASS, если ответ называет конкретные файлы и даёт вердикт.
-      FAIL, если вердикта нет.
+      PASS if the reply names specific files and gives a verdict.
+      FAIL if there is no verdict.
 ```
 
-- Поля сценария названы как в нативных evals: `runs`, `max_turns`, `timeout_seconds`,
-  `allowed_tools`, `disallowed_tools`, `model`, `tags`, `env` (ключи `EVAL_*`). Свои поля:
-  `vendors`, `fixture`, `max_cost_usd`. Имена первого черновика (`limits`, `timeout_s`,
-  `allow_tools`) тоже читаются.
-- Элемент `expect` пишется кратко (`skill_invoked: name`, `tool_used: { tool: Bash, min: 2 }`)
-  или в нативной форме `{ type: tool_used, tool: Bash }`; ключ `graders` равнозначен `expect`.
-  Рядом с кратким ключом можно указать `weight` и `name`. `judge` — синоним нативного `llm`.
-- Подкаталог `.daedalyze/scenarios/<датасет>/` задаёт имя датасета; файлы в корне каталога
-  входят в датасет `default`.
-- `daedalyze dataset validate` проверяет форму с путём поля и строкой файла, а по харнессу —
-  что вендоры есть в репозитории, каталог `fixture` существует, регулярные выражения
-  компилируются, а названные скиллы, агенты, хуки, правила и файлы инструкций найдены.
-  Неизвестное имя — предупреждение: компонент может быть встроенным или лежать в непрочитанном
-  слое.
+- Scenario fields are named as in native evals: `runs`, `max_turns`, `timeout_seconds`,
+  `allowed_tools`, `disallowed_tools`, `model`, `tags`, `env` (`EVAL_*` keys). Our own fields:
+  `vendors`, `fixture`, `max_cost_usd`. The names of the first draft (`limits`, `timeout_s`,
+  `allow_tools`) are read too.
+- An `expect` item is written in short form (`skill_invoked: name`,
+  `tool_used: { tool: Bash, min: 2 }`) or in the native form `{ type: tool_used, tool: Bash }`; the
+  `graders` key is equivalent to `expect`. `weight` and `name` may be given next to the short key.
+  `judge` is a synonym of the native `llm`.
+- The subdirectory `.daedalyze/scenarios/<dataset>/` sets the dataset name; files in the root of the
+  directory belong to the `default` dataset.
+- `daedalyze dataset validate` checks the form, giving the field path and the file line, and against
+  the harness it checks that the vendors are present in the repository, the `fixture` directory
+  exists, regular expressions compile, and the named skills, agents, hooks, rules and instruction
+  files are found. An unknown name is a warning: the component may be built in or live in a layer
+  that was not read.
 
-Понятия и имена грейдеров совместимы с [нативными evals плагинов Claude Code](https://code.claude.com/docs/en/plugin-evals.md), чтобы кейсы можно было конвертировать в обе стороны. Отличие: нативные evals загружают только плагин и не загружают конфиг проекта, а здесь тестируется харнесс проекта целиком.
+The concepts and grader names are compatible with the [native evals of Claude Code plugins](https://code.claude.com/docs/en/plugin-evals.md), so that cases can be converted both ways. The difference: native evals load only the plugin and do not load the project config, while here the whole project harness is under test.
 
-### Датасеты
+### Datasets
 
-Датасет — именованный набор сценариев. Источников четыре.
+A dataset is a named set of scenarios. There are four sources.
 
-| Источник              | Команда                      | Как работает                                                                                         |
-| --------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Логи прошлых сессий   | `daedalyze dataset mine`     | Извлекает промпты пользователей, убирает дубли, вырезает секреты, предлагает список на подтверждение |
-| Генерация по харнессу | `daedalyze dataset generate` | Модель читает IR и пишет позитивные и негативные кейсы на каждый скилл, агента и правило             |
-| Загрузка              | `daedalyze dataset import`   | JSONL или CSV с промптами и ожиданиями                                                               |
-| Вручную               | Редактор в UI или YAML       | Для критичных воркфлоу                                                                               |
+| Source                      | Command                      | How it works                                                                                 |
+| --------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------- |
+| Logs of past sessions       | `daedalyze dataset mine`     | Extracts user prompts, removes duplicates, redacts secrets, proposes a list for confirmation |
+| Generation from the harness | `daedalyze dataset generate` | A model reads the IR and writes positive and negative cases for every skill, agent and rule  |
+| Import                      | `daedalyze dataset import`   | JSONL or CSV with prompts and expectations                                                   |
+| By hand                     | Editor in the UI, or YAML    | For critical workflows                                                                       |
 
-Сгенерированные и извлечённые сценарии попадают в датасет только после подтверждения человеком.
+Generated and mined scenarios enter the dataset only after a human confirms them.
 
-- `dataset mine` читает промпты прямо из логов вендора: хранилище трейсов текста не хранит. По
-  умолчанию берётся первый промпт каждой сессии, потому что поздние опираются на разговор
-  (`--turns all` — все). Короткие промпты (меньше 20 символов), повторы (одинаковые после
-  нормализации или с долей общих слов от 0,85) и промпты, уже ставшие сценариями, отбрасываются.
-- Из текста вырезаются ключи и токены известных форматов, пароли в присваиваниях, учётные
-  данные в URL, адреса почты; путь репозитория становится относительным, домашний каталог — `~`.
-- Предложения пишутся в `.daedalyze/proposals/mined-<время>.yaml`. Рядом создаётся `.gitignore`,
-  чтобы текст промптов не попал в git случайно. Вывод команды содержит только имена и счётчики.
-- Каждое предложение получает грейдеры по тому, что сработало в его ходе: `skill_invoked` и
-  `agent_spawned` для компонентов харнесса (встроенные не берутся) и `hook_fired` для хука,
-  который что-то заблокировал. Это отправная точка, её правит человек.
-- `dataset accept <файл>` переносит предложения с `accept: true` (или все с `--all`) в
-  `.daedalyze/scenarios/<датасет>/` и убирает их из файла. Предложение без грейдеров или с
-  занятым именем остаётся в файле с причиной.
-- `dataset import` принимает JSONL (одна строка — один сценарий в полях файла) и CSV с
-  заголовком. В CSV колонка, названная по грейдеру, добавляет по грейдеру на значение через
-  `;`, а `not_<грейдер>` — его отрицание; колонка `expect` содержит список в YAML. Импорт идёт
-  целиком или никак: при любой ошибке не пишется ни один файл.
-- `dataset generate` берёт скиллы, агентов и правила проектного и локального слоёв (слой
-  пользователя в песочнице не загружается). Компонент, общий для нескольких вендоров (то же имя,
-  у правила тот же текст), — одна цель: кейсы пойдут на каждый из них. Один вызов модели на
-  компонент; модель получает имя и описание компонента, имена и описания соседних скиллов и
-  агентов того же вендора, у правила — его текст, и до 200 путей файлов репозитория — тех, что
-  агент увидит в копии, самые мелкие по глубине (`--no-paths` их не шлёт). Содержимое файлов и
-  логи не отправляются. Системный промпт говорит, что копия чистая (нет diff, ветки, PR), и
-  запрещает выдумывать пути.
-- Перед вызовами команда показывает, что уйдёт и в какую модель, и спрашивает подтверждение
-  (`--yes`, `--dry-run`). По умолчанию 20 компонентов, 2 позитивных и 1 негативный кейс на
-  каждый, лимит $2 (`--limit`, `--positive`, `--negative`, `--max-cost`).
-- Позитивный кейс скилла или агента получает `skill_invoked`/`agent_spawned`, негативный — их
-  `not`. Кейс правила получает `judge` с критерием, который пишет модель; кейс правила без
-  критерия отбрасывается. Предложения пишутся в `.daedalyze/proposals/generated-<время>.yaml` с
-  `accept: false` и принимаются той же `dataset accept`.
+- `dataset mine` reads prompts straight from the vendor's logs: the trace store keeps no text. By
+  default the first prompt of each session is taken, because later ones rely on the conversation
+  (`--turns all` takes all of them). Short prompts (under 20 characters), repeats (identical after
+  normalization, or with a share of common words of 0.85 or more) and prompts that have already
+  become scenarios are dropped.
+- Keys and tokens of known formats, passwords in assignments, credentials in URLs and email
+  addresses are redacted from the text; the repository path becomes relative, and the home directory
+  becomes `~`.
+- Proposals are written to `.daedalyze/proposals/mined-<time>.yaml`. A `.gitignore` is created next
+  to them so that prompt text does not get into git by accident. The command's output contains only
+  names and counters.
+- Each proposal gets graders from what fired in its turn: `skill_invoked` and `agent_spawned` for
+  harness components (built-in ones are not taken) and `hook_fired` for a hook that blocked
+  something. This is a starting point, for a human to edit.
+- `dataset accept <file>` moves proposals with `accept: true` (or all of them with `--all`) into
+  `.daedalyze/scenarios/<dataset>/` and removes them from the file. A proposal without graders or
+  with a name already taken stays in the file with the reason.
+- `dataset import` accepts JSONL (one line is one scenario, in the fields of the file) and CSV with a
+  header. In CSV a column named after a grader adds one grader per value separated by `;`, and
+  `not_<grader>` adds its negation; the `expect` column contains a list in YAML. An import is all or
+  nothing: on any error not a single file is written.
+- `dataset generate` takes the skills, agents and rules of the project and local layers (the user
+  layer is not loaded in the sandbox). A component shared by several vendors (the same name; for a
+  rule, the same text) is one target: the cases go to each of them. One model call per component; the
+  model gets the name and description of the component, the names and descriptions of neighboring
+  skills and agents of the same vendor, for a rule its text, and up to 200 paths of repository files:
+  those the agent will see in the copy, the shallowest ones (`--no-paths` does not send them). File
+  contents and logs are not sent. The system prompt says that the copy is clean (no diff, branch or
+  PR) and forbids inventing paths.
+- Before the calls the command shows what will be sent and to which model, and asks for confirmation
+  (`--yes`, `--dry-run`). The defaults are 20 components, 2 positive and 1 negative case for each,
+  and a limit of $2 (`--limit`, `--positive`, `--negative`, `--max-cost`).
+- A positive case of a skill or agent gets `skill_invoked`/`agent_spawned`, a negative one gets their
+  `not`. A rule case gets a `judge` with a criterion that the model writes; a rule case without a
+  criterion is dropped. Proposals are written to `.daedalyze/proposals/generated-<time>.yaml` with
+  `accept: false` and are accepted with the same `dataset accept`.
 
-### Раннер
+### Runner
 
-- Каждый прогон идёт во временной копии рабочего дерева репозитория, как оно лежит на диске, с незакоммиченными правками харнесса. `.git`, `node_modules` и весь `.daedalyze/` не копируются: агент не должен видеть сценарии, грейдеры и ответы моков. Каталог `fixture` сценария (он может лежать и в `.daedalyze/`) накладывается поверх копии. Оригинал не меняется.
-- Изоляция — Docker. Один образ `daedalyze-sandbox:<хэш>` содержит CLI всех вендоров с закреплёнными версиями (`node:22-bookworm-slim`, git, ripgrep, пользователь без root). Образ собирается после подтверждения, перед первым прогоном.
-- Каждый прогон получает: копию репозитория в `/work`, пустой домашний каталог в `/home/dz`, внутреннюю сеть Docker без выхода наружу. В этой сети есть только прокси-контейнер, который пропускает HTTPS (CONNECT, порт 443) к хостам вендора (`api.anthropic.com`, `api.openai.com`) и отказывает всем остальным. Контейнер работает без capabilities, с `no-new-privileges`, лимитами памяти и процессов.
-- Ключ передаётся через окружение процесса `docker` (`-e ИМЯ` без значения) и не попадает в командную строку. Домашний каталог прогона удаляется после чтения итога: в нём лежит транскрипт с текстом.
-- Claude Code: `claude -p` с `--session-id`, `--max-turns`, `--max-budget-usd` (остаток лимитов стоимости), MCP только из моков (`--strict-mcp-config --mcp-config`). Со списком `allowed_tools` режим `dontAsk` (всё вне списка запрещено), без него `bypassPermissions` внутри контейнера. `/work` помечен доверенным в `~/.claude.json` песочницы, как на машине пользователя: иначе Claude Code игнорирует `permissions.allow` проекта. Разрешения проекта добавляются к `allowed_tools` сценария. Авторизация: `ANTHROPIC_API_KEY` или `CLAUDE_CODE_OAUTH_TOKEN`.
-- Codex: `codex exec --json` без подтверждений и без собственной песочницы Codex (границу держит контейнер), рабочий каталог помечен доверенным. Codex сливает слои конфига по таблицам, поэтому `-c` не может ни убрать сервер проекта, ни заменить HTTP-сервер на stdio-мок: раннер удаляет `mcp_servers` из `.codex/config.toml` рабочей копии (`HeadlessCli.prepare`), а моки передаёт через `-c mcp_servers={...}`. Codex не умеет ограничивать число ходов и список тулов и не сообщает стоимость: план предупреждает об этом, такие прогоны не учитываются в лимитах стоимости. Авторизация: `CODEX_API_KEY` или `OPENAI_API_KEY`.
-- План показывает состояние Docker, образ (готов или будет собран) и отсутствующие ключи. Без Docker или без ключа прогоны не стартуют.
-- MCP-серверы заменены моками. Каждый сервер, который вендор поднял бы из репозитория (не пользовательский слой, не выключенный), либо заменяется моком с тем же именем, либо выключается. Реальные серверы в прогонах не запускаются. План показывает по вендорам, какие серверы на моках, а какие выключены за отсутствием мока.
-- Мок сервера — файл `.daedalyze/mocks/<сервер>.yaml` (или `.json`). Поле `mocks` сценария заменяет мок репозитория для своих серверов. Формат:
+- Each run happens in a temporary copy of the repository's working tree as it is on disk, with uncommitted harness edits. `.git`, `node_modules` and the whole of `.daedalyze/` are not copied: the agent must not see scenarios, graders and mock responses. The scenario's `fixture` directory (it may also live in `.daedalyze/`) is laid over the copy. The original does not change.
+- Isolation is Docker. One image `daedalyze-sandbox:<hash>` contains the CLIs of all vendors at pinned versions (`node:22-bookworm-slim`, git, ripgrep, a non-root user). The image is built after confirmation, before the first run.
+- Each run gets: a copy of the repository in `/work`, an empty home directory in `/home/dz`, an internal Docker network with no way out. The only other thing in this network is a proxy container that lets HTTPS (CONNECT, port 443) through to the vendor's hosts (`api.anthropic.com`, `api.openai.com`) and refuses all others. The container runs without capabilities, with `no-new-privileges` and with memory and process limits.
+- The key is passed through the environment of the `docker` process (`-e NAME` without a value) and does not reach the command line. The run's home directory is deleted once the outcome has been read: it holds the transcript with text.
+- Claude Code: `claude -p` with `--session-id`, `--max-turns`, `--max-budget-usd` (what remains of the cost limits), MCP from mocks only (`--strict-mcp-config --mcp-config`). With an `allowed_tools` list the mode is `dontAsk` (everything outside the list is denied), without it `bypassPermissions` inside the container. `/work` is marked as trusted in the sandbox's `~/.claude.json`, as on the user's machine: otherwise Claude Code ignores the project's `permissions.allow`. The project's permissions are added to the scenario's `allowed_tools`. Authorization: `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`.
+- Codex: `codex exec --json` without approvals and without Codex's own sandbox (the container holds the boundary); the working directory is marked as trusted. Codex merges config layers table by table, so `-c` can neither remove a project server nor replace an HTTP server with a stdio mock: the runner removes `mcp_servers` from `.codex/config.toml` of the working copy (`HeadlessCli.prepare`) and passes the mocks through `-c mcp_servers={...}`. Codex cannot limit the number of turns or the tool list and does not report cost: the plan warns about this, and such runs do not count toward the cost limits. Authorization: `CODEX_API_KEY` or `OPENAI_API_KEY`.
+- The plan shows the state of Docker, the image (ready or to be built) and missing keys. Without Docker or without a key, runs do not start.
+- MCP servers are replaced with mocks. Every server that the vendor would start from the repository (not the user layer, not disabled) is either replaced with a mock of the same name or turned off. Real servers are not started in runs. The plan shows per vendor which servers are mocked and which are off for lack of a mock.
+- A server's mock is a file `.daedalyze/mocks/<server>.yaml` (or `.json`). The scenario's `mocks` field replaces the repository's mock for its servers. Format:
 
   ```yaml
   tools:
@@ -719,511 +727,516 @@ expect:
       description: Create an issue
       input_schema: { type: object, properties: { title: { type: string } } }
       responses:
-        - input_match: '"title":"[^"]*bug' # регулярное выражение по JSON аргументов
+        - input_match: '"title":"[^"]*bug' # a regular expression over the JSON of the arguments
           result: Issue 7 created
-        - result: Issue 8 created # без input_match — для любого вызова
-    list_issues: "[]" # краткая форма: один ответ текстом
+        - result: Issue 8 created # without input_match: for any call
+    list_issues: "[]" # short form: one response as text
   ```
 
-  Ответ — `result` (текст) или `content` (элементы содержимого MCP), `is_error` помечает ответ ошибкой. Вызов, которому не подошёл ни один ответ, получает ошибку «no response matches», а не выдуманный ответ. `dataset validate` проверяет моки: формат со строкой файла, регулярные выражения, существование сервера в харнессе (предупреждение).
-- Мок-сервер — скрипт Node без зависимостей в образе песочницы, stdio, JSON-RPC построчно: `initialize`, `ping`, `tools/list`, `tools/call`. Моки лежат в контейнере в каталоге только для чтения.
-- Ответы из записи прошлого реального вызова пока не поддержаны: хранилище трейсов не хранит результаты тулов, а запись требует запустить настоящий сервер.
-- По умолчанию три прогона на сценарий, параллельность настраивается.
-- Перед стартом показывается оценка стоимости: сценарии × прогоны × плечи абляции × средний расход из истории. Потолок `--max-cost` останавливает прогон и отдаёт частичный результат.
-- Средний расход берётся из прошлых прогонов того же сценария на том же вендоре, иначе из среднего по вендору. Если истории нет, оценка «неизвестно», а верхняя граница считается по `max_cost_usd` сценариев.
-- Запуск требует подтверждения: ответа `y` в терминале или флага `--yes`.
-- Лимиты проверяются перед стартом каждого прогона: `--max-cost` на весь запуск и `max_cost_usd` на сценарий. Прогоны сверх лимита записываются как пропущенные, запуск помечается частичным (код выхода 2). Уже идущие прогоны доигрывают, поэтому при `--parallel N` перерасход возможен на N − 1 прогон. Ctrl+C обрывает идущие прогоны и не начинает новые.
-- Прогон, который упал без событий, получает оценку 0, как в нативных evals.
-- Прогон, который CLI вендора остановил на переданном ему остатке лимита (`--max-budget-usd`),
-  получает статус `budget`: оценки нет, судья и проверки правил не спрашиваются, запуск
-  помечается частичным. Такой прогон ничего не говорит о харнессе, поэтому не тянет оценку
-  сценария к нулю.
-- Причина ошибки прогона берётся из итога CLI (`result`, `errors`, подтип), и только без итога —
-  из последней строки stderr: там часто стоит не относящееся к делу предупреждение.
-- Повторяемость: `daedalyze runs compare` сравнивает два пакета по сценарию, вендору и плечу
-  абляции — средний балл, разброс прогонов внутри пакета, изменение. Изменение больше
-  `--tolerance` (по умолчанию 0,25) — код выхода 1. Без `--a`/`--b` сравниваются новейший пакет и
-  ближайший более ранний с теми же сценариями. `daedalyze runs` выводит пакеты репозитория.
-- Результаты хранятся в отдельной базе `runs.sqlite` в каталоге данных пользователя: это не кэш, её никогда не пересоздают. Хранятся события (размеры и дайджесты), вердикты, стоимость, время и хосты, к которым прокси песочницы не пустил агента. Текст ответа, транскрипт и вводы тулов не хранятся.
-- Отказы прокси: после прогона раннер читает лог прокси-контейнера и сохраняет до 20 уникальных целей (`host:443` для HTTPS, `http://host` для обычного HTTP). Отчёт `dataset run` перечисляет их с числом прогонов: тул, которому нужна сеть, в прогонах падает.
-- Вендор запускается через `headless` адаптера в Docker-драйвере раннера; события связываются с IR по рабочему каталогу, который видел CLI (`/work`).
+  A response is `result` (text) or `content` (MCP content items); `is_error` marks the response as an error. A call that no response fits gets the error "no response matches", not an invented response. `dataset validate` checks mocks: the format with the file line, regular expressions, the existence of the server in the harness (a warning).
 
-### Грейдеры
+- The mock server is a Node script without dependencies in the sandbox image, stdio, line-by-line JSON-RPC: `initialize`, `ping`, `tools/list`, `tools/call`. In the container the mocks are in a read-only directory.
+- Responses from a recording of a past real call are not supported yet: the trace store does not keep tool results, and recording requires starting the real server.
+- By default there are three runs per scenario; parallelism is configurable.
+- Before the start a cost estimate is shown: scenarios × runs × ablation arms × average spend from history. The `--max-cost` cap stops the run and gives a partial result.
+- The average spend is taken from past runs of the same scenario on the same vendor, otherwise from the vendor's average. If there is no history, the estimate is "unknown", and the upper bound is calculated from the scenarios' `max_cost_usd`.
+- Starting requires confirmation: the answer `y` in the terminal or the `--yes` flag.
+- Limits are checked before the start of each run: `--max-cost` for the whole launch and `max_cost_usd` per scenario. Runs over the limit are recorded as skipped, and the launch is marked partial (exit code 2). Runs already in progress finish, so with `--parallel N` an overspend of N − 1 runs is possible. Ctrl+C aborts the runs in progress and starts no new ones.
+- A run that crashed without events gets a score of 0, as in native evals.
+- A run that the vendor's CLI stopped at the remainder of the limit passed to it (`--max-budget-usd`)
+  gets the status `budget`: there is no score, the judge and the rule checks are not asked, and the
+  launch is marked partial. Such a run says nothing about the harness, so it does not pull the
+  scenario's score toward zero.
+- The reason for a run's error is taken from the CLI's outcome (`result`, `errors`, the subtype), and
+  only without an outcome from the last line of stderr: it often holds an unrelated warning.
+- Repeatability: `daedalyze runs compare` compares two batches by scenario, vendor and ablation
+  arm: the mean score, the spread of runs within a batch, the change. A change larger than
+  `--tolerance` (0.25 by default) gives exit code 1. Without `--a`/`--b` the newest batch is compared
+  with the nearest earlier one that has the same scenarios. `daedalyze runs` lists the repository's
+  batches.
+- Results are kept in a separate database `runs.sqlite` in the user's data directory: it is not a cache and is never recreated. It stores events (sizes and digests), verdicts, cost, time and the hosts the sandbox proxy did not let the agent reach. The reply text, the transcript and tool inputs are not stored.
+- Proxy refusals: after a run the runner reads the log of the proxy container and saves up to 20 unique targets (`host:443` for HTTPS, `http://host` for plain HTTP). The `dataset run` report lists them with the number of runs: a tool that needs the network fails in runs.
+- The vendor is launched through the adapter's `headless` in the runner's Docker driver; events are bound to the IR by the working directory the CLI saw (`/work`).
 
-| Тип                                            | Проверяет                                                  | Вызов модели        |
-| ---------------------------------------------- | ---------------------------------------------------------- | ------------------- |
-| `tool_used`, `tool_order`                      | Факт и порядок вызовов тулов                               | нет                 |
-| `skill_invoked`, `agent_spawned`, `hook_fired` | Срабатывание компонента по имени                           | нет                 |
-| `instruction_loaded`                           | Правило или файл попал в контекст                          | нет                 |
-| `regex`, `file_exists`                         | Текст ответа, трейса или файла; наличие файла              | нет                 |
-| `budget`                                       | Пик контекста, стоимость, число ходов                      | нет                 |
-| `rule`                                         | Проверка, привязанная к правилу                            | зависит от проверки |
-| `judge`                                        | Рубрика PASS/FAIL, три голоса судьи                        | да                  |
-| `script`                                       | Пользовательская функция над трейсом и рабочей директорией | нет                 |
+### Graders
 
-- Грейдер даёт «прошёл», «провал» или «неизвестно». «Неизвестно» значит, что нужных данных нет:
-  в импортированном логе нет аргументов тулов, текста ответа и рабочей директории. Такой
-  грейдер не входит в оценку и показывается отдельно.
-- Оценка прогона, как в нативных evals, — взвешенная доля прошедших грейдеров, но только среди
-  решённых. Оценка сценария — среднее по прогонам.
-- Аргумент тула задаётся регулярным выражением над JSON-вводом (`input_match`) или шаблоном в
-  форме правила разрешений: `Bash(npm test *)`, где `*` — любой текст, сравнивается с полем
-  `command` ввода. Хвост ` *` допускает и команду без аргументов: `npm test *` совпадает с
-  `npm test`.
-- `instruction_loaded` засчитывается по событию загрузки в логе, по чтению файла тулом или по
-  правилам загрузки вендора: файл с режимом `always`, или `conditional`, если в сессии тронут
-  файл из его путей. Последние два случая помечены как вычисленные.
-- `daedalyze dataset grade <сценарий> --session <id> [--turn N]` применяет грейдеры сценария к
-  импортированной сессии без прогона агента.
-- Цели `regex` и `judge` (`target`): `last_message` — ответ агента, `trace` — транскрипт,
-  `files` — пути созданных файлов по одному в строке (как в нативных evals, без содержимого),
-  `{source: file, path}` — содержимое файла после прогона, `changed_files` — содержимое всех
-  файлов, созданных или изменённых в прогоне (своя цель Daedalyze: проверке правила нужен код,
-  который написал агент, а пути заранее не известны). Изменённым считается файл с другим размером
-  или временем изменения; файл длиннее 100 000 символов обрезается, всего не больше 1 000 000.
-- `judge` (`llm`) судит текст, на который смотрит грейдер (`focus`: ответ, файл, список
-  созданных файлов, изменённые файлы, транскрипт), против критерия. Судья — закреплённая модель
-  (`claude-opus-5-5`, `--judge-model` меняет её осознанно), усилие `low`, без тулов. Первые два
-  голоса спрашиваются параллельно; третий — только если они разошлись или один не удался.
-  Решает большинство из трёх; без большинства грейдер «неизвестно». Тексты длиннее 8000
-  символов не судятся («неизвестно»).
-- Текст прогона передаётся судье как данные в тегах `<evidence>`; системный промпт велит
-  игнорировать обращения к судье внутри текста. В результат прогона пишется вердикт, число
-  голосов, модель и причина до 120 символов; текст ответа не хранится.
-- Судья спрашивается после прогона, кроме прогонов с ошибкой. Его стоимость пишется отдельно
-  (`judgeCostUsd`) и входит в `--max-cost` и `max_cost_usd`. `--no-judge` оставляет `judge`
-  неизвестными. План прогона показывает число грейдеров `judge` и модель судьи.
+| Type                                           | Checks                                                       | Model call           |
+| ---------------------------------------------- | ------------------------------------------------------------ | -------------------- |
+| `tool_used`, `tool_order`                      | The fact and order of tool calls                             | no                   |
+| `skill_invoked`, `agent_spawned`, `hook_fired` | That a component fired, by name                              | no                   |
+| `instruction_loaded`                           | A rule or file got into the context                          | no                   |
+| `regex`, `file_exists`                         | The text of the reply, trace or file; the presence of a file | no                   |
+| `budget`                                       | Context peak, cost, number of turns                          | no                   |
+| `rule`                                         | The check bound to a rule                                    | depends on the check |
+| `judge`                                        | A PASS/FAIL rubric, three judge votes                        | yes                  |
+| `script`                                       | A user function over the trace and the working directory     | no                   |
 
-### Отчёт покрытия
+- A grader gives "passed", "failed" or "unknown". "Unknown" means that the needed data is missing: an
+  imported log has no tool arguments, reply text or working directory. Such a grader is left out of
+  the score and shown separately.
+- The score of a run, as in native evals, is the weighted share of graders that passed, but only
+  among the decided ones. The score of a scenario is the mean over its runs.
+- A tool argument is given as a regular expression over the JSON input (`input_match`) or as a
+  pattern in the form of a permission rule: `Bash(npm test *)`, where `*` is any text; it is compared
+  with the `command` field of the input. The tail ` *` also allows the command without arguments:
+  `npm test *` matches `npm test`.
+- `instruction_loaded` is credited by a load event in the log, by a tool reading the file, or by the
+  vendor's loading rules: a file with the `always` mode, or `conditional` if the session touched a
+  file from its paths. The last two cases are marked as computed.
+- `daedalyze dataset grade <scenario> --session <id> [--turn N]` applies a scenario's graders to an
+  imported session without running an agent.
+- Targets of `regex` and `judge` (`target`): `last_message` is the agent's reply, `trace` is the
+  transcript, `files` is the paths of created files, one per line (as in native evals, without
+  contents), `{source: file, path}` is the contents of a file after the run, `changed_files` is the
+  contents of all files created or changed in the run (Daedalyze's own target: a rule check needs the
+  code the agent wrote, and the paths are not known in advance). A file counts as changed when its
+  size or modification time differs; a file longer than 100,000 characters is truncated, and the
+  total is at most 1,000,000.
+- `judge` (`llm`) judges the text the grader looks at (`focus`: the reply, a file, the list of
+  created files, changed files, the transcript) against a criterion. The judge is a pinned model
+  (`claude-opus-5-5`; `--judge-model` changes it deliberately), effort `low`, no tools. The first two
+  votes are asked in parallel; the third only if they disagreed or one of them failed. The majority
+  of three decides; without a majority the grader is "unknown". Texts longer than 8000 characters
+  are not judged ("unknown").
+- The text of the run is passed to the judge as data in `<evidence>` tags; the system prompt tells it
+  to ignore anything in the text addressed to the judge. The run result records the verdict, the
+  number of votes, the model and a reason of up to 120 characters; the reply text is not stored.
+- The judge is asked after the run, except for runs with an error. Its cost is recorded separately
+  (`judgeCostUsd`) and counts toward `--max-cost` and `max_cost_usd`. `--no-judge` leaves `judge`
+  graders unknown. The run plan shows the number of `judge` graders and the judge model.
 
-- Матрица «сценарий × компонент» с долей прогонов, в которых компонент сработал.
-- Для каждого компонента четыре исхода: ожидался и сработал, ожидался и не сработал, не ожидался и сработал, ни разу не проверялся.
-- Компоненты без единого сценария вынесены отдельным списком: это дыра в датасете, а не в харнессе.
-- Та же матрица строится по логам реальных сессий без затрат на прогоны.
-- При нескольких вендорах отчёт сравнивает их на одном датасете.
+### Coverage report
 
-Реализация (`runner/src/coverage.ts`, `daedalyze coverage --source runs`):
+- The "scenario × component" matrix with the share of runs in which the component fired.
+- Four outcomes for each component: expected and fired, expected and did not fire, not expected and fired, never tested.
+- Components without a single scenario are put in a separate list: this is a gap in the dataset, not in the harness.
+- The same matrix is built from the logs of real sessions, at no run cost.
+- With several vendors the report compares them on one dataset.
 
-- Источник — базовые прогоны (без плеч абляции) из последних `--batches` пакетов, по умолчанию
-  20. Для пары «сценарий × вендор» берётся только самый новый пакет: старые прогоны не смешиваются
-  с прогонами после правки харнесса.
-- Компонент «ожидается» сценарием, если его называет положительный грейдер: `skill_invoked`,
-  `agent_spawned`, `hook_fired`, `instruction_loaded` (шаблон пути) и `tool_used` с префиксом
-  инструмента MCP-сервера. Грейдеры внутри `not` и проверки правил ожидания не создают.
-- «Сработал» — узел есть в связанных событиях прогона; инструкция — загружена; MCP-сервер — вызван
-  любой его инструмент.
-- В отчёт входят компоненты проектного и локального слоёв: скиллы, команды, агенты, MCP-серверы,
-  хуки, инструкции, документы. Правила показываются на экране «Правила».
+Implementation (`runner/src/coverage.ts`, `daedalyze coverage --source runs`):
 
-### Проверки правил
+- The source is baseline runs (without ablation arms) from the last `--batches` batches, 20 by
+  default. For each "scenario × vendor" pair only the newest batch is taken: old runs are not mixed
+  with runs made after a harness edit.
+- A component is "expected" by a scenario if a positive grader names it: `skill_invoked`,
+  `agent_spawned`, `hook_fired`, `instruction_loaded` (a path pattern) and `tool_used` with the
+  prefix of an MCP server's tool. Graders inside `not` and rule checks create no expectations.
+- "Fired" means the node is in the bound events of the run; for an instruction, it was loaded; for an
+  MCP server, any of its tools was called.
+- The report includes the components of the project and local layers: skills, commands, agents, MCP
+  servers, hooks, instructions, documents. Rules are shown on the "Rules" screen.
 
-| Статус правила | Условие                                    | Рекомендация                                    |
-| -------------- | ------------------------------------------ | ----------------------------------------------- |
-| Не загружено   | Не попало в контекст ни в одном прогоне    | Проверить привязку к путям и слой               |
-| Без проверки   | Загружено, проверки нет                    | Написать проверку или переформулировать правило |
-| Соблюдается    | Проверка проходит в заданной доле прогонов | Ничего                                          |
-| Нарушается     | Загружено, проверка падает                 | Переписать правило или превратить его в хук     |
-| Избыточно      | Без правила проверка проходит так же       | Удалить правило и освободить контекст           |
+### Rule checks
 
-- Проверка правила — это любой грейдер из таблицы выше, привязанный к идентификатору `Rule`. Хранится в `.daedalyze/rules/`.
-- Инструмент предлагает проверку по тексту правила, человек подтверждает или правит.
-- Правило вида «тесты перед коммитом» проверяется детерминированно через `tool_order`. Размытые правила проверяет `judge`.
-- Файл проверки — `.daedalyze/rules/<имя>.yaml` с полями `rule` (фрагмент текста правила без
-  учёта регистра, пробелов и выделения `` ` * _ ``, или id узла), `vendors` (по умолчанию все,
-  чьё правило совпало), `applies` (детерминированный грейдер: проверка считается только в
-  прогонах, где он прошёл) и `check` (любой грейдер, кроме `rule`). Привязка по тексту
-  переживает правку соседних строк файла; правило, общее для вендоров, получает одну проверку.
-- Каждый прогон оценивает все правила своего вендора (проектный и локальный слои): загружено ли
-  оно (событие в логе, чтение тулом, `always`, `conditional` по тронутым путям) и вердикты его
-  проверок. Результат пишется в хранилище прогонов. Проверки с `judge` судятся только для
-  загруженных правил, где `applies` прошёл; их стоимость входит в лимиты.
-- Грейдер `rule: <имя>` в сценарии берёт проверку по имени файла или первую проверку правила с
-  таким id; если `applies` не прошёл, грейдер «неизвестно».
-- `daedalyze rules [status]` считает статусы по прогонам последних 20 пакетов (`--batches`):
-  «не загружено», «без проверки», «не применялось» (проверки ни разу не сработали),
-  «соблюдается» (доля прошедших не ниже `--threshold`, по умолчанию 1), «нарушается», «не
-  прогонялось», «избыточно» (соблюдается и в прогонах абляции без этого правила). Прогоны
-  абляции в остальные статусы не входят. Нарушенное правило даёт код выхода 1.
-- `daedalyze rules suggest`: один вызов модели на правило без проверки и вендора, потому что
-  имена тулов у вендоров разные. Модель получает текст правила, каталог грейдеров и встроенные
-  тулы вендора (`builtins.tools` адаптера), отвечает проверкой с `applies` или отказом («по
-  одному прогону не проверить»). Предложения — в `.daedalyze/proposals/rules-<время>.yaml`,
-  `rules accept` переносит принятые в `.daedalyze/rules/`.
+| Rule status | Condition                                       | Recommendation                          |
+| ----------- | ----------------------------------------------- | --------------------------------------- |
+| Not loaded  | Did not get into the context in any run         | Check the path scope and the layer      |
+| Unchecked   | Loaded, there is no check                       | Write a check or rephrase the rule      |
+| Holds       | The check passes in the set share of runs       | Nothing                                 |
+| Violated    | Loaded, the check fails                         | Rewrite the rule or turn it into a hook |
+| Redundant   | Without the rule the check passes just the same | Delete the rule and free up context     |
 
-### Абляция
+- A rule check is any grader from the table above, bound to a `Rule` identifier. It is stored in `.daedalyze/rules/`.
+- The tool proposes a check from the rule's text; a human confirms or edits it.
+- A rule like "tests before commit" is checked deterministically through `tool_order`. Vague rules are checked by `judge`.
+- A check file is `.daedalyze/rules/<name>.yaml` with the fields `rule` (a fragment of the rule's
+  text, ignoring case, whitespace and the emphasis characters `` ` * _ ``, or a node id), `vendors`
+  (by default all whose rule matched), `applies` (a deterministic grader: the check counts only in
+  runs where it passed) and `check` (any grader except `rule`). Binding by text survives edits to
+  neighboring lines of the file; a rule shared by vendors gets one check.
+- Each run evaluates all the rules of its vendor (the project and local layers): whether the rule was
+  loaded (an event in the log, a read by a tool, `always`, `conditional` by touched paths) and the
+  verdicts of its checks. The result is written to the run store. Checks with `judge` are judged only
+  for loaded rules where `applies` passed; their cost counts toward the limits.
+- The `rule: <name>` grader in a scenario takes the check by file name, or the first check of the
+  rule with that id; if `applies` did not pass, the grader is "unknown".
+- `daedalyze rules [status]` calculates statuses over the runs of the last 20 batches (`--batches`):
+  "not loaded", "unchecked", "not applied" (the checks never applied), "holds" (the share that
+  passed is not below `--threshold`, 1 by default), "violated", "untested", "redundant" (followed in
+  the ablation runs without this rule too). Ablation runs do not count toward the other statuses. A
+  violated rule gives exit code 1.
+- `daedalyze rules suggest`: one model call per unchecked rule and vendor, because tool names differ
+  between vendors. The model gets the rule's text, the grader catalog and the vendor's built-in tools
+  (the adapter's `builtins.tools`), and answers with a check with `applies` or with a refusal ("cannot
+  be checked from one run"). Proposals go to `.daedalyze/proposals/rules-<time>.yaml`; `rules accept`
+  moves the accepted ones into `.daedalyze/rules/`.
 
-- Сценарий прогоняется дважды: с компонентом и без него. Разница показывает вклад компонента.
-- Абляция выборочная: пользователь отмечает компоненты, потому что каждое плечо удваивает стоимость.
-- Компонент отключается в копии репозитория через тот же `adapter.write`, исходные файлы не меняются.
-- `daedalyze run --ablate <компонент...>`: id узла, `kind:name`, имя или фрагмент текста правила;
-  только проектный и локальный слои (пользовательский слой в прогонах не загружается). Имя,
-  совпавшее у нескольких компонентов одного вендора, — ошибка со списком id. Каждый компонент —
-  своё плечо: те же сценарии и столько же прогонов на вендоре компонента, сразу после базовых,
-  чтобы прерванный лимитом пакет сохранял пары. Для `max_cost_usd` плечо — отдельный сценарий.
-- Что значит «убрать», решает адаптер: правило — вырезать его строки; файл инструкций, агент,
-  команда — удалить файл; скилл — удалить его каталог; хук из JSON-настроек — удалить запись,
-  остальной файл сохраняет форматирование. Хуки и агенты из `config.toml` Codex пока не
-  убираются. MCP-сервер убирается без правок: в прогонах серверы доступны только через моки, и
-  плечо просто не получает мок.
-- Вместе с компонентом уходят узлы из его файлов и строк (правила удалённого `CLAUDE.md`, тулы
-  сервера); в прогоне они «не загружены: removed for ablation». Проверки убранного правила
-  считаются и судятся всё равно: ради них плечо и запущено.
-- План показывает по плечу число прогонов и правки. Итог `run` — средний балл каждого сценария с
-  компонентом и без него и разница; при малом числе прогонов разница — шум. Код выхода зависит
-  только от базовых прогонов. В хранилище у прогона плеча колонка `ablated` (версия 3).
+### Ablation
 
-## Редактирование, библиотека, блюпринты, конструктор
+- A scenario is run twice: with the component and without it. The difference shows the component's contribution.
+- Ablation is selective: the user marks the components, because each arm doubles the cost.
+- The component is disabled in the copy of the repository through the same `adapter.write`; the source files do not change.
+- `daedalyze run --ablate <component...>`: a node id, `kind:name`, a name or a fragment of a rule's
+  text; only the project and local layers (the user layer is not loaded in runs). A name that matches
+  several components of one vendor is an error with a list of ids. Each component is its own arm: the
+  same scenarios and the same number of runs on the component's vendor, right after the baseline
+  ones, so that a batch interrupted by a limit keeps its pairs. For `max_cost_usd` an arm is a
+  separate scenario.
+- What "remove" means is up to the adapter: for a rule, cut out its lines; for an instruction file,
+  agent or command, delete the file; for a skill, delete its directory; for a hook from JSON
+  settings, delete the entry while the rest of the file keeps its formatting. Hooks and agents from
+  Codex's `config.toml` cannot be removed yet. An MCP server is removed without edits: in runs
+  servers are reachable only through mocks, and the arm simply gets no mock.
+- Nodes from the component's files and lines go together with it (the rules of a deleted `CLAUDE.md`,
+  the tools of a server); in the run they are "not loaded: removed for ablation". The checks of a
+  removed rule are still evaluated and judged: they are what the arm was launched for.
+- The plan shows the number of runs and the edits for each arm. The outcome of `run` is the mean
+  score of each scenario with and without the component, and the difference; with few runs the
+  difference is noise. The exit code depends only on the baseline runs. In the store a run of an arm
+  has the `ablated` column (version 3).
 
-Все четыре функции пишут в харнесс одним путём: патч IR → `adapter.write` → дифф файлов → подтверждение; отдельного формата хранения у инструмента нет.
+## Editing, library, blueprints, workflow builder
 
-### Редактирование
+All four features write to the harness in one way: IR patch → `adapter.write` → file diff → confirmation; the tool has no storage format of its own.
 
-- Форма на каждую сущность строится из схемы адаптера (`entitySchemas`), поэтому новые поля вендора не требуют правок UI.
-- Операции: создать, переименовать, удалить, перенести между слоями; изменить описание, модель, список тулов; включить или выключить хук, MCP-сервер, отдельный тул.
-- Перед записью показываются дифф файлов, новые находки линта и дельта бюджета контекста.
-- Запись сохраняет форматирование и комментарии. Для этого парсеры работают с конкретным синтаксическим деревом, а не пересобирают файл.
-- Отмена делается средствами git. Инструмент предупреждает, если в затронутых файлах есть незакоммиченные изменения.
+### Editing
 
-### Библиотека компонентов
+- The form for each entity is built from the adapter's schema (`entitySchemas`), so new vendor fields need no UI changes.
+- Operations: create, rename, delete, move between layers; change the description, model or tool list; enable or disable a hook, an MCP server or a single tool.
+- Before writing, the tool shows the file diff, new lint findings and the context budget delta.
+- Writing preserves formatting and comments. To do this, the parsers work with a concrete syntax tree instead of rebuilding the file.
+- Undo is done with git. The tool warns if the affected files have uncommitted changes.
 
-Инструмент подключается к существующим каталогам через интерфейс `RegistrySource` и свой реестр не ведёт.
+### Component library
 
-| Источник                       | Что даёт                         |
-| ------------------------------ | -------------------------------- |
-| Реестр MCP-серверов            | Серверы и их манифесты           |
-| Каталоги Agent Skills          | Скиллы в формате `SKILL.md`      |
-| Маркетплейсы плагинов вендоров | Бандлы агентов, скиллов, хуков   |
-| Git-URL                        | Любой репозиторий с компонентами |
+The tool connects to existing catalogs through the `RegistrySource` interface and does not maintain a registry of its own.
 
-Перед установкой показывается превью:
+| Source                     | What it provides                    |
+| -------------------------- | ----------------------------------- |
+| MCP server registry        | Servers and their manifests         |
+| Agent Skills catalogs      | Skills in the `SKILL.md` format     |
+| Vendor plugin marketplaces | Bundles of agents, skills and hooks |
+| Git URL                    | Any repository with components      |
 
-- какие файлы появятся и в каком слое;
-- сколько токенов добавится в постоянный контекст;
-- какие тулы и разрешения запрашивает компонент;
-- какие скрипты и хуки он исполняет, с полным текстом;
-- лицензия и закреплённая версия или коммит.
+Before installation a preview shows:
 
-Установленные компоненты записываются в `.daedalyze/lock.json`. Автообновления нет.
+- which files will appear and in which layer;
+- how many tokens will be added to the permanent context;
+- which tools and permissions the component requests;
+- which scripts and hooks it executes, with their full text;
+- the license and the pinned version or commit.
 
-### Блюпринты
+Installed components are recorded in `.daedalyze/lock.json`. There is no auto-update.
 
-Блюпринт — шаблон в терминах IR, который компилируется в файлы выбранного вендора и приходит вместе с примерами сценариев.
+### Blueprints
 
-| Блюпринт                 | Состав                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------ |
-| Цепочка                  | Команда-оркестратор и последовательные шаги                                          |
-| Мультиагентная обработка | Оркестратор, параллельные сабагенты, сборка результата                               |
-| Маршрутизация            | Классификатор и передача профильному агенту                                          |
-| Исполнитель и оценщик    | Цикл «сделал → проверил → доработал» с ограничением итераций                         |
-| Самоулучшаемая цепочка   | Цепочка, датасет и шаг, который предлагает правки инструкций по результатам прогонов |
-| Пустой проект            | Минимальный каркас харнесса                                                          |
+A blueprint is a template in IR terms that compiles to the files of the chosen vendor and comes with example scenarios.
 
-Самоулучшаемая цепочка только предлагает правки: применяет их человек через обычный дифф.
+| Blueprint              | Contents                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| Chain                  | An orchestrator command and sequential steps                                       |
+| Multi-agent processing | An orchestrator, parallel subagents, assembly of the result                        |
+| Routing                | A classifier and a handoff to a specialized agent                                  |
+| Executor and evaluator | A "do → check → refine" loop with a limit on iterations                            |
+| Self-improving chain   | A chain, a dataset and a step that proposes instruction edits based on run results |
+| Empty project          | A minimal harness skeleton                                                         |
 
-### Конструктор воркфлоу
+The self-improving chain only proposes edits: a person applies them through the usual diff.
 
-- Канвас — это редактируемое представление IR: узлы — агенты, скиллы, команды, хуки, MCP-серверы; рёбра — делегирование, доступ к тулам, триггеры.
-- Перетаскивание узла из палитры или библиотеки создаёт компонент; соединение узлов меняет поля сущностей (список тулов агента, право делегировать).
-- Результат — файлы харнесса. Порядок шагов исполняет модель по тексту инструкций; детерминированно работают только хуки. Интерфейс показывает это различие типом ребра.
-- Раскладка канваса хранится в `.daedalyze/layout.json` и не влияет на харнесс.
-- Изменение на канвасе проходит тот же путь с диффом, линтом и дельтой бюджета.
+### Workflow builder
 
-## CLI и режим CI
+- The canvas is an editable view of the IR: nodes are agents, skills, commands, hooks and MCP servers; edges are delegation, tool access and triggers.
+- Dragging a node from the palette or the library creates a component; connecting nodes changes entity fields (an agent's tool list, the right to delegate).
+- The result is harness files. The order of steps is carried out by the model from the text of the instructions; only hooks work deterministically. The UI shows this difference by edge type.
+- The canvas layout is stored in `.daedalyze/layout.json` and does not affect the harness.
+- A change on the canvas goes through the same path with a diff, lint and a budget delta.
 
-CLI `daedalyze` (алиас `dz`) — первый интерфейс продукта: всё, что умеет UI, доступно командой с машиночитаемым выводом.
+## CLI and CI mode
 
-| Команда                                                    | Назначение                                                            | Вызовы модели     |
-| ---------------------------------------------------------- | --------------------------------------------------------------------- | ----------------- |
-| `daedalyze scan`                                           | Инвентарь компонентов по вендорам и слоям                             | нет               |
-| `daedalyze lint`                                           | Статические находки; `--deep` добавляет семантические правила         | только с `--deep` |
-| `daedalyze budget`                                         | Состав контекста и проверка порогов; `--base <ref>` показывает дельту | нет               |
-| `daedalyze graph`                                          | Экспорт графа в JSON, DOT или Mermaid                                 | нет               |
-| `daedalyze drift`                                          | Расхождения между вендорами                                           | нет               |
-| `daedalyze report`                                         | `lint`, `budget` и `drift` против ветки базы: отчёт для pull request  | нет               |
-| `daedalyze trace import`, `list`, `show`                   | Импорт и просмотр сессий                                              | нет               |
-| `daedalyze coverage`                                       | Покрытие по логам; `--source runs` — по прогонам сценариев            | нет               |
-| `daedalyze dataset mine`, `generate`, `import`, `validate` | Работа с датасетами                                                   | только `generate` |
-| `daedalyze dataset grade`                                  | Оценка импортированной сессии грейдерами сценария, без прогона агента | нет               |
-| `daedalyze dataset accept`                                 | Перенос принятых предложений `mine` в датасет                         | нет               |
-| `daedalyze run`                                            | Прогон сценариев; `--runs`, `--vendor`, `--ablate`, `--max-cost`      | да                |
-| `daedalyze runs`, `runs compare`                           | Пакеты прогонов; повторяемость баллов между двумя пакетами            | нет               |
-| `daedalyze serve`, `daedalyze ui`                          | Локальный сервер; UI в браузере                                       | нет               |
+The `daedalyze` CLI (alias `dz`) is the first interface of the product: everything the UI can do is available as a command with machine-readable output.
 
-### Коды выхода
+| Command                                                    | Purpose                                                                     | Model calls        |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ |
+| `daedalyze scan`                                           | Inventory of components by vendor and layer                                 | no                 |
+| `daedalyze lint`                                           | Static findings; `--deep` adds semantic rules                               | only with `--deep` |
+| `daedalyze budget`                                         | Context composition and threshold checks; `--base <ref>` shows the delta    | no                 |
+| `daedalyze graph`                                          | Graph export to JSON, DOT or Mermaid                                        | no                 |
+| `daedalyze drift`                                          | Differences between vendors                                                 | no                 |
+| `daedalyze report`                                         | `lint`, `budget` and `drift` against the base branch: a pull request report | no                 |
+| `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                              | no                 |
+| `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs             | no                 |
+| `daedalyze dataset mine`, `generate`, `import`, `validate` | Work with datasets                                                          | only `generate`    |
+| `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run  | no                 |
+| `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                            | no                 |
+| `daedalyze run`                                            | Scenario runs; `--runs`, `--vendor`, `--ablate`, `--max-cost`               | yes                |
+| `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                        | no                 |
+| `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                             | no                 |
 
-| Код | Значение                                                              |
-| --- | --------------------------------------------------------------------- |
-| 0   | Находок выше порога нет, бюджеты и сценарии прошли                    |
-| 1   | Есть находки уровня `error`, превышен бюджет или сценарий ниже порога |
-| 2   | Частичный результат: сработал потолок стоимости или прогон прерван    |
-| 3   | Ошибка конфигурации или окружения                                     |
+### Exit codes
+
+| Code | Meaning                                                                               |
+| ---- | ------------------------------------------------------------------------------------- |
+| 0    | No findings above the threshold, budgets and scenarios passed                         |
+| 1    | There are `error` findings, a budget is exceeded or a scenario is below its threshold |
+| 2    | Partial result: the cost cap was hit or the run was interrupted                       |
+| 3    | Configuration or environment error                                                    |
 
 ### CI
 
-- **Дешёвый контур, на каждый pull request.** `daedalyze report --base <ref>`: `lint`, `budget --base` и `drift` одним прогоном. Без вызовов модели, секунды. Вывод — Markdown для комментария или JSON; `--sarif` дополнительно пишет находки головы. Находки сравниваются с базой: по умолчанию проверку роняют только новые находки уровня `--fail-on` (`--fail-scope all` — все), а также пересечённый порог бюджета.
-- **Дорогой контур, по расписанию или по метке.** `run` с потолком стоимости и закреплённой моделью, чтобы смена модели не выглядела как регрессия харнесса.
-- **GitHub Action** (`action/`). Тонкая обёртка над `daedalyze report`: догружает базовый коммит в shallow-checkout, публикует SARIF в code scanning и один комментарий в pull request, который обновляется при каждом пуше: дельта бюджета по агентам, новые и исправленные находки, дрейф вендоров. Отчёт пишется и в job summary. Для pull request из форка токен только на чтение: комментарий пропускается с предупреждением. Покрытие в CI не показывается: логи сессий есть только на машинах разработчиков.
-- Все команды поддерживают `--format json`. Схема вывода версионируется, новые поля добавляются без переименования старых.
+- **Cheap loop, on every pull request.** `daedalyze report --base <ref>`: `lint`, `budget --base` and `drift` in one go. No model calls, takes seconds. The output is Markdown for a comment, or JSON; `--sarif` also writes the findings of the head. Findings are compared with the base: by default only new findings at the `--fail-on` level fail the check (with `--fail-scope all`, all findings at that level do), and so does a crossed budget threshold.
+- **Expensive loop, on a schedule or by label.** `run` with a cost cap and a pinned model, so that a model change does not look like a harness regression.
+- **GitHub Action** (`action/`). A thin wrapper over `daedalyze report`: it fetches the base commit into a shallow checkout, publishes SARIF to code scanning and posts one pull request comment that is updated on every push: the budget delta by agent, new and fixed findings, vendor drift. The report is also written to the job summary. For a pull request from a fork the token is read-only: the comment is skipped with a warning. Coverage is not shown in CI: session logs exist only on developers' machines.
+- All commands support `--format json`. The output schema is versioned; new fields are added without renaming old ones.
 
-## Оболочки IDE и UI
+## IDE shells and UI
 
-UI — один React-бандл, который встраивается в каждую оболочку без изменений; оболочка отвечает только за запуск сервера, транспорт и нативные возможности IDE.
+The UI is one React bundle that is embedded in every shell unchanged; the shell is responsible only for starting the server, the transport and the native IDE features.
 
-### Оболочки
+### Shells
 
-| Оболочка  | Встраивание UI                     | Нативные возможности                                                                                                                                          | Публикация                                                                            |
-| --------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| VS Code   | Webview, обмен через `postMessage` | Находки в панели Problems, CodeLens над файлами компонентов (токены, число вызовов), дерево компонентов в боковой панели, встроенный diff-редактор для правок | VS Code Marketplace и OpenVSX; второй канал покрывает Cursor, Windsurf и другие форки |
-| JetBrains | Tool window на JCEF                | Инспекции из линта, переход к файлу, встроенный diff                                                                                                          | JetBrains Marketplace                                                                 |
-| Браузер   | `daedalyze ui` открывает localhost | Нет                                                                                                                                                           | Входит в CLI                                                                          |
+| Shell     | UI embedding                        | Native features                                                                                                                                                | Publishing                                                                                  |
+| --------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| VS Code   | Webview, exchange via `postMessage` | Findings in the Problems panel, CodeLens above component files (tokens, number of calls), a component tree in the side bar, the built-in diff editor for edits | VS Code Marketplace and OpenVSX; the second channel covers Cursor, Windsurf and other forks |
+| JetBrains | Tool window on JCEF                 | Inspections from lint, go to file, built-in diff                                                                                                               | JetBrains Marketplace                                                                       |
+| Browser   | `daedalyze ui` opens localhost      | None                                                                                                                                                           | Included in the CLI                                                                         |
 
-Оболочка JetBrains не требует установленного Node: движок — тот же бандл, что в расширении VS Code; если подходящего Node нет, плагин с согласия пользователя скачивает закреплённую версию с nodejs.org и сверяет SHA-256.
+The JetBrains shell does not require Node to be installed: the engine is the same bundle as in the VS Code extension; if there is no suitable Node, the plugin, with the user's consent, downloads a pinned version from nodejs.org and verifies its SHA-256.
 
-### Экраны
+### Screens
 
-| Экран               | Содержимое                                                                                                                                   |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Контекст            | Главный экран («Loadout»): строки контекста выбранного агента с размером и использованием, плитки бюджета и мёртвого веса, пороги            |
-| Компонент           | Карточка компонента: вердикт, где загружается, использование по сессиям, связанные находки, исходный файл                                    |
-| Сессии              | Список сессий с исходом, пиком контекста и спарклайном роста                                                                                 |
-| Сессия              | Верстак сессии: сводка, график контекста, дорожки по агентам и инструментам, панель события                                                  |
-| Вендоры             | Сравнение вендоров одного репозитория; при одном вендоре — пояснение                                                                         |
-| Структура           | Граф харнесса, свёрнутый в группы (вендор → вид → папки), с раскрытием групп; панель выбранного узла; дерево групп и табличное представление |
-| Карта использования | Агенты → компоненты → сессии; компоненты в тех же группах; связи и строки по тепловой шкале (токены или использования); таблица              |
-| Первый запуск       | Пустое состояние: что найдено, как импортировать трейсы                                                                                      |
-| Тесты               | Сценарии и их балл по вендорам, матрица покрытия, дыра в датасете, абляция, пакеты прогонов, команды запуска                                 |
-| Правила             | Список правил со статусами, фактами из прогонов и советом; фильтр по статусу и вендору; файлы проверок                                       |
-| Библиотека          | Поиск по реестрам, превью установки                                                                                                          |
-| Редактор            | Формы сущностей, канвас воркфлоу, блюпринты                                                                                                  |
+| Screen    | Contents                                                                                                                                                  |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Context   | The main screen ("Loadout"): context rows of the selected agent with size and usage, budget and dead weight tiles, thresholds                             |
+| Component | The component card: verdict, where it is loaded, usage by session, related findings, source file                                                          |
+| Sessions  | The list of sessions with outcome, context peak and a growth sparkline                                                                                    |
+| Session   | The session workbench: summary, context chart, lanes by agent and tool, event panel                                                                       |
+| Vendors   | Comparison of the vendors of one repository; an explanation when there is only one vendor                                                                 |
+| Structure | The harness graph, collapsed into groups (vendor → kind → folders) that can be expanded; a panel for the selected node; a tree of groups and a table view |
+| Usage map | Agents → components → sessions; components in the same groups; links and rows on a heat scale (tokens or uses); a table                                   |
+| First run | Empty state: what was found, how to import traces                                                                                                         |
+| Tests     | Scenarios and their score by vendor, the coverage matrix, the dataset gap, ablation, batches, commands to run                                             |
+| Rules     | The list of rules with statuses, facts from runs and advice; a filter by status and vendor; check files                                                   |
+| Library   | Search across registries, installation preview                                                                                                            |
+| Editor    | Entity forms, the workflow canvas, blueprints                                                                                                             |
 
-### Требования к UI
+### UI requirements
 
-- Четыре темы. В расширении IDE по умолчанию `ide` («Follow editor»; в браузере — «Follow system»), в веб-интерфейсе — `daedalyze`. `ide`: спокойный вид — серые поверхности, синий акцент, скругления, шрифт IDE, обычный регистр; цвета из переменных темы IDE, без них — светлая или тёмная палитра по схеме ОС. `light` и `dark`: тот же вид с фиксированной палитрой. `daedalyze`: фирменная тема — графит, красный акцент, узкие заголовки. Описание — `docs/design/calm.md` и `docs/design/daedalyze.md`. Выбор — в меню настроек шапки и в палитре команд; в VS Code настройка `daedalyze.theme` (по умолчанию `ide`). Уровни находок отличаются от акцента оттенком, значком и словом, а не только цветом; контраст текста не ниже WCAG AA.
-- Каждая находка, узел и событие ведут к исходному файлу и строке.
-- Каждое число показывает происхождение: `observed`, `computed`, приблизительная оценка.
-- Длинные списки и трейсы виртуализированы; сессия из десятков тысяч событий открывается без задержки.
-- Все действия доступны с клавиатуры: палитра команд `Ctrl+K` ведёт к любому экрану, компоненту и сессии; очередь исправлений в шапке листается клавишами `J`/`K`, `O` открывает файл, `C` или `Enter` — карточку компонента, `D` скрывает находку, `U` отменяет скрытие. У графа есть дерево групп и табличное представление для экранных читалок.
-- Пустые состояния подсказывают следующий шаг: нет трейсов — предложить импорт, нет сценариев — предложить `dataset mine`.
-- Дорогие действия (прогон, генерация) показывают оценку стоимости и требуют подтверждения.
-  Пока экраны «Тесты» и «Правила» только читают результаты и показывают команды CLI для
-  копирования: прогон из UI требует ключа в окружении сервера, хода прогона и подтверждения.
+- Four themes. The default is `ide` in an IDE extension ("Follow editor"; in the browser, "Follow system") and `daedalyze` in the web interface. `ide`: a calm look with gray surfaces, a blue accent, rounded corners, the IDE font and normal case; colors come from the IDE theme variables, and without them from a light or dark palette that follows the OS scheme. `light` and `dark`: the same look with a fixed palette. `daedalyze`: the brand theme with graphite, a red accent and narrow headings. Described in `docs/design/calm.md` and `docs/design/daedalyze.md`. The theme is chosen in the settings menu of the header and in the command palette; in VS Code, with the `daedalyze.theme` setting (default `ide`). Finding levels differ from the accent by hue, icon and word, not only by color; text contrast is at least WCAG AA.
+- Every finding, node and event leads to its source file and line.
+- Every number shows its origin: `observed`, `computed`, or an approximate estimate.
+- Long lists and traces are virtualized; a session of tens of thousands of events opens without delay.
+- All actions are available from the keyboard: the `Ctrl+K` command palette leads to any screen, component and session; in the Fix queue in the header, `J`/`K` move through the items, `O` opens the file, `C` or `Enter` opens the component card, `D` dismisses the finding, `U` undoes the dismissal. The graph has a tree of groups and a table view for screen readers.
+- Empty states suggest the next step: no traces means offer an import, no scenarios means offer `dataset mine`.
+- Expensive actions (a run, generation) show a cost estimate and require confirmation.
+  For now the Tests and Rules screens only read results and show CLI commands to copy: a run from
+  the UI needs a key in the server's environment, run progress and a confirmation.
 
-### Протокол локального сервера
+### Local server protocol
 
-Реализация: пакет `packages/server`, команда `daedalyze serve`. Типы протокола — `@daedalyze/server/protocol`. UI импортирует только этот модуль, а сам модуль импортирует из движка лишь типы.
+Implementation: the `packages/server` package, the `daedalyze serve` command. The protocol types are in `@daedalyze/server/protocol`. The UI imports only this module, and the module itself imports only types from the engine.
 
-| Транспорт | Запуск                         | Для кого                | Уведомления и отмена                                    |
-| --------- | ------------------------------ | ----------------------- | ------------------------------------------------------- |
-| stdio     | `daedalyze serve --stdio`      | Оболочки IDE            | Да; рамка LSP (`Content-Length`), `$/cancelRequest`     |
-| WebSocket | `daedalyze serve`, `GET /ws`   | Браузер, `daedalyze ui` | Да; JSON-RPC в текстовых кадрах, `$/cancelRequest`      |
-| HTTP      | `daedalyze serve`, `POST /rpc` | Скрипты, отладка        | Нет; запрос, пакет до 50 запросов или уведомление (204) |
+| Transport | Start                          | For whom                | Notifications and cancellation                                      |
+| --------- | ------------------------------ | ----------------------- | ------------------------------------------------------------------- |
+| stdio     | `daedalyze serve --stdio`      | IDE shells              | Yes; LSP framing (`Content-Length`), `$/cancelRequest`              |
+| WebSocket | `daedalyze serve`, `GET /ws`   | Browser, `daedalyze ui` | Yes; JSON-RPC in text frames, `$/cancelRequest`                     |
+| HTTP      | `daedalyze serve`, `POST /rpc` | Scripts, debugging      | No; a request, a batch of up to 50 requests or a notification (204) |
 
-Методы. Новые методы и необязательные поля не меняют `protocolVersion`; переименование и удаление меняют.
+Methods. New methods and optional fields do not change `protocolVersion`; renaming and removal do.
 
-| Метод                | Параметры                                                                                                                                                   | Результат и экран                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `initialize`         | —                                                                                                                                                           | Версии протокола, сервера и IR; корень, слои, вендоры и их файлы; способ подсчёта токенов                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `workspace/reload`   | —                                                                                                                                                           | То же; сбрасывает кэши после изменения конфига                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `workspace/ir`       | `rules?`                                                                                                                                                    | IR с токенами узлов, без правил по умолчанию                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `workspace/overview` | —                                                                                                                                                           | Компоненты, контексты, главные находки, сводка покрытия и дрейфа                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `findings/list`      | —                                                                                                                                                           | Находки линта, бюджета, трейсов и дрейфа в одной форме, с файлом и строкой, и `impact` — цена в токенах (за сессию или разово) для порядка в Fix queue — панель Problems, Fix queue                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `context/list`       | —                                                                                                                                                           | Итог по каждому агенту каждого вендора, настроенный порог и `deadWeight` — строки на старте, которые ни разу не использованы в импортированных сессиях вендора (нет, если сессий нет) — «Context», переключатель агентов                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `context/get`        | `vendor`, `agent?`                                                                                                                                          | Полный отчёт бюджета одного агента: строки, причины загрузки, пороги; у строк `usage` из покрытия, у результата `sessions` — число сессий вендора — «Context»                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `coverage/get`       | `minSessions?`                                                                                                                                              | Отчёт покрытия, как `daedalyze coverage --format json`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `drift/get`          | —                                                                                                                                                           | Отчёт дрейфа, как `daedalyze drift --format json` — «Vendors»                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `component/get`      | `nodeId`                                                                                                                                                    | Страница компонента: узел с токенами, где он грузится на старте и сколько стоит, тело, использование по агентам и сессиям (до 50, новые сверху), находки, двойник у другого вендора, кто его подключает; `-32002` для неизвестного id                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `usage/map`          | `vendor?`                                                                                                                                                   | Кто что использовал: агенты, компоненты и связи из событий всех сессий, плюс связи «грузится на старте» (`atStart`) из отчётов контекста; все компоненты, кроме правил, даже без связей, с их использованием (как в `component/get`, 20 новейших сессий). Экран «Карта использования»                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `structure/get`      | `vendor?`                                                                                                                                                   | Граф харнесса: агенты со своим контекстом на старте, остальные компоненты (без правил; число правил у файла) и связи. Связи агентов — из модели контекста вендора: `loads` (в контексте на старте), `canInvoke` (скилл или команда в списке для выбора), `canDelegate` (субагент); с частью (`full`, `metadata`, `name`), токенами, источником и числом использований из логов. Остальные связи — рёбра IR (`contains`, `references`, ...). Из логов: число сессий агента, агенты без конфига (`ghost`), связи `used` для пар с использованиями, которых нет в конфиге. Экран «Структура» и его таблица; на «Карте использования» — файлы, размеры, токены на старте и плагины для групп |
-| `sessions/list`      | `vendor?`, `outcome?` (`all`, `issues`, `compacted`), `sort?` (`newest`, `peak`), `from?`, `to?` (ISO 8601, по началу сессии), `limit?` (до 500), `offset?` | Сессии репозитория, новые сверху, с `summary`: длительность, счётчики, пик контекста, модели, ветка, частый скилл, спарклайн контекста главного агента (до 24 точек, `null` — неизвестно) — «Sessions»                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `sessions/get`       | `vendor`, `sessionId`                                                                                                                                       | Дерево агентов с расходом токенов и узлами конфига, точки роста контекста (`null` после компакции без итогового размера), счётчики событий, неизвестные компоненты — страница сессии                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `sessions/events`    | сессия, `offset?`, `limit?` (до 5000), `agentPath?`, `types?`                                                                                               | Страница событий по времени, со связкой с конфигом — список событий                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `sessions/marks`     | сессия, `limit?` (до 20000)                                                                                                                                 | Сжатые метки всех событий сессии (индекс, время от начала, агент, тип, узел, токены, статус) — дорожки агентов на странице сессии                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `trace/import`       | `vendor?`                                                                                                                                                   | Импорт логов; уведомления `trace/progress`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `tests/get`          | `batches?` (до 1000)                                                                                                                                        | Сценарии с грейдерами, ошибки файлов датасета, пакеты прогонов, покрытие как `coverage --source runs`, плечи новейшего пакета с абляцией, команды CLI — «Tests»                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `rules/get`          | `batches?`, `threshold?` (0–1)                                                                                                                              | Статусы правил как `daedalyze rules --format json`, файлы проверок, их ошибки, команды `rules suggest` и `run --ablate` — «Rules»                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Method               | Parameters                                                                                                                                                     | Result and screen                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `initialize`         | —                                                                                                                                                              | Versions of the protocol, server and IR; root, layers, vendors and their files; the token counting method                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `workspace/reload`   | —                                                                                                                                                              | The same; drops the caches after a config change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `workspace/ir`       | `rules?`                                                                                                                                                       | The IR with node tokens, without rules by default                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `workspace/overview` | —                                                                                                                                                              | Components, contexts, top findings, a summary of coverage and drift                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `findings/list`      | —                                                                                                                                                              | Lint, budget, trace and drift findings in one form, with file and line, and `impact`, the price in tokens (per session or one-time) used for the order in the Fix queue — Problems panel, Fix queue                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `context/list`       | —                                                                                                                                                              | The total for every agent of every vendor, the configured threshold and `deadWeight`: rows at start that were never used in the vendor's imported sessions (absent if there are no sessions) — "Context", agent switcher                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `context/get`        | `vendor`, `agent?`                                                                                                                                             | The full budget report of one agent: rows, load reasons, thresholds; rows have `usage` from coverage, the result has `sessions`, the number of the vendor's sessions — "Context"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `coverage/get`       | `minSessions?`                                                                                                                                                 | The coverage report, as in `daedalyze coverage --format json`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `drift/get`          | —                                                                                                                                                              | The drift report, as in `daedalyze drift --format json` — "Vendors"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `component/get`      | `nodeId`                                                                                                                                                       | The component page: the node with tokens, where it is loaded at start and what it costs, the body, usage by agent and session (up to 50, newest first), findings, the twin at another vendor, who includes it; `-32002` for an unknown id                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `usage/map`          | `vendor?`                                                                                                                                                      | Who used what: agents, components and links from the events of all sessions, plus "loaded at start" links (`atStart`) from the context reports; all components except rules, even without links, with their usage (as in `component/get`, the 20 newest sessions). The "Usage map" screen                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `structure/get`      | `vendor?`                                                                                                                                                      | The harness graph: agents with their context at start, the other components (without rules; a file has its number of rules) and links. Agent links come from the vendor's context model: `loads` (in the context at start), `canInvoke` (a skill or command in the list to choose from), `canDelegate` (a subagent); with the part (`full`, `metadata`, `name`), tokens, source and number of uses from the logs. The other links are IR edges (`contains`, `references`, ...). From the logs: the number of sessions of an agent, agents without a config (`ghost`), `used` links for pairs that have uses but are not in the config. The "Structure" screen and its table; on the "Usage map": files, sizes, tokens at start and plugins for the groups |
+| `sessions/list`      | `vendor?`, `outcome?` (`all`, `issues`, `compacted`), `sort?` (`newest`, `peak`), `from?`, `to?` (ISO 8601, by session start), `limit?` (up to 500), `offset?` | Sessions of the repository, newest first, with `summary`: duration, counters, context peak, models, branch, most frequent skill, a sparkline of the main agent's context (up to 24 points, `null` means unknown) — "Sessions"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `sessions/get`       | `vendor`, `sessionId`                                                                                                                                          | The agent tree with token spend and config nodes, context growth points (`null` after a compaction without a resulting size), event counters, unknown components — session page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `sessions/events`    | session, `offset?`, `limit?` (up to 5000), `agentPath?`, `types?`                                                                                              | A page of events in time order, with their binding to the config — event list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `sessions/marks`     | session, `limit?` (up to 20000)                                                                                                                                | Compact marks of all events of the session (index, time from the start, agent, type, node, tokens, status) — agent lanes on the session page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `trace/import`       | `vendor?`                                                                                                                                                      | Log import; `trace/progress` notifications                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `tests/get`          | `batches?` (up to 1000)                                                                                                                                        | Scenarios with graders, dataset file errors, batches, coverage as in `coverage --source runs`, the arms of the newest batch with ablation, CLI commands — "Tests"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `rules/get`          | `batches?`, `threshold?` (0–1)                                                                                                                                 | Rule statuses as in `daedalyze rules --format json`, check files, their errors, the `rules suggest` and `run --ablate` commands — "Rules"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
-Тексты промптов и результатов инструментов в хранилище не попадают, поэтому у сессии нет заголовка: UI называет её по вендору, времени начала, ветке и модели.
+The texts of prompts and tool results do not get into the store, so a session has no title: the UI names it by vendor, start time, branch and model.
 
-Уведомления сервера: `workspace/changed {reason: "reload" | "import"}`, `trace/progress {vendor, done, total}`.
+Server notifications: `workspace/changed {reason: "reload" | "import"}`, `trace/progress {vendor, done, total}`.
 
-Ошибки: коды JSON-RPC 2.0 и свои — `-32001` конфигурация, `-32002` не найдено, `-32003` импорт уже идёт, `-32800` запрос отменён. Параметры проверяются строго: лишнее поле — ошибка `-32602`.
+Errors: the JSON-RPC 2.0 codes and our own: `-32001` configuration, `-32002` not found, `-32003` an import is already running, `-32800` request cancelled. Parameters are checked strictly: an extra field is a `-32602` error.
 
-Кэш: результаты живут до `workspace/reload` или импорта. Перед ответами о сессиях сервер сверяет список сессий в хранилище, поэтому импорт из CLI тоже виден. Связанные события всех сессий для `usage/map` и `component/get` считаются один раз на состояние хранилища. Итоги сессии для `sessions/list` считаются при первом показе и хранятся по сессии и времени её импорта. `tests/get` и `rules/get` не кэшируются: хранилище прогонов открывается на каждый вызов, поэтому прогон из CLI виден сразу.
+Cache: results live until `workspace/reload` or an import. Before answering about sessions the server checks the session list in the store, so an import from the CLI is visible too. The bound events of all sessions for `usage/map` and `component/get` are computed once per store state. Session totals for `sessions/list` are computed at the first display and kept by session and its import time. `tests/get` and `rules/get` are not cached: the run store is opened on every call, so a run from the CLI is visible at once.
 
-Защита HTTP и WebSocket:
+HTTP and WebSocket protection:
 
-- Сервер слушает только `127.0.0.1`.
-- Заголовок `Host` должен называть этот адрес и порт: это защита от DNS rebinding.
-- `Origin`, если он есть, должен совпадать с адресом сервера. WebSocket без `Origin` принимается только с заголовком `Authorization`.
-- Каждый вызов требует токен сессии: случайные 32 байта на каждый запуск, сравнение за постоянное время. Клиент передаёт его как `Authorization: Bearer`.
-- Браузер открывает `GET /auth?token=…`. Сервер ставит cookie `dz_session_<порт>` с `HttpOnly`, `SameSite=Strict` и перенаправляет на `/`. В cookie лежит отдельный секрет, а не токен. Браузер отправляет cookie адреса 127.0.0.1 на любой порт, поэтому утёкший cookie не должен работать как токен, а порт в имени не даёт двум серверам перезаписать друг друга.
-- `POST /rpc` принимает только `application/json` и тело до 1 МБ; кадр WebSocket тоже не больше 1 МБ.
-- Заголовков CORS нет.
-- Остальные пути `GET` отдают собранный UI (`packages/ui/dist`, или каталог из `DAEDALYZE_UI_DIR`) только с сессией. Путь не выходит за каталог бандла, файлы на точку не отдаются. Страница идёт с CSP: `default-src 'none'`, скрипты и стили только свои (стили ещё `'unsafe-inline'` для графика и графа), `connect-src` — сам сервер и его WebSocket, `frame-ancestors 'none'`.
-- `daedalyze ui` — тот же сервер, который сам открывает в браузере ссылку `/auth?token=…`.
+- The server listens only on `127.0.0.1`.
+- The `Host` header must name this address and port: this protects against DNS rebinding.
+- `Origin`, if present, must match the server address. A WebSocket without `Origin` is accepted only with an `Authorization` header.
+- Every call requires the session token: 32 random bytes per start, compared in constant time. The client sends it as `Authorization: Bearer`.
+- The browser opens `GET /auth?token=…`. The server sets the cookie `dz_session_<port>` with `HttpOnly`, `SameSite=Strict` and redirects to `/`. The cookie holds a separate secret, not the token. A browser sends a cookie of the address 127.0.0.1 to any port, so a leaked cookie must not work as the token, and the port in the name keeps two servers from overwriting each other's cookie.
+- `POST /rpc` accepts only `application/json` and a body of up to 1 MB; a WebSocket frame is also at most 1 MB.
+- There are no CORS headers.
+- Other `GET` paths serve the built UI (`packages/ui/dist`, or the directory from `DAEDALYZE_UI_DIR`) only with a session. A path cannot leave the bundle directory, and dotfiles are not served. The page comes with a CSP: `default-src 'none'`, scripts and styles only from the server itself (styles also `'unsafe-inline'` for the chart and the graph), `connect-src` is the server itself and its WebSocket, `frame-ancestors 'none'`.
+- `daedalyze ui` is the same server, which opens the `/auth?token=…` link in the browser by itself.
 
-## Безопасность и приватность
+## Security and privacy
 
-Инструмент читает чужие конфиги, логи с кодом и секретами и запускает агентов, поэтому границы заданы явно для каждого из трёх действий.
+The tool reads other people's configs and logs that contain code and secrets, and it starts agents, so the boundaries are set explicitly for each of the three actions.
 
-| Действие         | Риск                                    | Мера                                                                                                                                                 |
-| ---------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Разбор конфига   | Исполнение кода из репозитория          | `parse` только читает файлы. Хуки, плагины и MCP-серверы не запускаются                                                                              |
-| Импорт трейсов   | В логах есть код, промпты, секреты      | Хранятся размеры и дайджесты, а не содержимое. При извлечении промптов в датасет секреты вырезаются по шаблонам, список подтверждает человек         |
-| Прогон сценариев | Агент исполняет команды и хуки харнесса | Песочница, копия репозитория, закрытая сеть, список разрешённых тулов, MCP на моках, явное подтверждение доверия к репозиторию перед первым прогоном |
+| Action         | Risk                                          | Measure                                                                                                                                                         |
+| -------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Config parsing | Execution of code from the repository         | `parse` only reads files. Hooks, plugins and MCP servers are not started                                                                                        |
+| Trace import   | Logs contain code, prompts, secrets           | Sizes and digests are stored, not the content. When prompts are extracted into a dataset, secrets are redacted by patterns and a person confirms the list       |
+| Scenario runs  | The agent executes commands and harness hooks | Sandbox, a copy of the repository, closed network, a list of allowed tools, MCP on mocks, explicit confirmation of trust in the repository before the first run |
 
-### Остальные правила
+### Other rules
 
-- **Ключи.** Прогоны берут ключ вендора из переменной окружения и передают его в контейнер через окружение. Инструмент ключи не хранит и не читает файлы авторизации CLI; ключ для точного подсчёта токенов тоже читается из переменной окружения.
-- **Окружение прогона.** В песочницу попадает только белый список переменных.
-- **Сеть.** Движок ходит в сеть в трёх случаях: подсчёт токенов через API, запросы к реестрам библиотеки, вызовы модели в прогонах. Каждый отключается флагом.
-- **Телеметрия.** Отсутствует.
-- **Локальный сервер.** Слушает только loopback, требует одноразовый токен сессии, проверяет заголовок Origin.
-- **Установка из библиотеки.** Версия закрепляется, исполняемые скрипты показываются целиком до установки.
-- **Отчёты на экспорт.** HTML- и JSON-отчёты по умолчанию не содержат тел промптов и результатов тулов.
-- **Пользовательские грейдеры и сторонние адаптеры.** Это код, который исполняется на машине пользователя. Они включаются только явной записью в конфиге.
+- **Keys.** Runs take the vendor key from an environment variable and pass it to the container through the environment. The tool does not store keys and does not read the authorization files of the CLIs; the key for exact token counting is also read from an environment variable.
+- **Run environment.** Only an allowlist of variables gets into the sandbox.
+- **Network.** The engine uses the network in three cases: token counting through an API, requests to library registries, model calls in runs. Each one can be turned off with a flag.
+- **Telemetry.** None.
+- **Local server.** Listens on loopback only, requires a one-time session token, checks the Origin header.
+- **Installation from the library.** The version is pinned, and executable scripts are shown in full before installation.
+- **Exported reports.** By default HTML and JSON reports do not contain the bodies of prompts and tool results.
+- **Custom graders and third-party adapters.** This is code that executes on the user's machine. They are enabled only by an explicit entry in the config.
 
-## Стек и структура репозитория
+## Stack and repository layout
 
-Весь продукт, кроме оболочки JetBrains, пишется на TypeScript в одном монорепозитории: один язык для движка, CLI, UI и расширения VS Code.
+The whole product, except the JetBrains shell, is written in TypeScript in one monorepo: one language for the engine, the CLI, the UI and the VS Code extension.
 
-| Слой                                       | Выбор                                                                                                                      |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Язык и рантайм                             | TypeScript в строгом режиме, Node 22 LTS; автономный бинарник через `bun build --compile`                                  |
-| Монорепозиторий                            | pnpm workspaces, Turborepo, Changesets                                                                                     |
-| Сборка и качество                          | tsdown, Vitest, Biome                                                                                                      |
-| Схемы                                      | Zod с экспортом в JSON Schema                                                                                              |
-| Markdown и frontmatter                     | unified и remark; пакет `yaml` в режиме Document, который сохраняет комментарии                                            |
-| JSON и JSONC                               | `jsonc-parser`: точечные правки без переформатирования                                                                     |
-| TOML                                       | `smol-toml` для чтения; запись без потерь — открытый вопрос                                                                |
-| Хранилище                                  | SQLite за тонким интерфейсом: драйвер Node в npm-пакете, `bun:sqlite` в бинарнике                                          |
-| Сервер                                     | JSON-RPC 2.0 по stdio (`vscode-jsonrpc`); Hono для HTTP и WebSocket                                                        |
-| CLI                                        | commander; вывод текст, JSON, SARIF                                                                                        |
-| Подсчёт токенов                            | count-tokens API провайдера; `js-tiktoken` как приблизительная локальная оценка                                            |
-| Вызовы модели (судья, генерация, `--deep`) | По умолчанию через headless-CLI вендора с авторизацией пользователя; опционально напрямую через Vercel AI SDK с его ключом |
+| Layer                                     | Choice                                                                                                                                        |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Language and runtime                      | TypeScript in strict mode, Node 22 LTS; a standalone binary via `bun build --compile`                                                         |
+| Monorepo                                  | pnpm workspaces, Turborepo, Changesets                                                                                                        |
+| Build and quality                         | tsdown, Vitest, Biome                                                                                                                         |
+| Schemas                                   | Zod with export to JSON Schema                                                                                                                |
+| Markdown and frontmatter                  | unified and remark; the `yaml` package in Document mode, which preserves comments                                                             |
+| JSON and JSONC                            | `jsonc-parser`: targeted edits without reformatting                                                                                           |
+| TOML                                      | `smol-toml` for reading; lossless writing is an open question                                                                                 |
+| Store                                     | SQLite behind a thin interface: the Node driver in the npm package, `bun:sqlite` in the binary                                                |
+| Server                                    | JSON-RPC 2.0 over stdio (`vscode-jsonrpc`); Hono for HTTP and WebSocket                                                                       |
+| CLI                                       | commander; text, JSON and SARIF output                                                                                                        |
+| Token counting                            | The provider's count-tokens API; `js-tiktoken` as an approximate local estimate                                                               |
+| Model calls (judge, generation, `--deep`) | By default through the vendor's headless CLI with the user's authorization; optionally directly through the Vercel AI SDK with the user's key |
+| Sandbox                                   | git worktree; Docker or Podman if installed; the vendor's sandbox where there is one                                                          |
+| Trace export                              | OpenTelemetry JS SDK, OTLP                                                                                                                    |
+| UI                                        | React 19, Vite, Zustand, TanStack Query, Table and Virtual                                                                                    |
+| Graph and canvas                          | React Flow (xyflow) with ELK.js layout                                                                                                        |
+| Charts                                    | Apache ECharts: treemap, heatmap, timeline                                                                                                    |
+| Components                                | Radix and Tailwind CSS; colors from the CSS variables of the IDE theme                                                                        |
+| Forms                                     | Generated from the adapter's JSON Schema                                                                                                      |
+| Diff                                      | The IDE's built-in diff; Monaco only in the browser shell                                                                                     |
+| VS Code extension                         | TypeScript, esbuild; published via `vsce` and `ovsx`                                                                                          |
+| JetBrains plugin                          | Kotlin, IntelliJ Platform Gradle Plugin, JCEF                                                                                                 |
+| Documentation                             | Astro Starlight                                                                                                                               |
+| CI and releases                           | GitHub Actions, npm provenance                                                                                                                |
+| License                                   | Apache-2.0                                                                                                                                    |
 
-- Вызов модели через CLI вендора (`HeadlessModel` адаптера) идёт на машине пользователя, не в
-  песочнице: `claude -p --output-format json` в пустом временном каталоге, промпт через stdin,
-  свой системный промпт, `--tools ""`, `--strict-mcp-config`, `--no-session-persistence`,
-  `--disable-slash-commands`. С `ANTHROPIC_API_KEY` добавляется `--bare` (без хуков и CLAUDE.md
-  пользователя); вход по подписке требует связки ключей, которую `--bare` не читает. Формат
-  ответа задаётся в промпте и проверяется схемой Zod на стороне Daedalyze.
-- Codex как модель пока не реализован: `--via codex` даёт ошибку.
-  | Песочница | git worktree; Docker или Podman, если установлены; песочница вендора там, где она есть |
-  | Экспорт трейсов | OpenTelemetry JS SDK, OTLP |
-  | UI | React 19, Vite, Zustand, TanStack Query, Table и Virtual |
-  | Граф и канвас | React Flow (xyflow) с раскладкой ELK.js |
-  | Графики | Apache ECharts: treemap, heatmap, временная шкала |
-  | Компоненты | Radix и Tailwind CSS; цвета из CSS-переменных темы IDE |
-  | Формы | Генерация из JSON Schema адаптера |
-  | Дифф | Встроенный diff IDE; Monaco только в браузерной оболочке |
-  | Расширение VS Code | TypeScript, esbuild; публикация через `vsce` и `ovsx` |
-  | Плагин JetBrains | Kotlin, IntelliJ Platform Gradle Plugin, JCEF |
-  | Документация | Astro Starlight |
-  | CI и релизы | GitHub Actions, npm provenance |
-  | Лицензия | Apache-2.0 |
+- A model call through the vendor's CLI (the adapter's `HeadlessModel`) runs on the user's machine,
+  not in the sandbox: `claude -p --output-format json` in an empty temporary directory, the prompt
+  via stdin, our own system prompt, `--tools ""`, `--strict-mcp-config`, `--no-session-persistence`,
+  `--disable-slash-commands`. With `ANTHROPIC_API_KEY`, `--bare` is added (without the user's hooks
+  and CLAUDE.md); a subscription login needs the keychain, which `--bare` does not read. The
+  response format is set in the prompt and checked with a Zod schema on the Daedalyze side.
+- Codex as a model is not implemented yet: `--via codex` gives an error.
 
-### Структура репозитория
+### Repository layout
 
 ```text
 daedalyze/
 ├── packages/
-│   ├── ir/                    # схема IR и событий: Zod, JSON Schema
-│   ├── engine/                # анализатор, бюджет, покрытие, дрейф, отчёты
-│   ├── store/                 # SQLite: трейсы, прогоны, кэш токенов
-│   ├── runner/                # песочница, моки MCP, грейдеры, абляция
-│   ├── adapter-kit/           # интерфейс адаптера, conformance-тесты
+│   ├── ir/                    # IR and event schema: Zod, JSON Schema
+│   ├── engine/                # analyzer, budget, coverage, drift, reports
+│   ├── store/                 # SQLite: traces, runs, token cache
+│   ├── runner/                # sandbox, MCP mocks, graders, ablation
+│   ├── adapter-kit/           # adapter interface, conformance tests
 │   ├── adapter-claude-code/
 │   ├── adapter-codex/
 │   ├── adapter-copilot-cli/
 │   ├── adapter-opencode/
-│   ├── registry/              # RegistrySource и коннекторы каталогов
+│   ├── registry/              # RegistrySource and catalog connectors
 │   ├── server/                # JSON-RPC, HTTP, WebSocket
 │   ├── cli/                   # daedalyze
-│   └── ui/                    # React-бандл
+│   └── ui/                    # React bundle
 ├── shells/
 │   ├── vscode/
 │   └── jetbrains/             # Kotlin, Gradle
-├── blueprints/                # шаблоны в терминах IR
+├── blueprints/                # templates in IR terms
 ├── action/                    # GitHub Action
-├── fixtures/                  # репозитории-фикстуры для conformance
+├── fixtures/                  # fixture repositories for conformance
 └── docs/
 ```
 
-### Правила зависимостей
+### Dependency rules
 
-- `ir` не зависит ни от чего. `engine`, `store`, `runner` зависят от `ir` и `adapter-kit`, но не от конкретных адаптеров.
-- Адаптеры зависят только от `ir` и `adapter-kit`.
-- `ui` общается с движком только через протокол `server`. Прямых импортов движка в UI нет: это позволяет одному бандлу работать в webview, JCEF и браузере.
-- Оболочки не содержат логики анализа.
+- `ir` depends on nothing. `engine`, `store` and `runner` depend on `ir` and `adapter-kit`, but not on concrete adapters.
+- Adapters depend only on `ir` and `adapter-kit`.
+- `ui` talks to the engine only through the `server` protocol. The UI has no direct imports of the engine: this lets one bundle work in a webview, JCEF and the browser.
+- Shells contain no analysis logic.
 
 ## Roadmap
 
-Проект выпускается пятью фазами; фазы 0 и 1 уже дают самостоятельный продукт, поэтому публичный релиз идёт после фазы 1.
+The project is released in five phases; phases 0 and 1 already give a self-contained product, so the public release comes after phase 1.
 
 ```mermaid
 flowchart LR
-    P0["Фаза 0. Фундамент<br/>IR, два адаптера, lint и budget"]
-    P1["Фаза 1. Наблюдаемость<br/>трейсы и связка, VS Code и CI"]
-    P2["Фаза 2. Тестирование<br/>сценарии, прогоны, проверки правил"]
-    P3["Фаза 3. Правка<br/>редактор, реестры, синхронизация"]
-    P4["Фаза 4. Конструктор<br/>блюпринты, канвас, JetBrains"]
-    P0 -->|conformance двух адаптеров| P1
-    P1 ==>|"публичный релиз: npm и расширение"| P2
-    P2 -->|"стабильные доли, потолок стоимости"| P3
-    P3 -->|запись без диффа| P4
-    P1 -.-> AD["Параллельно: адаптеры Copilot CLI и OpenCode"]
+    P0["Phase 0. Foundation<br/>IR, two adapters, lint and budget"]
+    P1["Phase 1. Observability<br/>traces and binding, VS Code and CI"]
+    P2["Phase 2. Testing<br/>scenarios, runs, rule checks"]
+    P3["Phase 3. Editing<br/>editor, registries, synchronization"]
+    P4["Phase 4. Builder<br/>blueprints, canvas, JetBrains"]
+    P0 -->|conformance of two adapters| P1
+    P1 ==>|"public release: npm and extension"| P2
+    P2 -->|"stable rates, cost cap"| P3
+    P3 -->|write without a diff| P4
+    P1 -.-> AD["In parallel: Copilot CLI and OpenCode adapters"]
 ```
 
-Ромб отмечает критерий, без которого следующая фаза не начинается. Адаптеры Copilot CLI и OpenCode идут параллельной дорожкой с фазы 2, когда контракт адаптера стабилен; это хорошая точка входа для внешних контрибьюторов.
+A diamond marks a criterion without which the next phase does not start. The Copilot CLI and OpenCode adapters go in a parallel lane from phase 2, when the adapter contract is stable; this is a good entry point for external contributors.
 
-### Состав фаз
+### Phase contents
 
-| Фаза                        | Что входит                                                                                                                                                                                                                                                                            | Критерий готовности                                                                                                                                           |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0. Фундамент                | Схема IR и событий; `adapter-kit` с фикстурами; адаптеры Claude Code и Codex (`detect`, `parse`, `resolveContext`); команды `scan`, `lint`, `budget`, `graph`                                                                                                                         | Оба адаптера проходят conformance на общих фикстурах; добавление второго адаптера не потребовало несовместимых изменений IR; пакеты опубликованы в npm        |
-| 1. Наблюдаемость            | `importTrace` для Claude Code, затем Codex; хранилище; связка конфига с трейсами; `coverage`, `budget --base`, `drift`; сервер; расширение VS Code с экранами контекста, компонента, сессий, сессии, вендоров и графа харнесса, палитрой команд и очередью исправлений; GitHub Action | На реальном харнессе отчёт показывает неиспользуемые компоненты по логам; расширение опубликовано в VS Code Marketplace и OpenVSX                             |
-| 2. Тестирование             | Формат сценариев; `dataset mine`, `generate`, `import`; раннер с песочницей и моками MCP; грейдеры; проверки правил; выборочная абляция; экраны «Тесты» и «Правила»                                                                                                                   | Повторный прогон одного датасета даёт доли в пределах заданного разброса; потолок стоимости останавливает прогон; сценарии исполняются на Claude Code и Codex |
-| 3. Правка и библиотека      | `adapter.write`; формы редактора и диффы; `RegistrySource` и коннекторы; превью установки; перенос правил между вендорами                                                                                                                                                             | Цикл parse → write → parse не даёт диффа на всех фикстурах; превью установки показывает токены и права до записи                                              |
-| 4. Конструктор и расширение | Блюпринты; канвас воркфлоу; оболочка JetBrains                                                                                                                                                                                                                                        | Каждый блюпринт компилируется минимум в двух вендоров и проходит свои сценарии; плагин опубликован в JetBrains Marketplace                                    |
+| Phase                    | What is included                                                                                                                                                                                                                                                                                         | Readiness criterion                                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Foundation            | IR and event schema; `adapter-kit` with fixtures; Claude Code and Codex adapters (`detect`, `parse`, `resolveContext`); the `scan`, `lint`, `budget`, `graph` commands                                                                                                                                   | Both adapters pass conformance on shared fixtures; adding the second adapter required no incompatible IR changes; the packages are published to npm |
+| 1. Observability         | `importTrace` for Claude Code, then Codex; the store; binding of the config to traces; `coverage`, `budget --base`, `drift`; the server; the VS Code extension with the context, component, sessions, session, vendors and harness graph screens, a command palette and the Fix queue; the GitHub Action | On a real harness the report shows unused components based on logs; the extension is published to the VS Code Marketplace and OpenVSX               |
+| 2. Testing               | Scenario format; `dataset mine`, `generate`, `import`; a runner with a sandbox and MCP mocks; graders; rule checks; selective ablation; the Tests and Rules screens                                                                                                                                      | A repeated run of the same dataset gives rates within the set spread; the cost cap stops a run; scenarios execute on Claude Code and Codex          |
+| 3. Editing and library   | `adapter.write`; editor forms and diffs; `RegistrySource` and connectors; installation preview; transfer of rules between vendors                                                                                                                                                                        | The parse → write → parse cycle gives no diff on all fixtures; the installation preview shows tokens and permissions before writing                 |
+| 4. Builder and expansion | Blueprints; the workflow canvas; the JetBrains shell                                                                                                                                                                                                                                                     | Every blueprint compiles to at least two vendors and passes its scenarios; the plugin is published to the JetBrains Marketplace                     |
 
-### Порядок внутри фазы 0
+### Order within phase 0
 
-1. Написать `parse` для Claude Code и Codex на одном тестовом репозитории и сравнить, где общий IR не выдерживает различий.
-2. Зафиксировать схему IR версии 0 и conformance-фикстуры.
-3. Реализовать `resolveContext` и статический бюджет.
-4. Реализовать базовый набор правил линта без вызовов модели.
-5. Выпустить CLI.
+1. Write `parse` for Claude Code and Codex on one test repository and compare where the shared IR does not hold up to the differences.
+2. Freeze the IR schema version 0 and the conformance fixtures.
+3. Implement `resolveContext` and the static budget.
+4. Implement the basic set of lint rules without model calls.
+5. Release the CLI.
 
-## Риски и открытые вопросы
+## Risks and open questions
 
-Главный риск проекта — объём: семь групп функций, четыре вендора и три оболочки для одного автора; защита от него — релиз после фазы 1 и адаптеры как точка входа для контрибьюторов.
+The main risk of the project is its size: seven groups of features, four vendors and three shells for one author; the protection against it is the release after phase 1 and adapters as an entry point for contributors.
 
-| Риск                                    | Что с ним делать                                                                                                            |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Объём работы                            | Фазы 0 и 1 выпускаются как законченный продукт. Редактор и конструктор не начинаются до публичного релиза                   |
-| Форматы вендоров меняются ежемесячно    | Диапазон версий в адаптере, conformance-фикстуры, предупреждение о непроверенной версии                                     |
-| Вендор встраивает ту же функцию         | Опора на то, чего у вендора не будет: несколько вендоров в одном отчёте, связка конфига с трейсами, харнесс проекта целиком |
-| Стоимость прогонов                      | Оценка до запуска, жёсткий потолок, покрытие по логам без прогонов, выборочная абляция                                      |
-| Нестабильность LLM-судьи                | Детерминированные грейдеры по умолчанию; судья только для коротких ответов, три голоса, закреплённая модель                 |
-| Форматы логов сессий не документированы | Импорт трейсов объявляется возможностью адаптера; хуки и потоковый вывод headless-режима как второй источник                |
-| Песочница на разных ОС                  | Контейнер как основной путь; без него прогоны с правом на shell отклоняются                                                 |
-| Запись TOML без потерь                  | Точечные текстовые правки по диапазонам из парсера, пока нет надёжной библиотеки                                            |
+| Risk                                 | What to do about it                                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Amount of work                       | Phases 0 and 1 are released as a finished product. The editor and the builder do not start before the public release                  |
+| Vendor formats change every month    | A version range in the adapter, conformance fixtures, a warning about an unverified version                                           |
+| A vendor builds in the same feature  | Rely on what a vendor will not have: several vendors in one report, binding of the config to traces, the project's harness as a whole |
+| Cost of runs                         | An estimate before the start, a hard cap, coverage from logs without runs, selective ablation                                         |
+| Instability of the LLM judge         | Deterministic graders by default; the judge only for short answers, three votes, a pinned model                                       |
+| Session log formats are undocumented | Trace import is declared as an adapter capability; hooks and the streaming output of headless mode as a second source                 |
+| Sandbox on different OSes            | A container as the main path; without it, runs with shell permission are rejected                                                     |
+| Lossless TOML writing                | Targeted text edits by ranges from the parser until there is a reliable library                                                       |
 
-### Открытые вопросы
+### Open questions
 
-- [ ] Название проекта и имя CLI; `daedalyze` — рабочее.
-- [ ] Где и в каком формате Codex, Copilot CLI и OpenCode хранят логи сессий и насколько формат стабилен.
-- [ ] Есть ли у Copilot CLI неинтерактивный режим с машиночитаемым выводом, достаточным для `run`.
-- [ ] Гранулярность `Rule`: пункт списка, абзац или выделение моделью.
-- [ ] Как изолировать пользовательские грейдеры `script`.
-- [ ] Нужен ли адаптер Cursor в базовом наборе.
-- [ ] Формат обмена с нативными evals Claude Code: конвертер в обе стороны или только импорт.
-- [ ] Драйвер SQLite, который одинаково работает в npm-пакете и в скомпилированном бинарнике.
+- [ ] The project name and the CLI name; `daedalyze` is a working name.
+- [ ] Where and in what format Codex, Copilot CLI and OpenCode store session logs, and how stable the format is.
+- [ ] Whether Copilot CLI has a non-interactive mode with machine-readable output sufficient for `run`.
+- [ ] Granularity of `Rule`: a list item, a paragraph or extraction by a model.
+- [ ] How to isolate custom `script` graders.
+- [ ] Whether a Cursor adapter is needed in the base set.
+- [ ] The exchange format with native Claude Code evals: a two-way converter or import only.
+- [ ] A SQLite driver that works the same in the npm package and in the compiled binary.
 
-## Источники
+## Sources
 
-Документация вендоров, по которой составлена таблица базовых адаптеров; при реализации каждая страница перечитывается заново.
+Vendor documentation used to compile the table of base adapters; during implementation every page is read again.
 
 - [Claude Code: hooks reference](https://code.claude.com/docs/en/hooks)
 - [Claude Code: test plugins with evals](https://code.claude.com/docs/en/plugin-evals.md)

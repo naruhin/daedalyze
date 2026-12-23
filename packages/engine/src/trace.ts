@@ -9,7 +9,7 @@ import type { HarnessIR, HookNode, IRNode, SourceRef, TraceEvent } from "@daedal
 import type { BudgetConfig } from "./budget.ts";
 
 /**
- * Binding of trace events to IR nodes ("связка") and the reports built on it.
+ * Binding of trace events to IR nodes and the reports built on it.
  *
  * Name-based binding (skills, agents, MCP servers, hooks) stays within the
  * vendor of the session. Path-based binding (a file the session loaded or a

@@ -1,57 +1,57 @@
-# Daedalyze: фирменная тема UI
+# Daedalyze: the brand theme of the UI
 
-Графит, один красный, узкие заголовки и наклон из логотипа. Тема по
-умолчанию в веб-интерфейсе (`daedalyze ui`), `data-theme="daedalyze"`. В расширении IDE по
-умолчанию `ide`, цвета редактора (`docs/design/calm.md`); там Daedalyze — на выбор.
+Graphite, a single red, condensed headings and the slant from the logo. The default theme
+of the web interface (`daedalyze ui`), `data-theme="daedalyze"`. In the IDE extension the
+default is `ide`, the editor's colors (`docs/design/calm.md`); there Daedalyze is optional.
 
-Раньше тема называлась Redline: чёрный фон, свечение, штриховка, срезанные углы, капс с разрядкой.
-Старое описание — в истории git (`docs/design/redline.md`). Сохранённое значение `redline`
-(браузер, `?theme=`, настройка `daedalyze.theme`) открывает Daedalyze.
+The theme used to be called Redline: a black background, glow, hatching, cut corners, letterspaced
+all caps. The old description is in the git history (`docs/design/redline.md`). A saved value
+`redline` (browser, `?theme=`, the `daedalyze.theme` setting) opens Daedalyze.
 
-## Что делает тему узнаваемой
+## What makes the theme recognizable
 
-1. **Красный значит «здесь» или «мёртвый груз».** Текущий экран, выбор, фокус, одно главное
-   действие. Уровень находки красным не бывает: ошибка оранжевая, со знаком и словом.
-2. **Наклон.** Из двух полос логотипа: черта под текущим экраном, метка раздела, сегменты полосы
-   контекста, образцы цвета. Блок с текстом не наклоняется и не срезается.
-3. **Barlow Condensed — для имён и чисел**, обычным регистром. Всё, что читается фразой, — шрифт
-   интерфейса.
-4. **Карточки компонентов на Context.** Единственное отличие раскладки от остальных тем: полоса
-   цвета вида слева, крупное имя и число токенов.
-5. **Глубина ступенью графита.** Без свечения, текстур и градиентов.
+1. **Red means "here" or "dead weight".** The current screen, selection, focus, the one primary
+   action. A finding level is never red: an error is orange, with an icon and a word.
+2. **The slant.** From the two bars of the logo: the line under the current screen, the section mark,
+   the segments of the context bar, the color swatches. A block with text is never slanted or cut.
+3. **Barlow Condensed is for names and numbers**, in sentence case. Everything that reads as a phrase
+   uses the interface font.
+4. **Component cards on Context.** The only layout difference from the other themes: a stripe in the
+   kind's color on the left, a large name and the token count.
+5. **Depth by a step of graphite.** No glow, textures or gradients.
 
-## Палитра
+## Palette
 
-| Роль                             | Значение                                |
-| -------------------------------- | --------------------------------------- |
-| страница `--dz-bg`               | `#141315`                               |
-| рельсы и шапка `--dz-panel`      | `#19181a`                               |
-| карточка `--dz-card`             | `#1d1c1f`                               |
-| меню `--dz-raised`               | `#252427`                               |
-| наведение `--dz-hover`           | `#232225`                               |
-| выбор `--dz-selected`            | `#43191f`, текст белый                  |
-| линия, рамка                     | `#2b292d`, `#3d3a40`                    |
-| текст, вторичный, подписи        | `#f4f1ef`, `#cfc9c8`, `#a39c9d`         |
-| красный: метка `--dz-accent`     | `#e8344a`                               |
-| красный текст `--dz-accent-text` | `#ff7480`                               |
-| кнопка `--dz-button`             | `#cc2338`, текст белый                  |
-| ссылка                           | `#f2c6c3`                               |
-| ошибка / предупр. / инфо / ок    | `#ff9559` `#f5c75c` `#7cc0f0` `#5fcf98` |
+| Role                          | Value                                   |
+| ----------------------------- | --------------------------------------- |
+| page `--dz-bg`                | `#141315`                               |
+| rails and header `--dz-panel` | `#19181a`                               |
+| card `--dz-card`              | `#1d1c1f`                               |
+| menu `--dz-raised`            | `#252427`                               |
+| hover `--dz-hover`            | `#232225`                               |
+| selection `--dz-selected`     | `#43191f`, white text                   |
+| line, border                  | `#2b292d`, `#3d3a40`                    |
+| text, secondary, captions     | `#f4f1ef`, `#cfc9c8`, `#a39c9d`         |
+| red: mark `--dz-accent`       | `#e8344a`                               |
+| red text `--dz-accent-text`   | `#ff7480`                               |
+| button `--dz-button`          | `#cc2338`, white text                   |
+| link                          | `#f2c6c3`                               |
+| error / warning / info / ok   | `#ff9559` `#f5c75c` `#7cc0f0` `#5fcf98` |
 
-Контраст: подписи не ниже 5,2:1 и красный текст не ниже 5,4:1 на любой поверхности, белый на
-кнопке 5,4:1, красная метка на странице 4,4:1 (порог для нетекстовых элементов 3:1).
+Contrast: captions are at least 5.2:1 and red text at least 5.4:1 on any surface, white on the
+button 5.4:1, the red mark on the page 4.4:1 (the threshold for non-text elements is 3:1).
 
-## Размеры
+## Sizes
 
-- Заголовок страницы 36 px / 700 (30 px в узкой панели), большое число 46 px, показатели 26 px,
-  раздел 18 px, вкладки 17 px, имя карточки 20 и 26 px. Трекинг почти нулевой.
-- Скругления 4 px у элементов управления и 6 px у областей; кнопки, чипы и меню — как в Calm.
+- Page title 36 px / 700 (30 px in a narrow panel), large number 46 px, metrics 26 px,
+  section 18 px, tabs 17 px, card name 20 and 26 px. Tracking is close to zero.
+- Corner radius 4 px on controls and 6 px on areas; buttons, chips and menus are as in Calm.
 
-## Устройство CSS
+## CSS structure
 
-- `packages/ui/src/brand.css` — вся тема: токены и отличия. Импортируется последним.
-- `theme.css`, `calm.css` и CSS экранов общие для всех тем; правил с именем темы в них нет, кроме
-  строк компонентов Context в `calm.css` (`:not([data-theme="daedalyze"])`).
-- `--dz-slant`: 1 в этой теме, 0 в остальных; на него умножается каждый `skewX`.
-- Новый компонент пишется без оглядки на тему. В `brand.css` он попадает, только если это имя или
-  число (список `:is(…)` с Barlow Condensed).
+- `packages/ui/src/brand.css` is the whole theme: tokens and differences. It is imported last.
+- `theme.css`, `calm.css` and the screens' CSS are shared by all themes; they have no rules with a
+  theme name, except the Context component rows in `calm.css` (`:not([data-theme="daedalyze"])`).
+- `--dz-slant`: 1 in this theme, 0 in the others; every `skewX` is multiplied by it.
+- A new component is written without regard to the theme. It goes into `brand.css` only if it is a name
+  or a number (the `:is(…)` list with Barlow Condensed).
