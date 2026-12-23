@@ -5,6 +5,7 @@ import {
   HOME_PREFIX,
   homeDirOf,
   hooksFromEventMap,
+  insidePlugin,
   isSensitiveHomePath,
   lineAt,
   listHomeDir,
@@ -113,14 +114,6 @@ async function rootOf(
     if ((await listHomeDir(repo, rel)).length > 0) return rel;
   }
   return null;
-}
-
-/** A manifest path (`./x`) resolved inside the plugin root, or null when it leaves it. */
-export function insidePlugin(root: string, path: string): string | null {
-  if (path === "." || path === "./") return root;
-  if (!path.startsWith("./") || path.includes("\\")) return null;
-  const joined = posix.normalize(posix.join(root, path)).replace(/\/$/, "");
-  return joined === root || joined.startsWith(`${root}/`) ? joined : null;
 }
 
 const pathsOf = (value: unknown): string[] =>

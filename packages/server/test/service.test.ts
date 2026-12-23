@@ -41,6 +41,39 @@ const codexEvents = (): (TraceEvent & { index: number })[] => {
     }));
 };
 
+describe("the managed layer", () => {
+  const from = join(fixtures, "managed");
+  const managed = "claude-code:instruction:managed:managed:claude-code/CLAUDE.md";
+  const load = (options: object) =>
+    new HarnessService({
+      path: join(from, "repo"),
+      home: join(from, "home"),
+      store: join(tmp, "managed.sqlite"),
+      ...options,
+    });
+
+  it("is read with the user layer, and its text is counted", async () => {
+    const service = load({ user: true, managedDirs: { "claude-code": join(from, "managed") } });
+    const { nodes } = await service.ir();
+    for (const id of [managed, managed.replace("CLAUDE.md", "managed-settings.json#claudeMd")]) {
+      expect(nodes.find((n) => n.id === id)?.tokens?.count).toBeGreaterThan(0);
+    }
+    service.close();
+  });
+
+  it("stays out without --user, and with a home that is not this machine's", async () => {
+    for (const options of [
+      { managedDirs: { "claude-code": join(from, "managed") } },
+      { user: true },
+    ]) {
+      const service = load(options);
+      const { nodes } = await service.ir();
+      expect(nodes.filter((n) => n.layer === "managed")).toEqual([]);
+      service.close();
+    }
+  });
+});
+
 describe("session views", () => {
   it("links a Codex subagent run to its agent node by parent path and name", () => {
     const tree = agentTree(codexEvents());

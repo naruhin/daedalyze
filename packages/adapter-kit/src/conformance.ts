@@ -15,6 +15,7 @@ import { HarnessIR, TraceEvent } from "@daedalyze/ir";
 import { describe, expect, it } from "vitest";
 import type { HarnessAdapter, LayerSet, RepoRef } from "./adapter.ts";
 import { countLines } from "./fs.ts";
+import { managedDiskPath } from "./managed.ts";
 import { sortIR } from "./normalize.ts";
 
 export interface ConformanceOptions {
@@ -39,6 +40,11 @@ export interface ConformanceOptions {
    * checked against it.
    */
   home?: string;
+  /**
+   * Fake system directory of the managed layer, relative to the fixture.
+   * Default: `managed` when the fixture has one.
+   */
+  managed?: string;
 }
 
 const UPDATE = process.env.UPDATE_GOLDEN === "1";
@@ -52,9 +58,11 @@ const UPDATE = process.env.UPDATE_GOLDEN === "1";
  */
 export function conformanceSuite(adapter: HarnessAdapter, options: ConformanceOptions): void {
   const homeDir = join(options.fixture, options.home ?? "home");
+  const managedDir = join(options.fixture, options.managed ?? "managed");
   const repo: RepoRef = {
     root: join(options.fixture, "repo"),
     ...(existsSync(homeDir) ? { homeDir } : {}),
+    ...(existsSync(managedDir) ? { managedDirs: { [adapter.id]: managedDir } } : {}),
     ...(options.launchDir ? { launchDir: options.launchDir } : {}),
   };
   const parse = () => adapter.parse(repo, options.layers);
@@ -101,9 +109,12 @@ export function conformanceSuite(adapter: HarnessAdapter, options: ConformanceOp
       const ir = await parse();
       for (const node of ir.nodes) {
         const inHome = node.source.file.startsWith("~/");
-        const path = inHome
-          ? join(repo.homeDir ?? "<no homeDir>", node.source.file.slice(2))
-          : join(repo.root, node.source.file);
+        const managed = managedDiskPath(repo, node.source.file);
+        const path = managed
+          ? managed
+          : inHome
+            ? join(repo.homeDir ?? "<no homeDir>", node.source.file.slice(2))
+            : join(repo.root, node.source.file);
         expect(existsSync(path), `${node.id} -> ${node.source.file}`).toBe(true);
         expect(node.source.file.includes("\\"), "source paths are POSIX").toBe(false);
         const [start, end] = node.source.range;

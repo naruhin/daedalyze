@@ -72,6 +72,7 @@ const PARAMS: Record<Method, z.ZodType> = {
       limit: count(Number.MAX_SAFE_INTEGER).optional(),
       agentPath: z.array(z.string().max(500)).max(100).optional(),
       types: z.array(z.enum(EVENT_TYPES)).max(EVENT_TYPES.length).optional(),
+      text: z.string().max(500).optional(),
     })
     .strict(),
   "sessions/marks": z.object({ ...sessionRef, limit: count(MAX_MARKS).optional() }).strict(),

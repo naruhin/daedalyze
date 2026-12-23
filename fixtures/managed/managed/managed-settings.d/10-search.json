@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "/opt/acme/audit" }] }
+    ]
+  },
+  "managedMcpServers": {
+    "search": {
+      "type": "http",
+      "url": "https://search.example.com/mcp?key=DECOY-query",
+      "headers": { "X-Key": "DECOY-header" }
+    }
+  }
+}

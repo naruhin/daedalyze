@@ -22,6 +22,7 @@ import {
 } from "vscode-jsonrpc/node";
 import {
   ErrorCodes,
+  type FindingsResult,
   HarnessService,
   type HttpServer,
   METHODS,
@@ -188,6 +189,31 @@ describe("stdio", () => {
       types: ["model.call"],
     })) as { total: number };
     expect(sub.total).toBe(detail.counts["model.call"]);
+
+    // The text filter runs over the whole session; paging counts what it leaves.
+    const search = async (text: string, more: object = {}) =>
+      (await client.sendRequest("sessions/events", {
+        vendor: "claude-code",
+        sessionId: "S1",
+        text,
+        ...more,
+      })) as { total: number; events: { index: number; type: string }[] };
+    const found = await search("  Skill DEPLOY-prod ");
+    expect(found).toMatchObject({ total: 1, events: [{ type: "skill.invoked" }] });
+    expect((await search("deploy-prod", { types: ["model.call"] })).total).toBe(0);
+    expect((await search("deploy-prod", { offset: 1 })).events).toEqual([]);
+    expect((await search("nothing-like-this")).total).toBe(0);
+    expect((await search(" · ")).total).toBeGreaterThan(3);
+    await expect(search("x".repeat(501))).rejects.toMatchObject({
+      code: ErrorCodes.InvalidParams,
+    });
+
+    // A finding about a use leads to the event itself.
+    const { findings } = (await client.sendRequest("findings/list")) as FindingsResult;
+    const unknown = findings.find((f) => f.message.includes("deploy-prod"));
+    expect(unknown?.sessions).toEqual([
+      { vendor: "claude-code", sessionId: "S1", eventIndex: found.events[0]?.index },
+    ]);
 
     const overview = (await client.sendRequest("workspace/overview")) as Overview;
     expect(overview.coverage.sessions).toBe(2);

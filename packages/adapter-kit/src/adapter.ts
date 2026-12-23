@@ -3,7 +3,7 @@ import type { HarnessIR, Layer, NodeKind, Origin, TraceEvent } from "@daedalyze/
 /**
  * A repository on disk. All paths an adapter reports are relative to `root`,
  * except files of the user layer, which start with `~/` and are relative to
- * `homeDir`.
+ * `homeDir`, and files of the managed layer (see `MANAGED_PREFIX`).
  */
 export interface RepoRef {
   root: string;
@@ -18,9 +18,14 @@ export interface RepoRef {
    * home directory. Tests point it at a fake home.
    */
   homeDir?: string;
+  /**
+   * Per vendor id, the system directory its managed layer is read from. A
+   * vendor without an entry has no managed layer. See `HarnessAdapter.managedDir`.
+   */
+  managedDirs?: Readonly<Record<string, string>>;
 }
 
-/** Layers to read. Adapters read `project` and `local` by default; `user` on request. */
+/** Layers to read. Adapters read `project` and `local` by default; `user` and `managed` on request. */
 export type LayerSet = readonly Layer[];
 
 export interface Detection {
@@ -465,6 +470,9 @@ export interface HarnessAdapter {
    * the vendor; a stale entry only makes such a finding disappear.
    */
   builtins?: VendorBuiltins;
+
+  /** System directory an organization deploys configuration to, for `RepoRef.managedDirs`. */
+  managedDir?(platform: NodeJS.Platform): string;
 
   /** Finds vendor files. Never executes anything from the repository. */
   detect(repo: RepoRef): Promise<Detection | null>;

@@ -57,6 +57,7 @@ describe("home directory guard", () => {
     ".claude.json",
     ".codex/auth.json",
     ".codex/sessions/2026/x.jsonl",
+    ".codex/plugins/data/x/state.json",
     "../etc/passwd",
   ])("refuses %s", async (rel) => {
     expect(isSensitiveHomePath(rel)).toBe(true);

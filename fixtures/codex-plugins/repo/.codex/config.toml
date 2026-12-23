@@ -1,0 +1,5 @@
+[mcp_servers.docs]
+command = "docs-server"
+
+[plugins."formatter@acme"]
+enabled = true

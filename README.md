@@ -108,8 +108,9 @@ dz ui [path]                 # the same server, opens the web UI
 dz report [path] --base main # lint, budget change and drift for a pull request; markdown|json, --sarif
 ```
 
-Common options: `--launch <dir>` (the directory the vendor CLI starts in), `--user` with
-`--home <dir>` (read the user layer), `--format json` (versioned by `formatVersion`). Exit codes:
+Common options: `--launch <dir>` (the directory the vendor CLI starts in), `--user` (also read the
+user layer and the managed layer of this machine), `--home <dir>` (another home directory for the
+user layer; leaves the managed layer out), `--format json` (versioned by `formatVersion`). Exit codes:
 0 ok, 1 findings or failing scenarios, 2 a partial run (a cost limit or Ctrl+C stopped it),
 3 configuration or usage error.
 
@@ -267,18 +268,19 @@ Fixtures, each with `repo/` and golden output in `expected/`:
 
 ## What the adapters read today
 
-|              | Claude Code                                                                     | Codex                                                  |
-| ------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Instructions | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/**/*.md` (`paths` frontmatter)   | `AGENTS.md`, `AGENTS.override.md`, one per directory   |
-| Rules        | requirement-like top-level list items (see "Rule selection" in the spec)        | same                                                   |
-| Agents       | `.claude/agents/**/*.md`                                                        | `.codex/agents/*.toml`                                 |
-| Skills       | `.claude/skills/*/SKILL.md`                                                     | `.agents/skills/*/SKILL.md`                            |
-| Commands     | `.claude/commands/**/*.md`                                                      | not read                                               |
-| Hooks        | `.claude/settings.json`, `.claude/settings.local.json` of the launch directory  | `.codex/hooks.json`, `[hooks]` in `.codex/config.toml` |
-| MCP servers  | `.mcp.json` of the launch directory; with `--user`, `~/.claude.json` (redacted) | `[mcp_servers]` in `.codex/config.toml`                |
-| Plugins      | `enabledPlugins`; with `--user`, contents of enabled installed plugins          | not read                                               |
-| User layer   | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings               | not read                                               |
-| Session logs | `~/.claude/projects/<repo>/`, with subagent logs                                | `~/.codex/sessions/`, matched by working directory     |
+|               | Claude Code                                                                                     | Codex                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Instructions  | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/**/*.md` (`paths` frontmatter)                   | `AGENTS.md`, `AGENTS.override.md`, one per directory                          |
+| Rules         | requirement-like top-level list items (see "Rule selection" in the spec)                        | same                                                                          |
+| Agents        | `.claude/agents/**/*.md`                                                                        | `.codex/agents/*.toml`                                                        |
+| Skills        | `.claude/skills/*/SKILL.md`                                                                     | `.agents/skills/*/SKILL.md`                                                   |
+| Commands      | `.claude/commands/**/*.md`                                                                      | not read                                                                      |
+| Hooks         | `.claude/settings.json`, `.claude/settings.local.json` of the launch directory                  | `.codex/hooks.json`, `[hooks]` in `.codex/config.toml`                        |
+| MCP servers   | `.mcp.json` of the launch directory; with `--user`, `~/.claude.json` (redacted)                 | `[mcp_servers]` in `.codex/config.toml`                                       |
+| Plugins       | `enabledPlugins`; with `--user`, contents of enabled installed plugins                          | with `--user`, `[plugins]` in `config.toml` and contents of installed plugins |
+| User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex/config.toml`: plugins only                                          |
+| Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | not read                                                                      |
+| Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory                            |
 
 `--launch` decides what loads at start and what on demand. Claude Code loads the configuration of
 the launch directory and its ancestors at start, and `CLAUDE.md`, rules and skills of
@@ -287,10 +289,18 @@ launch directory.
 
 With `--user`, an enabled plugin is opened from its installed copy under `~/.claude/plugins/`:
 skills, agents, commands, hooks and MCP servers, named `<plugin>:<name>` (MCP servers
-`plugin_<plugin>_<server>`, as in session logs), in the `plugin` layer.
+`plugin_<plugin>_<server>`, as in session logs), in the `plugin` layer. Codex plugins are
+opened the same way from `~/.codex/plugins/cache/`.
 
-Known gaps: the Claude Code managed layer and `CLAUDE_CONFIG_DIR`; the Codex user
-layer, admin skills, plugins and `.codex/` of intermediate directories. Nodes defined in TOML
+When layers define a component of the same name, the one the vendor would use gets an `overrides`
+edge to the next one, and the losing ones are marked as not loaded.
+
+In the browser a click on a file copies its path. To open files instead, choose an editor under
+Settings → Open files in (VS Code, Cursor, Windsurf, Zed, a JetBrains IDE).
+
+Known gaps: managed settings of Claude Code that are not files (the claude.ai console, a macOS
+profile, the Windows registry) and `CLAUDE_CONFIG_DIR`; the rest of the Codex user layer, admin
+skills, managed requirements and `.codex/` of intermediate directories. Nodes defined in TOML
 point at the whole file (`ext.rangePrecision: "file"`).
 
 ## Writing an adapter

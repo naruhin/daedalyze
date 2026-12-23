@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import { isOutsideRepo } from "@daedalyze/adapter-kit";
 import {
   type DriftFinding,
   type DriftReport,
@@ -191,7 +192,7 @@ const LEVEL_MARK: Record<string, string> = { error: "❌ error", warn: "⚠️ w
 function linkTo(f: Finding, linkBase: string | undefined): string {
   if (!f.source) return "";
   const text = code(where(f));
-  if (!linkBase || f.source.file.startsWith("~/")) return text;
+  if (!linkBase || isOutsideRepo(f.source.file)) return text;
   const path = f.source.file.split("/").map(encodeURIComponent).join("/");
   return `[${text}](${linkBase}${path}#L${f.source.range[0]})`;
 }

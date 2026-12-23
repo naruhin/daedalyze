@@ -1,0 +1,470 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "codex"
+  ],
+  "nodes": [
+    {
+      "id": "codex:hook:plugin:charts:SessionStart:*:0.0",
+      "kind": "hook",
+      "name": "charts:SessionStart:*:0.0",
+      "vendor": "codex",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.codex/plugins/cache/openai-curated-remote/charts/0.2.0/plugin.json",
+        "range": [
+          8,
+          8
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "command": "./warm.sh"
+      },
+      "event": "session-start",
+      "rawEvent": "SessionStart",
+      "handler": {
+        "type": "command",
+        "command": "./warm.sh"
+      }
+    },
+    {
+      "id": "codex:hook:plugin:formatter:PostToolUse:apply_patch:0.0",
+      "kind": "hook",
+      "name": "formatter:PostToolUse:apply_patch:0.0",
+      "vendor": "codex",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.codex/plugins/cache/acme/formatter/1.10.0/.codex-plugin/plugin.json",
+        "range": [
+          8,
+          8
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "command": "./format.sh"
+      },
+      "event": "post-tool-use",
+      "rawEvent": "PostToolUse",
+      "matcher": "apply_patch",
+      "handler": {
+        "type": "command",
+        "command": "./format.sh"
+      }
+    },
+    {
+      "id": "codex:instruction:project:AGENTS.md",
+      "kind": "instruction",
+      "name": "AGENTS.md",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "codex:mcpServer:plugin:beta",
+      "kind": "mcpServer",
+      "name": "beta",
+      "vendor": "codex",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.codex/plugins/cache/acme/formatter/1.10.0/.mcp.json",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "command": "beta-server"
+      },
+      "transport": "stdio",
+      "command": "beta-server",
+      "ext": {
+        "notLoaded": "disabled"
+      }
+    },
+    {
+      "id": "codex:mcpServer:plugin:chart-data",
+      "kind": "mcpServer",
+      "name": "chart-data",
+      "vendor": "codex",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.codex/plugins/cache/openai-curated-remote/charts/0.2.0/mcp.json",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "chart-data"
+      },
+      "transport": "stdio",
+      "command": "chart-data"
+    },
+    {
+      "id": "codex:mcpServer:plugin:docs",
+      "kind": "mcpServer",
+      "name": "docs",
+      "vendor": "codex",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.codex/plugins/cache/acme/formatter/1.10.0/.mcp.json",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "command": "plugin-docs"
+      },
+      "transport": "stdio",
+      "command": "plugin-docs",
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "codex:mcpServer:project:docs"
+      }
+    },
+    {
+      "id": "codex:mcpServer:plugin:style-db",
+      "kind": "mcpServer",
+      "name": "style-db",
+      "vendor": "codex",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.codex/plugins/cache/openai-curated-remote/charts/0.2.0/mcp.json",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "second"
+      },
+      "transport": "stdio",
+      "command": "second"
+    },
+    {
+      "id": "codex:mcpServer:project:docs",
+      "kind": "mcpServer",
+      "name": "docs",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": ".codex/config.toml",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "docs-server"
+      },
+      "ext": {
+        "rangePrecision": "file"
+      },
+      "transport": "stdio",
+      "command": "docs-server"
+    },
+    {
+      "id": "codex:plugin:project:formatter@acme",
+      "kind": "plugin",
+      "name": "formatter@acme",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": ".codex/config.toml",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "enabled": true
+      },
+      "ext": {
+        "enabled": true,
+        "rangePrecision": "file"
+      },
+      "version": "1.10.0"
+    },
+    {
+      "id": "codex:plugin:user:../../auth@acme",
+      "kind": "plugin",
+      "name": "../../auth@acme",
+      "vendor": "codex",
+      "layer": "user",
+      "source": {
+        "file": "~/.codex/config.toml",
+        "range": [
+          1,
+          15
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "enabled": true
+      },
+      "ext": {
+        "enabled": true,
+        "rangePrecision": "file"
+      }
+    },
+    {
+      "id": "codex:plugin:user:charts@openai-curated-remote",
+      "kind": "plugin",
+      "name": "charts@openai-curated-remote",
+      "vendor": "codex",
+      "layer": "user",
+      "source": {
+        "file": "~/.codex/plugins/cache/openai-curated-remote/charts/.codex-remote-plugin-install.json",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "never",
+      "raw": {},
+      "ext": {
+        "enabled": true,
+        "enabledOrigin": "unknown"
+      },
+      "version": "0.2.0"
+    },
+    {
+      "id": "codex:plugin:user:formatter@acme",
+      "kind": "plugin",
+      "name": "formatter@acme",
+      "vendor": "codex",
+      "layer": "user",
+      "source": {
+        "file": "~/.codex/config.toml",
+        "range": [
+          1,
+          15
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "enabled": false,
+        "mcp_servers": {
+          "beta": {
+            "enabled": false
+          }
+        }
+      },
+      "ext": {
+        "enabled": false,
+        "rangePrecision": "file"
+      },
+      "version": "1.10.0"
+    },
+    {
+      "id": "codex:plugin:user:off@acme",
+      "kind": "plugin",
+      "name": "off@acme",
+      "vendor": "codex",
+      "layer": "user",
+      "source": {
+        "file": "~/.codex/config.toml",
+        "range": [
+          1,
+          15
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "enabled": false
+      },
+      "ext": {
+        "enabled": false,
+        "rangePrecision": "file"
+      },
+      "version": "1.0.0"
+    },
+    {
+      "id": "codex:rule:project:AGENTS.md#ad0763f31629",
+      "kind": "rule",
+      "name": "Run `npm test` before every commit.",
+      "vendor": "codex",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:run"
+      },
+      "text": "Run `npm test` before every commit."
+    },
+    {
+      "id": "codex:skill:plugin:charts:draw",
+      "kind": "skill",
+      "name": "charts:draw",
+      "vendor": "codex",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.codex/plugins/cache/openai-curated-remote/charts/0.2.0/skills/draw/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "draw",
+        "description": "Draws a chart from a table of numbers"
+      },
+      "description": "Draws a chart from a table of numbers"
+    },
+    {
+      "id": "codex:skill:plugin:formatter:format-code",
+      "kind": "skill",
+      "name": "formatter:format-code",
+      "vendor": "codex",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.codex/plugins/cache/acme/formatter/1.10.0/skills/format-code/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "format-code",
+        "description": "Formats changed files with the team style"
+      },
+      "description": "Formats changed files with the team style"
+    },
+    {
+      "id": "codex:skill:plugin:formatter:release",
+      "kind": "skill",
+      "name": "formatter:release",
+      "vendor": "codex",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.codex/plugins/cache/acme/formatter/1.10.0/.codex-plugin/migrated-command-skills/release/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "release",
+        "description": "Writes release notes from merged changes"
+      },
+      "description": "Writes release notes from merged changes"
+    },
+    {
+      "id": "codex:skill:plugin:formatter:style-guide",
+      "kind": "skill",
+      "name": "formatter:style-guide",
+      "vendor": "codex",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.codex/plugins/cache/acme/formatter/1.10.0/skills/deep/style-guide/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "style-guide",
+        "description": "Explains the team style of code with examples"
+      },
+      "description": "Explains the team style of code with examples"
+    }
+  ],
+  "edges": [
+    {
+      "type": "contains",
+      "from": "codex:instruction:project:AGENTS.md",
+      "to": "codex:rule:project:AGENTS.md#ad0763f31629"
+    },
+    {
+      "type": "contains",
+      "from": "codex:plugin:project:formatter@acme",
+      "to": "codex:hook:plugin:formatter:PostToolUse:apply_patch:0.0"
+    },
+    {
+      "type": "contains",
+      "from": "codex:plugin:project:formatter@acme",
+      "to": "codex:mcpServer:plugin:beta"
+    },
+    {
+      "type": "contains",
+      "from": "codex:plugin:project:formatter@acme",
+      "to": "codex:mcpServer:plugin:docs"
+    },
+    {
+      "type": "contains",
+      "from": "codex:plugin:project:formatter@acme",
+      "to": "codex:skill:plugin:formatter:format-code"
+    },
+    {
+      "type": "contains",
+      "from": "codex:plugin:project:formatter@acme",
+      "to": "codex:skill:plugin:formatter:release"
+    },
+    {
+      "type": "contains",
+      "from": "codex:plugin:project:formatter@acme",
+      "to": "codex:skill:plugin:formatter:style-guide"
+    },
+    {
+      "type": "contains",
+      "from": "codex:plugin:user:charts@openai-curated-remote",
+      "to": "codex:hook:plugin:charts:SessionStart:*:0.0"
+    },
+    {
+      "type": "contains",
+      "from": "codex:plugin:user:charts@openai-curated-remote",
+      "to": "codex:mcpServer:plugin:chart-data"
+    },
+    {
+      "type": "contains",
+      "from": "codex:plugin:user:charts@openai-curated-remote",
+      "to": "codex:mcpServer:plugin:style-db"
+    },
+    {
+      "type": "contains",
+      "from": "codex:plugin:user:charts@openai-curated-remote",
+      "to": "codex:skill:plugin:charts:draw"
+    },
+    {
+      "type": "overrides",
+      "from": "codex:mcpServer:project:docs",
+      "to": "codex:mcpServer:plugin:docs"
+    },
+    {
+      "type": "overrides",
+      "from": "codex:plugin:project:formatter@acme",
+      "to": "codex:plugin:user:formatter@acme"
+    }
+  ]
+}

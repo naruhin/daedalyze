@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { matchesSearch, searchWords } from "@daedalyze/server/event-search";
 import type {
   EventsParams,
   EventsResult,
@@ -41,7 +42,8 @@ function serverEvents(params: unknown): EventsResult {
   }).events.filter(
     (e) =>
       (!p.agentPath || e.agentPath.join("/") === p.agentPath.join("/")) &&
-      (!p.types || p.types.includes(e.type)),
+      (!p.types || p.types.includes(e.type)) &&
+      matchesSearch(e, searchWords(p.text ?? "")),
   );
   const offset = p.offset ?? 0;
   return { total: all.length, events: all.slice(offset, offset + (p.limit ?? 1000)) };

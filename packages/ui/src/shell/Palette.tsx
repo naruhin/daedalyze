@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { keyOf, useImport, useReload, useRpc, useTransport } from "../api.ts";
+import { keyOf, useImport, useOpener, useReload, useRpc, useTransport } from "../api.ts";
 import { kindColor } from "../components.tsx";
 import { shortId } from "../format.ts";
 import {
@@ -127,6 +127,7 @@ export function matchEntries(entries: readonly PaletteEntry[], query: string): P
 /** Everything the palette offers, from the server's answers. */
 function useEntries(open: boolean): PaletteEntry[] {
   const transport = useTransport();
+  const opener = useOpener();
   const ir = useRpc("workspace/ir", undefined, { enabled: open });
   const sessions = useRpc("sessions/list", { limit: SESSION_LIMIT }, { enabled: open });
   const contexts = useRpc("context/list", undefined, { enabled: open });
@@ -214,15 +215,16 @@ function useEntries(open: boolean): PaletteEntry[] {
       }
     }
     for (const [file, { line, nodeId }] of files) {
+      const open = opener({ file, line });
       out.push({
         id: `file:${file}`,
         group: "Files",
         title: file,
-        sub: transport.open ? "open in the editor" : `component ${nameOf(nodeId) ?? ""}`,
+        sub: open ? "open in the editor" : `component ${nameOf(nodeId) ?? ""}`,
         right: "file",
         icon: "file",
         color: "var(--dz-fg-2)",
-        run: () => (transport.open ? transport.open({ file, line }) : ui().showNode(nodeId)),
+        run: open ?? (() => ui().showNode(nodeId)),
       });
     }
     const traces = init.data?.vendors.some((v) => v.traces) ?? false;
@@ -296,6 +298,7 @@ function useEntries(open: boolean): PaletteEntry[] {
     nameOf,
     inspect,
     transport,
+    opener,
     reload,
     importing,
     theme,

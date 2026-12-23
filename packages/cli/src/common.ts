@@ -36,7 +36,7 @@ export function withCommon(command: Command, formats: string[]): Command {
   return command
     .argument("[path]", "repository to analyse", ".")
     .option("--launch <dir>", "directory the vendor CLI is started in, relative to the repository")
-    .option("--user", "also read the user layer (~/.claude)")
+    .option("--user", "also read the user layer (~/.claude) and the managed layer of this machine")
     .option("--home <dir>", "home directory for the user layer (default: your home)")
     .addOption(
       new Option("--format <format>", "output format").choices(formats).default(formats[0]),

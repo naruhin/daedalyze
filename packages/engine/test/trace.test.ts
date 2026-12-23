@@ -3,7 +3,13 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HarnessIR, TraceEvent } from "@daedalyze/ir";
 import { describe, expect, it } from "vitest";
-import { bindEvents, coverage, relativeToRepo, type TraceSession } from "../src/index.ts";
+import {
+  bindEvents,
+  coverage,
+  orderEvents,
+  relativeToRepo,
+  type TraceSession,
+} from "../src/index.ts";
 
 const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
 const ir = HarnessIR.parse(
@@ -184,6 +190,62 @@ describe("coverage", () => {
         sessions: ["S1"],
       }),
     ]);
+  });
+
+  it("points a finding at its event in the timeline of the example session", () => {
+    // Shuffled: the position follows the time, not the place in the log.
+    const shuffled = { ...S1, events: [...S1.events].reverse() };
+    const report = coverage(ir, [shuffled], {
+      ...options,
+      budgets: { subagent_return_tokens: { warn: 50 } },
+    });
+    const timeline = orderEvents(shuffled.events);
+    expect(timeline[0]?.type).toBe("session.start");
+    const eventOf = (code: string, text: string) => {
+      const finding = report.findings.find((f) => f.code === code && f.message.includes(text));
+      return timeline[finding?.eventIndex?.S1 ?? -1];
+    };
+    expect(eventOf("trace/unknown-component", "deploy-prod")).toMatchObject({
+      type: "skill.invoked",
+      skill: "deploy-prod",
+    });
+    expect(eventOf("trace/subagent-return", "code-reviewer")).toMatchObject({
+      type: "agent.returned",
+      agent: "code-reviewer",
+    });
+    // Findings about the absence of a use have no event.
+    expect(report.findings.filter((f) => f.code === "trace/never-used" && f.eventIndex)).toEqual(
+      [],
+    );
+  });
+
+  it("binds to the loaded one of two components with a name; a blocked hook is not unused", () => {
+    const skill = ir.nodes.find((n) => n.id === id(":skill:project:security-checklist"));
+    const hook = ir.nodes.find((n) => n.id === id("PreToolUse:Bash:0.0"));
+    if (!skill || !hook) throw new Error("no skill or hook");
+    const overridden = {
+      ...skill,
+      id: "claude-code:skill:user:security-checklist",
+      layer: "user" as const,
+      load: "never" as const,
+      ext: { notLoaded: "overridden" },
+    };
+    const both = { ...ir, nodes: [overridden, ...ir.nodes] };
+    const used = bindEvents(both, S1.events, options).events.filter(
+      (e) => e.type === "skill.invoked" && e.skill === "security-checklist",
+    );
+    expect(used.map((e) => e.refs)).toEqual([[skill.id]]);
+
+    const unused = (node: typeof hook) =>
+      coverage(
+        { ...ir, nodes: [node] },
+        [{ ...S1, events: S1.events.filter((e) => e.type !== "hook.fired") }],
+        { ...options, minSessions: 1 },
+      ).findings.map((f) => f.code);
+    expect(unused(hook)).toContain("trace/never-used");
+    expect(unused({ ...hook, ext: { ...hook.ext, notLoaded: "policy" } })).not.toContain(
+      "trace/never-used",
+    );
   });
 
   it("flags hooks that block most of their runs", () => {

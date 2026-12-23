@@ -82,6 +82,7 @@ const SENSITIVE_HOME = [
   /^\.claude\/(projects|sessions|session-env|shell-snapshots|file-history|paste-cache|image-cache|uploads|tasks|todos|plans|debug|child-logs|backups|feedback|feedback-bundles|usage-data|statsig|logs|jobs|daemon|agent-memory)(\/|$)/,
   /^\.claude\/plugins\/data(\/|$)/,
   /^\.codex\/(auth\.json|history\.jsonl)$/,
+  /^\.codex\/plugins\/data(\/|$)/,
   /^\.codex\/(sessions|archived_sessions|log|memories|sqlite)(\/|$)/,
   /\.heapsnapshot$/,
 ];
@@ -98,6 +99,14 @@ export const HOME_PREFIX = "~/";
 export async function readHomeText(repo: RepoRef, rel: string): Promise<string | null> {
   if (isSensitiveHomePath(rel)) throw new Error(`refusing to read sensitive home path ~/${rel}`);
   return readText(homeDirOf(repo), rel);
+}
+
+/** A manifest path (`./x`) resolved inside the plugin root, or null when it leaves it. */
+export function insidePlugin(root: string, path: string): string | null {
+  if (path === "." || path === "./") return root;
+  if (!path.startsWith("./") || path.includes("\\")) return null;
+  const joined = posix.normalize(posix.join(root, path)).replace(/\/$/, "");
+  return joined === root || joined.startsWith(`${root}/`) ? joined : null;
 }
 
 /** The parts of a JSON file an adapter picked, with line ranges into the file. */

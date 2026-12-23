@@ -49,10 +49,10 @@ function listing(node: IRNode): LoadedItem | null {
 }
 
 /** Session-start context shared by the main agent and subagents: instructions and MCP. */
-function shared(ir: HarnessIR, withInstructions: boolean): LoadedItem[] {
+function shared(ir: HarnessIR, withInstructions: (node: IRNode) => boolean): LoadedItem[] {
   const items: LoadedItem[] = [];
   for (const node of ir.nodes) {
-    if (node.kind === "instruction" && node.load === "always" && withInstructions) {
+    if (node.kind === "instruction" && node.load === "always" && withInstructions(node)) {
       items.push({ nodeId: node.id, part: "full", reason: "loaded at launch", origin: "computed" });
     } else if (node.kind === "mcpServer" && node.load === "always") {
       const upfront = flag(node, "alwaysLoad");
@@ -82,7 +82,7 @@ function findAgent(ir: HarnessIR, name: string): AgentNode | undefined {
  *   every subagent's description; MCP servers by name only, because tool
  *   search defers schemas unless the server sets `alwaysLoad`.
  * - Subagent (`agent`): its body as system prompt, the same CLAUDE.md chain
- *   unless `omitClaudeMd`, the full bodies of the first 32 skills of its
+ *   unless `omitClaudeMd` (managed files stay), the full bodies of the first 32 skills of its
  *   `skills` frontmatter, the inherited MCP servers. Whether it also sees the
  *   skill listing is not documented: those items carry `origin: "unknown"`.
  * - File access and skill invocation follow `load` and `scope` (default).
@@ -95,7 +95,7 @@ export function resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[] {
   if (at.phase !== "session-start") return defaultResolveContext(ir, at);
 
   if (at.agent === undefined) {
-    const items = shared(ir, true);
+    const items = shared(ir, () => true);
     for (const node of ir.nodes) {
       const listed = listing(node);
       if (listed) items.push(listed);
@@ -115,7 +115,12 @@ export function resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[] {
   if (!agent) return [];
   const items: LoadedItem[] = [
     { nodeId: agent.id, part: "full", reason: "subagent system prompt", origin: "computed" },
-    ...shared(ir, !flag(agent, "omitClaudeMd")),
+    // `omitClaudeMd` leaves the organization's instructions in, except for its own agents.
+    ...shared(
+      ir,
+      (node) =>
+        !flag(agent, "omitClaudeMd") || (node.layer === "managed" && agent.layer !== "managed"),
+    ),
   ];
   const preload = list(raw(agent).skills).slice(0, CLAUDE_CODE_LIMITS.agentPreloadedSkills);
   const preloaded = new Set<string>();

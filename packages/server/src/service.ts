@@ -6,6 +6,7 @@ import {
   lint,
   lintConfig,
   localCounter,
+  orderEvents,
   type TokenCounter,
   withTokens,
 } from "@daedalyze/engine";
@@ -23,6 +24,7 @@ import {
   type SessionSummary,
   TraceStore,
 } from "@daedalyze/store";
+import { matchesSearch, searchWords } from "./event-search.ts";
 import {
   ADAPTERS,
   agentOf,
@@ -553,7 +555,10 @@ export class HarnessService {
         ...(f.source ? { location: f.source } : {}),
         sessions: f.sessions.flatMap((sessionId) => {
           const vendor = vendorOf.get(sessionId);
-          return vendor ? [{ vendor, sessionId }] : [];
+          const eventIndex = f.eventIndex?.[sessionId];
+          return vendor
+            ? [{ vendor, sessionId, ...(eventIndex !== undefined ? { eventIndex } : {}) }]
+            : [];
         }),
         ...(tokens
           ? {
@@ -697,17 +702,7 @@ export class HarnessService {
       ...(home ? { home } : {}),
       builtins: builtinsByVendor(),
     });
-    // Subagent logs are read after the main log: order by time, stable. The session
-    // start opens the timeline even when a hook line before it has an earlier time.
-    const first = (e: TraceEvent) =>
-      e.type === "session.start" && e.agentPath.length <= 1 ? 0 : 1;
-    const ordered = events
-      .map((event, i) => ({ event, i }))
-      .sort(
-        (a, b) =>
-          first(a.event) - first(b.event) || a.event.ts.localeCompare(b.event.ts) || a.i - b.i,
-      )
-      .map(({ event }, index) => ({ ...event, index }));
+    const ordered = orderEvents(events).map((event, index) => ({ ...event, index }));
     const value: BoundSession = {
       summary,
       events: ordered,
@@ -741,10 +736,14 @@ export class HarnessService {
     const { events } = await this.bound(params);
     const path = params.agentPath ? JSON.stringify(params.agentPath) : undefined;
     const types = params.types ? new Set<string>(params.types) : undefined;
+    const words = searchWords(params.text ?? "");
     const matching =
-      path || types
+      path || types || words.length > 0
         ? events.filter(
-            (e) => (!path || JSON.stringify(e.agentPath) === path) && (!types || types.has(e.type)),
+            (e) =>
+              (!path || JSON.stringify(e.agentPath) === path) &&
+              (!types || types.has(e.type)) &&
+              matchesSearch(e, words),
           )
         : events;
     const offset = params.offset ?? 0;

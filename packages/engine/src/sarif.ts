@@ -1,3 +1,4 @@
+import { isOutsideRepo } from "@daedalyze/adapter-kit";
 import { LINT_RULES, type LintFinding, type LintLevel } from "./lint.ts";
 
 const SARIF_LEVEL: Record<LintLevel, "error" | "warning" | "note"> = {
@@ -8,7 +9,7 @@ const SARIF_LEVEL: Record<LintLevel, "error" | "warning" | "note"> = {
 
 /**
  * Findings as a SARIF 2.1.0 log, the format GitHub code scanning ingests.
- * Files of the user layer (`~/...`) are outside the repository and get no
+ * Files of the user and managed layers are outside the repository and get no
  * physical location.
  */
 export function toSarif(findings: readonly LintFinding[], toolVersion = "0.0.0"): object {
@@ -36,7 +37,7 @@ export function toSarif(findings: readonly LintFinding[], toolVersion = "0.0.0")
           ruleIndex: rules.findIndex((rule) => rule.code === finding.code),
           level: SARIF_LEVEL[finding.level],
           message: { text: `${finding.message}. ${finding.recommendation}` },
-          ...(finding.source.file.startsWith("~/")
+          ...(isOutsideRepo(finding.source.file)
             ? {}
             : {
                 locations: [

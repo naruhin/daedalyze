@@ -9,8 +9,8 @@ Phase 0 is closed. Phase 1 is closed except for publishing. Phase 2: steps 1–4
 6 are done in code and checked with a real run on Claude Code (Codex is waiting for a key with quota);
 step 7 is done and checked with real calls on Claude Code; steps 8 and 9 are done and checked; step 10
 is done. The phase criterion is met on Claude Code (repeatability, cost cap); runs on Codex are
-missing. The technical debt is closed except for the items below. `pnpm check`: 721 tests,
-13 old Biome warnings. The code is in a public GitHub repository, branch `main`; releases 0.1.0
+missing. The technical debt listed so far is closed. `pnpm check`: 832 tests,
+26 Biome warnings. The code is in a public GitHub repository, branch `main`; releases 0.1.0
 and 0.1.1 are published to npm, extension 0.1.1 to the VS Code Marketplace.
 
 ### Open checks
@@ -39,11 +39,8 @@ decision is needed and the work then continues here.
 
 ### Technical debt (can be done without the maintainer)
 
-- UX audit, [server]: `workspace/open` (open a file in the editor from the browser; a security
-  assessment comes first), `text` in `sessions/events`, `eventIndex` in trace findings.
-- Name matches across layers (`overrides`) are not built: which layer wins differs between vendors,
-  and the adapters do not describe it yet.
-- Codex plugins and the managed layer of Claude Code are not read.
+- Claude Code: managed settings that are not files, `allowedMcpServers`/`deniedMcpServers`.
+- Codex: the user layer except plugins, managed requirements, `.codex/` of intermediate directories.
 
 ## Phase 2. Order of work
 
@@ -116,6 +113,39 @@ All five steps of phase 0 are closed. Two things are missing for the phase crite
 npm (the packages need a build) and a run on the user's workspace.
 
 ---
+
+## 2026-12-23. Technical debt: managed layer, Codex plugins, overrides, event search
+
+### What was done
+
+- **Managed layer of Claude Code.** `RepoRef.managedDirs`, `HarnessAdapter.managedDir`, files shown as
+  `managed:<vendor>/…`. CLAUDE.md, skills, agents, managed settings with their drop-in directory,
+  `managed-mcp.json`, and the policies that switch off components of other layers. Read with `--user`.
+- **Codex plugins**: the `[plugins]` tables, installed copies, manifests, skills, MCP servers, hooks.
+- **`overrides` edges** in both adapters. A losing node is `load: "never"`, so it leaves the context
+  totals, and a logged use binds to the node that loads.
+- **`text` in `sessions/events`.** The search on the session page covers the whole session; before, the
+  page searched the first 5,000 events itself. The matching is `event-search.ts` of the server, which
+  the demo and the UI tests use too.
+- **`eventIndex` in trace findings.** A session link in the Fix queue opens the event the finding is about.
+- **Files from the browser.** Settings → "Open files in": a link of the chosen editor. By default a click
+  still copies the path.
+
+### How it was checked
+
+- New fixtures `managed` and `codex-plugins` with golden files and decoy secrets that must not appear in
+  them; the golden files of the other fixtures did not change. `pnpm check`, `pnpm build`,
+  `pnpm build:packages`.
+- Not checked: a real managed deployment, an installed Codex with plugins (C7), the editor links in a
+  browser with the editors installed.
+
+### Decisions
+
+- **No `workspace/open`.** The server would have to start an editor: on Windows that goes through a shell,
+  and file names come from a foreign repository. The browser follows the link and asks the user.
+- **Codex semantics from its sources**, as the documentation does not say where plugins are installed or
+  which version is used.
+- **The IR schema did not change**: `overrides`, the `managed` layer and `load: "never"` were in it already.
 
 ## 2026-12-23. Repository cleanup
 

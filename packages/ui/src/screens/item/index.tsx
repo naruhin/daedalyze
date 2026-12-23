@@ -8,7 +8,7 @@
 import type { ComponentResult, MarksResult, SessionRef } from "@daedalyze/server/protocol";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { keyOf, useRpc, useTransport } from "../../api.ts";
+import { keyOf, useOpener, useRpc, useTransport } from "../../api.ts";
 import { formatLocation, formatNumber, formatOffset, plural, shortId } from "../../format.ts";
 import {
   agentLabel,
@@ -146,6 +146,7 @@ function status(data: ComponentResult): {
 function ItemPage({ data }: { data: ComponentResult }) {
   const node = data.node;
   const transport = useTransport();
+  const opener = useOpener();
   const back = useUi((s) => s.back);
   const canBack = useUi((s) => s.history.length > 0);
   const showContext = useUi((s) => s.showContext);
@@ -166,6 +167,7 @@ function ItemPage({ data }: { data: ComponentResult }) {
   const name = nodeDisplayName(node);
   const line = node.source.range?.[0];
   const location = { file: node.source.file, line };
+  const open = opener(location);
   const rows = useMemo(() => buildQueue(data.findings, nameOf), [data.findings, nameOf]);
   const st = status(data);
   const u = data.usage;
@@ -231,11 +233,11 @@ function ItemPage({ data }: { data: ComponentResult }) {
               <h1 tabIndex={-1} title={name === node.name ? undefined : node.name}>
                 <Wrap text={name} />
               </h1>
-              {transport.open && node.source.file ? (
+              {open && node.source.file ? (
                 <Button
                   size="sm"
                   className="ld-iopen"
-                  onClick={() => transport.open?.(location)}
+                  onClick={open}
                   title={`Open ${formatLocation(location.file, location.line)}`}
                 >
                   <Icon name="file" size={14} /> Open{" "}

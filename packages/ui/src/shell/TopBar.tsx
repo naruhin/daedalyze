@@ -3,6 +3,7 @@ import { DropdownMenu } from "radix-ui";
 import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
 import { useActivity, useImport, useImporting, useReload, useRpc, useTransport } from "../api.ts";
 import { Button } from "../components.tsx";
+import { EDITOR_LABELS, EDITORS, isEditor } from "../editor.ts";
 import { plural } from "../format.ts";
 import { formatPlace } from "../location.ts";
 import { NAV_OF, NAV_ROUTES, type NavRoute, navPlace, ROUTE_TITLES, useUi } from "../store.ts";
@@ -327,7 +328,7 @@ function ActivityStatus() {
 /**
  * The settings menu at the right of the top bar (a sliders icon, as the
  * title-bar actions of the IDE): the workspace, how tokens are counted, the
- * colour theme, and Import logs and Reload, which have buttons of their own
+ * colour theme, the editor files open in (browser), and Import logs and Reload, which have buttons of their own
  * only from 900 px up. In VS Code a theme picked here holds for the panel;
  * the last item opens the setting `daedalyze.theme` that keeps it.
  */
@@ -339,6 +340,8 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
   const busy = useImporting();
   const theme = useUi((s) => s.theme);
   const setTheme = useUi((s) => s.setTheme);
+  const editor = useUi((s) => s.editor);
+  const setEditor = useUi((s) => s.setEditor);
   const root = init.data?.root ?? "";
   const vscode = transport.host === "vscode";
   return (
@@ -400,6 +403,27 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
               Keep it in settings…
               <small>this panel only</small>
             </DropdownMenu.Item>
+          )}
+          {!transport.open && (
+            <>
+              <DropdownMenu.Separator className="dz-menu-sep" />
+              <DropdownMenu.Label className="dz-menu-label" data-heading="">
+                Open files in
+              </DropdownMenu.Label>
+              <DropdownMenu.RadioGroup
+                value={editor}
+                onValueChange={(next) => isEditor(next) && setEditor(next)}
+              >
+                {EDITORS.map((value) => (
+                  <DropdownMenu.RadioItem key={value} value={value} className="dz-menu-item">
+                    <span className="dz-menu-check" aria-hidden="true">
+                      <DropdownMenu.ItemIndicator>✓</DropdownMenu.ItemIndicator>
+                    </span>
+                    {EDITOR_LABELS[value]}
+                  </DropdownMenu.RadioItem>
+                ))}
+              </DropdownMenu.RadioGroup>
+            </>
           )}
           <DropdownMenu.Separator className="dz-menu-sep" />
           {traces && (

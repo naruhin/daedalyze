@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { matchesSearch, searchWords } from "@daedalyze/server/event-search";
 import type {
   AgentRun,
   EventsResult,
@@ -21,10 +22,8 @@ import {
   describeMerged,
   EVENT_FAMILIES,
   flattenAgents,
-  matchesSearch,
   mergeCalls,
   nodeLabel,
-  searchWords,
   type TimelineEvent,
 } from "../src/screens/sessions/model.ts";
 import { useSessionsList } from "../src/screens/sessions/state.ts";
@@ -373,6 +372,16 @@ describe("compact event rows", () => {
     expect(matchesSearch(hook, searchWords("guard-bash"))).toBe(true);
     expect(matchesSearch(hook, searchWords("hook pretooluse"))).toBe(true);
     expect(matchesSearch(hook, searchWords("nothing-like-this"))).toBe(false);
+  });
+
+  it("finds an event by any word its row and its components show", () => {
+    for (const event of events) {
+      const { text, detail = "" } = describeEvent(event);
+      const shown = searchWords([text, detail, ...event.refs.map(nodeLabel)].join(" "))
+        // Punctuation around a word belongs to the sentence, and `k?` figures to the row.
+        .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
+      expect(shown.filter((w) => !matchesSearch(event, [w]))).toEqual([]);
+    }
   });
 });
 

@@ -307,20 +307,6 @@ export function describeMerged(
   };
 }
 
-/** Whether an event matches every word of a search (its description, detail, type and refs). */
-export function matchesSearch(event: TimelineEvent, words: readonly string[]): boolean {
-  if (words.length === 0) return true;
-  const d = describe(event);
-  const text = [event.type, d.text, d.detail ?? "", ...event.refs, ...event.refs.map(nodeLabel)]
-    .join("\n")
-    .toLowerCase();
-  return words.every((w) => text.includes(w));
-}
-
-/** Search words of a query, lower case. */
-export const searchWords = (query: string): string[] =>
-  query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-
 export interface AgentRow {
   run: AgentRun;
   depth: number;

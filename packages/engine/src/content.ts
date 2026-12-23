@@ -1,6 +1,8 @@
+import { readFile } from "node:fs/promises";
 import {
   HOME_PREFIX,
   type LoadedItem,
+  managedDiskPath,
   parseFrontmatter,
   type RepoRef,
   readHomeText,
@@ -8,7 +10,7 @@ import {
 } from "@daedalyze/adapter-kit";
 import type { IRNode } from "@daedalyze/ir";
 
-/** Reads files of nodes once per instance: repo-relative or `~/`-prefixed. */
+/** Reads files of nodes once per instance: repo-relative, `~/`- or `managed:`-prefixed. */
 export class SourceReader {
   private readonly cache = new Map<string, Promise<string | null>>();
 
@@ -17,9 +19,12 @@ export class SourceReader {
   read(file: string): Promise<string | null> {
     let text = this.cache.get(file);
     if (!text) {
-      text = file.startsWith(HOME_PREFIX)
-        ? readHomeText(this.repo, file.slice(HOME_PREFIX.length))
-        : readText(this.repo.root, file);
+      const managed = managedDiskPath(this.repo, file);
+      text = managed
+        ? readFile(managed, "utf8").catch(() => null)
+        : file.startsWith(HOME_PREFIX)
+          ? readHomeText(this.repo, file.slice(HOME_PREFIX.length))
+          : readText(this.repo.root, file);
       this.cache.set(file, text);
     }
     return text;
@@ -65,12 +70,25 @@ export async function nodeText(
   }
   const text = await reader.read(node.source.file);
   if (text === null) return null;
+  // Prose held in a JSON string: the adapter says where, line ranges cannot.
+  if (node.kind === "rule" && node.source.file.endsWith(".json")) return node.text;
+  if (Array.isArray(node.ext?.textAt)) return textAt(text, node.ext.textAt);
   const lines = text.split("\n");
   const [start, end] = node.source.range;
   const whole = start <= 1 && end >= lines.length - (text.endsWith("\n") ? 1 : 0);
   const slice = whole ? text : lines.slice(start - 1, end).join("\n");
   if (node.kind === "rule" || !node.source.file.endsWith(".md")) return slice;
   return whole ? parseFrontmatter(slice).body : slice;
+}
+
+function textAt(json: string, path: unknown[]): string | null {
+  try {
+    let value: unknown = JSON.parse(json);
+    for (const key of path) value = (value as Record<string, unknown> | undefined)?.[String(key)];
+    return typeof value === "string" ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Applies a vendor limit from `LoadedItem.truncate` to a text. */

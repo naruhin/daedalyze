@@ -21,6 +21,7 @@ import {
   readHomeJsonPart,
   readHomeText,
   readText,
+  redactServer,
   rulesOf,
   sortIR,
   underDir,
@@ -42,7 +43,9 @@ import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser
 import { resolveContext } from "./context.ts";
 import { headless } from "./headless.ts";
 import { followTrace, liveSessions } from "./live.ts";
+import { applyManagedPolicy, managedDir, parseManagedLayer } from "./managed.ts";
 import { model } from "./model.ts";
+import { overrideEdges } from "./overrides.ts";
 import { addPluginContents } from "./plugins.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
 import { write } from "./write.ts";
@@ -64,7 +67,7 @@ const VENDOR = "claude-code";
 const DEFAULT_LAYERS: LayerSet = ["project", "local"];
 
 /**
- * Claude Code adapter: project, local and user layers.
+ * Claude Code adapter: project, local, user and managed layers.
  *
  * Loading follows the Claude Code docs as of December 2026 (memory, skills,
  * sub-agents, settings pages):
@@ -86,7 +89,13 @@ const DEFAULT_LAYERS: LayerSet = ["project", "local"];
  *   under `~/.claude/plugins/` (see `plugins.ts`): skills, agents, commands,
  *   hooks and MCP servers, in the `plugin` layer.
  *
- * Not read yet: managed settings, `CLAUDE_CONFIG_DIR`.
+ * - The managed layer is read from the system directory in
+ *   `RepoRef.managedDirs`; its policy can switch off components of the other
+ *   layers (see `managed.ts`).
+ * - Of several components of one name only the strongest loads (see
+ *   `overrides.ts`).
+ *
+ * Not read yet: `CLAUDE_CONFIG_DIR`.
  */
 export const adapter: HarnessAdapter = {
   id: VENDOR,
@@ -197,6 +206,7 @@ export const adapter: HarnessAdapter = {
     // Connectors of the claude.ai account appear as `mcp__claude_ai_<Name>__<tool>`.
     mcpServers: ["claude_ai_*"],
   },
+  managedDir,
   detect,
   parse,
   resolveContext,
@@ -344,6 +354,19 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
     if (source) addSettings(sink, source);
   }
 
+  const policy = wants("managed")
+    ? await parseManagedLayer(repo, sink.nodes, {
+        addInstruction: (source) => addInstruction(sink, source, "always"),
+        addInlineInstruction: (source, path, text) =>
+          addInlineInstruction(sink, source, path, text),
+        addSkill: (source, dirName) => addSkill(sink, source, "", dirName, undefined),
+        addAgent: (source) => addAgent(sink, source, ""),
+        addPlugin: (source, name, value) => addPlugin(sink, source, name, value),
+        mcpNode: (name, raw, source) => mcpNode(name, redactServer(raw), "managed", source),
+        rangeOf: rangeOfJson,
+      })
+    : undefined;
+
   if (wants("user")) {
     await parseUserLayer(repo, launch, sink);
     sink.nodes.push(...(await claudeJsonServers(repo, launch, sink)));
@@ -365,6 +388,8 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
     )
       node.load = "never";
   }
+  if (policy) applyManagedPolicy(policy, sink.nodes, sink.edges);
+  sink.edges.push(...overrideEdges(sink.nodes));
 
   return sortIR({
     schemaVersion: IR_SCHEMA_VERSION,
@@ -430,6 +455,28 @@ function addInstruction(sink: Sink, source: Source, load: LoadMode, paths?: stri
     raw: data,
   };
   const rules = rulesOf(instruction, body, bodyStartLine, sink.ruleOptions);
+  sink.nodes.push(instruction, ...rules.nodes);
+  sink.edges.push(...rules.edges);
+}
+
+/** Instructions held as a string in a JSON file, e.g. `claudeMd` of managed settings. */
+function addInlineInstruction(sink: Sink, source: Source, path: string[], text: string): void {
+  const name = `${source.file}#${path.join(".")}`;
+  const range = rangeOfJson(source.text, path);
+  const instruction: InstructionNode = {
+    id: nodeId(VENDOR, "instruction", source.layer, name),
+    kind: "instruction",
+    name,
+    vendor: VENDOR,
+    layer: source.layer,
+    source: { file: source.file, range },
+    load: "always",
+    raw: {},
+    ext: { textAt: path },
+  };
+  const rules = rulesOf(instruction, text, 1, sink.ruleOptions);
+  // Line numbers inside the string say nothing about the file.
+  for (const rule of rules.nodes) rule.source = instruction.source;
   sink.nodes.push(instruction, ...rules.nodes);
   sink.edges.push(...rules.edges);
 }
@@ -526,25 +573,33 @@ function addSettings(sink: Sink, source: Source, versions = new Map<string, stri
 
   const plugins = root?.enabledPlugins;
   if (!plugins || typeof plugins !== "object" || Array.isArray(plugins)) return;
-  for (const name of Object.keys(plugins).sort()) {
-    const enabled = plugins[name] === true;
-    const version = versions.get(name);
-    const plugin: PluginNode = {
-      id: nodeId(VENDOR, "plugin", source.layer, name),
-      kind: "plugin",
-      name,
-      vendor: VENDOR,
-      layer: source.layer,
-      source: { file: source.file, range: rangeOfJson(source.text, ["enabledPlugins", name]) },
-      // The plugin's skills, agents and hooks carry their own load modes once
-      // plugin contents are read; the bundle itself is not context.
-      load: "never",
-      raw: plugins[name],
-      ext: { enabled },
-      ...(version ? { version } : {}),
-    };
-    sink.nodes.push(plugin);
-  }
+  for (const name of Object.keys(plugins).sort())
+    addPlugin(sink, source, name, plugins[name], versions.get(name));
+}
+
+/** One entry of `enabledPlugins`. */
+function addPlugin(
+  sink: Sink,
+  source: Source,
+  name: string,
+  value: unknown,
+  version?: string,
+): void {
+  const plugin: PluginNode = {
+    id: nodeId(VENDOR, "plugin", source.layer, name),
+    kind: "plugin",
+    name,
+    vendor: VENDOR,
+    layer: source.layer,
+    source: { file: source.file, range: rangeOfJson(source.text, ["enabledPlugins", name]) },
+    // The plugin's skills, agents and hooks carry their own load modes once
+    // plugin contents are read; the bundle itself is not context.
+    load: "never",
+    raw: value,
+    ext: { enabled: value === true },
+    ...(version ? { version } : {}),
+  };
+  sink.nodes.push(plugin);
 }
 
 /** `name@marketplace` -> version from `~/.claude/plugins/installed_plugins.json`. */
@@ -617,53 +672,6 @@ function mcpNode(
 }
 
 const CLAUDE_JSON = ".claude.json";
-const REDACTED = "<redacted>";
-const isEnvReference = (value: unknown) =>
-  typeof value === "string" && /^\$\{[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?\}$/.test(value);
-const SECRET_FLAG = /(key|token|secret|password|passwd|auth|credential)/i;
-const SECRET_VALUE = /^[A-Za-z0-9_\-+=]{24,}$/;
-
-/**
- * An MCP server entry of `~/.claude.json` reduced to its shape. The file also
- * holds account data, and server entries there often carry literal tokens:
- * values of `env` and `headers` are replaced unless they reference a
- * variable, the URL loses its query and credentials, and arguments that look
- * like secrets (or follow a secret-looking flag) are replaced.
- */
-function redactServer(entry: unknown): Record<string, unknown> {
-  const raw = entry && typeof entry === "object" ? (entry as Record<string, unknown>) : {};
-  const out: Record<string, unknown> = {};
-  if (typeof raw.type === "string") out.type = raw.type;
-  if (typeof raw.command === "string") out.command = raw.command;
-  if (Array.isArray(raw.args)) {
-    out.args = raw.args.map((arg, i, all) => {
-      if (typeof arg !== "string") return REDACTED;
-      const previous = i > 0 ? all[i - 1] : undefined;
-      const afterFlag =
-        typeof previous === "string" && /^-/.test(previous) && SECRET_FLAG.test(previous);
-      const inline = /^--?[^=]+=/.test(arg) && SECRET_FLAG.test(arg.split("=")[0] ?? "");
-      if (inline) return `${arg.split("=")[0]}=${REDACTED}`;
-      return afterFlag || SECRET_VALUE.test(arg) ? REDACTED : arg;
-    });
-  }
-  if (typeof raw.url === "string") {
-    try {
-      const url = new URL(raw.url);
-      out.url = `${url.protocol}//${url.host}${url.pathname}`;
-    } catch {
-      out.url = REDACTED;
-    }
-  }
-  for (const key of ["env", "headers"] as const) {
-    const map = raw[key];
-    if (!map || typeof map !== "object" || Array.isArray(map)) continue;
-    out[key] = Object.fromEntries(
-      Object.entries(map).map(([k, v]) => [k, isEnvReference(v) ? v : REDACTED]),
-    );
-  }
-  return out;
-}
-
 const samePath = (a: string, b: string) => {
   const norm = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
   return process.platform === "win32"

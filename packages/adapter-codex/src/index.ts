@@ -4,6 +4,7 @@ import {
   countLines,
   type Detection,
   type HarnessAdapter,
+  HOME_PREFIX,
   hooksFromEventMap,
   type LayerSet,
   launchDirOf,
@@ -14,6 +15,7 @@ import {
   placeOf,
   type RepoRef,
   readConfig,
+  readHomeText,
   readText,
   rulesOf,
   sortIR,
@@ -31,6 +33,7 @@ import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser
 import { parse as parseToml } from "smol-toml";
 import { resolveContext } from "./context.ts";
 import { headless } from "./headless.ts";
+import { addPlugins, pluginOverrides } from "./plugins.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
 import { write } from "./write.ts";
 
@@ -55,15 +58,19 @@ export const CODEX_LIMITS = {
 const DEFAULT_LAYERS: LayerSet = ["project"];
 
 /**
- * Codex CLI adapter, project layer.
+ * Codex CLI adapter: the project layer, and plugins with the user layer.
  *
  * Codex loads nothing below the launch directory: AGENTS.md files and
  * `.agents/skills` come from the project root down to the launch directory.
  * AGENTS.md files off that path are kept with `load: "never"` and the reason
  * in `ext.notLoaded`.
  *
- * Not read yet: user layer (~/.codex, ~/.agents/skills), admin skills,
- * plugins, `.codex/` of directories between the root and the launch
+ * With the user layer, enabled plugins are opened from their installed copy
+ * under `~/.codex/plugins/cache/` (see `plugins.ts`). Of `~/.codex/config.toml`
+ * only the `plugins` table is used.
+ *
+ * Not read yet: the rest of the user layer (~/.codex, ~/.agents/skills),
+ * admin skills, `.codex/` of directories between the root and the launch
  * directory (Codex merges all of them; only the launch directory's is read),
  * project trust. File locations
  * follow the Codex docs as of December 2026 and must be re-checked against
@@ -73,7 +80,7 @@ const DEFAULT_LAYERS: LayerSet = ["project"];
 export const adapter: HarnessAdapter = {
   id: VENDOR,
   upstream: ">=0.1.0",
-  kinds: ["instruction", "rule", "skill", "agent", "hook", "mcpServer"],
+  kinds: ["instruction", "rule", "skill", "agent", "hook", "mcpServer", "plugin"],
   capabilities: {
     instructionLoad: "computed",
     hooks: "declarative",
@@ -150,11 +157,14 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
   // it is cut, the ones after it (closest to the launch directory) are dropped.
   // `.codex/config.toml` of every directory from the root to the launch
   // directory; the closest one that sets a key wins.
+  const configs: { file: string; text: string; data: Record<string, unknown> }[] = [];
   let maxBytes: number = CODEX_LIMITS.projectDocMaxBytes;
   for (const dir of launchPath) {
-    const config = safeToml(
-      (await readText(repo.root, `${dir === "" ? "" : `${dir}/`}.codex/config.toml`)) ?? "",
-    );
+    const file = `${dir === "" ? "" : `${dir}/`}.codex/config.toml`;
+    const text = await readText(repo.root, file);
+    if (text === null) continue;
+    const config = safeToml(text);
+    configs.push({ file, text, data: config });
     if (typeof config.project_doc_max_bytes === "number") maxBytes = config.project_doc_max_bytes;
   }
   const budget = new Map<string, { truncatedToBytes: number } | { notLoaded: "size-budget" }>();
@@ -340,6 +350,27 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
       }
     }
   }
+
+  const userConfig = layers.includes("user")
+    ? await readHomeText(repo, ".codex/config.toml")
+    : null;
+  await addPlugins(repo, nodes, edges, {
+    withContents: layers.includes("user"),
+    configs: [
+      ...(userConfig === null
+        ? []
+        : [
+            {
+              layer: "user" as const,
+              file: `${HOME_PREFIX}.codex/config.toml`,
+              text: userConfig,
+              data: safeToml(userConfig),
+            },
+          ]),
+      ...configs.map((c) => ({ ...c, layer: "project" as const })),
+    ],
+  });
+  edges.push(...pluginOverrides(nodes));
 
   return sortIR({ schemaVersion: IR_SCHEMA_VERSION, vendors: [VENDOR], nodes, edges });
 }

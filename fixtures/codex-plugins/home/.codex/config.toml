@@ -1,0 +1,15 @@
+[mcp_servers.private]
+command = "private-server"
+env = { TOKEN = "DECOY-user-config" }
+
+[plugins."formatter@acme"]
+enabled = false
+
+[plugins."formatter@acme".mcp_servers.beta]
+enabled = false
+
+[plugins."off@acme"]
+enabled = false
+
+[plugins."../../auth@acme"]
+enabled = true

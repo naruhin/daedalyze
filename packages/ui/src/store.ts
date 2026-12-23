@@ -1,5 +1,6 @@
 import type { ImportProgressNotification, SessionRef } from "@daedalyze/server/protocol";
 import { create } from "zustand";
+import { type EditorName, saveEditor, storedEditor } from "./editor.ts";
 import { applyTheme, DEFAULT_THEME, type ThemeName } from "./theme.ts";
 
 /**
@@ -135,6 +136,8 @@ export interface UiState extends Place {
   shortcuts: boolean;
   /** The Live feed shows commands, patterns and URLs of calls; off until switched on. */
   liveCommands: boolean;
+  /** Browser: the editor whose links open files; `none` copies the path. */
+  editor: EditorName;
   /** The place was set by the user or a link: the start rule (first run) no longer applies. */
   placed: boolean;
 
@@ -169,6 +172,7 @@ export interface UiState extends Place {
   setRailOpen(open: boolean): void;
   setShortcuts(on: boolean): void;
   setLiveCommands(on: boolean): void;
+  setEditor(editor: EditorName): void;
 
   /** @deprecated Old screens: a tab name of the four-tab UI, mapped to a route. */
   setTab(tab: LegacyTab | Route): void;
@@ -249,6 +253,7 @@ export const useUi = create<UiState>((set, get) => {
     railOpen: false,
     shortcuts: storedSwitch(SHORTCUTS_KEY, true),
     liveCommands: storedSwitch(LIVE_COMMANDS_KEY, false),
+    editor: storedEditor(),
     placed: false,
     navigate: go,
     showScreen: (route) => go({ route }),
@@ -294,6 +299,10 @@ export const useUi = create<UiState>((set, get) => {
     setLiveCommands: (liveCommands) => {
       storeSwitch(LIVE_COMMANDS_KEY, liveCommands);
       set({ liveCommands });
+    },
+    setEditor: (editor) => {
+      saveEditor(editor);
+      set({ editor });
     },
     setTab: (tab) => go({ route: routeOfTab(tab) ?? "context" }),
     selectNode: (nodeId) => set({ nodeId }),

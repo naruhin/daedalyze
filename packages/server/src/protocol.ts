@@ -100,8 +100,11 @@ export interface Finding {
   location?: SourceRef;
   /** Other nodes involved: the other copies of a duplicate, the counterpart of a drift. */
   related?: string[];
-  /** Example sessions, for findings from the logs. */
-  sessions?: SessionRef[];
+  /**
+   * Example sessions, for findings from the logs. `eventIndex`: the event the finding
+   * is about, as in `sessions/events`; absent when it is about the whole session.
+   */
+  sessions?: (SessionRef & { eventIndex?: number })[];
   /** For budget findings: the vendor and agent (`null`: main agent). */
   vendor?: string;
   agent?: string | null;
@@ -374,6 +377,11 @@ export interface EventsParams extends SessionRef {
   /** Only events of this agent (exact `agentPath`). */
   agentPath?: string[];
   types?: TraceEventType[];
+  /**
+   * Only events with every word of this text (case does not matter) in their type,
+   * names, paths, command, message, figures or linked components. At most 500 characters.
+   */
+  text?: string;
 }
 
 export interface EventsResult {
