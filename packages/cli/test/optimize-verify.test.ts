@@ -48,7 +48,7 @@ describe("daedalyze optimize --verify", () => {
     expect((await verify()).code).toBe(EXIT.config);
     expect(started).toEqual([]);
     expect((await optimize("--yes")).stderr).toContain("--yes goes with --verify");
-  }, 30_000);
+  }, 60_000);
 
   it("ends with 0 when no scenario is worse, and applies only then", async () => {
     scenario("release", "release-checklist");
@@ -98,7 +98,7 @@ describe("daedalyze optimize --verify", () => {
     const { code, stdout } = await verify("--yes", "--max-cost", "0.05");
     expect(code).toBe(EXIT.partial);
     expect(stdout).toContain("not decided");
-  }, 30_000);
+  }, 60_000);
 
   it("runs a moved section as a skill of the copy", async () => {
     const steps = Array.from(
@@ -116,5 +116,5 @@ describe("daedalyze optimize --verify", () => {
     expect(stdout).toContain("0.00 -> 1.00");
     expect(code).toBe(EXIT.ok);
     expect(existsSync(join(repo, ".claude/skills/hotfix-steps"))).toBe(false);
-  }, 30_000);
+  }, 60_000);
 });

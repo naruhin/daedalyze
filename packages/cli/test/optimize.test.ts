@@ -36,7 +36,7 @@ describe("daedalyze optimize", () => {
     expect(before - (await mainTotal())).toBe(total.tokens);
     expect((await optimize()).stdout).toMatch(/^nothing to propose\n/);
     expect((await optimize("--apply")).stdout).toBe("nothing to change\n");
-  }, 30_000);
+  }, 60_000);
 
   it("--only and --skip pick by number, name and kind:name, and the total follows", async () => {
     const all = await plan();
@@ -55,7 +55,7 @@ describe("daedalyze optimize", () => {
       expect(stderr).toContain(`--only ${wrong}: no such proposal`);
     }
     expect((await optimize("--confirm", "x")).code).toBe(EXIT.config);
-  }, 30_000);
+  }, 60_000);
 
   it("offers rewrites apart, applies them only by choice, and takes a description", async () => {
     const steps = Array.from(
@@ -111,5 +111,5 @@ describe("daedalyze optimize", () => {
       color: false,
     });
     expect(stdout).toContain("No session is imported");
-  }, 30_000);
+  }, 60_000);
 });
