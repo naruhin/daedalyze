@@ -15,6 +15,7 @@ dz graph  [path]             # --format json|dot|mermaid, --rules to include rul
 
 # Change
 dz optimize [path]                  # what to change so that sessions start with fewer tokens; --all, --only, --skip
+dz optimize [path] --verify         # runs the scenarios with and without it, after a question; a lower score exits with 1
 dz optimize [path] --apply          # shows that as one change of the files, writes it once you confirm
 dz edit <component> [path] --set model=opus --unset tools   # fields: description, model, tools, paths
 dz edit <component> [path] --text new.md                    # replace the text; - reads standard input
@@ -117,6 +118,10 @@ It needs no model and no network; run `dz trace import` first.
   in the directories its rules name, and a long section without rules moved from an instruction to a new skill.
   `--apply` leaves them out unless `--only` names them. `--describe 6="..."` sets the description of the new skill.
 - `--only` and `--skip` pick proposals by number, name, `kind:name` or id, and can be repeated.
+- `--verify` runs your scenarios as `dz run` does, once with the harness as it is and once with the plan, and compares the
+  mean scores. It shows the cost and asks first; `--dry-run` only shows. `--runs`, `--scenario`, `--dataset`,
+  `--max-cost` and `--yes` are those of `dz run`; `--tolerance 0.1` lets a score be a little lower. The exit code is 1
+  when a scenario got worse and 2 when some could not be compared. With `--apply` nothing is written in either case.
 - `--apply` shows the change and asks, or takes `--confirm <id>`, as `dz edit` does.
 
 ## Common options

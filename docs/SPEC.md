@@ -744,6 +744,11 @@ A plan of what to change so that sessions start with fewer tokens (`optimizePlan
   - Which files a session worked on comes from its tool calls; files touched only by shell commands are not in the logs.
 - Chosen proposals that cannot be written together, or that would take the kept copy of a removed duplicate out of the session start, are refused.
 - **`dz optimize`** prints the plan as text or JSON (the fields of `OptimizePlan`). `--only` and `--skip` pick proposals; the total is then counted for those. `--apply` goes through [the preview](#editing) and its confirmation; without it nothing is written. The exit code is 0 whatever the plan says.
+- **`--verify`** runs the scenarios twice in the sandbox, with the harness as it is and with the chosen proposals applied to the copy, as one arm for each vendor whose session start changes. It starts like `dz run`: plan and cost estimate first, then a question or `--yes`; `--dry-run` stops before. The arm is bound and graded against the harness as it is after the change, so that a new skill counts as one.
+  - A scenario is worse when its mean score is lower by more than `--tolerance` (default 0). One worse scenario is a regression, exit code 1. Without a worse one, but with a scenario that lacks a score on one side, nothing is decided: exit code 2. Scenarios that fail on both sides do not count as a regression.
+  - With `--apply` the change is offered for writing only when no scenario is worse and all could be compared.
+  - The batch is stored with the option `optimize` (ids of the proposals); its arm runs count neither for coverage nor for the status of rules.
+  - It says nothing of what the scenarios do not cover, and few runs make small differences noise.
 - What only a removed component relied on is proposed by the next plan, not by the same one.
 
 ### Runtime regulation

@@ -189,7 +189,7 @@ Codex can be compared in one repository.
 - **Nothing is written unasked.** Only `dz edit`, `dz lint --fix`, `dz optimize --apply` and **Fix** in the web UI change
   the harness, and only as you confirmed.
 - **Nothing is executed.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
-  `dz run`; its MCP servers never run.
+  `dz run` and `dz optimize --verify`; its MCP servers never run.
 - **No prompt text from imported sessions.** Import keeps sizes, digests, names and paths.
 
 Token counts are a local estimate that runs low for Claude. `--tokens api` gives exact numbers and

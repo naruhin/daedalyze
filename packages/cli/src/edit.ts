@@ -153,6 +153,8 @@ export async function previewAndWrite(
   options: CommonOptions & { confirm?: string },
   io: IO,
   onExit: (code: number) => void,
+  /** Fields the JSON output has besides. */
+  more: object = {},
 ): Promise<void> {
   const target = harnessOptions(path, options);
   const asJson = options.format === "json";
@@ -160,7 +162,7 @@ export async function previewAndWrite(
   const result = await previewEdit(target, patch, localCounter());
   if ("refused" in result) {
     if (asJson) {
-      io.stdout(json(result));
+      io.stdout(json({ ...more, ...result }));
       onExit(EXIT.config);
       return;
     }
@@ -173,11 +175,13 @@ export async function previewAndWrite(
         throw new UsageError(error.message);
       throw error;
     });
-    io.stdout(asJson ? json({ id: preview.id, written: files }) : `written: ${files.join(", ")}\n`);
+    io.stdout(
+      asJson ? json({ ...more, id: preview.id, written: files }) : `written: ${files.join(", ")}\n`,
+    );
     onExit(EXIT.ok);
   };
   if (preview.files.length === 0) {
-    io.stdout(asJson ? json({ preview }) : "nothing to change\n");
+    io.stdout(asJson ? json({ ...more, preview }) : "nothing to change\n");
     onExit(EXIT.ok);
     return;
   }
@@ -185,7 +189,7 @@ export async function previewAndWrite(
     await write();
     return;
   }
-  io.stdout(asJson ? json({ preview }) : previewText(preview));
+  io.stdout(asJson ? json({ ...more, preview }) : previewText(preview));
   if (options.confirm !== undefined) {
     throw new UsageError(
       `this is not the change you confirmed: the files or the patch differ. Nothing was written. The id of this one is ${preview.id}`,

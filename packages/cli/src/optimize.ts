@@ -1,6 +1,7 @@
 import { basename } from "node:path";
 import { localCounter } from "@daedalyze/engine";
 import type { IRNode } from "@daedalyze/ir";
+import { compareArms } from "@daedalyze/runner";
 import {
   type OptimizePlan,
   optimizePlan,
@@ -11,11 +12,11 @@ import {
   type Undecided,
   type UndecidedReason,
   visible,
+  withPatch,
 } from "@daedalyze/server";
 import { defaultStoreFile, TraceStore } from "@daedalyze/store";
 import type { Command } from "commander";
 import {
-  type CommonOptions,
   EXIT,
   harnessOptions,
   hookLabel,
@@ -24,15 +25,27 @@ import {
   type Terminal,
   withCommon,
 } from "./common.ts";
+import {
+  outcomeJson,
+  type RunHooks,
+  type RunOptions,
+  type RunOutcome,
+  runScenarios,
+  runVendors,
+  type Variant,
+} from "./dataset-run.ts";
 import { previewAndWrite } from "./edit.ts";
-import { loadHarness, UsageError } from "./harness.ts";
+import { type Harness, type HarnessOptions, loadHarness, UsageError } from "./harness.ts";
+import { usd } from "./model.ts";
 import { type Cell, count, kindName, Page, plural, program, vendorName } from "./page.ts";
 
-interface OptimizeOptions extends CommonOptions {
+interface OptimizeOptions extends RunOptions {
   only: string[];
   skip: string[];
   apply?: boolean;
   confirm?: string;
+  verify?: boolean;
+  tolerance?: string;
   all?: boolean;
   store?: string;
   describe: string[];
@@ -223,6 +236,7 @@ export function planView(
   if (plan.proposals.length > 0)
     notes.push(
       `Nothing was changed. ${program()} optimize --apply shows the change and asks; --only 1 or --skip 1 picks, by number or name.`,
+      "--verify first runs your scenarios with and without the plan; it shows the cost and asks.",
     );
   if (plan.proposals.some(described))
     notes.push('--describe "<number>=<text>" gives a new skill your own description.');
@@ -278,17 +292,136 @@ function describe(plan: OptimizePlan, texts: readonly string[]): OptimizePlan {
   return { ...plan, proposals };
 }
 
+// ---------- --verify ----------
+
+/** The harness with the plan applied, as one arm for each vendor whose sessions it changes. */
+async function variantOf(
+  harness: Harness,
+  target: HarnessOptions,
+  plan: OptimizePlan,
+): Promise<Variant> {
+  const byId = new Map(harness.ir.nodes.map((n) => [n.id, n]));
+  const vendors = new Set([
+    ...plan.total.contexts.map((c) => c.vendor),
+    ...plan.total.uncounted.flatMap((id) => byId.get(id)?.vendor ?? []),
+  ]);
+  const changed = await withPatch(harness, target, plan.patch, async (after, edits) => ({
+    ir: after.ir,
+    edits,
+  }));
+  if ("refused" in changed)
+    throw new UsageError(visible(changed.refused.map((r) => r.reason).join("\n")));
+  const { ir, edits } = changed.result;
+  const left = new Set(ir.nodes.map((n) => n.id));
+  const gone = harness.ir.nodes.filter((n) => !left.has(n.id));
+  const arms = runVendors(harness)
+    .filter((vendor) => vendors.has(vendor))
+    .map((vendor) => {
+      const own = gone.filter((n) => n.vendor === vendor);
+      return {
+        id: `optimize:${vendor}`,
+        vendor,
+        label: "the plan",
+        edits,
+        removed: new Set(own.map((n) => n.id)),
+        mcpOff: own.filter((n) => n.kind === "mcpServer").map((n) => n.name),
+        ir,
+      };
+    });
+  if (arms.length === 0) throw new UsageError("the plan changes no vendor that scenarios can run");
+  return { arms, proposals: plan.proposals.filter((p) => !p.optional).map((p) => p.id) };
+}
+
+interface ScenarioCheck {
+  vendor: string;
+  dataset: string;
+  scenario: string;
+  /** Mean scores; `null` when it has none. */
+  before: number | null;
+  after: number | null;
+  verdict: "worse" | "not worse" | "unknown";
+}
+
+interface Verification {
+  /** `unknown`: at least one scenario has no score on one side, and none got worse. */
+  verdict: ScenarioCheck["verdict"];
+  tolerance: number;
+  scenarios: ScenarioCheck[];
+}
+
+function verification({ summaries }: RunOutcome, tolerance: number): Verification {
+  const scenarios = compareArms(summaries).flatMap((arm) =>
+    arm.scenarios.map((s): ScenarioCheck => {
+      const { with: before, without: after, dataset, scenario } = s;
+      const verdict =
+        before === null || after === null
+          ? "unknown"
+          : // 1e-9: means of thirds are not exact.
+            before - after > tolerance + 1e-9
+            ? "worse"
+            : "not worse";
+      return { vendor: arm.vendor, dataset, scenario, before, after, verdict };
+    }),
+  );
+  const has = (verdict: ScenarioCheck["verdict"]) => scenarios.some((s) => s.verdict === verdict);
+  return {
+    verdict: has("worse")
+      ? "worse"
+      : has("unknown") || scenarios.length === 0
+        ? "unknown"
+        : "not worse",
+    tolerance,
+    scenarios,
+  };
+}
+
+function verificationText(check: Verification, ran: RunOutcome): string {
+  const score = (n: number | null) => (n === null ? "-" : n.toFixed(2));
+  const out = ["", "check: mean score as it is and with the plan"];
+  for (const s of check.scenarios)
+    out.push(
+      `  ${s.verdict === "worse" ? "WORSE" : s.verdict === "unknown" ? "?    " : "ok   "}  ${s.dataset}/${s.scenario} (${s.vendor}): ${score(s.before)} -> ${score(s.after)}`,
+    );
+  const worse = check.scenarios.filter((s) => s.verdict === "worse").length;
+  out.push(
+    check.verdict === "worse"
+      ? `regression: ${worse} of ${plural(check.scenarios.length, "scenario")} worse with the plan`
+      : check.verdict === "unknown"
+        ? "not decided: some scenarios have no score to compare"
+        : `no scenario is worse with the plan (${plural(check.scenarios.length, "scenario")})`,
+    `cost ${usd(ran.batch.costUsd)}; few runs make small differences noise, raise --runs to trust them`,
+  );
+  if (ran.batch.stopped) out.push(`partial: ${ran.batch.stopped}`);
+  return `${visible(out.join("\n"))}\n`;
+}
+
+/** Options that only mean something for the runs of `--verify`. */
+const RUN_OPTIONS = [
+  ["yes", "--yes"],
+  ["dryRun", "--dry-run"],
+  ["runs", "--runs"],
+  ["tolerance", "--tolerance"],
+  ["maxCost", "--max-cost"],
+  ["scenario", "--scenario"],
+  ["dataset", "--dataset"],
+  ["judgeModel", "--judge-model"],
+  ["runStore", "--run-store"],
+] as const;
+
 const collect = (value: string, all: string[]): string[] => [...all, value];
 
 export function registerOptimizeCommand(
   root: Command,
   io: IO,
   onExit: (code: number) => void,
+  hooks: RunHooks = {},
 ): void {
   withCommon(
     root
       .command("optimize")
-      .description("what to change so that sessions start with fewer tokens; no model calls"),
+      .description(
+        "what to change so that sessions start with fewer tokens; no model calls without --verify",
+      ),
     ["text", "json"],
   )
     .option("--only <proposal>", "only this proposal: number, name or id; repeatable", collect, [])
@@ -301,11 +434,36 @@ export function registerOptimizeCommand(
     )
     .option("--apply", "show the change of the files, and write it once you confirm")
     .option("--confirm <id>", "with --apply: write the change with this preview id, without asking")
+    .option(
+      "--verify",
+      "run the scenarios as it is and with the plan, and compare the scores; asks first, costs money",
+    )
+    .option("--tolerance <score>", "with --verify: a score may be this much lower (default: 0)")
+    .option("--runs <n>", "with --verify: runs per scenario and side")
+    .option("--scenario <names...>", "with --verify: only these scenarios")
+    .option("--dataset <name>", "with --verify: only this dataset")
+    .option("--max-cost <usd>", "with --verify: stop starting runs once they cost this much")
+    .option("--parallel <n>", "with --verify: runs at once", "1")
+    .option("--judge-model <id>", "with --verify: model of the judge for llm graders")
+    .option(
+      "--judge-via <vendor>",
+      "with --verify: vendor CLI that answers the judge",
+      "claude-code",
+    )
+    .option("--no-judge", "with --verify: leave llm graders unknown")
+    .option("--dry-run", "with --verify: show the runs and their cost, run nothing")
+    .option("--yes", "with --verify: start the runs without asking")
+    .option("--run-store <file>", "with --verify: run results database")
     .option("--all", "list everything that is not proposed")
     .option("--store <file>", "session store (default: the user cache directory)")
     .action(async (path: string, options: OptimizeOptions) => {
       if (options.confirm !== undefined && !options.apply)
         throw new UsageError("--confirm goes with --apply");
+      const stray = RUN_OPTIONS.find(([key]) => options[key] !== undefined);
+      if (!options.verify && stray) throw new UsageError(`${stray[1]} goes with --verify`);
+      const tolerance = Number(options.tolerance ?? 0);
+      if (!(tolerance >= 0 && tolerance <= 1))
+        throw new UsageError("--tolerance must be a number from 0 to 1");
       const target = harnessOptions(path, options);
       const harness = await loadHarness(target);
       const counter = localCounter();
@@ -337,21 +495,52 @@ export function registerOptimizeCommand(
         plan = await selectProposals(target, plan, new Set(chosen), counter, harness);
       } else if (options.apply && options.describe.length > 0)
         throw new UsageError("--describe names a proposal that is not chosen; add it with --only");
-      if (options.apply) {
-        await previewAndWrite(plan.patch, path, options, io, onExit);
+      const asJson = options.format === "json";
+      const nodes = new Map(harness.ir.nodes.map((n) => [n.id, n]));
+      const about = { nodes, all: options.all === true, root: harness.repo.root };
+      const show = () =>
+        io.stdout(io.terminal ? planView(plan, about, io.terminal) : planText(plan, nodes));
+      if (!options.verify) {
+        if (options.apply) await previewAndWrite(plan.patch, path, options, io, onExit);
+        else {
+          if (asJson) io.stdout(json(plan));
+          else show();
+          onExit(EXIT.ok);
+        }
         return;
       }
-      const nodes = new Map(harness.ir.nodes.map((n) => [n.id, n]));
-      if (options.format === "json") io.stdout(json(plan));
-      else if (io.terminal)
-        io.stdout(
-          planView(
-            plan,
-            { nodes, all: options.all === true, root: harness.repo.root },
-            io.terminal,
-          ),
-        );
-      else io.stdout(planText(plan, nodes));
-      onExit(EXIT.ok);
+
+      if (!asJson) show();
+      if (plan.patch.ops.length === 0) {
+        if (asJson) io.stdout(json({ ...plan, verify: null }));
+        else io.stderr("nothing to check: the plan changes nothing, --only picks what it may\n");
+        onExit(EXIT.ok);
+        return;
+      }
+      const variant = await variantOf(harness, target, plan);
+      const ran = await runScenarios(harness, { ...options, threshold: "1" }, io, hooks, variant);
+      if ("dryRun" in ran) {
+        if (asJson) io.stdout(json({ ...plan, verify: ran.dryRun }));
+        onExit(EXIT.ok);
+        return;
+      }
+      const check = verification(ran, tolerance);
+      const { threshold: _, ...outcome } = outcomeJson(ran);
+      const verify = { ...outcome, ...check };
+      if (!asJson) io.stdout(verificationText(check, ran));
+      if (check.verdict === "not worse" && options.apply) {
+        await previewAndWrite(plan.patch, path, options, io, onExit, { verify });
+        return;
+      }
+      if (asJson) io.stdout(json({ ...plan, verify }));
+      if (options.apply)
+        io.stderr("not applied: the check did not show that the plan does no harm\n");
+      onExit(
+        check.verdict === "worse"
+          ? EXIT.findings
+          : check.verdict === "unknown"
+            ? EXIT.partial
+            : EXIT.ok,
+      );
     });
 }

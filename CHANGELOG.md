@@ -15,7 +15,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - `dz optimize`: a plan of what to remove so that sessions start with fewer tokens, with the saving, the evidence and
   the risk of each proposal. `--only` and `--skip` pick, `--apply` shows the change and writes it once you confirm.
   If you choose so, it also limits a file of `.claude/rules` to the paths its rules name, or moves a long section of an
-  instruction to a new skill.
+  instruction to a new skill. `--verify` runs your scenarios with and without the plan, after showing the cost and
+  asking; a lower score ends with exit code 1.
 - Fixed: **Fix** offered to remove a never-used skill that an agent of Claude Code preloads with `skills`, or an MCP
   server named in the tools of an agent, skill or command.
 
