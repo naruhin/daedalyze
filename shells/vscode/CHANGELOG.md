@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-24)
 
 - **What matters now** at the top of Context: up to five statements about the whole harness, each with one
   button to the place to act.

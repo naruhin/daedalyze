@@ -10,9 +10,8 @@ Phase 0 is closed. Phase 1 is closed. Phase 2: steps 1–4 are done; steps 5 and
 step 7 is done and checked with real calls on Claude Code; steps 8 and 9 are done and checked; step 10
 is done. The phase criterion is met on Claude Code (repeatability, cost cap); runs on Codex are
 missing. Of the [backlog](BACKLOG.md), M1, M2, M4 and M6 are done, and so is Live up to step 4a. `pnpm check`:
-1076 tests, 26 Biome warnings. The code is in a public GitHub repository, branch `main`; releases 0.1.0
-and 0.1.1 are published to npm, extension 0.1.1 to the VS Code Marketplace
-and Open VSX, plugin 0.1.1 to the JetBrains Marketplace.
+1076 tests, 26 Biome warnings. The code is in a public GitHub repository, branch `main`; the newest
+release is 0.1.2: npm, the VS Code Marketplace, Open VSX, the JetBrains Marketplace.
 
 ### Open checks
 
@@ -27,14 +26,12 @@ decision is needed and the work then continues here.
 | C2  | `dataset grade` on a real session: a scenario in `.daedalyze/scenarios/` of the maintainer's own repository                                             | maint.   | Phase 2, step 2    |
 | C3  | `dataset mine` on real logs: quality of the proposals, secret redaction                                                                                 | maint.   | Phase 2, step 3    |
 | C4  | Re-import of Codex 0.166 sessions after the prompt fix: session `01a1a6fb…` should have 3 prompts                                                       | maint.   | Phase 1            |
-| C5  | `Ctrl+K` in the VS Code panel reaches the palette and is not intercepted by an editor chord                                                             | maint.   | Phase 1, step 7    |
 | C7  | Codex semantics (layers, project trust) compared with an installed Codex, not only with the documentation                                               | together | Phase 0            |
-| C8  | The Fix window inside VS Code and a JetBrains IDE: `F`, `Ctrl+Enter`, `Esc`, the queue after writing                                                    | maint.   | M2, step 3         |
-| C9  | The Live screen inside VS Code and a JetBrains IDE, before 0.1.2                                                                                        | maint.   | Live               |
 
 ### Publishing (needs the maintainer's accounts)
 
-- 0.1.2 is next. `release.yml` was split into jobs and has not run since: release 0.1.2-rc.0 first.
+- 0.1.2 is the first release whose shells go out from the split `release.yml`; 0.1.2-rc.0 checked npm and the
+  GitHub release.
 - Open VSX: 0.1.1 is public in the verified namespace `daedalyze`, trusted publishing is set up. Left:
   the first release through it.
 - JetBrains Marketplace: 0.1.1 is approved and public, with screenshots; the `JETBRAINS_TOKEN` secret is
