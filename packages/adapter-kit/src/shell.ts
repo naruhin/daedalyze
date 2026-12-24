@@ -16,6 +16,8 @@ interface Step {
   words: string[];
   /** Files the standard output goes to, so it is not shown. */
   into: string[];
+  /** The output goes to the next command. */
+  piped?: true;
 }
 
 /** `echo <<'EOF' > f` with the text up to `EOF`: the text is no command. */
@@ -78,6 +80,8 @@ function stepsOf(command: string): Step[] {
       endWord();
       word = "&";
     } else if (/[;|&\n]/.test(c)) {
+      endWord();
+      if (c === "|" && line[i + 1] !== "|" && line[i - 1] !== "|") step.piped = true;
       endStep();
     } else if (/\s/.test(c)) {
       endWord();
@@ -162,14 +166,18 @@ export interface PlainOutput {
   files: string[];
   /** Whether that is all of it. A script or another program may print anything. */
   known: boolean;
+  /** Whether the files are printed in full, not cut or passed to another program. */
+  whole: boolean;
 }
 
 export function plainOutput(command: string): PlainOutput {
   const files: string[] = [];
   let known = true;
+  let whole = true;
   const add = (output: PlainOutput) => {
     files.push(...output.files);
     known &&= output.known;
+    whole &&= output.whole;
   };
   for (const step of stepsOf(command)) {
     const program = programOf(step);
@@ -178,6 +186,7 @@ export function plainOutput(command: string): PlainOutput {
     const inline = step.words.findIndex((word) => /^-\w*c$/.test(word));
     if (READERS.has(program)) {
       files.push(...filesOf(step));
+      if (step.piped || !/^(?:cat|bat|nl)$/.test(program)) whole = false;
       if (step.words.some((word) => /[$`]/.test(word.replace(AT_DIR, "")))) known = false;
     } else if (/^(?:ba|z|da|k)?sh$/.test(program) && inline > 0)
       add(plainOutput(step.words[inline + 1] ?? ""));
@@ -192,5 +201,5 @@ export function plainOutput(command: string): PlainOutput {
         }
     }
   }
-  return { files, known };
+  return { files, known, whole };
 }

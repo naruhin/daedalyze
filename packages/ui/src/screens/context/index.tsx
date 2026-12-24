@@ -65,7 +65,7 @@ import {
   thresholdSnippet,
 } from "./model.ts";
 import { CopyButton, useFindingsByNode, useNodes } from "./parts.tsx";
-import { BenchShelf, GhostShelf, GrowthTable, HookShelf } from "./shelves.tsx";
+import { BenchShelf, GhostShelf, GrowthTable, HookShelf, LinkedShelf } from "./shelves.tsx";
 import { type ItemsView, LIMIT_ID, useLoadout } from "./state.ts";
 import { ItemCards, type ItemsModel, RankList, Treemap, WhatIfBox } from "./views.tsx";
 import "./loadout.css";
@@ -569,6 +569,7 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
           vendorName={vendor}
         />
       )}
+      <LinkedShelf lines={r.linked ?? []} />
       <BenchShelf nodes={bench} />
       <HookShelf hooks={hooks} coverage={coverageRows} sessions={sessionCount} />
       <GhostShelf ghosts={ghosts} />

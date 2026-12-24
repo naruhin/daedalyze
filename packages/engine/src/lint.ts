@@ -119,7 +119,7 @@ const REMOTE_EXEC = [
  * directory), a skill or agent of the same name (a generated or linked copy), or
  * an instruction with the same rules. Whether copies still agree is what `drift` says.
  */
-function carriedByVendor(ir: HarnessIR): (node: IRNode) => boolean {
+export function carriedByVendor(ir: HarnessIR): (node: IRNode) => boolean {
   const nameKey = (node: IRNode) =>
     `${node.kind === "command" ? "skill" : node.kind}\u0000${node.name
       .slice(node.name.lastIndexOf(":") + 1)

@@ -43,6 +43,7 @@ import { MENTION_FIELDS, normalizeKey } from "./mentions.ts";
 import { write } from "./write.ts";
 
 export * from "./config.ts";
+export { usedByPlaces } from "./diagnose.ts";
 
 const ADAPTER_ID = "custom";
 

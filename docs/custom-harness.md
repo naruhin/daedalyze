@@ -76,11 +76,27 @@ directory of the file with the hook; it is reported as missing when it is in non
 
 They are not part of the context: only the vendor files made from them take effect.
 
+## Who uses it
+
+```yaml
+- adapter: custom
+  id: team
+  root: .ai
+  usedBy: [claude-code, codex] # optional
+```
+
+No tool loads such files by itself: its agent reads them when something points there. `dz budget` shows that for
+every tool under "read only when a link is followed", with the size of each file and what leads to it, and does
+not add it to the size at start. A file that a hook prints when a session starts (`cat .ai/policies/style.md`) is in
+the context, so it is counted at start.
+
+`usedBy` limits this to the tools you name. It also tells `dz coverage` in whose sessions to look for a file that
+nobody opened; without it, all sessions count. `dz lint` reports a name that is unknown or has no files here.
+
 ## Limits
 
 - A harness written in code (LangGraph, an agent SDK) cannot be described.
 - `root` and links that lead outside the repository are not read; there is no user layer.
-- Custom sources have no context budget of their own, and `dz` does not know which vendor uses them.
 - A file that a vendor has in its own layout too, as with `root: .claude`, is counted once, as the vendor's.
   `dz lint` says so (`sources/shared-files`). A file that `CLAUDE.md` only imports with `@` stays in the source.
 - What a hook prints is told from its command: `cat .ai/policies/style.md` points at the file. What a script prints

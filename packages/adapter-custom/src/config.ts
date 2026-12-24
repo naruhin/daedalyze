@@ -84,6 +84,8 @@ export const CustomSource = z
       .min(1)
       .refine((path) => !climbsOut(path), OUTSIDE)
       .default("."),
+    /** Adapters whose agents work with these files, e.g. `claude-code`. Default: not known. */
+    usedBy: z.array(z.string().min(1)).min(1).optional(),
     entities: z.strictObject({
       agent: OneOrMany.optional(),
       skill: OneOrMany.optional(),

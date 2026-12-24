@@ -89,6 +89,19 @@ class ConfigLines {
   }
 }
 
+/** Where the config says who uses each source, by the id of the source. */
+export async function usedByPlaces(
+  repo: RepoRef,
+): Promise<ReadonlyMap<string, SourceDiagnostic["source"]>> {
+  const config = new ConfigLines((await readText(repo.root, CONFIG_FILE)) ?? "");
+  return new Map(
+    customSources(await readConfig(repo.root)).map((source, index) => [
+      source.id,
+      config.at([...config.sourcePath(index), "usedBy"]),
+    ]),
+  );
+}
+
 /** Globs without files, and entries whose files all went elsewhere. */
 function unmatched(
   source: CustomSource,

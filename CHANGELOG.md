@@ -74,6 +74,12 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - A file that a custom source describes and a vendor reads itself (`root: .claude`) is counted once, as the vendor's.
   Scenarios that name the component by the id of the source need the id of the vendor.
 - Files read with `cat`, `head` and the like count as read in Claude Code sessions too. Sessions are imported anew.
+- `dz budget` and the Context screen show the files of a custom source that the agent reads only by following a link,
+  with their size and what leads there. What a hook prints when a session starts is counted at start, so the total of such
+  a repository grows.
+- `usedBy` in a custom source names the tools that work with it, for the budget and for coverage.
+- `dz coverage` lists the agents, skills and commands of a custom source that no session opened, and no longer calls a
+  file unused that a hook prints or a vendor has a copy of.
 - The hint about a harness that no source describes looks into the packages of a monorepo as well.
 
 ## 0.1.3 (2026-12-24)

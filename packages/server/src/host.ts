@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { adapter as claudeCode } from "@daedalyze/adapter-claude-code";
 import { adapter as codex } from "@daedalyze/adapter-codex";
-import { adapter as custom } from "@daedalyze/adapter-custom";
+import { adapter as custom, usedByPlaces } from "@daedalyze/adapter-custom";
 import {
   CONFIG_FILE,
   type ContextPoint,
@@ -51,6 +51,7 @@ import {
 } from "@daedalyze/ir";
 import { validateDataset } from "@daedalyze/runner";
 import type { SessionSummary, SourceFile, TraceStore } from "@daedalyze/store";
+import { customReach, usedBySource } from "./custom-budget.ts";
 import type { ChangedFile } from "./protocol.ts";
 
 /**
@@ -133,7 +134,7 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
   }
   const merged = parts.length > 0 ? mergeIR(parts.map((part) => part.ir)) : emptyIR();
   const { ir, folded } = foldShared(merged, describedVendors(parts));
-  diagnostics.push(...sharedFiles(merged, folded));
+  diagnostics.push(...sharedFiles(merged, folded), ...(await strangeUsers(repo, config, parts)));
   return {
     repo,
     layers,
@@ -148,6 +149,37 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
 /** Vendors that are sources of the config, not products with files of their own. */
 const describedVendors = (parts: readonly LoadedPart[]): ReadonlySet<string> =>
   new Set(parts.filter((p) => p.adapter.id === custom.id).flatMap((p) => p.ir.vendors));
+
+/** Names under `usedBy` that nothing here can answer to. */
+async function strangeUsers(
+  repo: RepoRef,
+  config: DaedalyzeConfig,
+  parts: readonly LoadedPart[],
+): Promise<SourceDiagnostic[]> {
+  const sources = Object.entries(usedBySource({ config }));
+  if (sources.length === 0) return [];
+  const known = ADAPTERS.map((a) => a.id).filter((id) => id !== custom.id);
+  const places = await usedByPlaces(repo);
+  return sources.flatMap(([id, usedBy]) =>
+    usedBy.flatMap((vendor): SourceDiagnostic[] => {
+      if (known.includes(vendor) && parts.some((p) => p.adapter.id === vendor)) return [];
+      return [
+        {
+          code: "nothing-matched",
+          level: "info",
+          message: known.includes(vendor)
+            ? `custom source ${id}: usedBy names ${vendor}, which has no files here, so nothing tells it to read these`
+            : `custom source ${id}: usedBy names ${vendor}, which is not one of ${known.join(", ")}`,
+          recommendation: known.includes(vendor)
+            ? "Point at the source from an instruction of that tool, or leave the name out."
+            : "Fix the name. A tool that is not read here can stay; nothing is counted for it.",
+          source: places.get(id) ?? { file: CONFIG_FILE, range: [1, 1] },
+          vendor: id,
+        },
+      ];
+    }),
+  );
+}
 
 /** Tells why files of a source are not listed under it. */
 function sharedFiles(ir: HarnessIR, folded: FoldedIR["folded"]): SourceDiagnostic[] {
@@ -296,6 +328,11 @@ export async function budgetReports(
     (part) =>
       part.adapter.id !== "custom" && (!options.vendor || part.adapter.id === options.vendor),
   );
+  if (options.vendor && describedVendors(harness.parts).has(options.vendor) && !lenient) {
+    throw new UsageError(
+      `${options.vendor} is a custom source and has no sessions of its own; its files are in the budget of the tools that use it`,
+    );
+  }
   // The base may predate a vendor or an agent: then it simply has no report.
   if (options.vendor && parts.length === 0 && !lenient) {
     throw new UsageError(`vendor ${options.vendor} is not detected in ${harness.repo.root}`);
@@ -312,7 +349,15 @@ export async function budgetReports(
       ...agents.map((a) => ({ phase: "session-start" as const, agent: a.name })),
     ];
     for (const at of points) {
-      const report = await computeBudget(part.ir, part.adapter.resolveContext, at, {
+      const reach = customReach(
+        harness,
+        part.adapter.id,
+        at.phase === "session-start" ? at.agent : undefined,
+      );
+      const ir = { ...part.ir, nodes: [...part.ir.nodes, ...reach.nodes] };
+      const resolveContext = () => [...part.adapter.resolveContext(part.ir, at), ...reach.atStart];
+      const report = await computeBudget(ir, resolveContext, at, {
+        linked: reach.linked,
         repo: harness.repo,
         counter,
         budgets,
@@ -322,6 +367,14 @@ export async function budgetReports(
     }
   }
   return reports;
+}
+
+/** Why there is no budget although there is a harness; undefined when there is one, or none of either. */
+export function noBudgetReason(harness: Harness): string | undefined {
+  const sources = [...describedVendors(harness.parts)];
+  if (sources.length === 0 || harness.parts.some((p) => p.adapter.id !== custom.id))
+    return undefined;
+  return `No tool loads ${sources.join(", ")} by itself, and no file of a tool that leads there is found (CLAUDE.md, AGENTS.md), so nothing is in the context at start.`;
 }
 
 // ---------- drift ----------
@@ -399,6 +452,7 @@ export function coverageReport(
     budgets: budgetConfig(harness.config),
     minSessions: options.minSessions ?? 5,
     userLayer: harness.layers.includes("user"),
+    usedBy: usedBySource(harness),
   });
 }
 

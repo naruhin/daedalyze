@@ -36,7 +36,13 @@ describe("what a command prints", () => {
     ["cat .ai/p.md && ./more.sh", [".ai/p.md"], false],
     ['cat "$FILE"', [], false],
   ])("%s", (command, files, known) => {
-    expect(plainOutput(command)).toEqual({ files, known });
+    expect(plainOutput(command)).toMatchObject({ files, known });
+  });
+
+  it("knows when a file is printed only in part", () => {
+    expect(plainOutput("cat a/b.md || true").whole).toBe(true);
+    expect(plainOutput("cat a/b.md | head -5").whole).toBe(false);
+    expect(plainOutput("head -5 a/b.md").whole).toBe(false);
   });
 });
 
