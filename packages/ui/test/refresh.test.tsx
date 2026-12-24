@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
+import type { StructureResult } from "@daedalyze/server/protocol";
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { App } from "../src/App.tsx";
 import { changeNote, watchProblem } from "../src/shell/changes.ts";
 import { useUi } from "../src/store.ts";
@@ -102,7 +103,12 @@ describe("the state of watching", () => {
     const transport = fakeTransport();
     renderWith(<App />, transport);
     await screen.findByText("/w/basic");
-    act(() => transport.notify("workspace/watch", { state: "on", message: "config.yaml: bad" }));
+    act(() =>
+      transport.notify("workspace/watch", {
+        state: "on",
+        message: "config.yaml: bad:\n\nlint: [\n",
+      }),
+    );
     await screen.findByText(/cannot be read: config\.yaml: bad\. The last good state is shown/);
     act(() => transport.notify("workspace/watch", { state: "on" }));
     await waitFor(() => expect(screen.queryByText(/cannot be read/)).toBeNull());
@@ -143,4 +149,60 @@ describe("a refresh keeps the place", () => {
       expect(useUi.getState()).toMatchObject({ route, context: place });
     },
   );
+
+  it("Structure: the graph keeps the zoom, also when a component is new", async () => {
+    // The canvas draws the dot grid in pixels first, then the graph with the view.
+    const drawn: number[][] = [];
+    const context = new Proxy(
+      {},
+      {
+        get: (_t, name) =>
+          name === "setTransform"
+            ? (...args: number[]) => drawn.push(args)
+            : name === "measureText"
+              ? () => ({ width: 10 })
+              : () => ({ addColorStop: () => {} }),
+        set: () => true,
+      },
+    );
+    const stub = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue(context as never);
+    vi.stubGlobal("Path2D", class {});
+    onTestFinished(() => {
+      stub.mockRestore();
+      vi.unstubAllGlobals();
+    });
+    const zoom = () => drawn.at(-1)?.[0];
+
+    let result = recorded<StructureResult>("structure/get");
+    const transport = fakeTransport({ "structure/get": () => structuredClone(result) });
+    renderWith(<App />, transport);
+    await screen.findByText("/w/basic");
+    act(() => useUi.getState().showScreen("structure"));
+    const canvas = await waitFor(() => {
+      const found = document.querySelector("main canvas");
+      if (!found) throw new Error("no canvas yet");
+      return found;
+    });
+    const rest = () => act(() => new Promise((done) => setTimeout(done, 400)));
+    await rest();
+    const fitted = zoom();
+    fireEvent.wheel(canvas, { deltaY: -700 });
+    await rest();
+    const zoomed = zoom();
+    expect(zoomed).toBeGreaterThan(fitted as number);
+
+    const [first, ...others] = result.items;
+    if (!first) throw new Error("no items");
+    result = { ...result, items: [{ ...first, tokens: 9999 }, ...others] };
+    await refresh(transport);
+    await rest();
+    expect(zoom()).toBe(zoomed);
+
+    result = { ...result, items: [...result.items, { ...first, nodeId: `${first.nodeId}-2` }] };
+    await refresh(transport);
+    await rest();
+    expect(zoom()).toBe(zoomed);
+  });
 });

@@ -21,11 +21,14 @@ export function changeNote({ files = [], tokens }: ChangedNotification): string 
   return `${what}, ${deltas.join(", ")} tokens at start`;
 }
 
+/** A parser adds the lines around the mistake, which only read well in a terminal. */
+const firstLine = (text: string): string => (text.split("\n")[0] ?? "").replace(/[:.\s]+$/, "");
+
 /** What to say while the server cannot watch the files, or cannot read them as they are now. */
 export function watchProblem(watch: WatchState | undefined): string | undefined {
   if (watch?.state === "failed")
     return `The harness files cannot be watched (${watch.message}). Press Reload after a change.`;
   if (watch?.state === "on" && watch.message)
-    return `The harness cannot be read: ${watch.message}. The last good state is shown.`;
+    return `The harness cannot be read: ${firstLine(watch.message)}. The last good state is shown.`;
   return undefined;
 }

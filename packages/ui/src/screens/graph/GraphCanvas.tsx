@@ -70,6 +70,11 @@ interface Props {
   onClose: (group: GroupKey) => void;
   /** Changes when the view should fit everything again. */
   fit: number;
+  /**
+   * What the nodes are made from. When it is another one, the data were refreshed and
+   * the user did nothing: the view stays where they moved it.
+   */
+  source?: unknown;
 }
 
 export function GraphCanvas(props: Props) {
@@ -101,6 +106,9 @@ export function GraphCanvas(props: Props) {
     follow: false,
     /** The user panned, zoomed or dragged since the last fit: a resize keeps their view. */
     moved: false,
+    /** Of the last layout: the data, and which nodes and links it had. */
+    source: props.source,
+    shape: "",
     props,
   });
   state.current.props = props;
@@ -165,9 +173,20 @@ export function GraphCanvas(props: Props) {
       else s.pendingFit = true;
       s.fitted = true;
     }
+    const shape = JSON.stringify([nodes.map((n) => n.key), links.map((l) => [l.from, l.to])]);
+    const refreshed = s.source !== props.source;
+    const same = s.shape === shape;
+    s.source = props.source;
+    s.shape = shape;
+    if (refreshed && same) {
+      wake();
+      return;
+    }
     // A group opened or closed: the view follows the new layout.
-    s.follow = true;
-    s.moved = false;
+    if (!refreshed || !s.moved) {
+      s.follow = true;
+      s.moved = false;
+    }
     s.sim.reheat(0.5);
     wake();
   }, [props.nodes, props.links]);
