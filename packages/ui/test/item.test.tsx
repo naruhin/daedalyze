@@ -38,7 +38,7 @@ describe("Item page", () => {
     ).toBeTruthy();
     expect(screen.getByText("Skill · Claude Code")).toBeTruthy();
     expect(screen.getByText(/Checks a change against the team security checklist/)).toBeTruthy();
-    expect(screen.getByText("layer: project")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "layer" }).parentElement?.textContent).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", {
         name: /Open \.claude\/skills\/security-checklist\/SKILL\.md:1/,

@@ -1030,63 +1030,21 @@
         "findings": {
           "counts": {
             "error": 0,
-            "warn": 6,
-            "info": 4
+            "warn": 3,
+            "info": 7
           },
           "top": [
             {
               "source": "trace",
               "code": "trace/unknown-component",
               "level": "warn",
-              "message": "hook PostToolUse:MultiEdit was used in 1 session but is not in the config",
-              "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
-              "sessions": [
-                {
-                  "vendor": "claude-code",
-                  "sessionId": "S2",
-                  "eventIndex": 9
-                }
-              ]
-            },
-            {
-              "source": "trace",
-              "code": "trace/unknown-component",
-              "level": "warn",
               "message": "instruction src/api/CLAUDE.md was used in 1 session but is not in the config",
-              "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
+              "recommendation": "The file was removed, moved or renamed after those sessions.",
               "sessions": [
                 {
                   "vendor": "claude-code",
                   "sessionId": "S1",
                   "eventIndex": 2
-                }
-              ]
-            },
-            {
-              "source": "trace",
-              "code": "trace/unknown-component",
-              "level": "warn",
-              "message": "skill deploy-prod was used in 1 session but is not in the config",
-              "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
-              "sessions": [
-                {
-                  "vendor": "codex",
-                  "sessionId": "019a0000-0000-7000-8000-000000000001",
-                  "eventIndex": 27
-                }
-              ]
-            },
-            {
-              "source": "trace",
-              "code": "trace/unknown-component",
-              "level": "warn",
-              "message": "skill deploy-prod was used in 1 session but is not in the config",
-              "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
-              "sessions": [
-                {
-                  "vendor": "claude-code",
-                  "sessionId": "S1",
-                  "eventIndex": 34
                 }
               ]
             },
@@ -1127,6 +1085,48 @@
                 "file": "src/api/AGENTS.md",
                 "range": [1, 4]
               }
+            },
+            {
+              "source": "trace",
+              "code": "trace/unknown-component",
+              "level": "info",
+              "message": "hook PostToolUse:MultiEdit was used in 1 session but is not in the config",
+              "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
+              "sessions": [
+                {
+                  "vendor": "claude-code",
+                  "sessionId": "S2",
+                  "eventIndex": 9
+                }
+              ]
+            },
+            {
+              "source": "trace",
+              "code": "trace/unknown-component",
+              "level": "info",
+              "message": "skill deploy-prod was used in 1 session but is not in the config",
+              "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
+              "sessions": [
+                {
+                  "vendor": "codex",
+                  "sessionId": "019a0000-0000-7000-8000-000000000001",
+                  "eventIndex": 27
+                }
+              ]
+            },
+            {
+              "source": "trace",
+              "code": "trace/unknown-component",
+              "level": "info",
+              "message": "skill deploy-prod was used in 1 session but is not in the config",
+              "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
+              "sessions": [
+                {
+                  "vendor": "claude-code",
+                  "sessionId": "S1",
+                  "eventIndex": 34
+                }
+              ]
             },
             {
               "source": "drift",
@@ -1201,55 +1201,13 @@
             "source": "trace",
             "code": "trace/unknown-component",
             "level": "warn",
-            "message": "hook PostToolUse:MultiEdit was used in 1 session but is not in the config",
-            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
-            "sessions": [
-              {
-                "vendor": "claude-code",
-                "sessionId": "S2",
-                "eventIndex": 9
-              }
-            ]
-          },
-          {
-            "source": "trace",
-            "code": "trace/unknown-component",
-            "level": "warn",
             "message": "instruction src/api/CLAUDE.md was used in 1 session but is not in the config",
-            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
+            "recommendation": "The file was removed, moved or renamed after those sessions.",
             "sessions": [
               {
                 "vendor": "claude-code",
                 "sessionId": "S1",
                 "eventIndex": 2
-              }
-            ]
-          },
-          {
-            "source": "trace",
-            "code": "trace/unknown-component",
-            "level": "warn",
-            "message": "skill deploy-prod was used in 1 session but is not in the config",
-            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
-            "sessions": [
-              {
-                "vendor": "codex",
-                "sessionId": "019a0000-0000-7000-8000-000000000001",
-                "eventIndex": 27
-              }
-            ]
-          },
-          {
-            "source": "trace",
-            "code": "trace/unknown-component",
-            "level": "warn",
-            "message": "skill deploy-prod was used in 1 session but is not in the config",
-            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
-            "sessions": [
-              {
-                "vendor": "claude-code",
-                "sessionId": "S1",
-                "eventIndex": 34
               }
             ]
           },
@@ -1292,6 +1250,48 @@
             }
           },
           {
+            "source": "trace",
+            "code": "trace/unknown-component",
+            "level": "info",
+            "message": "hook PostToolUse:MultiEdit was used in 1 session but is not in the config",
+            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
+            "sessions": [
+              {
+                "vendor": "claude-code",
+                "sessionId": "S2",
+                "eventIndex": 9
+              }
+            ]
+          },
+          {
+            "source": "trace",
+            "code": "trace/unknown-component",
+            "level": "info",
+            "message": "skill deploy-prod was used in 1 session but is not in the config",
+            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
+            "sessions": [
+              {
+                "vendor": "codex",
+                "sessionId": "019a0000-0000-7000-8000-000000000001",
+                "eventIndex": 27
+              }
+            ]
+          },
+          {
+            "source": "trace",
+            "code": "trace/unknown-component",
+            "level": "info",
+            "message": "skill deploy-prod was used in 1 session but is not in the config",
+            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
+            "sessions": [
+              {
+                "vendor": "claude-code",
+                "sessionId": "S1",
+                "eventIndex": 34
+              }
+            ]
+          },
+          {
             "source": "drift",
             "code": "drift/missing",
             "level": "info",
@@ -1330,8 +1330,8 @@
         ],
         "counts": {
           "error": 0,
-          "warn": 6,
-          "info": 4
+          "warn": 3,
+          "info": 7
         }
       }
     },
@@ -2078,18 +2078,8 @@
           {
             "code": "trace/unknown-component",
             "level": "warn",
-            "message": "hook PostToolUse:MultiEdit was used in 1 session but is not in the config",
-            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
-            "sessions": ["S2"],
-            "eventIndex": {
-              "S2": 9
-            }
-          },
-          {
-            "code": "trace/unknown-component",
-            "level": "warn",
             "message": "instruction src/api/CLAUDE.md was used in 1 session but is not in the config",
-            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
+            "recommendation": "The file was removed, moved or renamed after those sessions.",
             "sessions": ["S1"],
             "eventIndex": {
               "S1": 2
@@ -2097,9 +2087,19 @@
           },
           {
             "code": "trace/unknown-component",
-            "level": "warn",
+            "level": "info",
+            "message": "hook PostToolUse:MultiEdit was used in 1 session but is not in the config",
+            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
+            "sessions": ["S2"],
+            "eventIndex": {
+              "S2": 9
+            }
+          },
+          {
+            "code": "trace/unknown-component",
+            "level": "info",
             "message": "skill deploy-prod was used in 1 session but is not in the config",
-            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
+            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
             "sessions": ["019a0000-0000-7000-8000-000000000001"],
             "eventIndex": {
               "019a0000-0000-7000-8000-000000000001": 27
@@ -2107,9 +2107,9 @@
           },
           {
             "code": "trace/unknown-component",
-            "level": "warn",
+            "level": "info",
             "message": "skill deploy-prod was used in 1 session but is not in the config",
-            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
+            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
             "sessions": ["S1"],
             "eventIndex": {
               "S1": 34
@@ -2530,18 +2530,18 @@
             "startedAt": "2026-12-02T10:00:00.000Z",
             "endedAt": "2026-12-02T10:00:32.000Z",
             "events": 31,
-            "importedAt": "2026-12-24T11:54:33.814Z",
+            "importedAt": "2026-12-24T15:32:17.834Z",
             "importer": "2",
             "sources": [
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
                 "size": 7952,
-                "mtimeMs": 1798113272915
+                "mtimeMs": 1798126336922
               },
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
                 "size": 1500,
-                "mtimeMs": 1798113272915
+                "mtimeMs": 1798126336923
               }
             ],
             "summary": {
@@ -2572,18 +2572,18 @@
             "startedAt": "2026-12-01T10:00:01Z",
             "endedAt": "2026-12-01T10:00:34Z",
             "events": 41,
-            "importedAt": "2026-12-24T11:54:33.805Z",
+            "importedAt": "2026-12-24T15:32:17.825Z",
             "importer": "5",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
                 "size": 15726,
-                "mtimeMs": 1798113272913
+                "mtimeMs": 1798126336920
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
                 "size": 2010,
-                "mtimeMs": 1798113272912
+                "mtimeMs": 1798126336918
               }
             ],
             "summary": {
@@ -2614,18 +2614,18 @@
             "startedAt": "2026-11-01T09:00:00Z",
             "endedAt": "2026-11-01T09:00:07Z",
             "events": 16,
-            "importedAt": "2026-12-24T11:54:33.807Z",
+            "importedAt": "2026-12-24T15:32:17.827Z",
             "importer": "5",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
                 "size": 4011,
-                "mtimeMs": 1798113272913
+                "mtimeMs": 1798126336920
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
                 "size": 513,
-                "mtimeMs": 1798113272910
+                "mtimeMs": 1798126336917
               }
             ],
             "summary": {
@@ -2665,18 +2665,18 @@
           "startedAt": "2026-12-02T10:00:00.000Z",
           "endedAt": "2026-12-02T10:00:32.000Z",
           "events": 31,
-          "importedAt": "2026-12-24T11:54:33.814Z",
+          "importedAt": "2026-12-24T15:32:17.834Z",
           "importer": "2",
           "sources": [
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
               "size": 7952,
-              "mtimeMs": 1798113272915
+              "mtimeMs": 1798126336922
             },
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
               "size": 1500,
-              "mtimeMs": 1798113272915
+              "mtimeMs": 1798126336923
             }
           ]
         },
@@ -2905,7 +2905,7 @@
             "type": "tool.call",
             "callId": "call_2",
             "tool": "shell",
-            "inputDigest": "sha256:898534429fa32452ea3909b7645daead074956bf5a4f68c15da253e564550079",
+            "inputDigest": "sha256:474c14e208d3b29624ff737c2441224953e6a45b2e22d541589785c461dedcfc",
             "paths": ["/w/basic/.agents/skills/security-checklist/SKILL.md"],
             "index": 5
           },
@@ -3603,18 +3603,18 @@
           "startedAt": "2026-12-01T10:00:01Z",
           "endedAt": "2026-12-01T10:00:34Z",
           "events": 41,
-          "importedAt": "2026-12-24T11:54:33.805Z",
+          "importedAt": "2026-12-24T15:32:17.825Z",
           "importer": "5",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
               "size": 15726,
-              "mtimeMs": 1798113272913
+              "mtimeMs": 1798126336920
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
               "size": 2010,
-              "mtimeMs": 1798113272912
+              "mtimeMs": 1798126336918
             }
           ]
         },
@@ -3879,7 +3879,7 @@
             "type": "tool.call",
             "callId": "tu_read",
             "tool": "Read",
-            "inputDigest": "sha256:30a58c24556add1d17a09ca2e3cf3bfead937e5cbf52a884cd04baf998e5d20f",
+            "inputDigest": "sha256:f035ee7c8d2bc5a9cd8a6d4ab216c19ce2e5a782e1aecbd37e43e07ed4ff2314",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 4
           },
@@ -4261,7 +4261,7 @@
             "type": "tool.call",
             "callId": "tu_edit",
             "tool": "Edit",
-            "inputDigest": "sha256:ebe1eb61692603c4433cabdfaad84a6e87d1451ca2dd886b4fe353fd682ac5b7",
+            "inputDigest": "sha256:1307d993a6c97656518f258e2541751b3e7413c4c76bd17d37f7cfe1362cd36c",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 24
           },
@@ -4501,7 +4501,7 @@
             "type": "tool.call",
             "callId": "tu_grep",
             "tool": "Grep",
-            "inputDigest": "sha256:bdceb39f9532cb668a8205249233982b6fcddfb2a383df26ed75e7922f8de65c",
+            "inputDigest": "sha256:c1e7f7c4c52cac2c69a78babd7cc255cef46a9d993bc71dfea2508a35b988bb8",
             "index": 37
           },
           {
@@ -4869,18 +4869,18 @@
           "startedAt": "2026-11-01T09:00:00Z",
           "endedAt": "2026-11-01T09:00:07Z",
           "events": 16,
-          "importedAt": "2026-12-24T11:54:33.807Z",
+          "importedAt": "2026-12-24T15:32:17.827Z",
           "importer": "5",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
               "size": 4011,
-              "mtimeMs": 1798113272913
+              "mtimeMs": 1798126336920
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
               "size": 513,
-              "mtimeMs": 1798113272910
+              "mtimeMs": 1798126336917
             }
           ]
         },
@@ -5137,7 +5137,7 @@
             "type": "tool.call",
             "callId": "tu_ls",
             "tool": "LS",
-            "inputDigest": "sha256:19fb66cb7aad7df98f6c4cf46e96934d0651a798a9ff5373f8520bf5dea9a9ac",
+            "inputDigest": "sha256:6b4f2b0a8d59449dc9ab1eb6520f23436d198a8041cb84cb928daf74f08180c6",
             "index": 6
           },
           {
@@ -8719,6 +8719,7 @@
   ],
   "skipped": [
     "workspace/reload",
+    "workspace/layers",
     "sessions/label",
     "live/list",
     "live/limits",

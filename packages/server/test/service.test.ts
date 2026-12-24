@@ -41,6 +41,25 @@ const codexEvents = (): (TraceEvent & { index: number })[] => {
     }));
 };
 
+describe("workspace/layers", () => {
+  it("reads the user layer once asked to, and leaves it out again", async () => {
+    const from = join(fixtures, "managed");
+    const service = new HarnessService({
+      path: join(from, "repo"),
+      home: join(from, "home"),
+      store: join(tmp, "layers.sqlite"),
+    });
+    const own = async () => (await service.ir()).nodes.filter((n) => n.layer === "user").length;
+    expect((await service.initialize()).layers).not.toContain("user");
+    expect(await own()).toBe(0);
+    expect((await service.layers({ user: true })).layers).toContain("user");
+    expect(await own()).toBeGreaterThan(0);
+    expect((await service.layers({ user: false })).layers).not.toContain("user");
+    expect(await own()).toBe(0);
+    await service.close();
+  });
+});
+
 describe("the managed layer", () => {
   const from = join(fixtures, "managed");
   const managed = "claude-code:instruction:managed:managed:claude-code/CLAUDE.md";

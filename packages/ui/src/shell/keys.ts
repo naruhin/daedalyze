@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useRpc } from "../api.ts";
+import { useHelp } from "../help.ts";
 import { NAV_ROUTES, navPlace, useUi } from "../store.ts";
 import { isTyping } from "./AgentRail.tsx";
 import { useFix } from "./fixState.ts";
@@ -8,8 +9,9 @@ import { useNaming } from "./SessionName.tsx";
 /**
  * Keys of the whole app:
  * - Ctrl+K (⌘K): the command palette; `/` too while single-key shortcuts are on.
- * - Alt+1…8: Context, Structure, Sessions, Vendors, Usage map, Tests, Rules, Live (digits alone are taken in VS Code);
+ * - Alt+1…8: Context, Graph, History, Vendors, Usage map, Scenarios, Rules, Live (digits alone are taken in VS Code);
  *   Context keeps its agent, Live its session.
+ * - `?`: the list of keys, while single-key shortcuts are on.
  * - Alt+←: back. In the browser, with an empty in-app history, history.ts handles it.
  * - Esc: closes the fix queue drawer and the agent rail drawer.
  * Screens add their own keys (←/→ on a session, J/K/O/C/F/D in the fix queue).
@@ -19,6 +21,7 @@ export function useShellKeys(): void {
     const onKey = (e: KeyboardEvent) => {
       const ui = useUi.getState();
       if (ui.palette.open || useFix.getState().row || useNaming.getState().session) return;
+      if (useHelp.getState().open) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         ui.openPalette();
         e.preventDefault();
@@ -50,6 +53,17 @@ export function useShellKeys(): void {
         !isTyping(e.target)
       ) {
         ui.openPalette();
+        e.preventDefault();
+      }
+      if (
+        e.key === "?" &&
+        ui.shortcuts &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !isTyping(e.target)
+      ) {
+        useHelp.getState().show("keys");
         e.preventDefault();
       }
     };

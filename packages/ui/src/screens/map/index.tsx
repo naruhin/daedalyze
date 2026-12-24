@@ -43,6 +43,7 @@ import {
   OriginTag,
   Panel,
   Segmented,
+  Term,
 } from "../../ui/index.ts";
 import {
   type GKey,
@@ -325,7 +326,7 @@ function NoSessions() {
         each); import the session logs to see what is used and what is dead weight.
       </span>
       <Button size="sm" disabled={busy} onClick={() => importing.mutate(undefined)}>
-        {busy ? "Importing…" : "Import logs"}
+        {busy ? "Importing…" : "Import sessions"}
       </Button>
     </Panel>
   );
@@ -339,7 +340,7 @@ const TAG: Record<ItemStatus, (it: MapItem) => [text: string, title: string]> = 
     `Used ${plural(it.uses, "time")} in ${plural(it.sessions, "session")}${it.partial ? " (at least: not every run is logged)" : ""}`,
   ],
   dead: () => ["DEAD", "Dead weight: loaded at every start, never used in the imported sessions"],
-  never: (it) => ["NEVER", `Never used in the imported sessions of ${vendorLabel(it.vendor)}`],
+  never: (it) => ["never used", `Never used in the imported sessions of ${vendorLabel(it.vendor)}`],
   hidden: () => ["n/a", "The logs cannot show the use of this item"],
   nosessions: (it) => ["—", `No session of ${vendorLabel(it.vendor)} imported`],
   unknown: () => ["…", "Its use is not known"],
@@ -679,17 +680,21 @@ function AgentNode({ agent, ...rest }: NodeProps & { agent: MapAgent }) {
         } as CSSProperties
       }
       data-ghost={agent.inConfig ? undefined : ""}
-      label={`${name}, ${agentSaid(agent)}${agent.inConfig ? ": open its context" : ": not in the config, open Sessions"}`}
+      label={`${name}, ${agentSaid(agent)}${agent.inConfig ? ": open its context" : agent.builtin ? ": comes with the vendor's CLI, open Sessions" : ": not in the config, open Sessions"}`}
       title={
         agent.inConfig
           ? "Open its context"
-          : "Ran in the logs under this name, but no agent of the config has it"
+          : agent.builtin
+            ? "Comes with the vendor's CLI, so no file of yours defines it"
+            : "Ran in the logs under this name, but no agent of the config has it"
       }
       {...rest}
     >
       <b>
         {name}
-        {!agent.inConfig && <i className="dz-wn-ghost"> (not in config)</i>}
+        {!agent.inConfig && (
+          <i className="dz-wn-ghost"> {agent.builtin ? "(built in)" : "(not in config)"}</i>
+        )}
       </b>
       <span>{agentSub(agent, narrow)}</span>
     </Node>
@@ -962,7 +967,7 @@ function Legend({ metric }: { metric: Metric }) {
         <svg width="26" height="8" aria-hidden="true">
           <path d="M0 4h26" stroke="var(--dz-muted)" strokeWidth={3} strokeDasharray="6 4" />
         </svg>
-        dead weight: carried, never used
+        <Term id="dead-weight">dead weight</Term>: carried, never used
       </span>
       <span>▸ a closed group carries the wires of everything inside it</span>
       <span>n/a = the logs can't show its use · — = no session imported</span>

@@ -35,6 +35,7 @@ import {
   OriginTag,
   Segmented,
   SourceLink,
+  Term,
 } from "../../ui/index.ts";
 import { type DrawNode, GraphCanvas, type Halo, strandText } from "./GraphCanvas.tsx";
 import {
@@ -634,7 +635,9 @@ function Details({
           <dd>{formatNumber(g.tokens)} tokens</dd>
           {g.dead > 0 && (
             <>
-              <dt>Dead weight</dt>
+              <dt>
+                <Term id="dead-weight" />
+              </dt>
               <dd>{plural(g.dead, "item")}</dd>
             </>
           )}
@@ -752,9 +755,13 @@ function Details({
         )}
         {item && (
           <>
-            <dt>Layer</dt>
+            <dt>
+              <Term id="layer" />
+            </dt>
             <dd>{item.layer}</dd>
-            <dt>Loads</dt>
+            <dt>
+              <Term id="load-mode">Loads</Term>
+            </dt>
             <dd>{LOAD_TEXT[item.load] ?? item.load}</dd>
             {item.scope && (
               <>

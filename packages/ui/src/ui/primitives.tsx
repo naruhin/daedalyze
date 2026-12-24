@@ -5,8 +5,9 @@
  */
 import type { ComponentPropsWithoutRef, CSSProperties, ElementType, ReactNode } from "react";
 import { kindColor } from "../components.tsx";
-import { kindCode, kindLabel, vendorMono } from "../labels.ts";
+import { kindLabel, vendorMono } from "../labels.ts";
 import { Icon } from "./icons.tsx";
+import { Term } from "./Term.tsx";
 
 /** `style` that sets the kind colour `--k` for the dz-* classes that read it. */
 export const kindStyle = (kind: string, style: CSSProperties = {}): CSSProperties =>
@@ -158,7 +159,7 @@ export function BigNumber({
       </div>
       {(origin || caption) && (
         <div className="dz-cap">
-          {origin && <OriginTag origin={origin} />} {caption}
+          {origin && <OriginTag origin={origin} explain />} {caption}
         </div>
       )}
     </div>
@@ -255,18 +256,28 @@ export function originTagOf(origin: string | undefined, approximate = false): Or
 /**
  * An origin tag (`● LOGS`, `◆ CONFIG`, `≈ EST`, …). Props: `origin`, an
  * optional `label` to replace the word (keep the mark), `title` to explain
- * this particular number.
+ * this particular number. `explain`: a click tells what the tags mean (once per
+ * screen, at its main number; not inside a button).
  */
 export function OriginTag({
   origin,
   label,
   title,
+  explain = false,
 }: {
   origin: OriginTagKind;
   label?: ReactNode;
   title?: string;
+  explain?: boolean;
 }) {
   const [text, why] = ORIGIN[origin];
+  if (explain) {
+    return (
+      <Term id="origin" plain>
+        <OriginTag origin={origin} label={label} title={title} />
+      </Term>
+    );
+  }
   return (
     <span className="dz-o" data-origin={origin} title={title ?? why}>
       {label ?? text}
@@ -307,13 +318,12 @@ export function LevelTag({
   );
 }
 
-/** A kind's icon and fixed three-letter code (`SKL`, `MCP`, `SUB`) in its colour; titled with the kind name. */
+/** A kind's icon and name in its colour. */
 export function KindTag({ kind, size = 13 }: { kind: string; size?: number }) {
   return (
-    <span className="dz-ktag" style={kindStyle(kind)} title={kindLabel(kind)}>
+    <span className="dz-ktag" style={kindStyle(kind)}>
       <Icon name={kind} size={size} />
-      {kindCode(kind)}
-      <span className="sr-only"> ({kindLabel(kind)})</span>
+      {kindLabel(kind)}
     </span>
   );
 }

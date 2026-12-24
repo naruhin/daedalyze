@@ -242,11 +242,11 @@ describe("sessions history", () => {
     });
     renderWith(<SessionsScreen />, transport);
     expect(await screen.findByText("No sessions imported yet")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Import logs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Import sessions" }));
     await waitFor(() =>
       expect(transport.requests.some((r) => r.method === "trace/import")).toBe(true),
     );
-    fireEvent.click(screen.getByRole("button", { name: "First run guide" }));
+    fireEvent.click(screen.getByRole("button", { name: "How it works" }));
     expect(useUi.getState().route).toBe("firstrun");
   });
 

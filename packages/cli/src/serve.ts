@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,9 +70,29 @@ function uiText(url: string, terminal: Terminal): string {
   return page.text();
 }
 
+/** Below the ports the systems hand out by themselves (from 32768 on Linux, 49152 elsewhere). */
+const UI_PORTS = { from: 20_000, count: 10_000 };
+
+/**
+ * The port `dz ui` tries first: the same at every start for one repository.
+ * The browser keeps the theme and the dismissed findings by address, so a new
+ * port at every start would lose them.
+ */
+export function uiPort(root: string): number {
+  const digest = createHash("sha256").update(root).digest();
+  return UI_PORTS.from + (digest.readUInt32BE(0) % UI_PORTS.count);
+}
+
+/**
+ * How to start the CLI from a terminal: an IDE runs the copy it brings, and
+ * `npx` leaves none behind, so there `daedalyze` alone may not be found.
+ */
+export const cliCommand = (stdio: boolean, env: NodeJS.ProcessEnv = process.env): string =>
+  stdio || env.npm_command === "exec" ? "npx @daedalyze/cli" : "daedalyze";
+
 interface ServeOptions {
   stdio?: boolean;
-  port: string;
+  port?: string;
   launch?: string;
   user?: boolean;
   home?: string;
@@ -85,7 +106,6 @@ interface ServeOptions {
 function common(command: Command): Command {
   return command
     .argument("[path]", "repository to analyse", ".")
-    .option("--port <n>", "HTTP port on 127.0.0.1; 0 picks a free one", "0")
     .option("--launch <dir>", "directory the vendor CLI is started in, relative to the repository")
     .option("--user", "also read the user layer (~/.claude) and the managed layer of this machine")
     .option("--home <dir>", "home directory for the user layer and the session logs")
@@ -106,7 +126,7 @@ export function registerServeCommand(
   hooks: ServeHooks,
 ): void {
   const action = async (path: string, options: ServeOptions) => {
-    const port = Number(options.port);
+    const port = Number(options.port ?? 0);
     if (!Number.isInteger(port) || port < 0 || port > 65535) {
       io.stderr(`daedalyze: invalid port ${options.port}\n`);
       onExit(EXIT.config);
@@ -122,6 +142,7 @@ export function registerServeCommand(
       ...(options.home ? { home: options.home, logsHome: options.home } : {}),
       ...(options.store ? { store: options.store } : {}),
       counter,
+      command: cliCommand(options.stdio === true),
     });
     try {
       if (options.stdio) {
@@ -129,14 +150,20 @@ export function registerServeCommand(
         await serveStdio(service).closed;
       } else {
         const uiDir = hooks.uiDir ?? defaultUiDir();
-        const server = await serveHttp(service, { port, ...(uiDir ? { uiDir } : {}) }).catch(
-          (error: NodeJS.ErrnoException) => {
-            if (error.code === "EADDRINUSE" || error.code === "EACCES") {
-              throw new UsageError(`cannot listen on 127.0.0.1:${port}: ${error.code}`);
-            }
-            throw error;
-          },
-        );
+        const listen = (at: number) =>
+          serveHttp(service, { port: at, ...(uiDir ? { uiDir } : {}) }).catch(
+            (error: NodeJS.ErrnoException) => {
+              if (error.code === "EADDRINUSE" || error.code === "EACCES") {
+                // Not asked for, only preferred: another one does as well.
+                if (options.port === undefined && at !== 0) return undefined;
+                throw new UsageError(`cannot listen on 127.0.0.1:${at}: ${error.code}`);
+              }
+              throw error;
+            },
+          );
+        const own = options.open && options.port === undefined ? uiPort(resolve(path)) : port;
+        const server = (await listen(own)) ?? (await listen(0));
+        if (!server) throw new UsageError("cannot listen on 127.0.0.1");
         io.stdout(
           options.open && io.terminal
             ? uiText(server.url, io.terminal)
@@ -161,10 +188,14 @@ export function registerServeCommand(
         "local server for the IDE shells and the browser: JSON-RPC over stdio, or HTTP and WebSocket on 127.0.0.1",
       ),
   )
+    .option("--port <n>", "HTTP port on 127.0.0.1; 0 picks a free one", "0")
     .option("--stdio", "JSON-RPC over stdin and stdout (IDE shells)")
     .action(action);
 
-  common(root.command("ui").description("open the web UI in the browser (a local server)")).action(
-    (path: string, options: ServeOptions) => action(path, { ...options, open: true }),
-  );
+  common(root.command("ui").description("open the web UI in the browser (a local server)"))
+    .option(
+      "--port <n>",
+      "HTTP port on 127.0.0.1; 0 picks a free one (default: the same one for a repository every time, if it is free)",
+    )
+    .action((path: string, options: ServeOptions) => action(path, { ...options, open: true }));
 }

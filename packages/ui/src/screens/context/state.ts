@@ -18,6 +18,9 @@ export interface LoadoutState {
   resetOff(): void;
   setView(view: ItemsView): void;
   setBar(bar: BarMode): void;
+  /** The snippet that sets a token limit is unfolded. */
+  limitOpen: boolean;
+  setLimitOpen(open: boolean): void;
 }
 
 /** `?view=list|treemap` and `?bar=first` of the address, as in the concept (links, screenshots). */
@@ -52,9 +55,20 @@ export const useLoadout = create<LoadoutState>((set) => ({
   resetOff: () => set({ off: new Set() }),
   setView: (view) => set({ view }),
   setBar: (bar) => set({ bar }),
+  limitOpen: false,
+  setLimitOpen: (limitOpen) => set({ limitOpen }),
 }));
+
+/** Id of the unfolded snippet. */
+export const LIMIT_ID = "ld-limit";
+
+/** Unfolds the snippet that sets a token limit and takes the reader there. */
+export function openLimit(): void {
+  useLoadout.getState().setLimitOpen(true);
+  requestAnimationFrame(() => document.getElementById(LIMIT_ID)?.focus());
+}
 
 /** Puts the state back to its start (tests). */
 export function resetLoadout(): void {
-  useLoadout.setState({ off: new Set(), view: "cards", bar: "items" });
+  useLoadout.setState({ off: new Set(), view: "cards", bar: "items", limitOpen: false });
 }

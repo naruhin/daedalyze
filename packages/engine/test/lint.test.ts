@@ -105,6 +105,31 @@ describe("lint rules", () => {
     ]);
   });
 
+  it("leave the same rule alone in files that are never in one context", () => {
+    const rule = (file: string, more: Partial<IRNode> = {}) =>
+      ({
+        ...base(`v:rule:project:${file}#1`, file),
+        kind: "rule",
+        load: "path-scoped",
+        raw: null,
+        text: "Run tests before every commit.",
+        ...more,
+      }) as IRNode;
+    const pairs = (nodes: IRNode[]) => lint(ir(nodes)).map((f) => [f.nodeId, f.related]);
+    const [a, b] = [rule("fixtures/a/CLAUDE.md"), rule("fixtures/b/CLAUDE.md")];
+    expect(pairs([a, b])).toEqual([]);
+    // The file of the root is loaded with either of them.
+    const top = rule("CLAUDE.md", { load: "always" });
+    expect(pairs([top, a, b])).toEqual([
+      [top.id, [a.id, b.id]],
+      [a.id, [top.id]],
+      [b.id, [top.id]],
+    ]);
+    // So is the user's own, wherever it is.
+    const own = rule("~/.v/CLAUDE.md", { layer: "user" });
+    expect(pairs([own, a])).toHaveLength(2);
+  });
+
   it("report unresolved links and unreferenced instructed files of a custom layout", () => {
     const findings = lint(golden("custom-spec/expected/custom.ir.json"));
     const unresolved = findings.filter((f) => f.code === "references/unresolved");

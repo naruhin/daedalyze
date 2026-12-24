@@ -167,7 +167,7 @@
   color: var(--dz-warn);
 }
 .lv-body {
-  --dz-gheight: max(420px, calc(100vh - 330px));
+  --dz-gheight: max(420px, calc(100vh - 330px - var(--dz-subnav-h)));
   display: grid;
   grid-template-columns: minmax(0, 1fr) 390px;
   gap: 16px;

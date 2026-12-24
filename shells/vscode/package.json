@@ -68,7 +68,7 @@
       },
       {
         "command": "daedalyze.import",
-        "title": "Import Session Logs",
+        "title": "Import Sessions",
         "category": "Daedalyze"
       },
       {
@@ -76,6 +76,11 @@
         "title": "Reload",
         "category": "Daedalyze",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "daedalyze.gettingStarted",
+        "title": "Getting Started",
+        "category": "Daedalyze"
       },
       {
         "command": "daedalyze.showInGraph",
@@ -112,6 +117,10 @@
         {
           "command": "daedalyze.import",
           "when": "view == daedalyze.components"
+        },
+        {
+          "command": "daedalyze.gettingStarted",
+          "when": "view == daedalyze.components"
         }
       ],
       "view/item/context": [
@@ -142,7 +151,88 @@
     "viewsWelcome": [
       {
         "view": "daedalyze.components",
-        "contents": "No harness components found yet. Daedalyze reads CLAUDE.md, AGENTS.md, .claude/, .codex/ and .mcp.json of the first workspace folder.\n[Open Daedalyze](command:daedalyze.open)\n[Reload](command:daedalyze.reload)"
+        "when": "workbenchState == empty",
+        "contents": "Open a folder to see what Claude Code and Codex load in it.\n[Open Folder](command:vscode.openFolder)"
+      },
+      {
+        "view": "daedalyze.components",
+        "when": "workbenchState != empty && daedalyze.noNode",
+        "contents": "The analysis runs on Node.js 22.15 or newer, and none was found that it can use.\n[Get Node.js](https://nodejs.org/en/download)\nRestart the editor after installing it. If Node.js is there but not on the PATH, tell Daedalyze where it is.\n[Set the Path](command:workbench.action.openSettings?%5B%22daedalyze.nodePath%22%5D)\n[Try Again](command:daedalyze.reload)"
+      },
+      {
+        "view": "daedalyze.components",
+        "when": "workbenchState != empty && !daedalyze.noNode",
+        "contents": "No agent setup in this folder yet. Daedalyze looks for CLAUDE.md, AGENTS.md, .claude/, .codex/ and .mcp.json in the first folder of the workspace.\n[Open Daedalyze](command:daedalyze.open)\nIt shows a small CLAUDE.md to start with. Once there is one, it appears here.\n[Reload](command:daedalyze.reload)"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "start",
+        "title": "Get Started with Daedalyze",
+        "description": "See what your coding agents load, what they use, and what to fix.",
+        "steps": [
+          {
+            "id": "node",
+            "title": "Install Node.js",
+            "description": "The analysis runs on your machine, on Node.js 22.15 or newer. None was found that it can use.\n[Get Node.js](https://nodejs.org/en/download)\nRestart the editor after installing it, or [set the path](command:workbench.action.openSettings?%5B%22daedalyze.nodePath%22%5D) of one you have.",
+            "media": {
+              "svg": "media/walkthrough/context.svg",
+              "altText": "An agent with the items it loads and their tokens"
+            },
+            "completionEvents": [
+              "onContext:daedalyze.ready"
+            ],
+            "when": "daedalyze.noNode"
+          },
+          {
+            "id": "open",
+            "title": "See what an agent loads",
+            "description": "Before your first message an agent already reads instructions, skills and tool descriptions. Daedalyze lists them with their size in tokens.\n[Open Daedalyze](command:daedalyze.open)",
+            "media": {
+              "svg": "media/walkthrough/context.svg",
+              "altText": "An agent with the items it loads, their tokens, and one item marked as never used"
+            },
+            "completionEvents": [
+              "onCommand:daedalyze.open"
+            ]
+          },
+          {
+            "id": "import",
+            "title": "Find out what gets used",
+            "description": "Import the sessions Claude Code and Codex have left on this machine. Then each item also shows whether it was ever used.\nDaedalyze keeps sizes, names and file paths of the sessions, not the text of prompts and results. Nothing leaves your machine.\n[Import Sessions](command:daedalyze.import)",
+            "media": {
+              "svg": "media/walkthrough/sessions.svg",
+              "altText": "Three sessions with the growth of their context, and how often a skill was used in them"
+            },
+            "completionEvents": [
+              "onCommand:daedalyze.import"
+            ]
+          },
+          {
+            "id": "fix",
+            "title": "Fix what costs the most",
+            "description": "The Fix queue in the panel puts problems in order of the tokens they cost. **Fix** shows the change of the files first and writes it only once you confirm.\n[Open Daedalyze](command:daedalyze.open)",
+            "media": {
+              "svg": "media/walkthrough/fix.svg",
+              "altText": "The Fix queue: a rule written twice, the line to be removed, and a button that writes the change"
+            },
+            "completionEvents": [
+              "onContext:daedalyze.fixed"
+            ]
+          },
+          {
+            "id": "userLayer",
+            "title": "Count your own files too",
+            "description": "Agents also load your personal files from `~/.claude` and `~/.codex`. Daedalyze leaves them out until you say so, and never opens files with credentials.\n[Open the Setting](command:workbench.action.openSettings?%5B%22daedalyze.userLayer%22%5D)",
+            "media": {
+              "svg": "media/walkthrough/user-layer.svg",
+              "altText": "The files of the repository and your own files add up to what the agent loads"
+            },
+            "completionEvents": [
+              "onSettingChanged:daedalyze.userLayer"
+            ]
+          }
+        ]
       }
     ],
     "configuration": {
@@ -157,7 +247,7 @@
         "daedalyze.userLayer": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Also read the user layer of Claude Code (`~/.claude`).",
+          "markdownDescription": "Also count your personal files (`~/.claude`, `~/.codex`, `~/.agents`), which agents load in every project. Files with credentials are never opened.",
           "scope": "window"
         },
         "daedalyze.problems": {

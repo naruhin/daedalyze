@@ -4,6 +4,7 @@ import type {
   ContextResult,
   Finding,
   FindingsResult,
+  InitializeResult,
   Method,
   UsageMapResult,
 } from "@daedalyze/server/protocol";
@@ -16,7 +17,7 @@ import { syncBrowserHistory } from "../src/history.ts";
 import { formatPlace, formatPlaceQuery, parsePlace } from "../src/location.ts";
 import { FixQueue } from "../src/shell/FixQueue.tsx";
 import { matchEntries, type PaletteEntry } from "../src/shell/Palette.tsx";
-import { buildQueue, rowConcerns, sortQueue } from "../src/shell/queueModel.ts";
+import { buildQueue, countToFix, rowConcerns, sortQueue } from "../src/shell/queueModel.ts";
 import { DISMISSED_KEY, dismissalKey, useQueueState } from "../src/shell/queueState.ts";
 import { applyFocus, type Place, useUi } from "../src/store.ts";
 import { RpcError } from "../src/transport.ts";
@@ -24,7 +25,13 @@ import { fakeTransport, openSettings, recorded, renderWith, resetUi } from "./fa
 
 beforeEach(() => {
   localStorage.clear();
-  useQueueState.setState({ dismissed: new Set(), last: undefined, scope: "all", order: "tiers" });
+  useQueueState.setState({
+    dismissed: new Set(),
+    last: undefined,
+    scope: "all",
+    order: "tiers",
+    notes: false,
+  });
 });
 
 afterEach(() => {
@@ -36,28 +43,71 @@ afterEach(() => {
 const nav = (name: string) => screen.getByRole("link", { name });
 
 describe("App shell", () => {
-  it("shows the repository and the seven screens with their counts", async () => {
+  it("shows the repository and the four groups of screens with their counts", async () => {
     renderWith(<App />);
     expect(await screen.findByText("/w/basic")).toBeTruthy();
-    for (const name of [
-      "Context",
-      "Structure",
-      "Sessions",
-      "Vendors",
-      "Usage map",
-      "Tests",
-      "Rules",
-      "Live",
-    ])
-      expect(nav(name)).toBeTruthy();
+    const groups = within(screen.getByRole("navigation", { name: "Screens" }));
+    expect(groups.getAllByRole("link").map((a) => a.title)).toEqual([
+      "Context (Alt+1)",
+      "Structure (Alt+2)",
+      "Sessions (Alt+3)",
+      "Tests (Alt+6)",
+    ]);
+    // Context is one screen: no row under the bar.
+    expect(screen.queryByRole("navigation", { name: /: screens$/ })).toBeNull();
     const describedBy = (el: HTMLElement) =>
       document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent;
-    await waitFor(() => expect(describedBy(nav("Context"))).toBe("Fix queue: 5 warnings"));
+    await waitFor(() => expect(describedBy(nav("Context"))).toBe("Fix queue: 3 warnings"));
     await waitFor(() => expect(describedBy(nav("Sessions"))).toBe("3 sessions imported"));
-    expect(nav("Vendors").getAttribute("aria-describedby")).toBeNull();
+    expect(nav("Structure").getAttribute("aria-describedby")).toBeNull();
     expect(nav("Context").getAttribute("aria-current")).toBe("page");
-    expect(nav("Context").getAttribute("title")).toBe("Context (Alt+1)");
     expect(screen.getAllByText("≈ est").length).toBeGreaterThan(0);
+  });
+
+  it("shows the screens of a group under the bar, and marks both", async () => {
+    renderWith(<App />);
+    await screen.findByText("/w/basic");
+    fireEvent.click(nav("Structure"));
+    const row = screen.getByRole("navigation", { name: "Structure: screens" });
+    expect(
+      within(row)
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["Graph", "Usage map", "Vendors"]);
+    fireEvent.click(within(row).getByRole("link", { name: "Usage map" }));
+    expect(useUi.getState().route).toBe("map");
+    expect(nav("Usage map").getAttribute("aria-current")).toBe("page");
+    expect(nav("Structure").getAttribute("aria-current")).toBe("true");
+    // The page of a session is under Sessions, without the row.
+    act(() => useUi.getState().showSession({ vendor: "codex", sessionId: "x" }));
+    expect(nav("Sessions").getAttribute("aria-current")).toBe("true");
+    expect(screen.queryByRole("navigation", { name: /: screens$/ })).toBeNull();
+  });
+
+  it("leaves Vendors out where there is one, unless it is open", async () => {
+    const init = recorded<InitializeResult>("initialize");
+    init.vendors = init.vendors.filter((v) => v.adapter === "codex");
+    renderWith(<App />, fakeTransport({ initialize: () => init }));
+    await screen.findByText("/w/basic");
+    fireEvent.click(nav("Structure"));
+    expect(screen.queryByRole("link", { name: "Vendors" })).toBeNull();
+    act(() => useUi.getState().showScreen("vendors"));
+    expect(nav("Vendors").getAttribute("aria-current")).toBe("page");
+  });
+
+  it("marks Sessions while one runs", async () => {
+    const running = { vendor: "codex", sessionId: "x", status: "busy", via: "log", started: true };
+    renderWith(
+      <App />,
+      fakeTransport({
+        "live/list": () => ({ cursor: "1", sessions: [running], vendors: ["codex"] }),
+      }),
+    );
+    await screen.findByText("/w/basic");
+    const describedBy = () =>
+      document.getElementById(nav("Sessions").getAttribute("aria-describedby") ?? "")?.textContent;
+    await waitFor(() => expect(describedBy()).toBe("3 sessions imported, 1 session running now"));
+    expect(nav("Sessions").querySelector(".dz-livedot")).toBeTruthy();
   });
 
   it("moves between screens with the nav, Alt+1…8, Back and Alt+Left", async () => {
@@ -118,7 +168,7 @@ describe("App shell", () => {
       "trace/import": () => new Promise((resolve) => (finish = resolve)),
     });
     renderWith(<App />, transport);
-    fireEvent.click(await screen.findByRole("button", { name: "Import logs" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Import sessions" }));
     await waitFor(() =>
       expect(transport.requests.some((r) => r.method === "trace/import")).toBe(true),
     );
@@ -255,7 +305,6 @@ describe("fix queue", () => {
     };
     const known: Finding = {
       ...unknown,
-      level: "info",
       message: "rule x is also written in CLAUDE.md",
       code: "context/duplicate-rule",
       nodeId: "claude-code:rule:project:x",
@@ -282,8 +331,8 @@ describe("fix queue", () => {
     expect(rows.map((r) => r.tier)).toEqual(
       [...rows.map((r) => r.tier)].sort(
         (a, b) =>
-          ["tokens", "broken", "drift", "hygiene"].indexOf(a) -
-          ["tokens", "broken", "drift", "hygiene"].indexOf(b),
+          ["tokens", "broken", "drift", "notes"].indexOf(a) -
+          ["tokens", "broken", "drift", "notes"].indexOf(b),
       ),
     );
     const costly: Finding[] = [
@@ -298,7 +347,7 @@ describe("fix queue", () => {
       {
         source: "trace",
         code: "trace/never-used",
-        level: "info",
+        level: "warn",
         message: "skill b was never used",
         nodeId: "claude-code:skill:project:b",
         impact: { tokens: 2000, per: "session", sessions: 4 },
@@ -316,6 +365,38 @@ describe("fix queue", () => {
       origin: "est",
     });
     expect(sortQueue(ranked, "severity")[0]?.level).toBe("warn");
+  });
+
+  it("puts what needs no fix after what does, whatever it is about", () => {
+    const at = (level: "warn" | "info", name: string): Finding => ({
+      source: "trace",
+      code: "trace/never-used",
+      level,
+      message: `skill ${name} was never used`,
+      nodeId: `claude-code:skill:project:${name}`,
+      impact: { tokens: level === "info" ? 2000 : 10, per: "session", sessions: 4 },
+    });
+    const rows = buildQueue([at("info", "big"), at("warn", "small")]);
+    expect(rows.map((r) => r.tier)).toEqual(["tokens", "notes"]);
+    // The note keeps the figure of what it is about.
+    expect(rows[1]).toMatchObject({ topic: "tokens", impact: "−2,000 tok" });
+    expect(countToFix(rows)).toEqual({ toFix: 1, notes: 1 });
+  });
+
+  it("shows the copies of one duplicated rule as one row", () => {
+    const ids = ["a", "b", "c"].map((n) => `claude-code:rule:project:${n}`);
+    const copy = (id: string): Finding => ({
+      source: "lint",
+      code: "context/duplicate-rule",
+      level: "info",
+      message: `rule ${id} is written in 3 files`,
+      nodeId: id,
+      related: ids.filter((other) => other !== id),
+      location: { file: `${id.at(-1)}.md`, range: [1, 1] },
+    });
+    const rows = buildQueue(ids.map(copy));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.findings).toHaveLength(3);
   });
 
   it("keeps a dismissal when only the counts of its message change", () => {
@@ -359,15 +440,11 @@ describe("fix queue", () => {
     const transport = fakeTransport();
     renderWith(<FixQueue agent={{ vendor: "claude-code", agent: null }} />, transport);
     const tiers = await screen.findAllByRole("heading", { level: 3 });
-    expect(tiers.map((h) => h.textContent)).toEqual([
-      "Broken or not in config",
-      "Drift",
-      "Hygiene",
-    ]);
+    expect(tiers.map((h) => h.textContent)).toEqual(["Broken or not in config", "Drift", "Notes"]);
     const rows = () => screen.getAllByRole("article");
     const first = rows()[0] as HTMLElement;
     expect(first.tabIndex).toBe(0);
-    expect(within(first).getByText("Not in config: skill deploy-prod")).toBeTruthy();
+    expect(within(first).getByText("Not in config: instruction src/api/CLAUDE.md")).toBeTruthy();
     first.focus();
     fireEvent.keyDown(first, { key: "j" });
     await waitFor(() => expect(document.activeElement).toBe(rows()[1]));
@@ -377,10 +454,11 @@ describe("fix queue", () => {
     fireEvent.focus(drift);
     fireEvent.keyDown(drift, { key: "o" });
     expect(transport.opened).toEqual([{ file: "CLAUDE.md", line: 1 }]);
-    const after = rows()[rows().indexOf(drift) + 1] as HTMLElement;
+    const at = rows().indexOf(drift);
+    const after = (rows()[at + 1] ?? rows()[at - 1]) as HTMLElement;
     fireEvent.keyDown(drift, { key: "d" });
     await waitFor(() => expect(screen.queryByText("Diverged: CLAUDE.md")).toBeNull());
-    // The focus goes on to the next row, so J/K/O/C/D keep working.
+    // The focus goes on to the next row (or the one before the last), so J/K/O/C/D keep working.
     await waitFor(() => expect(document.activeElement).toBe(after));
     expect(JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? "[]")).toHaveLength(1);
     expect(screen.getByText("1 dismissed")).toBeTruthy();
@@ -395,12 +473,36 @@ describe("fix queue", () => {
     });
   });
 
-  it("filters by the agent and by warnings", async () => {
+  it("folds the notes until asked for, or until a statement leads to one", async () => {
+    renderWith(<FixQueue />);
+    const show = await screen.findByRole("button", { name: "Show the notes" });
+    expect(screen.queryByText("Not in config: skill deploy-prod")).toBeNull();
+    fireEvent.click(show);
+    expect(await screen.findByText("Not in config: skill deploy-prod")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide the notes" }));
+    expect(screen.queryByText("Not in config: skill deploy-prod")).toBeNull();
+    act(() =>
+      useQueueState.setState({ wanted: { codes: ["trace/unknown-component"], level: "info" } }),
+    );
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toContain("Not in config: hook PostToolUse"),
+    );
+  });
+
+  it("shows the notes at once when there is nothing else", async () => {
+    const all = recorded<FindingsResult>("findings/list");
+    const findings = all.findings.filter((f) => f.level === "info");
+    renderWith(<FixQueue />, fakeTransport({ "findings/list": () => ({ ...all, findings }) }));
+    expect(await screen.findByText("Not in config: skill deploy-prod")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /the notes$/ })).toBeNull();
+  });
+
+  it("filters by the agent", async () => {
     renderWith(<FixQueue agent={{ vendor: "codex", agent: "reviewer" }} />);
     const reviewer = await screen.findByRole("button", { name: /^reviewer \d+$/ });
     await waitFor(() => expect(reviewer.textContent).toBe("reviewer 0"));
-    fireEvent.click(screen.getByRole("button", { name: /Warnings/ }));
-    expect(screen.getByText("5 shown")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Whole harness 3" })).toBeTruthy();
+    expect(screen.getByText(/^3 to fix · \d+ notes$/)).toBeTruthy();
     fireEvent.click(reviewer);
     expect(await screen.findByText("Nothing in this filter")).toBeTruthy();
   });
@@ -416,9 +518,9 @@ describe("focus and counts", () => {
     );
     const describedBy = (el: HTMLElement) =>
       document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent;
-    await waitFor(() => expect(describedBy(nav("Context"))).toBe("Fix queue: 5 warnings"));
-    const warnings = await screen.findAllByRole("button", { name: /Warnings 5/ });
-    expect(warnings.length).toBeGreaterThan(0);
+    await waitFor(() => expect(describedBy(nav("Context"))).toBe("Fix queue: 3 warnings"));
+    const whole = await screen.findAllByRole("button", { name: "Whole harness 3" });
+    expect(whole.length).toBeGreaterThan(0);
     act(() =>
       useQueueState
         .getState()
@@ -426,14 +528,14 @@ describe("focus and counts", () => {
           buildQueue(recorded<{ findings: Finding[] }>("findings/list").findings)[0]?.id ?? "",
         ),
     );
-    await waitFor(() => expect(describedBy(nav("Context"))).toBe("Fix queue: 4 warnings"));
+    await waitFor(() => expect(describedBy(nav("Context"))).toBe("Fix queue: 2 warnings"));
   });
 
   it("moves the focus to the heading of the new screen, not on the first render", async () => {
     renderWith(<App />);
     await screen.findByText("/w/basic");
     expect(document.activeElement?.tagName).not.toBe("H1");
-    const link = nav("Vendors");
+    const link = nav("Structure");
     link.focus();
     fireEvent.click(link);
     await waitFor(() => {
@@ -503,23 +605,23 @@ describe("narrow panel", () => {
     renderWith(<App />);
     const trigger = await screen.findByRole("button", { name: /^Screens: Context/ });
     await waitFor(() =>
-      expect(trigger.getAttribute("aria-label")).toBe("Screens: Context, Fix queue: 5 warnings"),
+      expect(trigger.getAttribute("aria-label")).toBe("Screens: Context, Fix queue: 3 warnings"),
     );
     fireEvent.keyDown(trigger, { key: "Enter" });
     const items = await screen.findAllByRole("menuitemradio");
     expect(items.map((i) => i.getAttribute("aria-keyshortcuts"))).toEqual([
       "Alt+1",
       "Alt+2",
-      "Alt+3",
-      "Alt+4",
       "Alt+5",
+      "Alt+4",
+      "Alt+3",
+      "Alt+8",
       "Alt+6",
       "Alt+7",
-      "Alt+8",
     ]);
     expect(items[0]?.getAttribute("aria-checked")).toBe("true");
-    expect(items[2]?.textContent).toContain("3 sessions imported");
-    fireEvent.click(items[2] as HTMLElement);
+    expect(items[4]?.textContent).toContain("3 sessions imported");
+    fireEvent.click(items[4] as HTMLElement);
     expect(useUi.getState().route).toBe("sessions");
     expect(await screen.findByRole("button", { name: /^Screens: Sessions/ })).toBeTruthy();
   });

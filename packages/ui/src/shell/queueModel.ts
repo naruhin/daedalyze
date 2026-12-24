@@ -1,6 +1,7 @@
 /**
  * The Fix queue as data: findings of `findings/list` grouped into tiers that
  * share one unit, ranked inside a tier, each row saying why it ranks there.
+ * What needs no fix (`info`) is a note, in a tier of its own after the others.
  * Pure; no React. Screens use it for counts (the TO FIX tile, the item page's
  * fixes); the `FixQueue` component draws it.
  */
@@ -18,14 +19,16 @@ export interface FindingImpact {
   sessions?: number;
 }
 
-export type Tier = "tokens" | "broken" | "drift" | "hygiene";
+export type Tier = "tokens" | "broken" | "drift" | "notes";
+/** What a finding is about; it decides the figure of its row. */
+export type Topic = Exclude<Tier, "notes"> | "hygiene";
 
-/** The tiers in queue order; inside a tier every row has the same unit and sort key. */
+/** The tiers in queue order; inside a tier, except the notes, every row has the same unit and sort key. */
 export const TIERS: readonly { id: Tier; label: string; unit: string }[] = [
   { id: "tokens", label: "Costs tokens", unit: "tokens × session starts, biggest first" },
   { id: "broken", label: "Broken or not in config", unit: "severity, then sessions in the logs" },
   { id: "drift", label: "Drift", unit: "least alike first" },
-  { id: "hygiene", label: "Hygiene", unit: "severity" },
+  { id: "notes", label: "Notes", unit: "topic; nothing here is broken" },
 ];
 
 export type QueueOrder = "tiers" | "severity" | "tokens";
@@ -36,6 +39,7 @@ export interface QueueRow {
   /** The findings of the row: one, or several alike (the same ghost in two vendors). */
   findings: Finding[];
   tier: Tier;
+  topic: Topic;
   level: Exclude<LevelName, "ok">;
   title: string;
   /** The finding's message in plain English; for a merged ghost, one sentence for all. */
@@ -63,7 +67,8 @@ export interface QueueRow {
 }
 
 const LEVEL_RANK: Record<string, number> = { error: 0, warn: 1, info: 2 };
-const TIER_RANK: Record<Tier, number> = { tokens: 0, broken: 1, drift: 2, hygiene: 3 };
+const TIER_RANK: Record<Tier, number> = { tokens: 0, broken: 1, drift: 2, notes: 3 };
+const TOPIC_RANK: Record<Topic, number> = { tokens: 0, broken: 1, drift: 2, hygiene: 3 };
 
 export const impactOf = (f: Finding): FindingImpact | undefined =>
   (f as Finding & { impact?: FindingImpact }).impact;
@@ -71,8 +76,14 @@ export const impactOf = (f: Finding): FindingImpact | undefined =>
 /** The vendor of a node from its stable id `vendor:kind:layer:name`. */
 export const vendorOfNode = (nodeId: string): string => nodeId.split(":")[0] ?? "";
 
-/** The tier of a finding: tokens first, then broken things, drift, hygiene. */
-export function tierOf(f: Finding): Tier {
+/** The tier of a finding: tokens first, then broken things, drift; notes last. */
+export const tierOf = (f: Finding): Tier => {
+  const topic = topicOf(f);
+  return f.level === "info" || topic === "hygiene" ? "notes" : topic;
+};
+
+/** What a finding is about, whatever its level. */
+export function topicOf(f: Finding): Topic {
   const impact = impactOf(f);
   if ((impact && impact.tokens > 0) || f.source === "budget") return "tokens";
   // Loaded at every start but never used, of unknown size (MCP tool schemas): still a token cost.
@@ -137,6 +148,7 @@ function rowOf(
 ): QueueRow {
   const f = group[0] as Finding;
   const tier = tierOf(f);
+  const topic = topicOf(f);
   const impact = impactOf(f);
   const seen = new Set<string>();
   const sessions = group
@@ -161,7 +173,7 @@ function rowOf(
   let score = 0;
   let tokens = 0;
   let impactTitle = "Level of the finding";
-  if (tier === "tokens" && impact) {
+  if (topic === "tokens" && impact) {
     tokens = impact.tokens;
     const n = impact.sessions ?? 0;
     const per = impact.per === "session";
@@ -173,13 +185,13 @@ function rowOf(
         ? `${formatNumber(impact.tokens)} tok × ${plural(n, "start")} = ${formatNumber(impact.tokens * n)}`
         : `${formatNumber(impact.tokens)} tok at every start`
       : `${formatNumber(impact.tokens)} tok once`;
-  } else if (tier === "tokens" && f.code === "trace/never-used") {
+  } else if (topic === "tokens" && f.code === "trace/never-used") {
     display = "? tok";
     impactTitle = "Size unknown: MCP tool schemas need tools/list from the running server";
     reason = "size unknown · loaded at every start, never used";
     // After the rows whose cost is known: there is nothing to compare it with.
     score = -1;
-  } else if (tier === "drift") {
+  } else if (topic === "drift") {
     const sim = /similarity ([\d.]+)/.exec(f.message);
     const pct = sim ? Math.round(Number(sim[1]) * 100) : undefined;
     impactTitle = "Text similarity of the pair";
@@ -202,6 +214,7 @@ function rowOf(
     id,
     findings: group,
     tier,
+    topic,
     level: f.level,
     title: titleOf(f, nameOf),
     detail: detailOf(group, sessions),
@@ -212,7 +225,7 @@ function rowOf(
     score,
     tokens,
     // The origin of the number shown: impact tokens are counted locally (an estimate).
-    origin: tier === "tokens" && impact ? "est" : f.source === "trace" ? "logs" : "config",
+    origin: topic === "tokens" && impact ? "est" : f.source === "trace" ? "logs" : "config",
     nodeId: f.nodeId,
     related: f.related,
     location: f.location ? { file: f.location.file, line: f.location.range[0] } : undefined,
@@ -225,7 +238,8 @@ function rowOf(
 /**
  * The queue rows of `findings/list`, in tier order (tier, then level, then
  * score). Findings from the logs without a node or a place (the same ghost
- * seen in two vendors) are merged into one row. `nameOf` names a node for
+ * seen in two vendors) are merged into one row, and so are the copies of one
+ * duplicated rule: its fix offers a choice of which one goes. `nameOf` names a node for
  * titles (`nodeDisplayName` of the IR node).
  */
 export function buildQueue(
@@ -234,7 +248,12 @@ export function buildQueue(
 ): QueueRow[] {
   const groups = new Map<string, Finding[]>();
   for (const f of findings) {
-    const key = !f.nodeId && !f.location ? `${f.code}|${f.message}` : findingKey(f);
+    const key =
+      !f.nodeId && !f.location
+        ? `${f.code}|${f.message}`
+        : f.code === "context/duplicate-rule" && f.nodeId
+          ? `${f.code}|${[f.nodeId, ...(f.related ?? [])].sort().join("|")}`
+          : findingKey(f);
     const group = groups.get(key);
     if (group) group.push(f);
     else groups.set(key, [f]);
@@ -259,7 +278,11 @@ export function sortQueue(rows: readonly QueueRow[], order: QueueOrder): QueueRo
   else
     out.sort(
       (a, b) =>
-        byTier(a, b) || (a.tier === "tokens" ? 0 : byLevel(a, b)) || byScore(a, b) || byTitle(a, b),
+        byTier(a, b) ||
+        TOPIC_RANK[a.topic] - TOPIC_RANK[b.topic] ||
+        (a.tier === "tokens" ? 0 : byLevel(a, b)) ||
+        byScore(a, b) ||
+        byTitle(a, b),
     );
   return out;
 }
@@ -285,6 +308,15 @@ export function rowConcerns(
     return agent.agent === null && vendorOfNode(row.nodeId) === agent.vendor;
   }
   return agent.agent === null && row.vendors.includes(agent.vendor);
+}
+
+/**
+ * The two numbers the UI shows of a list of rows, the same everywhere: what
+ * is to fix (errors and warnings), and the notes.
+ */
+export function countToFix(rows: readonly QueueRow[]): { toFix: number; notes: number } {
+  const { error, warn, info } = countLevels(rows);
+  return { toFix: error + warn, notes: info };
 }
 
 /** Counts of a list of rows by level, for badges: `{ error, warn, info }`. */

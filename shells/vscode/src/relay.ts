@@ -11,6 +11,7 @@ import { type CancellationToken, CancellationTokenSource } from "vscode-jsonrpc"
 export const METHODS = [
   "initialize",
   "workspace/reload",
+  "workspace/layers",
   "workspace/ir",
   "workspace/overview",
   "findings/list",

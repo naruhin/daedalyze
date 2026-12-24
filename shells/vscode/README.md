@@ -32,8 +32,10 @@ Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS
 - **Problems panel.** Lint, budget, log and drift findings next to your other diagnostics.
 - **Command palette** inside the panel: `Ctrl+K` jumps to any screen, component or session.
 
-Run **Daedalyze: Import Session Logs** to bring in your local Claude Code and Codex sessions;
+Run **Daedalyze: Import Sessions** to bring in your local Claude Code and Codex sessions;
 without them you see the configuration, with them also what was used.
+
+**Daedalyze: Getting Started** opens a short walkthrough. `?` in the panel opens a glossary and the keys.
 
 ## Privacy
 
@@ -42,8 +44,8 @@ without them you see the configuration, with them also what was used.
   MCP servers of the repository are never run.
 - Session logs are reduced to sizes, digests, tool and skill names and file paths. The text of
   your prompts and of tool results is not stored.
-- Your user-level Claude Code configuration (`~/.claude`) is read only when you turn on
-  `daedalyze.userLayer`. Credentials files are never opened.
+- Your personal files (`~/.claude`, `~/.codex`, `~/.agents`) are read only when you turn on
+  `daedalyze.userLayer`. Files with credentials are never opened.
 
 ## Requirements
 
@@ -56,7 +58,7 @@ Node.js 22.15 or newer on the `PATH`, or set `daedalyze.nodePath`.
 | Setting               | Default | Meaning                                                                |
 | --------------------- | ------- | ---------------------------------------------------------------------- |
 | `daedalyze.theme`     | `ide`   | Panel colours: `ide` (follow the editor), `light`, `dark`, `daedalyze` |
-| `daedalyze.userLayer` | `false` | Also read the user layer of Claude Code (`~/.claude`)                  |
+| `daedalyze.userLayer` | `false` | Also count your personal files (`~/.claude`, `~/.codex`, `~/.agents`)  |
 | `daedalyze.problems`  | `true`  | Show findings in the Problems panel                                    |
 | `daedalyze.nodePath`  | `""`    | Node.js executable; empty uses `node` on the `PATH`                    |
 
@@ -76,4 +78,5 @@ Repository settings — budgets, lint rules, vendor drift exceptions — live in
 `pnpm --filter daedalyze-vscode build` builds the UI bundle, `dist/extension.cjs` and
 `dist/daedalyze.mjs`, and copies the UI to `media/ui/` (`node scripts/build.mjs --skip-ui` reuses
 an existing UI build). `pnpm --filter daedalyze-vscode package` produces a `.vsix`.
-The icons in `media/` come from the brand files in `docs/assets/` of the repository.
+The pictures of the walkthrough in `media/walkthrough/` are SVGs in the colours of the editor theme. The icons in
+`media/` come from the brand files in `docs/assets/` of the repository.

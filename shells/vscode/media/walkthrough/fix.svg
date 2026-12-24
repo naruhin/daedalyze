@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 300" fill="none">
+  <title>The Fix queue</title>
+  <rect x="0.5" y="0.5" width="519" height="299" rx="8" fill="var(--vscode-editorWidget-background, #f8f8f8)" stroke="var(--vscode-widget-border, var(--vscode-contrastBorder, #c8c8c8))"/>
+  <text x="24" y="38" font-family="var(--vscode-font-family, system-ui, sans-serif)" font-size="16" font-weight="600" fill="var(--vscode-foreground, #3b3b3b)" text-anchor="start">Fix queue</text>
+  <text x="496" y="38" font-family="var(--vscode-font-family, system-ui, sans-serif)" font-size="12" font-weight="400" fill="var(--vscode-descriptionForeground, #717171)" text-anchor="end">3 to fix</text>
+  <text x="24" y="76" font-family="var(--vscode-font-family, system-ui, sans-serif)" font-size="13" font-weight="600" fill="var(--vscode-foreground, #3b3b3b)" text-anchor="start">The same rule is written twice</text>
+  <text x="24" y="96" font-family="var(--vscode-editor-font-family, monospace)" font-size="12" font-weight="400" fill="var(--vscode-descriptionForeground, #717171)" text-anchor="start">CLAUDE.md:12 and .claude/rules/tests.md:3</text>
+  <rect x="24" y="114" width="472" height="96" rx="4" fill="var(--vscode-editor-background, #ffffff)" stroke="var(--vscode-widget-border, var(--vscode-contrastBorder, #c8c8c8))"/>
+  <rect x="25" y="140" width="470" height="24" rx="0" fill="var(--vscode-charts-red, #e51400)" fill-opacity=".16"/>
+  <text x="38" y="133" font-family="var(--vscode-editor-font-family, monospace)" font-size="12" font-weight="400" fill="var(--vscode-foreground, #3b3b3b)" text-anchor="start">  ## Tests</text>
+  <text x="38" y="157" font-family="var(--vscode-editor-font-family, monospace)" font-size="12" font-weight="400" fill="var(--vscode-foreground, #3b3b3b)" text-anchor="start">- Run the tests before you finish.</text>
+  <text x="38" y="181" font-family="var(--vscode-editor-font-family, monospace)" font-size="12" font-weight="400" fill="var(--vscode-foreground, #3b3b3b)" text-anchor="start">  Keep changes small.</text>
+  <text x="38" y="201" font-family="var(--vscode-editor-font-family, monospace)" font-size="12" font-weight="400" fill="var(--vscode-descriptionForeground, #717171)" text-anchor="start">  …</text>
+  <rect x="24" y="232" width="80" height="32" rx="4" fill="var(--vscode-button-background, #005fb8)"/>
+  <text x="64" y="253" font-family="var(--vscode-font-family, system-ui, sans-serif)" font-size="13" font-weight="600" fill="var(--vscode-button-foreground, #ffffff)" text-anchor="middle">Write</text>
+  <text x="120" y="253" font-family="var(--vscode-font-family, system-ui, sans-serif)" font-size="12" font-weight="400" fill="var(--vscode-descriptionForeground, #717171)" text-anchor="start">Nothing changes until you confirm.</text>
+</svg>

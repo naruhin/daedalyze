@@ -30,7 +30,7 @@ export type Route = (typeof ROUTES)[number];
 export const isRoute = (value: unknown): value is Route =>
   (ROUTES as readonly unknown[]).includes(value);
 
-/** The screens of the top navigation, in the order of Alt+1…8. */
+/** The screens of the navigation, in the order of Alt+1…8 (older than the groups, and kept). */
 export const NAV_ROUTES = [
   "context",
   "structure",
@@ -58,7 +58,32 @@ export const ROUTE_TITLES: Record<Route, string> = {
   notfound: "Not found",
 };
 
-/** The top-nav entry a route belongs to: a session is under Sessions, a component under Context. */
+/** The navigation: what the agents get, how it is wired, what they did, and whether it works. */
+export const NAV_GROUPS: readonly { title: string; routes: readonly [NavRoute, ...NavRoute[]] }[] =
+  [
+    { title: "Context", routes: ["context"] },
+    { title: "Structure", routes: ["structure", "map", "vendors"] },
+    { title: "Sessions", routes: ["sessions", "live"] },
+    { title: "Tests", routes: ["tests", "rules"] },
+  ];
+
+export const GROUP_OF = Object.fromEntries(
+  NAV_GROUPS.flatMap((group) => group.routes.map((route) => [route, group])),
+) as Record<NavRoute, (typeof NAV_GROUPS)[number]>;
+
+/** The name of a screen inside its group. */
+export const NAV_TITLES: Record<NavRoute, string> = {
+  context: "Context",
+  structure: "Graph",
+  map: "Usage map",
+  vendors: "Vendors",
+  sessions: "History",
+  live: "Live",
+  tests: "Scenarios",
+  rules: "Rules",
+};
+
+/** The screen of the navigation a route belongs to: a session is under Sessions. */
 export const NAV_OF: Record<Route, NavRoute | undefined> = {
   context: "context",
   item: undefined,
@@ -138,6 +163,8 @@ export interface UiState extends Place {
   liveCommands: boolean;
   /** Notices about running sessions while the user looks elsewhere; off until switched on. */
   liveNotices: boolean;
+  /** "Getting started" shows on Context until its steps are done; it can be hidden. */
+  guide: boolean;
   /** Browser: the editor whose links open files; `none` copies the path. */
   editor: EditorName;
   /** The place was set by the user or a link: the start rule (first run) no longer applies. */
@@ -175,6 +202,7 @@ export interface UiState extends Place {
   setShortcuts(on: boolean): void;
   setLiveCommands(on: boolean): void;
   setLiveNotices(on: boolean): void;
+  setGuide(on: boolean): void;
   setEditor(editor: EditorName): void;
 
   /** @deprecated Old screens: a tab name of the four-tab UI, mapped to a route. */
@@ -209,6 +237,7 @@ function subjectOf(p: Place): string {
 const SHORTCUTS_KEY = "daedalyze.shortcuts";
 const LIVE_COMMANDS_KEY = "daedalyze.live.commands";
 const LIVE_NOTICES_KEY = "daedalyze.live.notices";
+const GUIDE_KEY = "daedalyze.guide";
 
 function storedSwitch(key: string, standard: boolean): boolean {
   try {
@@ -258,6 +287,7 @@ export const useUi = create<UiState>((set, get) => {
     shortcuts: storedSwitch(SHORTCUTS_KEY, true),
     liveCommands: storedSwitch(LIVE_COMMANDS_KEY, false),
     liveNotices: storedSwitch(LIVE_NOTICES_KEY, false),
+    guide: storedSwitch(GUIDE_KEY, true),
     editor: storedEditor(),
     placed: false,
     navigate: go,
@@ -308,6 +338,10 @@ export const useUi = create<UiState>((set, get) => {
     setLiveNotices: (liveNotices) => {
       storeSwitch(LIVE_NOTICES_KEY, liveNotices);
       set({ liveNotices });
+    },
+    setGuide: (guide) => {
+      storeSwitch(GUIDE_KEY, guide);
+      set({ guide });
     },
     setEditor: (editor) => {
       saveEditor(editor);

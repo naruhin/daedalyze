@@ -25,6 +25,7 @@ import {
   SectionHeader,
   Segmented,
   SourceLink,
+  Term,
 } from "../../ui/index.ts";
 import {
   countStatuses,
@@ -127,6 +128,7 @@ export function VendorsScreen() {
             {counts.noCounterpart} without a counterpart kind
           </Chip>
         )}
+        <Term id="drift">What is drift?</Term>
         <OriginTag origin="config" title="Pairs found in the config files (drift report)" />
         <Segmented<RowOrder>
           label="Rows"

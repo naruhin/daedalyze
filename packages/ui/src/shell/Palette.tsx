@@ -12,6 +12,7 @@ import {
 import { keyOf, useImport, useOpener, useReload, useRpc, useTransport } from "../api.ts";
 import { kindColor } from "../components.tsx";
 import { shortId } from "../format.ts";
+import { useHelp } from "../help.ts";
 import {
   agentLabel,
   kindLabel,
@@ -21,7 +22,7 @@ import {
   sessionName,
   vendorLabel,
 } from "../labels.ts";
-import { NAV_ROUTES, ROUTE_TITLES, type Route, useUi } from "../store.ts";
+import { GROUP_OF, NAV_ROUTES, NAV_TITLES, type NavRoute, ROUTE_TITLES, useUi } from "../store.ts";
 import { saveTheme, THEMES, themeHint, themeLabel } from "../theme.ts";
 import { Icon } from "../ui/icons.tsx";
 import { Kbd } from "../ui/primitives.tsx";
@@ -29,6 +30,7 @@ import { useNodeNames, useQueueRows } from "./data.ts";
 import { useInspectRow } from "./FixQueue.tsx";
 import { openQueue } from "./Frame.tsx";
 import { currentSubject } from "./focus.ts";
+import { useStartGuide } from "./Help.tsx";
 
 export type PaletteGroup =
   "Go to" | "Agents" | "Components" | "Sessions" | "Findings" | "Files" | "Actions";
@@ -112,6 +114,12 @@ function useOlderSession(query: string, enabled: boolean): PaletteEntry | undefi
   };
 }
 
+/** Where a screen is in the navigation, when its own name does not say it: `Structure › Graph`. */
+function subOf(route: NavRoute): string | undefined {
+  const { title, routes } = GROUP_OF[route];
+  return routes.length > 1 ? `${title} › ${NAV_TITLES[route]}` : undefined;
+}
+
 /** The store now: actions of the entries read it when they run. */
 const ui = () => useUi.getState();
 
@@ -143,6 +151,8 @@ function useEntries(open: boolean): PaletteEntry[] {
   const inspect = useInspectRow();
   const reload = useReload();
   const importing = useImport();
+  const start = useRef(() => {});
+  start.current = useStartGuide();
   // What the entries say about the current state; the actions read the store when run.
   const theme = useUi((s) => s.theme);
   const shortcuts = useUi((s) => s.shortcuts);
@@ -150,12 +160,12 @@ function useEntries(open: boolean): PaletteEntry[] {
 
   return useMemo(() => {
     const out: PaletteEntry[] = [];
-    const screens: Route[] = [...NAV_ROUTES, "firstrun"];
-    for (const route of screens) {
+    for (const route of NAV_ROUTES) {
       out.push({
         id: `screen:${route}`,
         group: "Go to",
         title: ROUTE_TITLES[route],
+        sub: subOf(route),
         right: "screen",
         icon:
           route === "map" || route === "structure" || route === "live" || route === "vendors"
@@ -248,7 +258,7 @@ function useEntries(open: boolean): PaletteEntry[] {
         ? [
             {
               id: "action:import",
-              title: "Import session logs",
+              title: "Import sessions",
               right: "trace/import",
               run: () => importing.mutate(undefined),
             },
@@ -277,10 +287,27 @@ function useEntries(open: boolean): PaletteEntry[] {
           saveTheme(value, transport.host);
         },
       })),
+      { id: "action:guide", title: "Getting started", right: "help", run: () => start.current() },
+      {
+        id: "action:glossary",
+        title: "Glossary",
+        sub: "what the words mean",
+        right: "help",
+        run: () => useHelp.getState().show("glossary"),
+        focuses: true,
+      },
+      {
+        id: "action:keys",
+        title: "Keyboard shortcuts",
+        sub: "the list of keys",
+        right: shortcuts ? "?" : "help",
+        run: () => useHelp.getState().show("keys"),
+        focuses: true,
+      },
       {
         id: "action:shortcuts",
-        title: `Keyboard shortcuts: turn ${shortcuts ? "off" : "on"}`,
-        sub: "single keys / [ ]",
+        title: `Single-key shortcuts: turn ${shortcuts ? "off" : "on"}`,
+        sub: "single keys / ? [ ]",
         right: "settings",
         run: () => ui().setShortcuts(!ui().shortcuts),
       },

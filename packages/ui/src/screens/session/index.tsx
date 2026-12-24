@@ -34,6 +34,7 @@ import {
   Panel,
   SectionHeader,
   Segmented,
+  Term,
 } from "../../ui/index.ts";
 import { NotFoundScreen } from "../notfound/index.tsx";
 import { formatDuration } from "../sessions/list.ts";
@@ -108,7 +109,7 @@ function Stat({
   tone,
   title,
 }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   unit?: string;
   sub?: ReactNode;
@@ -371,7 +372,7 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
               title={`Largest context of one model call, any agent${peakLane ? ` (in ${peakLane.label})` : ""}`}
             />
             <Stat
-              label="Compactions"
+              label={<Term id="compaction">Compactions</Term>}
               value={formatNumber(totals.compactions)}
               {...(totals.compactions ? { tone: "accent" as const } : {})}
               {...(model.compactions.some((c) => c.offScale)

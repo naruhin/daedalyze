@@ -38,6 +38,34 @@ export interface LintRule {
   ): Omit<LintFinding, "code" | "level">[];
 }
 
+/**
+ * Directory a file speaks for: its own, or for a file in a dot directory
+ * (`src/.tool/rules/x.md`) the one that holds the dot directory.
+ */
+export function areaOf(file: string): string[] {
+  const dirs = file.split("/").slice(0, -1);
+  const dot = dirs.findIndex((dir) => dir.startsWith("."));
+  return dot < 0 ? dirs : dirs.slice(0, dot);
+}
+
+/** `outer` holds the directory `inner` or is the same. */
+export const holds = (outer: readonly string[], inner: readonly string[]): boolean =>
+  outer.every((dir, i) => inner[i] === dir);
+
+/**
+ * Two instructions can be in one context: both are loaded at every start, one
+ * speaks for a directory that holds the other's, or one is of a layer that goes
+ * with every repository. Files of sibling directories do not meet.
+ */
+function meet(a: IRNode, b: IRNode): boolean {
+  if (a.source.file === b.source.file) return true;
+  if (a.load === "always" && b.load === "always") return true;
+  const everywhere = (node: IRNode) => node.layer === "user" || node.layer === "managed";
+  if (everywhere(a) || everywhere(b)) return true;
+  const [x, y] = [areaOf(a.source.file), areaOf(b.source.file)];
+  return holds(x, y) || holds(y, x);
+}
+
 const at = (node: IRNode) => ({ source: node.source, nodeId: node.id });
 const listed = (node: IRNode): node is Extract<IRNode, { kind: "skill" | "agent" | "command" }> =>
   node.kind === "skill" || node.kind === "agent" || node.kind === "command";
@@ -283,16 +311,21 @@ export const LINT_RULES: readonly LintRule[] = [
       return [...byText.values()]
         .filter((group) => new Set(group.map((n) => n.source.file)).size > 1)
         .flatMap((group) =>
-          group.map((node) => ({
-            ...at(node),
-            related: group.filter((other) => other !== node).map((other) => other.id),
-            message: `rule "${node.name}" is also written in ${group
-              .filter((other) => other !== node)
-              .map((other) => other.source.file)
-              .join(", ")}`,
-            recommendation:
-              "Keep it in one place; a rule loaded twice costs context twice and the copies drift apart.",
-          })),
+          group.flatMap((node) => {
+            const copies = group.filter((other) => other !== node && meet(node, other));
+            if (copies.length === 0) return [];
+            return [
+              {
+                ...at(node),
+                related: copies.map((other) => other.id),
+                message: `rule "${node.name}" is also written in ${copies
+                  .map((other) => other.source.file)
+                  .join(", ")}`,
+                recommendation:
+                  "Keep it in one place; a rule loaded twice costs context twice and the copies drift apart.",
+              },
+            ];
+          }),
         );
     },
   },
