@@ -3,6 +3,7 @@ export * from "./delta.ts";
 export * from "./edit.ts";
 export * from "./git.ts";
 export * from "./highlights.ts";
+export * from "./hint-config.ts";
 export * from "./host.ts";
 export * from "./http.ts";
 export * from "./optimize.ts";
@@ -17,6 +18,7 @@ export {
   toRpcError,
 } from "./rpc.ts";
 export * from "./service.ts";
+export { HintReader, inOrder, sessionHints } from "./session-hints.ts";
 export * from "./session-name.ts";
 export * from "./stdio.ts";
 export * from "./visible.ts";

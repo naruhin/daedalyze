@@ -1,5 +1,7 @@
 /** Names shown for kinds and nodes, the same on every screen. Pure; no DOM. */
 
+export { type NamedNode, nodeDisplayName } from "@daedalyze/server/words";
+
 const KIND: Record<string, [one: string, many: string]> = {
   instruction: ["Instruction", "Instructions"],
   rule: ["Rule", "Rules"],
@@ -19,24 +21,6 @@ export function kindLabel(kind: string, options: { plural?: boolean } = {}): str
   const names = KIND[kind];
   if (!names) return kind;
   return options.plural ? names[1] : names[0];
-}
-
-/** The fields of a node a display name needs; any IR node has them. */
-export interface NamedNode {
-  kind: string;
-  name: string;
-  rawEvent?: string;
-  matcher?: string;
-}
-
-/**
- * A readable name: hooks as `PreToolUse · ^Bash$` (`any tool` without a
- * matcher) instead of their id-like name `PreToolUse:^Bash$:0.0`. Keep the raw
- * name in a `title` or the details. Other kinds keep their name.
- */
-export function nodeDisplayName(node: NamedNode): string {
-  if (node.kind !== "hook" || !node.rawEvent) return node.name;
-  return `${node.rawEvent} · ${node.matcher || "any tool"}`;
 }
 
 /**

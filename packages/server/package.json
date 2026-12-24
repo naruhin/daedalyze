@@ -16,7 +16,9 @@
     "./protocol": "./src/protocol.ts",
     "./event-search": "./src/event-search.ts",
     "./highlights": "./src/highlights.ts",
-    "./visible": "./src/visible.ts"
+    "./live-model": "./src/live-model.ts",
+    "./visible": "./src/visible.ts",
+    "./words": "./src/words.ts"
   },
   "files": [
     "dist"
@@ -40,9 +42,17 @@
         "types": "./dist/highlights.d.ts",
         "default": "./dist/highlights.js"
       },
+      "./live-model": {
+        "types": "./dist/live-model.d.ts",
+        "default": "./dist/live-model.js"
+      },
       "./visible": {
         "types": "./dist/visible.d.ts",
         "default": "./dist/visible.js"
+      },
+      "./words": {
+        "types": "./dist/words.d.ts",
+        "default": "./dist/words.js"
       }
     }
   },

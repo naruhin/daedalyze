@@ -32,6 +32,7 @@ import {
 } from "@daedalyze/store";
 import { applyEdit, type FixesOf, fixesFor, previewEdit, StalePreviewError } from "./edit.ts";
 import { matchesSearch, searchWords } from "./event-search.ts";
+import { hintConfig } from "./hint-config.ts";
 import {
   ADAPTERS,
   agentOf,
@@ -75,6 +76,7 @@ import {
   type EventsResult,
   type Finding,
   type FindingsResult,
+  type HintsResult,
   type ImportParams,
   type ImportProgressNotification,
   type ImportResultMessage,
@@ -115,6 +117,7 @@ import {
   type UsageMapParams,
   type UsageMapResult,
 } from "./protocol.ts";
+import { agentKey, sessionHints } from "./session-hints.ts";
 import { type NameContext, nameFacts, sessionName } from "./session-name.ts";
 import { rulesResult, testsResult } from "./tests.ts";
 
@@ -887,6 +890,12 @@ export class HarnessService {
     return { total: matching.length, events: matching.slice(offset, offset + limit) };
   }
 
+  /** Apart from the session, so that a wrong threshold in the config does not hide the rest of it. */
+  async hints(ref: SessionRef): Promise<HintsResult> {
+    const { events } = await this.bound(ref);
+    return { hints: sessionHints(await this.load(), ref.vendor, events) };
+  }
+
   async marks(params: MarksParams): Promise<MarksResult> {
     const { summary, events } = await this.bound(params);
     const start = Date.parse(summary.startedAt ?? events[0]?.ts ?? "");
@@ -996,6 +1005,7 @@ export class HarnessService {
    */
   async structure(params: StructureParams = {}): Promise<StructureResult> {
     const harness = await this.load();
+    const hints = hintConfig(harness.config);
     const counted = await this.ir({ rules: true });
     const [reports, index, coverage, counts] = await Promise.all([
       this.budgets(),
@@ -1167,6 +1177,7 @@ export class HarnessService {
           endText(a.to).localeCompare(endText(b.to)),
       ),
       sessions,
+      ...("hints" in harness.config ? { hints } : {}),
     };
   }
 
@@ -1582,9 +1593,6 @@ export function markOf(e: TraceEvent & { index: number }, start: number): Sessio
 }
 
 /** Key of an agent in the usage map. */
-const agentKey = (vendor: string, agent: string | null): string =>
-  agent === null ? `${vendor}:main` : `${vendor}:agent:${agent}`;
-
 /** Agent of each run of a session, by `agentPath`: its config name where bound, else the logged one. */
 function runAgents(
   events: readonly (TraceEvent & { index: number })[],

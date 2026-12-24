@@ -142,6 +142,7 @@ const PARAMS: Record<Method, z.ZodType> = {
     })
     .strict(),
   "sessions/marks": z.object({ ...sessionRef, limit: count(MAX_MARKS).optional() }).strict(),
+  "sessions/hints": z.object(sessionRef).strict(),
   "component/get": z.object({ nodeId: z.string().min(1).max(1000) }).strict(),
   "usage/map": z.object({ vendor: vendor.optional() }).strict().optional(),
   "structure/get": z.object({ vendor: vendor.optional() }).strict().optional(),
@@ -194,6 +195,7 @@ const HANDLERS: Record<Method, Handler> = {
   "sessions/label": (s, p) => s.label(p),
   "sessions/events": (s, p) => s.events(p),
   "sessions/marks": (s, p) => s.marks(p),
+  "sessions/hints": (s, p) => s.hints(p),
   "component/get": (s, p) => s.component(p),
   "usage/map": (s, p) => s.usageMap(p),
   "structure/get": (s, p) => s.structure(p),

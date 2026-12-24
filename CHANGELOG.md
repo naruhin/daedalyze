@@ -17,6 +17,11 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   If you choose so, it also limits a file of `.claude/rules` to the paths its rules name, or moves a long section of an
   instruction to a new skill. `--verify` runs your scenarios with and without the plan, after showing the cost and
   asking; a lower score ends with exit code 1.
+- Hints (files read again, repeated failures, heavy results and more) are no longer only on the Live screen: they are on
+  the session page, in `dz live` and in `dz trace show`. `hints` in `.daedalyze/config.yaml` sets their thresholds or
+  switches them off.
+- Fixed: on the Live screen, sessions of more than 5,000 events with subagents could show hints and sizes counted in the
+  wrong order.
 - `dz doctor`: whether the machine and the repository are ready (Node.js, config, harness, stores, session logs, the CLI
   for model calls, Docker, credentials) and what to do where they are not, as text or JSON. It changes nothing and never
   prints a key. `dz run` points to it when Docker or credentials are missing.

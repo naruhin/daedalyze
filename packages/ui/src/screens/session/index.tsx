@@ -49,6 +49,7 @@ import { EventDetail } from "./EventDetail.tsx";
 import { EventList } from "./EventList.tsx";
 import { markText, useEventsAt } from "./events.ts";
 import { CarriedAtStart, Related } from "./Related.tsx";
+import { SessionHints } from "./SessionHints.tsx";
 import { rel, TimelineChart, TimelineLegend } from "./Timeline.tsx";
 import { TimelineTable } from "./TimelineTable.tsx";
 import {
@@ -448,6 +449,14 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
             </ul>
           </div>
         )}
+
+        <SessionHints
+          session={session}
+          start={start}
+          selected={selected}
+          onSelect={selectEvent}
+          agentName={agentName}
+        />
 
         <section className="ss-section" aria-labelledby="ss-tl">
           <SectionHeader

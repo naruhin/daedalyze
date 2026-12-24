@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+
+import type { Hint } from "@daedalyze/server/live-model";
 import type {
   LiveEventsParams,
   LiveEventsResult,
@@ -10,7 +12,6 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
 import { LiveFeed } from "../src/screens/live/feed.ts";
-import type { Hint } from "../src/screens/live/hints.ts";
 import {
   agentState,
   contextParts,
@@ -631,6 +632,28 @@ describe("LiveFeed", () => {
     expect(feed.model.totals.calls).toBe(2);
     expect(feed.model.calls.get("a")?.status).toBe("ok");
     expect(effects).toEqual(["result"]);
+  });
+
+  it("folds a history in several answers in the order of time", () => {
+    const reads = (from: number) =>
+      log(
+        [
+          call(`r${from}`, "Read", { paths: ["/w/basic/a.ts"], inputDigest: "d" }),
+          result(`r${from}`, "Read", 2300),
+        ],
+        from,
+      );
+    // The subagent edits the file between the reads of the main agent, but its log comes last.
+    const sub = { agentPath: ["main", "x#1"] };
+    const edit = log(
+      [call("e", "Edit", { paths: ["/w/basic/a.ts"], ...sub }), result("e", "Edit", 10, "ok", sub)],
+      5,
+    );
+    const feed = feedOf(() => Promise.reject(new Error("unused")));
+    feed.take(batch([...reads(1), ...reads(3), ...reads(7)], { reset: true, more: true }));
+    expect(feed.model.hints.list.map((h) => h.kind)).toEqual(["reread"]);
+    feed.take(batch(edit));
+    expect(feed.model.hints.list).toEqual([]);
   });
 
   it("does not play history that comes again in several answers", () => {

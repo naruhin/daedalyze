@@ -23,6 +23,7 @@ export const METHODS = [
   "sessions/label",
   "sessions/events",
   "sessions/marks",
+  "sessions/hints",
   "component/get",
   "usage/map",
   "structure/get",

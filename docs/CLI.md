@@ -28,12 +28,12 @@ dz edit [path] --patch patch.json                           # several operations
 # Past sessions
 dz trace import [path]       # import Claude Code and Codex session logs of the repository
 dz trace list [path]         # imported sessions by name; pinned first, then newest first
-dz trace show <id> [path]    # timeline of one session
+dz trace show <id> [path]    # timeline of one session, then what in it is worth a second look
 dz coverage [path]           # which components the sessions used; unknown components
 
 # Running sessions (Claude Code)
 dz live [path] --list        # sessions running now in the repository
-dz live [path]               # follow one: tools, skills, agents, hooks and tokens as they come
+dz live [path]               # follow one: tools, skills, agents, hooks, tokens and hints as they come
 dz live [path] --new         # wait for the next session; --session <id> picks a running one
 
 # Test
@@ -126,6 +126,26 @@ It needs no model and no network; run `dz trace import` first.
   `--max-cost` and `--yes` are those of `dz run`; `--tolerance 0.1` lets a score be a little lower. The exit code is 1
   when a scenario got worse and 2 when some could not be compared. With `--apply` nothing is written in either case.
 - `--apply` shows the change and asks, or takes `--confirm <id>`, as `dz edit` does.
+
+## Hints
+
+`dz live`, `dz trace show`, the session page and the Live screen name what in a session is worth a second look: the same
+part of a file read again, a call that keeps failing, an agent that is stuck, one result that takes a large part of the
+context, calls that keep being denied, a hook that blocks most of its runs, a context full again soon after a compaction.
+They are the same in all places and come from counts, sizes and digests, not from text.
+
+The thresholds are in `.daedalyze/config.yaml`; `off` switches a hint off, and what is left out keeps its default:
+
+```yaml
+hints:
+  reread: 3
+  same_failure: 3
+  stuck: 3
+  heavy: { tokens: 20000, share: 0.2 }
+  denied: 3
+  hook_blocks: { count: 3, share: 0.5 }
+  refilled: 15
+```
 
 ## Doctor
 

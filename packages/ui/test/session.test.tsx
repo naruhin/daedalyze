@@ -3,8 +3,10 @@ import { matchesSearch, searchWords } from "@daedalyze/server/event-search";
 import type {
   EventsParams,
   EventsResult,
+  HintsResult,
   MarksResult,
   SessionDetail,
+  SessionHint,
   SessionsParams,
   SessionsResult,
 } from "@daedalyze/server/protocol";
@@ -412,5 +414,52 @@ describe("timeline model", () => {
     expect(
       markText({ i: 4, t: 0, agentPath: ["main"], type: "context.compacted", tokens: null }, names),
     ).toBe("Compacted → ? (not logged)");
+  });
+});
+
+const START = detailOf(S1).session.startedAt as string;
+
+describe("Hints on the session page", () => {
+  const hint: SessionHint = {
+    kind: "same-failure",
+    title: "Bash failed 3 times with the same input",
+    advice: "Say it in the instructions.",
+    ts: new Date(Date.parse(START) + 65_000).toISOString(),
+    lastAt: START,
+    event: 4,
+    agentPath: ["main"],
+    count: 3,
+  };
+  const page = (answer: () => HintsResult) => {
+    useUi.getState().showSession(S1);
+    const t = fakeTransport({
+      "sessions/events": serverEvents,
+      "sessions/list": serverList,
+      "sessions/get": serverGet,
+      "sessions/hints": answer,
+    });
+    return renderWith(<SessionScreen />, t);
+  };
+
+  it("lists them with their time, and a click shows the event", async () => {
+    page(() => ({ hints: [hint] }));
+    const row = await screen.findByRole("button", { name: /Bash failed 3 times/ });
+    expect(row.textContent).toContain("+1m 05s");
+    expect(row.textContent).toContain("Say it in the instructions.");
+    fireEvent.click(row);
+    expect(useUi.getState().event).toBe(4);
+    expect(row.getAttribute("aria-current")).toBe("true");
+  });
+
+  it("says nothing without any, and shows a wrong threshold without hiding the session", async () => {
+    page(() => ({ hints: [] }));
+    await screen.findByRole("heading", { name: "Timeline" });
+    expect(screen.queryByText("Worth a second look")).toBeNull();
+    cleanup();
+    page(() => {
+      throw new RpcError(-32001, ".daedalyze/config.yaml: hints.heavy.share: Too big");
+    });
+    expect(await screen.findByText(/hints\.heavy\.share/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Timeline" })).toBeTruthy();
   });
 });

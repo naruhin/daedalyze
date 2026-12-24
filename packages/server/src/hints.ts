@@ -4,7 +4,7 @@
  * what happens, so the hints belong to the moment shown, also in a replay.
  * Everything comes from counts, sizes and digests; no text is needed. Pure.
  */
-import type { Call, NodeKey } from "./model.ts";
+import type { Call, NodeKey } from "./live-model.ts";
 
 export type HintKind =
   /** The same part of an unchanged file, read again into the same context. */
@@ -46,18 +46,35 @@ export interface Hint {
   share?: number;
 }
 
-/** Thresholds, set by the sessions of a large repository: a hint has to stay rare. */
-export const LIMITS = {
+/** From how many times on a hint is given; `false`: never. */
+export type Limit = number | false;
+
+/** `hints` of `.daedalyze/config.yaml`, with the defaults filled in. */
+export interface HintLimits {
+  reread: Limit;
+  sameFailure: Limit;
+  stuck: Limit;
+  /** Both have to be reached; `share` of the context, 0..1. */
+  heavy: { tokens: number; share: number } | false;
+  denied: Limit;
+  /** Both have to be reached; `share` of the runs of the hook, 0..1. */
+  hookBlocks: { count: number; share: number } | false;
+  /** At most so many replies between two compactions. */
+  refilled: Limit;
+}
+
+/** Set by the sessions of a large repository: a hint has to stay rare. */
+export const DEFAULT_HINTS = {
   reread: 3,
   sameFailure: 3,
   stuck: 3,
-  heavyShare: 0.2,
-  heavyTokens: 20_000,
+  heavy: { tokens: 20_000, share: 0.2 },
   denied: 3,
-  hookBlocks: 3,
-  hookShare: 0.5,
+  hookBlocks: { count: 3, share: 0.5 },
   refilled: 15,
-} as const;
+} satisfies HintLimits;
+
+const reached = (count: number, limit: Limit): boolean => limit !== false && count >= limit;
 
 interface Reads {
   tool: string;
@@ -85,6 +102,8 @@ export class Hints {
   private readonly denials = new Map<NodeKey, number>();
   private readonly hooks = new Map<NodeKey, { fired: number; blocked: number }>();
 
+  constructor(private readonly limits: HintLimits = DEFAULT_HINTS) {}
+
   /** A call has its result. */
   closed(call: Call, ts: string): void {
     const run = this.run(call.run);
@@ -93,7 +112,7 @@ export class Hints {
     if (call.status === "denied") {
       const count = (this.denials.get(call.target) ?? 0) + 1;
       this.denials.set(call.target, count);
-      if (count >= LIMITS.denied)
+      if (reached(count, this.limits.denied))
         this.put(`denied:${call.target}`, "denied", ts, { ...about, count });
       return;
     }
@@ -101,7 +120,7 @@ export class Hints {
       if (!digest) return;
       const count = (run.failures.get(digest) ?? 0) + 1;
       run.failures.set(digest, count);
-      if (count >= LIMITS.sameFailure)
+      if (reached(count, this.limits.sameFailure))
         this.put(`same-failure:${call.run}:${digest}`, "same-failure", ts, { ...about, count });
       return;
     }
@@ -124,7 +143,7 @@ export class Hints {
     known.count += 1;
     if (known.count > 1) known.tokens += call.tokens ?? 0;
     reads.set(digest, known);
-    if (known.count >= LIMITS.reread)
+    if (reached(known.count, this.limits.reread))
       this.put(`reread:${call.run}:${path}`, "reread", ts, {
         ...about,
         path,
@@ -141,7 +160,7 @@ export class Hints {
     if (calls.every((c) => c.status === "error")) {
       if (state.stuck === 0) state.stuckSince = ts;
       state.stuck += 1;
-      if (state.stuck >= LIMITS.stuck)
+      if (reached(state.stuck, this.limits.stuck))
         this.put(`stuck:${run}:${state.stuckSince}`, "stuck", ts, {
           agent,
           run,
@@ -149,10 +168,12 @@ export class Hints {
           count: state.stuck,
         });
     } else state.stuck = 0;
+    const { heavy } = this.limits;
+    if (!heavy) return;
     for (const call of calls) {
       const tokens = call.tokens ?? 0;
       const share = tokens / Math.max(context, 1);
-      if (tokens < LIMITS.heavyTokens || share < LIMITS.heavyShare) continue;
+      if (tokens < heavy.tokens || share < heavy.share) continue;
       this.put(`heavy:${call.id}`, "heavy", ts, {
         agent,
         run,
@@ -172,7 +193,8 @@ export class Hints {
     stat.fired += 1;
     if (!blocked) return;
     stat.blocked += 1;
-    if (stat.blocked < LIMITS.hookBlocks || stat.blocked / stat.fired < LIMITS.hookShare) return;
+    const { hookBlocks: limit } = this.limits;
+    if (!limit || stat.blocked < limit.count || stat.blocked / stat.fired < limit.share) return;
     this.put(`hook-blocks:${node}`, "hook-blocks", ts, {
       agent,
       run,
@@ -184,7 +206,8 @@ export class Hints {
 
   compacted(run: string, agent: NodeKey, ts: string): void {
     const state = this.run(run);
-    if (state.replies !== undefined && state.replies <= LIMITS.refilled)
+    const { refilled } = this.limits;
+    if (refilled !== false && state.replies !== undefined && state.replies <= refilled)
       this.put(`refilled:${run}:${ts}`, "refilled", ts, { agent, run, count: state.replies });
     state.replies = 0;
     // What was read before is no longer there: reading it again is no waste.

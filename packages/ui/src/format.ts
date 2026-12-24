@@ -1,8 +1,8 @@
 /** Pure formatting helpers; no DOM. */
 
-const numbers = new Intl.NumberFormat("en-US");
+import { formatNumber } from "@daedalyze/server/words";
 
-export const formatNumber = (n: number): string => numbers.format(n);
+export { formatNumber, shortTokens } from "@daedalyze/server/words";
 
 /** `12 345` tokens, `≈12 345` for a local estimate, `?` when unknown. */
 export function formatTokens(n: number | null | undefined, approximate = false): string {
@@ -59,11 +59,3 @@ export function percent(part: number, whole: number): string {
 
 /** Short form of a long id: the first 8 characters of a UUID-like id. */
 export const shortId = (id: string): string => (id.length > 12 ? id.slice(0, 8) : id);
-
-/** `4,120`, `12.3k`, `123k` for tight places (rail, chips); `?` when unknown. */
-export function shortTokens(n: number | null | undefined): string {
-  if (n === null || n === undefined) return "?";
-  if (n >= 100_000) return `${Math.round(n / 1000)}k`;
-  if (n >= 10_000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
-  return formatNumber(n);
-}
