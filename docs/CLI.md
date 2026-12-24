@@ -21,7 +21,7 @@ dz edit [path] --patch patch.json                           # several operations
 
 # Past sessions
 dz trace import [path]       # import Claude Code and Codex session logs of the repository
-dz trace list [path]         # imported sessions, newest first
+dz trace list [path]         # imported sessions by name; pinned first, then newest first
 dz trace show <id> [path]    # timeline of one session
 dz coverage [path]           # which components the sessions used; unknown components
 

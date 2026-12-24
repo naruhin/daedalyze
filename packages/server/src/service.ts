@@ -804,9 +804,7 @@ export class HarnessService {
     const key = `${session.vendor}\u0000${session.sessionId}\u0000${session.importedAt}`;
     let stats = this.stats.get(key);
     if (!stats) {
-      const events = store.events(session.vendor, session.sessionId, { types: STAT_TYPES });
-      const tools = ADAPTERS.find((a) => a.id === session.vendor)?.builtins?.toolUse;
-      stats = sessionStats(events, session, { root, ...(tools ? { tools } : {}) });
+      stats = storedSessionStats(store, session, root);
       this.stats.set(key, stats);
     }
     return stats;
@@ -1438,6 +1436,17 @@ export function compactionLimits(points: readonly CompactionPoint[]): Compaction
       compactions: list.length,
     };
   });
+}
+
+/** Totals and automatic name of an imported session, read from the store. */
+export function storedSessionStats(
+  store: TraceStore,
+  session: SessionSummary,
+  root: string,
+): SessionStats {
+  const events = store.events(session.vendor, session.sessionId, { types: STAT_TYPES });
+  const tools = ADAPTERS.find((a) => a.id === session.vendor)?.builtins?.toolUse;
+  return sessionStats(events, session, { root, ...(tools ? { tools } : {}) });
 }
 
 /** Totals of one session from its events; see `SessionStats`. */

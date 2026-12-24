@@ -4,15 +4,16 @@
  */
 
 import { basename } from "node:path";
-import type {
-  BudgetReport,
-  CoverageReport,
-  DriftItem,
-  DriftReport,
-  LintFinding,
+import {
+  type BudgetReport,
+  type CoverageReport,
+  type DriftItem,
+  type DriftReport,
+  type LintFinding,
+  relativeToRepo,
 } from "@daedalyze/engine";
 import type { HarnessIR, IRNode } from "@daedalyze/ir";
-import type { BudgetDelta } from "@daedalyze/server";
+import type { BudgetDelta, SessionListItem } from "@daedalyze/server";
 import { hookLabel, type Terminal } from "./common.ts";
 import { itemsBetween } from "./drift.ts";
 import type { Harness } from "./harness.ts";
@@ -402,5 +403,50 @@ export function coverageView(
     );
   if (notes.length > 0) page.note(...notes);
   else page.line();
+  return page.text();
+}
+
+/** `2026-12-22 12:55` in the time of this computer, as in the web UI. */
+function localTime(iso: string | null): string | undefined {
+  const d = new Date(iso ?? "");
+  if (Number.isNaN(d.getTime())) return undefined;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** Sessions by name, with id, vendor, start, branch, model and folder under it. */
+export function sessionsView(
+  sessions: readonly SessionListItem[],
+  total: number,
+  root: string,
+  terminal: Terminal,
+): string {
+  const page = new Page(terminal);
+  const { paint } = page;
+  page.heading(`Sessions · ${count(total)} imported`);
+  sessions.forEach((s, i) => {
+    if (i > 0) page.line();
+    const name = s.label?.name ?? s.summary?.name ?? s.sessionId;
+    const pin = s.label?.pinned ? "pinned  " : "";
+    page.beside(paint("core", pin), pin.length, name, "bold");
+    const folder = s.cwd ? relativeToRepo(s.cwd, { root }) : "";
+    // The id first and whole enough for `trace show`.
+    const id = s.sessionId.length > 12 ? s.sessionId.slice(0, 8) : s.sessionId;
+    const facts = [
+      id,
+      vendorName(s.vendor),
+      localTime(s.startedAt),
+      s.summary?.branch,
+      s.model,
+      plural(s.events, "event"),
+      folder && folder !== "." && folder !== s.cwd ? `in ${folder}` : undefined,
+    ];
+    page.beside("", 0, facts.filter(Boolean).join(" · "), "dim");
+  });
+  const more = total - sessions.length;
+  page.note(
+    ...(more > 0 ? [`${plural(more, "more session")}: --limit ${total} shows all.`] : []),
+    `${program()} trace show <id> opens one; rename and pin in ${program()} ui.`,
+  );
   return page.text();
 }

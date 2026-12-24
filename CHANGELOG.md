@@ -3,6 +3,16 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
+## Unreleased
+
+- Sessions have names: `Edits in packages/ui · 3 subagents · 42 min`, made of files, tools and times, never of
+  prompts or replies. They are in Sessions, on the session page, in the palette, in Live and in `dz trace list`.
+- Sessions can be renamed and pinned, on the session page, in Live, or with `F2` and `P` in the list. Pinned ones
+  come first. Own names are kept in the user data directory and survive deleting the cache.
+- Lists of sessions show the time with work in it: pauses of more than 10 minutes are left out.
+- `dz trace list` has the terminal layout of the other commands. In a pipe each line ends with the name; JSON has
+  `summary` and `label` per session.
+
 ## 0.1.3 (2026-12-24)
 
 - Node.js 22.15 or later is required. 0.1.2 declared 22.13 but did not start on 22.13 and 22.14: it needs the

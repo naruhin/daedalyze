@@ -1200,6 +1200,7 @@ A session is shown by its own name, else by the automatic one (`summary.name`, "
 - A running session in Live has its own name, else the title of the vendor, else vendor and id. The title of the vendor may retell the prompt, so it is shown only there.
 - **Rename** and **Pin** are buttons on the session page and in Live. On a row of Sessions, `F2` renames and `P` pins, the latter while single-key shortcuts are on; after a pin the focus goes along with the row. An empty name gives the automatic one back.
 - Pinned sessions come first in Sessions and in the palette. Newer and Older on the session page follow the time, or the sort chosen in the list, and leave pins out.
+- `dz trace list` shows the same names, in a terminal with the pinned sessions first. In a pipe and as JSON the newest stays first, since scripts may rely on it; pinned ones are marked.
 - The time next to a session in lists is the active time, as in its name; the session page shows both.
 
 ### UI requirements

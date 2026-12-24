@@ -1,7 +1,16 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { LabelStore } from "@daedalyze/store";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Terminal } from "../src/common.ts";
 import { EXIT, program, run } from "../src/index.ts";
@@ -12,9 +21,13 @@ const basic = join(fixtures, "basic/repo");
 const tmp = mkdtempSync(join(tmpdir(), "dz-views-"));
 const previous = process.env.XDG_CACHE_HOME;
 process.env.XDG_CACHE_HOME = join(tmp, "cache");
+const previousData = process.env.XDG_DATA_HOME;
+process.env.XDG_DATA_HOME = join(tmp, "data");
 afterAll(() => {
   if (previous === undefined) delete process.env.XDG_CACHE_HOME;
   else process.env.XDG_CACHE_HOME = previous;
+  if (previousData === undefined) delete process.env.XDG_DATA_HOME;
+  else process.env.XDG_DATA_HOME = previousData;
   rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -49,6 +62,7 @@ const COMMANDS: Record<string, () => string[]> = {
   budget: () => ["budget", repo],
   drift: () => ["drift", repo, "--all"],
   coverage: () => ["coverage", repo, "--store", store],
+  "trace list": () => ["trace", "list", repo, "--store", store],
 };
 
 describe("commands in a terminal", () => {
@@ -174,5 +188,48 @@ describe("tables", () => {
     expect(first).toHaveLength(39);
     expect(first).toMatch(/^ {2}skill {2}a \[2Jx+… {2}12$/);
     expect(second).toMatch(/^ {2}agent {2}short +1$/);
+  });
+});
+
+describe("trace list", () => {
+  const list = (terminal?: Terminal, ...more: string[]) =>
+    dz(terminal, "trace", "list", repo, "--store", store, ...more);
+  const labels = join(tmp, "data", "daedalyze", "labels.sqlite");
+
+  it("shows names, own ones and pins first, and says what is left out", async () => {
+    const before = (await list(WIDE)).out;
+    expect(before).toMatch(/Sessions · 2 imported ─/);
+    expect(before.indexOf("Reads in src/api/users.ts")).toBeLessThan(before.indexOf("  S2 · "));
+    expect(before).toMatch(
+      / {2}S1 · Claude Code · 20\d\d-\d\d-\d\d \d\d:\d\d · main · claude-opus-5-5 · \d+ events\n/,
+    );
+    // Reading makes no file.
+    expect(existsSync(labels)).toBe(false);
+
+    const own = await LabelStore.open(labels);
+    own.set("claude-code", "S2", { name: "Release dry run", pinned: true });
+    own.close();
+    const { out } = await list(WIDE, "--limit", "1");
+    expect(out).toContain("  pinned  Release dry run\n  S2 · Claude Code · ");
+    expect(out).not.toContain("S1 · ");
+    expect(out).toContain("1 more session: --limit 2 shows all.");
+
+    // Pipes and scripts keep the newest first.
+    const pipe = (await list()).out.trimEnd().split("\n");
+    expect(pipe[0]).toContain("S1");
+    expect(pipe[1]).toMatch(/Release dry run {2}\(pinned\)$/);
+    const { sessions } = JSON.parse((await list(WIDE, "--format", "json")).out);
+    expect(sessions.map((s: { sessionId: string }) => s.sessionId)).toEqual(["S1", "S2"]);
+    expect(sessions[1].label).toEqual({ name: "Release dry run", pinned: true });
+  });
+
+  it("lists the sessions when the own names cannot be read", async () => {
+    writeFileSync(labels, "not a database ".repeat(100));
+    let errors = "";
+    let out = "";
+    const io = { stdout: (t: string) => (out += t), stderr: (t: string) => (errors += t) };
+    expect(await run(["trace", "list", repo, "--store", store], io)).toBe(EXIT.ok);
+    expect(out).toContain("S2");
+    expect(errors).toContain("own session names left out");
   });
 });
