@@ -61,7 +61,7 @@ export type BatchSummary = BatchInput & { runs: number };
 export type RunSummary = Omit<RunInput, "events">;
 
 /** 2: `judge_cost_usd` and `rules` columns. 3: `ablated`. 4: `blocked`. */
-const RUNS_VERSION = 4;
+export const RUNS_VERSION = 4;
 
 /** Columns added after version 1, with their types; added in place to an older database. */
 const ADDED_COLUMNS: [table: string, column: string, type: string][] = [

@@ -35,6 +35,7 @@ import {
 } from "./common.ts";
 import { registerDatasetCommands } from "./dataset.ts";
 import { registerRunCommand, type SandboxHooks } from "./dataset-run.ts";
+import { registerDoctorCommand } from "./doctor.ts";
 import { registerDriftCommand } from "./drift.ts";
 import { previewAndWrite, registerEditCommand } from "./edit.ts";
 import { baseTree } from "./git.ts";
@@ -379,6 +380,7 @@ export function program(
       onExit(EXIT.ok);
     });
 
+  registerDoctorCommand(root, io, onExit, hooks.sandbox);
   registerTraceCommands(root, io, onExit);
   registerServeCommand(root, io, onExit, { counter: counterFor, saveCounter, ...serve });
   registerLiveCommand(root, io, onExit, { stopped: serve.stopped ?? signals });

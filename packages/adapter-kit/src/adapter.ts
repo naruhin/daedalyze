@@ -410,6 +410,8 @@ export interface HeadlessCli {
   install: { npm: string; version: string };
   /** Host variables that can authenticate the CLI; one must be set. */
   credentials: readonly string[];
+  /** How to get one of them, a sentence for a person who has none. */
+  credentialsHelp?: string;
   /** Request fields the CLI enforces; the runner warns about the others before a batch. */
   supports: { maxTurns: boolean; maxCost: boolean; toolLists: boolean; reportsCost: boolean };
   /**

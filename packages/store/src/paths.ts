@@ -103,3 +103,18 @@ export const defaultRunStoreFile = (): string =>
 
 /** Own names and pins of sessions: made by the user, so not in the cache. */
 export const defaultLabelStoreFile = (): string => join(dataDir(), "labels.sqlite");
+
+/** Where the stores are now. Unlike the functions above it moves nothing. */
+export function storeLocations(): { sessions: string; runs: string; labels: string } {
+  const base = cacheBase();
+  const legacy = join(base, LEGACY_NAME);
+  let cache = join(base, "daedalyze");
+  if (!existsSync(cache) && existsSync(legacy)) cache = legacy;
+  const runs = join(dataDir(), "runs.sqlite");
+  const old = join(cache, "runs.sqlite");
+  return {
+    sessions: join(cache, "store.sqlite"),
+    runs: !existsSync(runs) && existsSync(old) ? old : runs,
+    labels: defaultLabelStoreFile(),
+  };
+}

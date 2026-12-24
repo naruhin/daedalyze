@@ -1,3 +1,4 @@
+export * from "./inspect.ts";
 export * from "./labels.ts";
 export * from "./paths.ts";
 export * from "./runs.ts";

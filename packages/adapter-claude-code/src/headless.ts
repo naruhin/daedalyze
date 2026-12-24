@@ -142,6 +142,8 @@ async function collect(exit: HeadlessExit, request: RunRequest): Promise<RunOutc
 export const headless: HeadlessCli = {
   install: { npm: "@anthropic-ai/claude-code", version: CLAUDE_CODE_VERSION },
   credentials: ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"],
+  credentialsHelp:
+    "With a Claude subscription, run `claude setup-token` and set its token as CLAUDE_CODE_OAUTH_TOKEN; otherwise set ANTHROPIC_API_KEY.",
   supports: { maxTurns: true, maxCost: true, toolLists: true, reportsCost: true },
   invocation,
   collect,
