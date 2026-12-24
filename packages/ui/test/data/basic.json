@@ -209,11 +209,11 @@
             "load": "always",
             "raw": {
               "command": "npx",
-              "args": ["-y", "@example/tracker-mcp"]
+              "args": ["-y", "@example/tracker-mcp@1.4.0"]
             },
             "transport": "stdio",
             "command": "npx",
-            "args": ["-y", "@example/tracker-mcp"]
+            "args": ["-y", "@example/tracker-mcp@1.4.0"]
           },
           {
             "id": "claude-code:skill:project:security-checklist",
@@ -331,14 +331,14 @@
             "load": "always",
             "raw": {
               "command": "npx",
-              "args": ["-y", "@example/tracker-mcp"]
+              "args": ["-y", "@example/tracker-mcp@1.4.0"]
             },
             "ext": {
               "rangePrecision": "file"
             },
             "transport": "stdio",
             "command": "npx",
-            "args": ["-y", "@example/tracker-mcp"]
+            "args": ["-y", "@example/tracker-mcp@1.4.0"]
           },
           {
             "id": "codex:skill:project:security-checklist",
@@ -525,11 +525,11 @@
             "load": "always",
             "raw": {
               "command": "npx",
-              "args": ["-y", "@example/tracker-mcp"]
+              "args": ["-y", "@example/tracker-mcp@1.4.0"]
             },
             "transport": "stdio",
             "command": "npx",
-            "args": ["-y", "@example/tracker-mcp"]
+            "args": ["-y", "@example/tracker-mcp@1.4.0"]
           },
           {
             "id": "claude-code:rule:project:.claude/rules/api.md#259cb1d144db",
@@ -757,14 +757,14 @@
             "load": "always",
             "raw": {
               "command": "npx",
-              "args": ["-y", "@example/tracker-mcp"]
+              "args": ["-y", "@example/tracker-mcp@1.4.0"]
             },
             "ext": {
               "rangePrecision": "file"
             },
             "transport": "stdio",
             "command": "npx",
-            "args": ["-y", "@example/tracker-mcp"]
+            "args": ["-y", "@example/tracker-mcp@1.4.0"]
           },
           {
             "id": "codex:rule:project:AGENTS.md#ad0763f31629",
@@ -2533,18 +2533,18 @@
             "startedAt": "2026-12-02T10:00:00.000Z",
             "endedAt": "2026-12-02T10:00:32.000Z",
             "events": 31,
-            "importedAt": "2026-12-24T16:33:38.691Z",
+            "importedAt": "2026-12-24T16:47:36.775Z",
             "importer": "2",
             "sources": [
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
                 "size": 7952,
-                "mtimeMs": 1798130016846
+                "mtimeMs": 1798130854944
               },
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
                 "size": 1500,
-                "mtimeMs": 1798130016847
+                "mtimeMs": 1798130854945
               }
             ],
             "summary": {
@@ -2575,18 +2575,18 @@
             "startedAt": "2026-12-01T10:00:01Z",
             "endedAt": "2026-12-01T10:00:34Z",
             "events": 41,
-            "importedAt": "2026-12-24T16:33:38.679Z",
+            "importedAt": "2026-12-24T16:47:36.761Z",
             "importer": "5",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
                 "size": 15726,
-                "mtimeMs": 1798130016840
+                "mtimeMs": 1798130854939
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
                 "size": 2010,
-                "mtimeMs": 1798130016839
+                "mtimeMs": 1798130854937
               }
             ],
             "summary": {
@@ -2617,18 +2617,18 @@
             "startedAt": "2026-11-01T09:00:00Z",
             "endedAt": "2026-11-01T09:00:07Z",
             "events": 16,
-            "importedAt": "2026-12-24T16:33:38.682Z",
+            "importedAt": "2026-12-24T16:47:36.766Z",
             "importer": "5",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
                 "size": 4011,
-                "mtimeMs": 1798130016841
+                "mtimeMs": 1798130854940
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
                 "size": 513,
-                "mtimeMs": 1798130016837
+                "mtimeMs": 1798130854935
               }
             ],
             "summary": {
@@ -2668,18 +2668,18 @@
           "startedAt": "2026-12-02T10:00:00.000Z",
           "endedAt": "2026-12-02T10:00:32.000Z",
           "events": 31,
-          "importedAt": "2026-12-24T16:33:38.691Z",
+          "importedAt": "2026-12-24T16:47:36.775Z",
           "importer": "2",
           "sources": [
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
               "size": 7952,
-              "mtimeMs": 1798130016846
+              "mtimeMs": 1798130854944
             },
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
               "size": 1500,
-              "mtimeMs": 1798130016847
+              "mtimeMs": 1798130854945
             }
           ]
         },
@@ -2908,7 +2908,7 @@
             "type": "tool.call",
             "callId": "call_2",
             "tool": "shell",
-            "inputDigest": "sha256:5fa8f826c7b6a25ebaa0c006d1917244308b0fab39ec568bfca269ccbe87b2f1",
+            "inputDigest": "sha256:1645601fb04837f76d26aefe16f58a07a3e12cae2a0f11d0e16f78911b6a4b1e",
             "paths": ["/w/basic/.agents/skills/security-checklist/SKILL.md"],
             "index": 5
           },
@@ -3606,18 +3606,18 @@
           "startedAt": "2026-12-01T10:00:01Z",
           "endedAt": "2026-12-01T10:00:34Z",
           "events": 41,
-          "importedAt": "2026-12-24T16:33:38.679Z",
+          "importedAt": "2026-12-24T16:47:36.761Z",
           "importer": "5",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
               "size": 15726,
-              "mtimeMs": 1798130016840
+              "mtimeMs": 1798130854939
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
               "size": 2010,
-              "mtimeMs": 1798130016839
+              "mtimeMs": 1798130854937
             }
           ]
         },
@@ -3882,7 +3882,7 @@
             "type": "tool.call",
             "callId": "tu_read",
             "tool": "Read",
-            "inputDigest": "sha256:6827282382b2eddb8cd07287e502ef6c9a3b6def207c4117df916e00ff0ba1a7",
+            "inputDigest": "sha256:7b03d00fd19605ce13664b64e1fd704c739a0fbc1fc0b2244ab7e550d9ff9ce5",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 4
           },
@@ -4264,7 +4264,7 @@
             "type": "tool.call",
             "callId": "tu_edit",
             "tool": "Edit",
-            "inputDigest": "sha256:1377d051abe5afd0cde381e379ad47266a8297e306425d883b561ecd1cf14cec",
+            "inputDigest": "sha256:911a508b41f55eae77795cc12e1fa3d6cf4178ea6fbc8568505f8080532e8deb",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 24
           },
@@ -4504,7 +4504,7 @@
             "type": "tool.call",
             "callId": "tu_grep",
             "tool": "Grep",
-            "inputDigest": "sha256:440716832c6df79e6feb13915cb1f693bfdac8a7c63df4cffed707332631bef3",
+            "inputDigest": "sha256:4921a97cebb0f86e82d088289f39e420e693f7bb3a6a133ea1fb5d4351afd870",
             "index": 37
           },
           {
@@ -4872,18 +4872,18 @@
           "startedAt": "2026-11-01T09:00:00Z",
           "endedAt": "2026-11-01T09:00:07Z",
           "events": 16,
-          "importedAt": "2026-12-24T16:33:38.682Z",
+          "importedAt": "2026-12-24T16:47:36.766Z",
           "importer": "5",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
               "size": 4011,
-              "mtimeMs": 1798130016841
+              "mtimeMs": 1798130854940
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
               "size": 513,
-              "mtimeMs": 1798130016837
+              "mtimeMs": 1798130854935
             }
           ]
         },
@@ -5140,7 +5140,7 @@
             "type": "tool.call",
             "callId": "tu_ls",
             "tool": "LS",
-            "inputDigest": "sha256:5e5332a1f5949e06e67a60ad03210849358d0eb565e153ebdc61b92408b626d7",
+            "inputDigest": "sha256:2e492c17aa2fc0e00a1dd01f19997c65b76b96d165ee84b9cfa2b6dff347b017",
             "index": 6
           },
           {
@@ -5885,11 +5885,11 @@
           "load": "always",
           "raw": {
             "command": "npx",
-            "args": ["-y", "@example/tracker-mcp"]
+            "args": ["-y", "@example/tracker-mcp@1.4.0"]
           },
           "transport": "stdio",
           "command": "npx",
-          "args": ["-y", "@example/tracker-mcp"]
+          "args": ["-y", "@example/tracker-mcp@1.4.0"]
         },
         "atStart": [
           {
@@ -6294,14 +6294,14 @@
           "load": "always",
           "raw": {
             "command": "npx",
-            "args": ["-y", "@example/tracker-mcp"]
+            "args": ["-y", "@example/tracker-mcp@1.4.0"]
           },
           "ext": {
             "rangePrecision": "file"
           },
           "transport": "stdio",
           "command": "npx",
-          "args": ["-y", "@example/tracker-mcp"]
+          "args": ["-y", "@example/tracker-mcp@1.4.0"]
         },
         "atStart": [
           {

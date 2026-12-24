@@ -9,6 +9,7 @@ import {
   type HarnessAdapter,
   type LayerSet,
   leavesRepo,
+  missingHookScripts,
   nodeId,
   normalizeHookEvent,
   type RepoRef,
@@ -23,6 +24,7 @@ import {
   type Edge,
   type HarnessIR,
   HookEvent,
+  type HookNode,
   IR_SCHEMA_VERSION,
   type IRNode,
   type NodeKind,
@@ -69,7 +71,19 @@ export const adapter: HarnessAdapter = {
   },
   detect,
   parse,
-  diagnose,
+  async diagnose(repo) {
+    const gaps = await diagnose(repo);
+    const roots = new Map(
+      customSources(await readConfig(repo.root)).map((source) => [source.id, rootOf(source)]),
+    );
+    const { nodes } = await parse(repo);
+    // Nothing says where the hooks of an own layout run.
+    const from = ({ vendor, source }: HookNode) => {
+      const dir = posix.dirname(source.file);
+      return ["", roots.get(vendor) ?? "", dir === "." ? "" : dir];
+    };
+    return [...gaps, ...(await missingHookScripts(repo, nodes, { from }))];
+  },
   write,
   resolveContext: defaultResolveContext,
 };

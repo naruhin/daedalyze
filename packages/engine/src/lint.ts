@@ -6,6 +6,7 @@ import {
 } from "@daedalyze/adapter-kit";
 import type { HarnessIR, IRNode, SourceRef } from "@daedalyze/ir";
 import { z } from "zod";
+import { insecureHost, unpinnedPackages } from "./mcp.ts";
 
 export type LintLevel = "error" | "warn" | "info";
 
@@ -143,14 +144,15 @@ function carriedByVendor(ir: HarnessIR): (node: IRNode) => boolean {
   };
 }
 
-/** A rule that passes on what the adapters could not read. */
+/** A rule that passes on what the adapters found in the files. */
 const sourceRule = (
   code: SourceDiagnostic["code"],
   defaultLevel: LintLevel,
   description: string,
+  category: LintRule["category"] = "sources",
 ): LintRule => ({
-  code: `sources/${code}`,
-  category: "sources",
+  code: `${category}/${code}`,
+  category,
   defaultLevel,
   description,
   check(ir, _options, diagnostics) {
@@ -160,14 +162,14 @@ const sourceRule = (
       const nodes = ir.nodes.filter(
         (n) => n.kind !== "rule" && n.source.file === d.source.file && n.vendor === d.vendor,
       );
-      const node = nodes.length === 1 ? nodes[0] : undefined;
+      const nodeId = d.nodeId ?? (nodes.length === 1 ? nodes[0]?.id : undefined);
       return [
         {
           message: d.message,
           recommendation: d.recommendation,
           source: d.source,
           ...(d.vendor ? { vendor: d.vendor } : {}),
-          ...(node ? { nodeId: node.id } : {}),
+          ...(nodeId ? { nodeId } : {}),
         },
       ];
     });
@@ -229,6 +231,56 @@ export const LINT_RULES: readonly LintRule[] = [
       });
     },
   },
+  {
+    code: "security/unpinned-mcp-package",
+    category: "security",
+    defaultLevel: "warn",
+    description: "An MCP server is downloaded and started without an exact version.",
+    check(ir) {
+      return ir.nodes.flatMap((node) => {
+        if (node.kind !== "mcpServer" || node.ext?.notLoaded || !node.command) return [];
+        const packages = unpinnedPackages(node.command, node.args);
+        return packages.length === 0
+          ? []
+          : [
+              {
+                ...at(node),
+                message: `MCP server ${node.name} starts ${packages.join(", ")} without an exact version`,
+                recommendation:
+                  "Name the version you have checked (name@1.2.3, for Python name==1.2.3); otherwise a new release runs on your machine unseen.",
+              },
+            ];
+      });
+    },
+  },
+  {
+    code: "security/insecure-mcp-url",
+    category: "security",
+    defaultLevel: "warn",
+    description: "An MCP server is reached over plain HTTP at another machine.",
+    check(ir) {
+      return ir.nodes.flatMap((node) => {
+        if (node.kind !== "mcpServer" || node.ext?.notLoaded || !node.url) return [];
+        const host = insecureHost(node.url);
+        return host === null
+          ? []
+          : [
+              {
+                ...at(node),
+                message: `MCP server ${node.name} is reached over plain HTTP at ${host}`,
+                recommendation:
+                  "Use https://; over plain HTTP others on the way can read the calls and tokens and change the answers.",
+              },
+            ];
+      });
+    },
+  },
+  sourceRule(
+    "missing-hook-script",
+    "warn",
+    "A hook runs a script that is not in the repository.",
+    "security",
+  ),
   {
     code: "triggers/missing-description",
     category: "triggers",

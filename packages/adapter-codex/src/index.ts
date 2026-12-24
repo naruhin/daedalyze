@@ -11,6 +11,7 @@ import {
   lineAt,
   linkTarget,
   listDir,
+  missingHookScripts,
   nodeId,
   parseFrontmatter,
   placeOf,
@@ -139,7 +140,7 @@ const launchPathOf = (launch: string): string[] => [
     .map((_, i, parts) => parts.slice(0, i + 1).join("/")),
 ];
 
-/** Links in the skill directories that lead nowhere or out of the repository. */
+/** Links in the skill directories that lead nowhere or out of the repository, and hooks without their script. */
 async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
   const found: SourceDiagnostic[] = [];
   for (const owner of launchPathOf(launchDirOf(repo))) {
@@ -149,6 +150,10 @@ async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
       if (typeof target === "string") found.push(unreadLink(VENDOR, `${base}/${name}`, target));
     }
   }
+  // Hooks run in the working directory of the session.
+  const launch = launchDirOf(repo);
+  const { nodes } = await parse(repo);
+  found.push(...(await missingHookScripts(repo, nodes, { from: () => [launch, ""] })));
   return found;
 }
 

@@ -66,19 +66,28 @@ export interface LoadedItem {
 
 /**
  * Something the adapter could not read, or read as nothing. Such gaps leave no
- * node behind, so `parse` has nowhere to report them.
+ * node behind, so `parse` has nowhere to report them. Also what only a look at
+ * the files can tell about a node.
  * - `nothing-matched`: the config names files that are not there;
  * - `invalid-metadata`: a file whose metadata cannot be parsed;
  * - `unread-link`: a link that leads outside the repository or to nothing;
- * - `undeclared-directory`: looks like a harness, but no source describes it.
+ * - `undeclared-directory`: looks like a harness, but no source describes it;
+ * - `missing-hook-script`: a hook runs a file of the repository that is not there.
  */
 export interface SourceDiagnostic {
-  code: "nothing-matched" | "invalid-metadata" | "unread-link" | "undeclared-directory";
+  code:
+    | "nothing-matched"
+    | "invalid-metadata"
+    | "unread-link"
+    | "undeclared-directory"
+    | "missing-hook-script";
   message: string;
   recommendation: string;
   source: SourceRef;
   /** Vendor of the nodes concerned, when there is one. */
   vendor?: string;
+  /** The node concerned, when it is known. */
+  nodeId?: string;
 }
 
 export interface AdapterCapabilities {

@@ -33,7 +33,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I3  | Session notifications                 | Important    | M    | New                  | I2 in part | In progress |
 | I4  | Hints outside the Live screen         | Important    | M    | Specified            | —          | Done        |
 | I5  | Automatic refresh in the browser      | Important    | M    | Specified            | —          | Done        |
-| I6  | More security lint rules              | Important    | M    | Partly (Static lint) | —          | Not started |
+| I6  | More security lint rules              | Important    | M    | Partly (Static lint) | —          | In progress |
 | I7  | Codex on a par with Claude Code       | Important    | L    | Partly               | —          | Not started |
 | I8  | Test runs from the UI                 | Important    | L    | Partly (Screens)     | I9         | Not started |
 | I9  | `dz doctor`                           | Important    | S    | Specified            | —          | Done        |

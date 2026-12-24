@@ -4,6 +4,7 @@ export * from "./config.ts";
 export * from "./context.ts";
 export * from "./frontmatter.ts";
 export * from "./fs.ts";
+export * from "./hook-scripts.ts";
 export * from "./hooks.ts";
 export * from "./ids.ts";
 export * from "./jsonl.ts";

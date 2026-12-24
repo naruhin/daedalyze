@@ -43,6 +43,10 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - On a Node.js that is too old every command now says so, instead of failing with a missing export.
 - Fixed: **Fix** offered to remove a never-used skill that an agent of Claude Code preloads with `skills`, or an MCP
   server named in the tools of an agent, skill or command.
+- `dz lint` has three new security warnings: an MCP server started from a package without an exact version
+  (`security/unpinned-mcp-package`), one reached over plain HTTP at another machine (`security/insecure-mcp-url`), and
+  a hook whose script is not in the repository (`security/missing-hook-script`). `lint.rules` in
+  `.daedalyze/config.yaml` changes their level or switches them off.
 
 ## 0.1.3 (2026-12-24)
 
