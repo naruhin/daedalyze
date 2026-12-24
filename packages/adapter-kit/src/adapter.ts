@@ -114,6 +114,13 @@ export interface VendorBuiltins {
    * model. A tool whose input has a shell command is marked `shell`.
    */
   tools?: readonly { name: string; shell?: boolean; about: string }[];
+  /** What tool names in `tool.call` events mean, names of older versions included. */
+  toolUse?: {
+    /** Tools that change the files in `paths`. */
+    edits?: readonly string[];
+    /** Tools that run a shell command. */
+    commands?: readonly string[];
+  };
 }
 
 /** Compares dotted numeric versions (`2.1.10` > `2.1.9`); a pre-release or build suffix is ignored. */

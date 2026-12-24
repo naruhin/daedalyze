@@ -109,6 +109,7 @@ import {
   type UsageMapParams,
   type UsageMapResult,
 } from "./protocol.ts";
+import { type NameContext, nameFacts, sessionName } from "./session-name.ts";
 import { rulesResult, testsResult } from "./tests.ts";
 
 export const SERVER_VERSION = "0.0.0";
@@ -710,11 +711,11 @@ export class HarnessService {
         total: all.length,
         sessions: all
           .slice(offset, offset + limit)
-          .map((s) => ({ ...s, summary: this.sessionStats(store, s) })),
+          .map((s) => ({ ...s, summary: this.sessionStats(store, s, harness.repo.root) })),
       };
     }
     // Filters and orders by totals need the totals of every session (cached per import).
-    let rows = all.map((s) => ({ ...s, summary: this.sessionStats(store, s) }));
+    let rows = all.map((s) => ({ ...s, summary: this.sessionStats(store, s, harness.repo.root) }));
     if (outcome === "issues") {
       rows = rows.filter(({ summary: t }) => t.errors > 0 || t.toolFailures > 0 || t.denied > 0);
     } else if (outcome === "compacted") {
@@ -728,12 +729,13 @@ export class HarnessService {
   }
 
   /** Totals of one session, read once per import of it. */
-  private sessionStats(store: TraceStore, session: SessionSummary): SessionStats {
+  private sessionStats(store: TraceStore, session: SessionSummary, root: string): SessionStats {
     const key = `${session.vendor}\u0000${session.sessionId}\u0000${session.importedAt}`;
     let stats = this.stats.get(key);
     if (!stats) {
       const events = store.events(session.vendor, session.sessionId, { types: STAT_TYPES });
-      stats = sessionStats(events, session);
+      const tools = ADAPTERS.find((a) => a.id === session.vendor)?.builtins?.toolUse;
+      stats = sessionStats(events, session, { root, ...(tools ? { tools } : {}) });
       this.stats.set(key, stats);
     }
     return stats;
@@ -1366,9 +1368,11 @@ export function compactionLimits(points: readonly CompactionPoint[]): Compaction
 /** Totals of one session from its events; see `SessionStats`. */
 export function sessionStats(
   events: readonly TraceEvent[],
-  session: Pick<SessionSummary, "startedAt" | "endedAt" | "model">,
+  session: Pick<SessionSummary, "startedAt" | "endedAt" | "model"> & { cwd?: string | null },
+  naming: NameContext = {},
 ): SessionStats {
   const stats: SessionStats = {
+    name: "",
     prompts: 0,
     modelCalls: 0,
     toolCalls: 0,
@@ -1439,6 +1443,9 @@ export function sessionStats(
     .map((point, i) => ({ point, i }))
     .sort((a, b) => a.point.ts.localeCompare(b.point.ts) || a.i - b.i);
   stats.sparkline = downsample(ordered.map(({ point }) => point.context));
+  const facts = nameFacts(events, stats, session.cwd ?? undefined, naming);
+  if (facts.activeMs !== undefined) stats.activeMs = facts.activeMs;
+  stats.name = sessionName(facts);
   return stats;
 }
 

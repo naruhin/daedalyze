@@ -292,9 +292,16 @@ export interface SessionsParams {
 
 /**
  * Totals of one session from its events (logs). The store keeps no prompt or
- * tool-result text, so a session has no title: name it by vendor, start, branch and model.
+ * tool-result text, so `name` is made of paths, counts and times.
  */
 export interface SessionStats {
+  /**
+   * Name from the files, tools and times of the session, never from its texts:
+   * `Edits in packages/ui · 3 subagents · 42 min`.
+   */
+  name: string;
+  /** Time with work in it: pauses of more than 10 minutes are left out. */
+  activeMs?: number;
   /** From the first to the last event. */
   durationMs?: number;
   prompts: number;

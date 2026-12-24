@@ -24,6 +24,7 @@ const unused = (id: string, tokens?: number, more: Partial<Finding> = {}): Findi
     ...more,
   });
 const stats = (more: Partial<SessionStats>): SessionStats => ({
+  name: "1 prompt",
   prompts: 1,
   modelCalls: 1,
   toolCalls: 9,

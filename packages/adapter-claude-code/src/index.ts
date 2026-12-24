@@ -137,6 +137,10 @@ export const adapter: HarnessAdapter = {
       { name: "WebFetch", about: "fetches a URL" },
       { name: "WebSearch", about: "searches the web" },
     ],
+    toolUse: {
+      edits: ["Edit", "Write", "MultiEdit", "NotebookEdit"],
+      commands: ["Bash", "PowerShell"],
+    },
     agents: [
       { name: "Bash", since: "2.0.40", until: "2.1.100" },
       { name: "claude", since: "2.1.100" },
