@@ -1,4 +1,6 @@
-# Keeps the versions of the GitHub Actions in .github/workflows and action/action.yml current.
+# Keeps the GitHub Actions in .github/workflows and action/action.yml, and the npm dependencies, current.
+# A pull request that moves something the action bundles fails on a stale action/dist: run `pnpm build`
+# on its branch and commit the bundle.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -7,3 +9,21 @@ updates:
       - /action
     schedule:
       interval: monthly
+  # Every package of the pnpm workspace. Major versions come one per pull request.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # A version taken down soon after it was published never gets here.
+    cooldown:
+      default-days: 7
+    groups:
+      npm-minor:
+        applies-to: version-updates
+        update-types: [minor, patch]
+    ignore:
+      # Types of the oldest supported Node.js.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Types of the oldest supported VS Code (`engines.vscode`).
+      - dependency-name: "@types/vscode"

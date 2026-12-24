@@ -7,7 +7,7 @@ repository: instructions, rules, skills, agents, hooks and MCP servers of Claude
 For the command line, install [`@daedalyze/cli`](https://www.npmjs.com/package/@daedalyze/cli).
 
 ```sh
-npm install @daedalyze/adapter-codex   # Node 22.13 or later, ESM only
+npm install @daedalyze/adapter-codex   # Node 22.15 or later, ESM only
 ```
 
 The API follows the version of the whole project and may change between minor versions before 1.0.

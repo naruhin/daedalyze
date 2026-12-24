@@ -67,7 +67,7 @@ class DaedalyzeConfigurable : BoundConfigurable("Daedalyze") {
                 textFieldWithBrowseButton(FileChooserDescriptorFactory.singleFile())
                     .bindText({ values.nodePath.orEmpty() }, { values.nodePath = it.trim() })
                     .align(AlignX.FILL)
-                    .comment("Node.js 22.13 or newer. Empty: <code>node</code> on the PATH, or the copy Daedalyze downloaded.")
+                    .comment("Node.js 22.15 or newer. Empty: <code>node</code> on the PATH, or the copy Daedalyze downloaded.")
             }
         }
     }

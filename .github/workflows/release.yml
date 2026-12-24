@@ -27,6 +27,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,6 +47,7 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,6 +85,7 @@ jobs:
   jetbrains:
     if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,6 +119,7 @@ jobs:
     # jetbrains is skipped for a version with a suffix; without this the job would be skipped with it.
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write # trusted publishing, provenance
@@ -140,6 +144,7 @@ jobs:
     needs: npm
     if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write # trusted publishing to the Marketplace and Open VSX
@@ -183,6 +188,7 @@ jobs:
     needs: npm
     if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       HAS_JETBRAINS_TOKEN: ${{ secrets.JETBRAINS_TOKEN != '' }}
     steps:
@@ -217,6 +223,7 @@ jobs:
     needs: npm
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write # the GitHub release and the major tag of the action
     steps:

@@ -30,6 +30,6 @@
     "@daedalyze/ir": "workspace:*"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.15"
   }
 }

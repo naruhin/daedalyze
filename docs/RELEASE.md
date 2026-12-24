@@ -103,7 +103,9 @@ Nothing is published unless the first three pass. After `npm` the rest are indep
 that is down does not stop the others. Trusted publishers are bound to the file name `release.yml` and to no
 environment, so neither may change without changing them on npm, the Marketplace and Open VSX.
 
-Actions are pinned by commit; Dependabot moves the pins. The version of npm is pinned in the `npm` job
+Actions are pinned by commit; Dependabot moves the pins and the npm dependencies once a month. Its pull
+request fails on a stale `action/dist` when it moves something the action bundles: run `pnpm build` on its
+branch and commit the bundle. The version of npm is pinned in the `npm` job
 and is moved by hand.
 
 ## First release (manual, once)
