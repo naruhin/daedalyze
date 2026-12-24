@@ -438,7 +438,7 @@ export class HarnessService {
   /**
    * Watches the harness files and sends `workspace/changed` with the reason
    * `files` after a change. Off until this is called: the IDE shells watch
-   * themselves and call `workspace/reload`.
+   * themselves and call `workspace/reload`. Resolves when `watchState` is known.
    */
   async watch(options: Pick<WatchOptions, "quiet" | "maxWait" | "recursive" | "watch"> = {}) {
     if (this.watcher) return;
@@ -455,6 +455,7 @@ export class HarnessService {
     if (this.harness) this.countStart(this.harness);
     // Read it with the watcher listening; what was loaded before stays until it differs.
     await this.checkNext();
+    await watcher.settled();
   }
 
   private checkNext(): Promise<void> {

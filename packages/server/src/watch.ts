@@ -113,6 +113,11 @@ export class HarnessWatcher {
     };
   }
 
+  /** Resolves when the watches for everything read so far are set, or refused. */
+  async settled(): Promise<void> {
+    await this.updating;
+  }
+
   /** Looks again soon, e.g. at a file that could not be read. */
   poke(): void {
     this.unknown = true;
@@ -155,6 +160,8 @@ export class HarnessWatcher {
   private async settle(): Promise<void> {
     this.timer = undefined;
     this.firstAt = undefined;
+    // A reading began meanwhile: its end schedules this again, with what it found.
+    if (this.reading > 0) return;
     const paths = [...this.touched.values()];
     const unknown = this.unknown;
     this.touched = new Map();

@@ -2,14 +2,17 @@ import type { watch as fsWatch } from "node:fs";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { ReadLog } from "@daedalyze/adapter-kit";
 import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
-import { type ChangedNotification, HarnessService } from "../src/index.ts";
+import { type ChangedNotification, HarnessService, HarnessWatcher } from "../src/index.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "dz-watch-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const QUIET = 100;
+// The waits below may take 8 s each on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 function put(root: string, files: Record<string, string>) {
   for (const [file, text] of Object.entries(files)) {
@@ -46,6 +49,7 @@ async function start(
     ...(recursive === undefined ? {} : { recursive }),
     ...(watch ? { watch } : {}),
   });
+  const state = service.watchState;
   // The first watches bring one more look at the files.
   await sleep(QUIET * 4);
   expect(notes).toEqual([]);
@@ -62,7 +66,7 @@ async function start(
     expect(notes).toEqual([]);
   };
   const names = async () => (await service.ir({})).nodes.map((n) => n.name);
-  return { root, home, service, notes, next, silence, names };
+  return { root, home, service, notes, next, silence, names, state };
 }
 
 const BASIC = { "CLAUDE.md": "# Rules\n\nBe brief.\n", "src/index.ts": "export {};\n" };
@@ -204,12 +208,45 @@ describe.concurrent("watching", () => {
     const refuse = (() => {
       throw Object.assign(new Error("ENOSPC: no watches left"), { code: "ENOSPC" });
     }) as unknown as typeof fsWatch;
-    const { root, service, notes, names } = await start(BASIC, { watch: refuse });
+    const { root, service, notes, names, state } = await start(BASIC, { watch: refuse });
+    expect(state.state).toBe("failed");
     expect(service.watchState).toEqual({ state: "failed", message: "ENOSPC: no watches left" });
     expect((await service.initialize()).watch).toEqual(service.watchState);
     put(root, { "AGENTS.md": "# Agents\n" });
     await service.reload();
     expect(notes).toEqual([{ reason: "reload" }]);
     expect(await names()).toContain("AGENTS.md");
+  });
+
+  it("keeps a change that comes while the harness is being read", async () => {
+    const root = mkdtempSync(join(tmp, "case-"));
+    put(root, { "a.md": "a", "sub/b.md": "b" });
+    const report: ((event: string, name: string) => void)[] = [];
+    const watch = ((_path: string, _options: unknown, listener: (typeof report)[number]) => {
+      report.push(listener);
+      return { on: () => {}, close: () => {} };
+    }) as unknown as typeof fsWatch;
+    let due = 0;
+    const options = { quiet: 50, recursive: true, watch, onFail: () => {} };
+    const watcher = new HarnessWatcher(root, { ...options, onDue: () => due++ });
+    onTestFinished(() => watcher.close());
+    const read = (...files: string[]) => {
+      const log = new ReadLog();
+      log.dir(root, root, [], () => false);
+      for (const file of files) log.file(root, join(root, file), "text");
+      return log;
+    };
+    await watcher.begin()(read("a.md"));
+    // The first watch asks for one more look.
+    await vi.waitFor(() => expect(due).toBe(1));
+
+    // Something else starts the wait, which ends in the middle of the reading.
+    report[0]?.("change", "other.md");
+    const done = watcher.begin();
+    report[0]?.("change", join("sub", "b.md"));
+    await sleep(150);
+    expect(due).toBe(1);
+    await done(read("a.md", "sub/b.md"));
+    await vi.waitFor(() => expect(due).toBe(2));
   });
 });
