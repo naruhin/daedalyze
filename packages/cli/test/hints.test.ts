@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { encodeProjectDir } from "@daedalyze/adapter-claude-code";
-import type { SessionHint } from "@daedalyze/server";
+import { HarnessService, type SessionHint } from "@daedalyze/server";
+import { hintText, LiveModel } from "@daedalyze/server/live-model";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { EXIT, program, run } from "../src/index.ts";
 
@@ -86,7 +87,7 @@ const shown = async (t: ReturnType<typeof setup>, ...more: string[]) => {
 const facts = (h: SessionHint) => [h.kind, h.title, h.advice, h.ts, h.event];
 
 describe("hints in the CLI", () => {
-  it("are the same while the session runs and after its import", async () => {
+  it("are the same in every place, while the session runs and after its import", async () => {
     const t = setup();
     for (let i = 0; i < 3; i++) t.fail();
     const text = live(t.repo, "--home", t.home);
@@ -126,6 +127,19 @@ describe("hints in the CLI", () => {
       ["stuck", 3],
       ["reread", 4],
     ]);
+    // The session page asks the server; the Live screen folds the events of the log itself.
+    const service = new HarnessService({ path: t.repo, store: t.store, logsHome: t.home });
+    try {
+      const ref = { vendor: "claude-code", sessionId: "s1" };
+      expect((await service.hints(ref)).hints).toEqual(hints);
+      const screen = new LiveModel(await service.structure(), ref.vendor);
+      screen.fold((await service.liveEvents({ ...ref, past: true })).events);
+      expect(
+        screen.hints.list.map((h) => [h.kind, ...hintText(screen, h, t.repo), h.ts, h.count]),
+      ).toEqual(hints.map((h) => [h.kind, h.title, h.advice, h.ts, h.count]));
+    } finally {
+      await service.close();
+    }
     // `live` tells of the third read when it comes, the import knows of the fourth.
     expect(told.map(facts).slice(0, 2)).toEqual(hints.map(facts).slice(0, 2));
     expect(told[2]).toMatchObject({ kind: "reread", count: 3, ts: hints[2]?.ts });

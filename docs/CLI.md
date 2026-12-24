@@ -127,6 +127,26 @@ It needs no model and no network; run `dz trace import` first.
   when a scenario got worse and 2 when some could not be compared. With `--apply` nothing is written in either case.
 - `--apply` shows the change and asks, or takes `--confirm <id>`, as `dz edit` does.
 
+## Hints
+
+`dz live`, `dz trace show`, the session page and the Live screen name what in a session is worth a second look: the same
+part of a file read again, a call that keeps failing, an agent that is stuck, one result that takes a large part of the
+context, calls that keep being denied, a hook that blocks most of its runs, a context full again soon after a compaction.
+They are the same in all places and come from counts, sizes and digests, not from text.
+
+The thresholds are in `.daedalyze/config.yaml`; `off` switches a hint off, and what is left out keeps its default:
+
+```yaml
+hints:
+  reread: 3
+  same_failure: 3
+  stuck: 3
+  heavy: { tokens: 20000, share: 0.2 }
+  denied: 3
+  hook_blocks: { count: 3, share: 0.5 }
+  refilled: 15
+```
+
 ## Doctor
 
 `dz doctor` checks what the other commands need: Node.js, `.daedalyze/config.yaml`, the harness, the stores, the session

@@ -18,7 +18,7 @@ export {
   toRpcError,
 } from "./rpc.ts";
 export * from "./service.ts";
-export { HintReader, inOrder, type SessionHint, sessionHints } from "./session-hints.ts";
+export { HintReader, inOrder, sessionHints } from "./session-hints.ts";
 export * from "./session-name.ts";
 export * from "./stdio.ts";
 export * from "./visible.ts";

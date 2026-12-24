@@ -4,6 +4,8 @@
 
 - Sessions have names made of their files, tools and times: "Edits in packages/ui · 3 subagents · 42 min".
 - Sessions can be renamed and pinned, on the session page, in Live, or with `F2` and `P` in the list.
+- Hints of the Live screen, such as files read again or repeated failures, are on the session page too. `hints` in
+  `.daedalyze/config.yaml` sets their thresholds.
 
 ## 0.1.3 (2026-12-24)
 

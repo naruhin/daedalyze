@@ -166,6 +166,9 @@ export class LiveFeed {
   take(batch: LiveEventsResult): void {
     // What happened before attaching is shown as it stands, not played.
     const live = this.phase === "following" && !batch.reset && !this.behind;
+    // A long history comes log by log, a subagent's after the main one: once all of it is here
+    // it is folded anew in the order of time, on which sizes and hints depend.
+    const complete = this.behind && !batch.more && !batch.reset;
     this.behind = batch.more && !live;
     if (!this.session) this.past = !batch.session.running;
     this.session = batch.session;
@@ -178,7 +181,7 @@ export class LiveFeed {
     const changed = batch.events.some((e) => this.events.has(e.seq));
     for (const e of batch.events) this.events.set(e.seq, e);
     let effects: Effect[] = [];
-    if (batch.reset || changed) {
+    if (batch.reset || changed || complete) {
       const known = this.model.calls;
       this.rebuild();
       // A changed event is a detail of an earlier one; what is new in the batch still plays.

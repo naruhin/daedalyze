@@ -2,29 +2,8 @@
 import type { TraceEvent } from "@daedalyze/ir";
 import { hintConfig } from "./hint-config.ts";
 import { agentsOf, type Harness } from "./host.ts";
-import { type FeedEvent, type Hint, type HintKind, hintText, LiveModel } from "./live-model.ts";
-import type { StructureAgent, StructureItem } from "./protocol.ts";
-
-/** A hint in words and figures, for a person and for JSON. */
-export interface SessionHint {
-  kind: HintKind;
-  /** What happened, and what can be done about it. */
-  title: string;
-  advice: string;
-  /** When it was first worth saying, and when it grew last. */
-  ts: string;
-  lastAt: string;
-  /** Index of the event at which it was first worth saying. */
-  event: number;
-  agentPath: string[];
-  /** Component it is about. */
-  nodeId?: string;
-  path?: string;
-  count: number;
-  of?: number;
-  tokens?: number;
-  share?: number;
-}
+import { type FeedEvent, type Hint, hintText, LiveModel } from "./live-model.ts";
+import type { SessionHint, StructureAgent, StructureItem } from "./protocol.ts";
 
 export const agentKey = (vendor: string, agent: string | null): string =>
   agent === null ? `${vendor}:main` : `${vendor}:agent:${agent}`;

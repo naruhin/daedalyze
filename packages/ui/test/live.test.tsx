@@ -634,6 +634,28 @@ describe("LiveFeed", () => {
     expect(effects).toEqual(["result"]);
   });
 
+  it("folds a history in several answers in the order of time", () => {
+    const reads = (from: number) =>
+      log(
+        [
+          call(`r${from}`, "Read", { paths: ["/w/basic/a.ts"], inputDigest: "d" }),
+          result(`r${from}`, "Read", 2300),
+        ],
+        from,
+      );
+    // The subagent edits the file between the reads of the main agent, but its log comes last.
+    const sub = { agentPath: ["main", "x#1"] };
+    const edit = log(
+      [call("e", "Edit", { paths: ["/w/basic/a.ts"], ...sub }), result("e", "Edit", 10, "ok", sub)],
+      5,
+    );
+    const feed = feedOf(() => Promise.reject(new Error("unused")));
+    feed.take(batch([...reads(1), ...reads(3), ...reads(7)], { reset: true, more: true }));
+    expect(feed.model.hints.list.map((h) => h.kind)).toEqual(["reread"]);
+    feed.take(batch(edit));
+    expect(feed.model.hints.list).toEqual([]);
+  });
+
   it("does not play history that comes again in several answers", () => {
     const feed = feedOf(() => Promise.reject(new Error("unused")));
     feed.take(batch(log([call("a", "Read")]), { reset: true }));

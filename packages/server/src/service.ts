@@ -76,6 +76,7 @@ import {
   type EventsResult,
   type Finding,
   type FindingsResult,
+  type HintsResult,
   type ImportParams,
   type ImportProgressNotification,
   type ImportResultMessage,
@@ -116,7 +117,7 @@ import {
   type UsageMapParams,
   type UsageMapResult,
 } from "./protocol.ts";
-import { agentKey } from "./session-hints.ts";
+import { agentKey, sessionHints } from "./session-hints.ts";
 import { type NameContext, nameFacts, sessionName } from "./session-name.ts";
 import { rulesResult, testsResult } from "./tests.ts";
 
@@ -887,6 +888,12 @@ export class HarnessService {
     const offset = params.offset ?? 0;
     const limit = Math.min(params.limit ?? 1000, MAX_EVENTS);
     return { total: matching.length, events: matching.slice(offset, offset + limit) };
+  }
+
+  /** Apart from the session, so that a wrong threshold in the config does not hide the rest of it. */
+  async hints(ref: SessionRef): Promise<HintsResult> {
+    const { events } = await this.bound(ref);
+    return { hints: sessionHints(await this.load(), ref.vendor, events) };
   }
 
   async marks(params: MarksParams): Promise<MarksResult> {

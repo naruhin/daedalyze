@@ -244,6 +244,7 @@ async function call(method: string, params?: unknown) {
     "sessions/get": () => svc.session(params as never),
     "sessions/events": () => svc.events(params as never),
     "sessions/marks": () => svc.marks(params as never),
+    "sessions/hints": () => svc.hints(params as never),
     "component/get": () => svc.component(params as never),
     "usage/map": () => svc.usageMap(params as never),
     "structure/get": () => svc.structure(params as never),
@@ -279,6 +280,7 @@ for (const s of list.sessions) {
   await call("sessions/get", ref);
   await call("sessions/events", ref);
   await call("sessions/marks", ref);
+  await call("sessions/hints", ref);
 }
 // Every component page the screens can open (rules aside): agents, never-used ones, hooks.
 for (const node of ir.nodes) await call("component/get", { nodeId: node.id });

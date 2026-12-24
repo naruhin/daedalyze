@@ -277,6 +277,56 @@
   gap: 4px;
 }
 
+/* hints */
+.ss-hints {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--dz-border-strong);
+  border-radius: var(--dz-radius-lg);
+  background: var(--dz-card);
+  overflow: hidden;
+}
+.ss-hint + .ss-hint {
+  border-top: 1px solid var(--dz-border);
+}
+.ss-hints button {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  color: var(--dz-fg);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.ss-hints button:hover {
+  background: var(--dz-hover);
+}
+.ss-hints button[aria-current="true"] {
+  background: var(--dz-selected);
+}
+.ss-hint-t {
+  flex: none;
+  min-width: 64px;
+  font-family: var(--dz-mono);
+  font-size: 11px;
+  line-height: 20px;
+  color: var(--dz-muted);
+}
+.ss-hint-x {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ss-hint-a {
+  margin-left: 8px;
+  color: var(--dz-muted);
+}
+.ss-hint-d {
+  display: block;
+  color: var(--dz-fg-2);
+}
+
 /* sections */
 .ss-section {
   margin-top: 22px;

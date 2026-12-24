@@ -27,7 +27,7 @@ import type {
 } from "@daedalyze/ir";
 import type { ArmComparison, RuleStatusRow, RunCoverageReport } from "@daedalyze/runner";
 import type { LabelChange, SessionLabel, SessionSummary } from "@daedalyze/store";
-import type { HintLimits } from "./hints.ts";
+import type { HintKind, HintLimits } from "./hints.ts";
 
 export const PROTOCOL_VERSION = 1;
 
@@ -470,6 +470,32 @@ export interface MarksResult {
   marks: SessionMark[];
 }
 
+/** A hint in words and figures, for a person and for JSON. */
+export interface SessionHint {
+  kind: HintKind;
+  /** What happened, and what can be done about it. */
+  title: string;
+  advice: string;
+  /** When it was first worth saying, and when it grew last. */
+  ts: string;
+  lastAt: string;
+  /** Index of the event at which it was first worth saying. */
+  event: number;
+  agentPath: string[];
+  /** Component it is about. */
+  nodeId?: string;
+  path?: string;
+  count: number;
+  of?: number;
+  tokens?: number;
+  share?: number;
+}
+
+export interface HintsResult {
+  /** In the order in which they came up. */
+  hints: SessionHint[];
+}
+
 // ---------- components ----------
 
 export interface ComponentParams {
@@ -883,6 +909,7 @@ export interface Methods {
   "sessions/label": [LabelParams, SessionLabel];
   "sessions/events": [EventsParams, EventsResult];
   "sessions/marks": [MarksParams, MarksResult];
+  "sessions/hints": [SessionRef, HintsResult];
   "component/get": [ComponentParams, ComponentResult];
   "usage/map": [UsageMapParams | undefined, UsageMapResult];
   "structure/get": [StructureParams | undefined, StructureResult];
