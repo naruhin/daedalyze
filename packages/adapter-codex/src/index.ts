@@ -11,6 +11,7 @@ import {
   lineAt,
   linkTarget,
   listDir,
+  missingHookScripts,
   nodeId,
   parseFrontmatter,
   placeOf,
@@ -36,6 +37,7 @@ import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser
 import { parse as parseToml } from "smol-toml";
 import { resolveContext } from "./context.ts";
 import { headless } from "./headless.ts";
+import { type CodexConfig, unrestrictedShell } from "./permissions.ts";
 import { addPlugins, pluginOverrides } from "./plugins.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
 import { write } from "./write.ts";
@@ -139,8 +141,11 @@ const launchPathOf = (launch: string): string[] => [
     .map((_, i, parts) => parts.slice(0, i + 1).join("/")),
 ];
 
-/** Links in the skill directories that lead nowhere or out of the repository. */
-async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
+/** Links that are not followed, hooks without their script, and commands without a sandbox. */
+async function diagnose(
+  repo: RepoRef,
+  layers: LayerSet = DEFAULT_LAYERS,
+): Promise<SourceDiagnostic[]> {
   const found: SourceDiagnostic[] = [];
   for (const owner of launchPathOf(launchDirOf(repo))) {
     const base = `${owner === "" ? "" : `${owner}/`}.agents/skills`;
@@ -149,6 +154,22 @@ async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
       if (typeof target === "string") found.push(unreadLink(VENDOR, `${base}/${name}`, target));
     }
   }
+  // Hooks run in the working directory of the session.
+  const launch = launchDirOf(repo);
+  const { nodes } = await parse(repo);
+  found.push(...(await missingHookScripts(repo, nodes, { from: () => [launch, ""] })));
+
+  const configs: CodexConfig[] = [];
+  const add = (file: string, text: string | null) => {
+    if (text !== null) configs.push({ file, text, data: safeToml(text) });
+  };
+  const config = ".codex/config.toml";
+  if (layers.includes("user")) add(`${HOME_PREFIX}${config}`, await readHomeText(repo, config));
+  for (const dir of launchPathOf(launch)) {
+    const file = `${dir === "" ? "" : `${dir}/`}${config}`;
+    add(file, await readText(repo.root, file));
+  }
+  found.push(...unrestrictedShell(VENDOR, configs));
   return found;
 }
 

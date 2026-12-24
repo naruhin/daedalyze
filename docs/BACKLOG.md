@@ -33,7 +33,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I3  | Session notifications                 | Important    | M    | New                  | I2 in part | In progress |
 | I4  | Hints outside the Live screen         | Important    | M    | Specified            | —          | Done        |
 | I5  | Automatic refresh in the browser      | Important    | M    | Specified            | —          | Done        |
-| I6  | More security lint rules              | Important    | M    | Partly (Static lint) | —          | Not started |
+| I6  | More security lint rules              | Important    | M    | Partly (Static lint) | —          | Done        |
 | I7  | Codex on a par with Claude Code       | Important    | L    | Partly               | —          | Not started |
 | I8  | Test runs from the UI                 | Important    | L    | Partly (Screens)     | I9         | Not started |
 | I9  | `dz doctor`                           | Important    | S    | Specified            | —          | Done        |
@@ -46,7 +46,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N4  | Token counts with a sense of scale    | Nice to have | S    | New                  | —          | Not started |
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Not started |
 
-**Suggested order:** I6 as the next task on its own; the large ones follow the order of vendors.
+**Suggested order:** the small tasks on their own are done; the large ones follow the order of vendors.
 
 **Order of vendors:** I7 (Codex) → I10 (custom harnesses) → I11 (Copilot CLI) → I12 (Cursor) → N5
 (OpenCode). M1, which changed the adapter contract, is done, so new adapters can start.

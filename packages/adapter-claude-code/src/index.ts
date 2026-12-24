@@ -13,6 +13,7 @@ import {
   linkTarget,
   listDir,
   listHomeDir,
+  missingHookScripts,
   nodeId,
   parseFrontmatter,
   placeOf,
@@ -36,6 +37,7 @@ import {
 import {
   type Edge,
   type HarnessIR,
+  type HookNode,
   type InstructionNode,
   IR_SCHEMA_VERSION,
   type IRNode,
@@ -53,6 +55,7 @@ import { followTrace, liveSessions } from "./live.ts";
 import { applyManagedPolicy, managedDir, parseManagedLayer } from "./managed.ts";
 import { model } from "./model.ts";
 import { overrideEdges } from "./overrides.ts";
+import { unrestrictedShell } from "./permissions.ts";
 import { addPluginContents } from "./plugins.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
 import { write } from "./write.ts";
@@ -311,8 +314,29 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
   });
 }
 
-async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
-  return (await collect(repo, DEFAULT_LAYERS)).diagnostics;
+/** With `args` the command is started without a shell. PowerShell lines are not taken apart. */
+function hookWords({ raw, handler }: HookNode): string[] | undefined {
+  const { args, shell } = raw as { args?: unknown; shell?: unknown };
+  if (handler.type !== "command" || (shell === "powershell" && !args)) return [];
+  return Array.isArray(args) ? [handler.command, ...args.map(String)] : undefined;
+}
+
+async function diagnose(
+  repo: RepoRef,
+  layers: LayerSet = DEFAULT_LAYERS,
+): Promise<SourceDiagnostic[]> {
+  const { nodes, diagnostics } = await collect(repo, DEFAULT_LAYERS);
+  const launch = launchDirOf(repo);
+  return [
+    ...diagnostics,
+    ...(await missingHookScripts(repo, nodes, {
+      // Hooks run in the current directory, which starts as the launch directory.
+      from: () => [launch, ""],
+      variables: { CLAUDE_PROJECT_DIR: launch },
+      words: hookWords,
+    })),
+    ...(await unrestrictedShell(repo, layers, rangeOfJson)),
+  ];
 }
 
 const AREA = /(?:^|\/)\.claude(?:\/(rules|skills|agents|commands)(?:\/(.+))?)?$/;

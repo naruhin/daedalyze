@@ -166,14 +166,14 @@
         "command": "npx",
         "args": [
           "-y",
-          "@example/tracker-mcp"
+          "@example/tracker-mcp@1.4.0"
         ]
       },
       "transport": "stdio",
       "command": "npx",
       "args": [
         "-y",
-        "@example/tracker-mcp"
+        "@example/tracker-mcp@1.4.0"
       ]
     },
     {

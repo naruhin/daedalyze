@@ -2,4 +2,4 @@
 
 [mcp_servers.tracker]
 command = "npx"
-args = ["-y", "@example/tracker-mcp"]
+args = ["-y", "@example/tracker-mcp@1.4.0"]

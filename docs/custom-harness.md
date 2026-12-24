@@ -71,6 +71,8 @@ mcpServer:
 
 Hooks are a list with an `event` in each entry, or a map `event -> entries`. An entry is a command, a set of
 fields, or a group `{ matcher, hooks: [...] }`. The security rules of `dz lint` check them.
+A relative path of a script may start from the root of the repository, the `root` of the source or the
+directory of the file with the hook; it is reported as missing when it is in none of them.
 
 They are not part of the context: only the vendor files made from them take effect.
 
