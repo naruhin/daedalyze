@@ -278,17 +278,22 @@ describe("LiveModel", () => {
     expect(agentState(m, MAIN, session(), now)).toEqual({ state: "calling", runs: 1 });
     expect(openCalls(m, session(), now).map((c) => c.id)).toEqual(["g", "r"]);
     expect(m.edges.get(`${REVIEWER}>t:Read`)?.uses).toBe(1);
+    const returned = {
+      type: "agent.returned",
+      agent: "code-reviewer",
+      agentId: "x1",
+      callId: "g",
+    };
     m.fold(log([result("r", "Read", 100, "ok", path)], 6));
     expect(agentState(m, REVIEWER, session(), now).state).toBe("thinking");
-    m.fold(
-      log(
-        [
-          result("g", "Agent", 900),
-          { type: "agent.returned", agent: "code-reviewer", agentId: "x1", callId: "g" },
-        ],
-        7,
-      ),
-    );
+    m.fold(log([result("g", "Agent", 900), returned], 7));
+    expect(agentState(m, REVIEWER, session(), now)).toEqual({ state: "off", runs: 0 });
+    // A line from before its end that is read late changes nothing; new work does.
+    m.fold(log([call("late", "Read", path)], 6));
+    expect(agentState(m, REVIEWER, session(), now)).toEqual({ state: "off", runs: 0 });
+    m.fold(log([call("more", "Read", path)], 20));
+    expect(agentState(m, REVIEWER, session(), now)).toEqual({ state: "calling", runs: 1 });
+    m.fold(log([result("more", "Read", 100, "ok", path), returned], 21));
     expect(agentState(m, REVIEWER, session(), now)).toEqual({ state: "off", runs: 0 });
     expect(agentState(m, MAIN, session(), now).state).toBe("thinking");
     expect(agentState(m, MAIN, session({ status: "idle" }), now).state).toBe("idle");

@@ -43,6 +43,7 @@ import {
   unreadHooks,
   untrusted,
 } from "./layers.ts";
+import { followTrace, liveSessions } from "./live.ts";
 import { managedDir, marketplaceRule, serverRule, shellLimits } from "./managed.ts";
 import { type CodexConfig, unrestrictedShell } from "./permissions.ts";
 import { addPlugins, pluginOverrides } from "./plugins.ts";
@@ -60,6 +61,7 @@ import { write } from "./write.ts";
 
 export { resolveContext } from "./context.ts";
 export { CODEX_VERSION, headless } from "./headless.ts";
+export { followTrace, liveSessions } from "./live.ts";
 export {
   importTrace,
   minePrompts,
@@ -118,6 +120,8 @@ export const adapter: HarnessAdapter = {
   resolveContext,
   traceSources,
   importTrace,
+  liveSessions,
+  followTrace,
   minePrompts,
   headless,
   write,
@@ -136,7 +140,7 @@ export const adapter: HarnessAdapter = {
     },
   },
   // Bump when a fix changes the events of unchanged logs.
-  traceVersion: 2,
+  traceVersion: 3,
 };
 
 async function detect(repo: RepoRef): Promise<Detection | null> {

@@ -111,6 +111,8 @@ export interface Run {
   held: Map<NodeKey, number>;
   pending: Set<string>;
   returned: boolean;
+  /** When it returned; an agent that is given more to do goes on after it. */
+  returnedAt?: string;
   /** Line of its last reply, until a call follows it. */
   reply?: Row;
   lastAt: string;
@@ -256,6 +258,7 @@ export class LiveModel {
     this.startedAt ??= e.ts;
     if (!this.lastAt || e.ts > this.lastAt) this.lastAt = e.ts;
     run.lastAt = e.ts;
+    if (run.returnedAt && e.ts > run.returnedAt) run.returned = false;
     const row = (kind: RowKind, rest: Partial<Row> = {}) =>
       this.row({ id: `${seq}`, kind, ts: e.ts, agent, run: run.key, ...rest });
     switch (e.type) {
@@ -336,6 +339,7 @@ export class LiveModel {
           : undefined;
         if (child) {
           child.returned = true;
+          child.returnedAt = e.ts;
           for (const id of child.pending) this.close(child, id, "lost", e.ts);
         }
         break;
