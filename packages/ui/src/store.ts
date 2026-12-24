@@ -1,4 +1,8 @@
-import type { ImportProgressNotification, SessionRef } from "@daedalyze/server/protocol";
+import type {
+  ChangedNotification,
+  ImportProgressNotification,
+  SessionRef,
+} from "@daedalyze/server/protocol";
 import { create } from "zustand";
 import { type EditorName, saveEditor, storedEditor } from "./editor.ts";
 import { applyTheme, DEFAULT_THEME, type ThemeName } from "./theme.ts";
@@ -151,6 +155,8 @@ export interface UiState extends Place {
   theme: ThemeName;
   /** Progress of the running `trace/import`, from the server's `trace/progress`. */
   importProgress?: ImportProgressNotification;
+  /** The last change of the harness files the server saw, for the note about it. */
+  filesChanged?: { change: ChangedNotification; at: number };
   /** The command palette (Ctrl+K, `/`) is open, with this text in its field. */
   palette: { open: boolean; query: string };
   /** The Fix queue drawer is open (below 1180 px the right rail is a drawer). */

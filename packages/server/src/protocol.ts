@@ -77,6 +77,7 @@ export interface InitializeResult {
   vendors: VendorInfo[];
   /** How tokens are counted: a local estimate or the provider API. */
   tokens: { method: "local" | "api"; id: string };
+  watch: WatchState;
 }
 
 /** `workspace/layers`: which layers this server reads from now on, until it stops. */
@@ -90,9 +91,37 @@ export interface IrParams {
   rules?: boolean;
 }
 
-/** `workspace/changed` notification: the server reloaded the harness, imported or labelled sessions. */
+/**
+ * `workspace/changed` notification: the server reloaded the harness, imported or
+ * labelled sessions. `files`: it saw a change of the harness on the disk and read it again.
+ */
 export interface ChangedNotification {
-  reason: "reload" | "import" | "label";
+  reason: "reload" | "import" | "label" | "files";
+  /** With the reason `files`: what changed, as far as it is known. */
+  files?: ChangedFile[];
+  /** With the reason `files`: tokens of each vendor's main agent at session start; absent when not counted. */
+  tokens?: StartChange[];
+}
+
+export interface StartChange {
+  vendor: string;
+  /** null: the vendor was, or is, not in the harness. */
+  before: number | null;
+  after: number | null;
+}
+
+export interface ChangedFile {
+  /** As in `SourceRef`: repo-relative, `~/`- or `managed:`-prefixed. */
+  file: string;
+  change: "added" | "changed" | "removed";
+}
+
+/** Whether the server watches the harness files; also the `workspace/watch` notification. */
+export interface WatchState {
+  /** `failed`: it tried and could not, or cannot any more; `workspace/reload` still works. */
+  state: "off" | "on" | "failed";
+  /** Why it failed, or why the harness cannot be read as it is now: the last good one is shown. */
+  message?: string;
 }
 
 // ---------- findings ----------
@@ -1009,5 +1038,6 @@ export interface EditApplied {
 /** Server → client notifications. */
 export interface Notifications {
   "workspace/changed": ChangedNotification;
+  "workspace/watch": WatchState;
   "trace/progress": ImportProgressNotification;
 }

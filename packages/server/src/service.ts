@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { isBuiltin } from "@daedalyze/adapter-kit";
+import { resolve } from "node:path";
+import { isBuiltin, ReadLog } from "@daedalyze/adapter-kit";
 import {
   bindEvents,
   type CoverageRow,
@@ -39,14 +40,16 @@ import {
   agentOf,
   budgetReports,
   builtinsByVendor,
+  changedFiles,
   coverageReport,
   driftReport,
   type Harness,
   type HarnessOptions,
   homeOf,
   importTraces,
-  loadHarness,
+  readHarness,
   repositorySessions,
+  sameReading,
   UsageError,
   type VendorReport,
 } from "./host.ts";
@@ -104,6 +107,7 @@ import {
   type SessionStats,
   type SessionsParams,
   type SessionsResult,
+  type StartChange,
   type StructureAgent,
   type StructureEnd,
   type StructureItem,
@@ -118,10 +122,12 @@ import {
   type UsageMapItem,
   type UsageMapParams,
   type UsageMapResult,
+  type WatchState,
 } from "./protocol.ts";
 import { agentKey, sessionHints } from "./session-hints.ts";
 import { type NameContext, nameFacts, sessionName } from "./session-name.ts";
 import { rulesResult, testsResult } from "./tests.ts";
+import { HarnessWatcher, type WatchOptions } from "./watch.ts";
 
 export const SERVER_VERSION = "0.0.0";
 
@@ -151,8 +157,23 @@ export interface ServiceOptions extends HarnessOptions {
   command?: string;
 }
 
+/** Tokens of the main agent at session start by vendor. */
+type StartTokens = ReadonlyMap<string, number>;
+
+function startChanges(before?: StartTokens, after?: StartTokens): StartChange[] | undefined {
+  if (!before || !after) return undefined;
+  return [...new Set([...before.keys(), ...after.keys()])].map((vendor) => ({
+    vendor,
+    before: before.get(vendor) ?? null,
+    after: after.get(vendor) ?? null,
+  }));
+}
+
 type Listener = (notification: ChangedNotification) => void;
 
+/** A harness that cannot be read is read again: this often, after this many ms. */
+const RETRIES = 3;
+const RETRY_AFTER = 500;
 const LEVEL_ORDER = { error: 0, warn: 1, info: 2 } as const;
 const MAX_SESSIONS = 500;
 const MAX_EVENTS = 5000;
@@ -261,6 +282,17 @@ export class HarnessService {
   private readonly compactions = new Lru<CompactionPoint[]>(STATS_CACHE);
   private usageIndex?: Promise<UsageIndex>;
   private readonly listeners = new Set<Listener>();
+  /** What was read for a harness. */
+  private readonly logs = new WeakMap<Harness, ReadLog>();
+  /** Tokens at session start per loaded harness, while watching. */
+  private readonly starts = new WeakMap<Harness, Promise<StartTokens | undefined>>();
+  private watcher?: HarnessWatcher;
+  private watching: WatchState = { state: "off" };
+  private readonly watchListeners = new Set<(state: WatchState) => void>();
+  /** One check at a time. */
+  private checking: Promise<void> = Promise.resolve();
+  private failures = 0;
+  private retry?: ReturnType<typeof setTimeout>;
   private importing = false;
   private writing: Promise<unknown> = Promise.resolve();
   private readonly live: LiveSessions;
@@ -290,6 +322,9 @@ export class HarnessService {
   }
 
   async close(): Promise<void> {
+    this.watcher?.close();
+    this.watcher = undefined;
+    clearTimeout(this.retry);
     const store = this.store;
     this.store = undefined;
     if (store) (await store.catch(() => undefined))?.close();
@@ -300,14 +335,30 @@ export class HarnessService {
 
   // ---------- caches ----------
 
+  /** Reads the harness; the watcher learns what was read, also when it fails. */
+  private async read(): Promise<Harness> {
+    const log = new ReadLog();
+    const done = this.watcher?.begin();
+    try {
+      const harness = await readHarness(this.options, log);
+      this.logs.set(harness, log);
+      void done?.(log);
+      return harness;
+    } catch (error) {
+      void done?.(log, true);
+      throw error;
+    }
+  }
+
   private load(): Promise<Harness> {
     if (!this.harness) {
-      const loading = loadHarness(this.options);
+      const loading = this.read();
       this.harness = loading;
       // A failed load is not cached: fixing the config and calling again must work.
       loading.catch(() => {
         if (this.harness === loading) this.harness = undefined;
       });
+      this.countStart(loading);
     }
     return this.harness;
   }
@@ -385,13 +436,136 @@ export class HarnessService {
     }
   }
 
-  private changed(reason: ChangedNotification["reason"]): void {
+  // ---------- watching ----------
+
+  /**
+   * Watches the harness files and sends `workspace/changed` with the reason
+   * `files` after a change. Off until this is called: the IDE shells watch
+   * themselves and call `workspace/reload`. Resolves when `watchState` is known.
+   */
+  async watch(options: Pick<WatchOptions, "quiet" | "maxWait" | "recursive" | "watch"> = {}) {
+    if (this.watcher) return;
+    const watcher = new HarnessWatcher(resolve(this.options.path ?? process.cwd()), {
+      ...options,
+      onDue: () => void this.checkNext(),
+      onFail: (error) => {
+        this.watcher = undefined;
+        this.setWatch({ state: "failed", message: error.message });
+      },
+    });
+    this.watcher = watcher;
+    this.setWatch({ state: "on" });
+    if (this.harness) this.countStart(this.harness);
+    // Read it with the watcher listening; what was loaded before stays until it differs.
+    await this.checkNext();
+    await watcher.settled();
+  }
+
+  private checkNext(): Promise<void> {
+    this.checking = this.checking.then(() => this.check());
+    return this.checking;
+  }
+
+  get watchState(): WatchState {
+    return this.watching;
+  }
+
+  /** Subscribes to changes of `watchState`; returns the unsubscribe function. */
+  onWatch(listener: (state: WatchState) => void): () => void {
+    this.watchListeners.add(listener);
+    return () => this.watchListeners.delete(listener);
+  }
+
+  private setWatch(state: WatchState): void {
+    if (state.state === this.watching.state && state.message === this.watching.message) return;
+    this.watching = state;
+    for (const listener of this.watchListeners) listener(state);
+  }
+
+  /** Reads the harness again and takes it over when it is another one. */
+  private async check(): Promise<void> {
+    const watcher = this.watcher;
+    if (!watcher) return;
+    const loaded = this.harness;
+    const before = await loaded?.catch(() => undefined);
+    let after: Harness;
+    try {
+      after = await this.read();
+    } catch (error) {
+      if (this.watcher !== watcher) return;
+      // An editor may hold the file for a moment: look again a few times.
+      if (++this.failures <= RETRIES) this.retry = setTimeout(() => watcher.poke(), RETRY_AFTER);
+      this.setWatch({ state: "on", message: (error as Error).message });
+      return;
+    }
+    if (this.watcher !== watcher) return;
+    this.failures = 0;
+    clearTimeout(this.retry);
+    this.setWatch({ state: "on" });
+    // Loaded anew meanwhile, by a reload or an edit: that one is as fresh.
+    if (this.harness !== loaded) return watcher.poke();
+    const [was, is] = [before && this.logs.get(before), this.logs.get(after)];
+    if (before && was && is) {
+      const [old, now] = [
+        { harness: before, log: was },
+        { harness: after, log: is },
+      ];
+      if (sameReading(old, now)) return;
+      const taken = this.replace(after);
+      const tokens = startChanges(await this.starts.get(before), await this.starts.get(after));
+      // Reloaded while the tokens were counted: that was reported.
+      if (this.harness !== taken) return;
+      this.changed("files", {
+        files: changedFiles(old, now),
+        ...(tokens ? { tokens } : {}),
+      });
+      return;
+    }
+    this.replace(after);
+    // Nothing was loaded: nobody has seen another state, unless loading it failed.
+    if (loaded) this.changed("files", { files: [] });
+  }
+
+  private replace(harness: Harness): Promise<Harness> {
+    const taken = Promise.resolve(harness);
+    this.harness = taken;
+    this.starts.set(harness, this.startOf(harness));
+    this.live.clear();
+    return taken;
+  }
+
+  /** Counts a harness while its files are as it was read: the next change is compared with it. */
+  private countStart(loading: Promise<Harness>): void {
+    if (!this.watcher) return;
+    loading.then(
+      (harness) => this.starts.set(harness, this.startOf(harness)),
+      () => {},
+    );
+  }
+
+  private startOf(harness: Harness): Promise<StartTokens | undefined> {
+    return budgetReports(harness, {}, this.counter).then(
+      (reports) =>
+        new Map(
+          reports.flatMap(({ vendor, report }) =>
+            agentOf(report) === null ? [[vendor, report.total] as const] : [],
+          ),
+        ),
+      // The note does without them; the screens show why they cannot be counted.
+      () => undefined,
+    );
+  }
+
+  private changed(
+    reason: ChangedNotification["reason"],
+    details: Omit<ChangedNotification, "reason"> = {},
+  ): void {
     this.cache.clear();
     this.stamp = undefined;
     this.coverageCache.clear();
     this.sessions.clear();
     this.usageIndex = undefined;
-    for (const listener of this.listeners) listener({ reason });
+    for (const listener of this.listeners) listener({ reason, ...details });
   }
 
   // ---------- methods ----------
@@ -414,6 +588,7 @@ export class HarnessService {
         traces: Boolean(part.adapter.traceSources && part.adapter.importTrace),
       })),
       tokens: { method: this.counter.method === "api" ? "api" : "local", id: this.counter.id },
+      watch: this.watching,
     };
   }
 

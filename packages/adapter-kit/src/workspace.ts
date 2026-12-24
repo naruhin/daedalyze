@@ -15,8 +15,8 @@ const ROOT_MARKERS = [".claude", ".codex", ".agents", ".opencode", "CLAUDE.md", 
 export async function discoverRoots(repo: RepoRef): Promise<string[]> {
   const roots = new Set<string>();
   const check = async (dir: string): Promise<void> => {
-    const names = new Set((await listDir(repo.root, dir)).map((entry) => entry.name));
-    if (ROOT_MARKERS.some((marker) => names.has(marker))) roots.add(dir === "" ? "." : dir);
+    const markers = await listDir(repo.root, dir, ROOT_MARKERS);
+    if (markers.length > 0) roots.add(dir === "" ? "." : dir);
   };
   await check("");
   const dirs = new Set<string>();
@@ -130,7 +130,7 @@ export async function readHomeJsonPart<T>(
 ): Promise<HomeJsonPart<T> | null> {
   const path = posix.normalize(rel.replace(/\\/g, "/"));
   if (path.startsWith("..")) throw new Error(`refusing to read outside home: ~/${rel}`);
-  const text = await readText(homeDirOf(repo), path);
+  const text = await readText(homeDirOf(repo), path, { part: true });
   if (text === null) return null;
   let root: unknown;
   try {

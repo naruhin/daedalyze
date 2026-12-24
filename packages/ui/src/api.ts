@@ -1,9 +1,11 @@
 import type {
   ChangedNotification,
   ImportProgressNotification,
+  InitializeResult,
   Method,
   ParamsOf,
   ResultOf,
+  WatchState,
 } from "@daedalyze/server/protocol";
 import {
   type MutationState,
@@ -78,7 +80,17 @@ export function useWorkspaceChanges(): void {
       transport.onNotification((method, params) => {
         if (method === "workspace/changed") {
           const { reason } = (params ?? {}) as Partial<ChangedNotification>;
+          if (reason === "files") {
+            const change = params as ChangedNotification;
+            useUi.setState({ filesChanged: { change, at: Date.now() } });
+          }
           void (reason === "label" ? refreshLabels(client) : client.invalidateQueries());
+        }
+        if (method === "workspace/watch") {
+          client.setQueryData<InitializeResult>(
+            keyOf("initialize"),
+            (init) => init && { ...init, watch: params as WatchState },
+          );
         }
         if (method === "trace/progress") {
           useUi.setState({ importProgress: params as ImportProgressNotification });

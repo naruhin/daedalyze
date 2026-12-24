@@ -391,6 +391,7 @@ export function GraphScreen() {
             }}
             onClose={(key) => setOpen(key, false)}
             fit={fit}
+            source={query.data}
           />
           {current && (
             <Details

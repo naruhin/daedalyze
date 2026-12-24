@@ -7,8 +7,10 @@ import { EDITOR_LABELS, EDITORS, isEditor } from "../editor.ts";
 import { plural } from "../format.ts";
 import { ROUTE_TITLES, useUi } from "../store.ts";
 import { isTheme, saveTheme, THEMES, themeHint, themeLabel } from "../theme.ts";
+import { inEditor } from "../transport.ts";
 import { Icon, Mark } from "../ui/icons.tsx";
 import { Kbd, OriginTag } from "../ui/primitives.tsx";
+import { changeNote, watchProblem } from "./changes.ts";
 import { HelpMenu } from "./Help.tsx";
 import { Nav, ScreenMenu } from "./Nav.tsx";
 import { settingUri, useSetUserLayer, useUserLayer } from "./UserLayer.tsx";
@@ -61,7 +63,8 @@ function Progress() {
 /**
  * Feedback of Import sessions and Reload, wherever they were started: a status
  * panel at the bottom of the window (the toast of the concept). Success goes
- * away by itself; a failure stays with its Retry.
+ * away by itself; a failure stays with its Retry. After them come the note about
+ * a change of the harness files and what keeps the server from watching them.
  */
 function ActivityStatus() {
   const activity = useActivity();
@@ -79,6 +82,26 @@ function ActivityStatus() {
     const timer = setTimeout(() => setHidden(at), STATUS_MS);
     return () => clearTimeout(timer);
   }, [settled, at]);
+
+  const changed = useUi((s) => s.filesChanged);
+  const noteAt = changed?.at;
+  useEffect(() => {
+    if (noteAt === undefined) return;
+    const timer = setTimeout(() => {
+      if (useUi.getState().filesChanged?.at === noteAt) useUi.setState({ filesChanged: undefined });
+    }, STATUS_MS);
+    return () => clearTimeout(timer);
+  }, [noteAt]);
+  const note = changed && { text: changeNote(changed.change) };
+
+  const watch = useRpc("initialize").data?.watch;
+  const trouble = watchProblem(watch);
+  const [seen, setSeen] = useState<string>();
+  // Solved: the same problem later is a new one.
+  useEffect(() => {
+    if (!trouble) setSeen(undefined);
+  }, [trouble]);
+  const problem = trouble === seen ? undefined : trouble;
 
   let content: ReactNode = null;
   let tone = "";
@@ -145,6 +168,20 @@ function ActivityStatus() {
         </span>
       );
     }
+  }
+  if (!content && note) content = note.text;
+  if (!content && problem) {
+    tone = "error";
+    content = (
+      <span className="inline-flex flex-wrap items-baseline gap-2">
+        <span className="text-error">
+          <span className="dz-glyph" data-level="error" aria-hidden="true" /> {problem}
+        </span>
+        <Button kind="text" onClick={() => setSeen(problem)}>
+          Dismiss
+        </Button>
+      </span>
+    );
   }
   return (
     <div
@@ -301,6 +338,9 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
           >
             <Icon name="reload" size={14} />
             Reload
+            {init.data && !inEditor(transport.host) && (
+              <small>{init.data.watch.state === "on" ? "automatic" : "files not watched"}</small>
+            )}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { resolve } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { adapter as claudeCode } from "@daedalyze/adapter-claude-code";
 import { adapter as codex } from "@daedalyze/adapter-codex";
 import { adapter as custom } from "@daedalyze/adapter-custom";
@@ -10,14 +10,20 @@ import {
   type DaedalyzeConfig,
   discoverRoots,
   type HarnessAdapter,
+  HOME_PREFIX,
+  homeDirOf,
   type LayerSet,
   linkReferences,
   type MinedPrompt,
+  managedFile,
   mergeIR,
+  type ReadLog,
   type RepoRef,
   readConfig,
+  recordReads,
   type SourceDiagnostic,
   type TraceGaps,
+  toPosix,
   type VendorBuiltins,
 } from "@daedalyze/adapter-kit";
 import {
@@ -40,7 +46,9 @@ import {
   type NodeKind,
   type TraceEvent,
 } from "@daedalyze/ir";
+import { validateDataset } from "@daedalyze/runner";
 import type { SessionSummary, SourceFile, TraceStore } from "@daedalyze/store";
+import type { ChangedFile } from "./protocol.ts";
 
 /**
  * What the CLI and the server share: loading a harness and the analyses that
@@ -130,6 +138,73 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
     diagnostics,
     ir: await linkReferences(merged, repo),
   };
+}
+
+/** What a reading of the harness found, for a comparison with the next one. */
+export interface Reading {
+  harness: Harness;
+  log: ReadLog;
+}
+
+/** Loads the harness and the scenarios, noting in `log` what is read, also when it fails. */
+export function readHarness(options: HarnessOptions, log: ReadLog): Promise<Harness> {
+  return recordReads(log, async () => {
+    const harness = await loadHarness(options);
+    // Read again on every call, so only their files matter here.
+    await validateDataset({ root: harness.repo.root, ir: harness.ir });
+    return harness;
+  });
+}
+
+/** Whether two readings show the same harness, to the last letter of its files. */
+export function sameReading(a: Reading, b: Reading): boolean {
+  const digests = ({ log }: Reading) =>
+    JSON.stringify(
+      [...log.files].flatMap(([path, { digest }]) => (digest ? [[path, digest]] : [])).sort(),
+    );
+  const facts = ({ harness: { config, roots, parts, diagnostics, ir } }: Reading) =>
+    JSON.stringify([
+      config,
+      roots,
+      parts.map((p) => [p.adapter.id, p.files, p.borrowed]),
+      diagnostics,
+      ir,
+    ]);
+  return digests(a) === digests(b) && facts(a) === facts(b);
+}
+
+/** The files that differ between two readings of one repository. */
+export function changedFiles(before: Reading, after: Reading): ChangedFile[] {
+  const files: ChangedFile[] = [];
+  for (const path of new Set([...before.log.files.keys(), ...after.log.files.keys()])) {
+    const [was, is] = [before.log.files.get(path)?.digest, after.log.files.get(path)?.digest];
+    if (was === is || (!was && !is)) continue;
+    const file = shownPath(after.harness.repo, path);
+    if (was && is) files.push({ file, change: "changed" });
+    // Only the reference to it is gone, or new: the file itself is as it was.
+    else if (was && !existsSync(path)) files.push({ file, change: "removed" });
+    else if (is && !before.log.dirs.get(dirname(path))?.entries.has(basename(path)))
+      files.push({ file, change: "added" });
+  }
+  return files.sort((a, b) => a.file.localeCompare(b.file, "en"));
+}
+
+/** An absolute path as the IR writes it. */
+function shownPath(repo: RepoRef, path: string): string {
+  const bases: [string, string][] = [
+    [repo.root, ""],
+    ...Object.entries(repo.managedDirs ?? {}).map(([vendor, dir]): [string, string] => [
+      dir,
+      managedFile(vendor, ""),
+    ]),
+    [homeDirOf(repo), HOME_PREFIX],
+  ];
+  for (const [dir, prefix] of bases) {
+    const rel = relative(dir, path);
+    if (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+      return prefix + toPosix(rel);
+  }
+  return toPosix(path);
 }
 
 function emptyIR(): HarnessIR {

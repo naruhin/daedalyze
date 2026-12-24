@@ -22,3 +22,4 @@ export { HintReader, inOrder, sessionHints } from "./session-hints.ts";
 export * from "./session-name.ts";
 export * from "./stdio.ts";
 export * from "./visible.ts";
+export { HarnessWatcher, type WatchOptions } from "./watch.ts";
