@@ -17,6 +17,8 @@
 - Hints of the Live screen, such as files read again or repeated failures, are on the session page too. `hints` in
   `.daedalyze/config.yaml` sets their thresholds.
 - Fixed: a reload no longer resets the zoom and the position of the graph on Structure.
+- New security findings in the Fix queue: MCP servers started without an exact version or reached over plain HTTP, hooks
+  whose script is missing, and settings that let the agent run any command.
 
 ## 0.1.3 (2026-12-24)
 

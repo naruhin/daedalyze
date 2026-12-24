@@ -107,6 +107,27 @@ commands. A rule is created with `"kind": "rule"` and `"in"`, the id of its inst
 has no place for is refused with the reason, and so are components of custom sources, of the user
 layer and of plugins.
 
+## Security rules
+
+`dz lint` looks for these risks in the harness of the repository, and with `--user` also in your own settings:
+
+| Rule                            | Level       | Finds                                                                                                                                                                          |
+| ------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `security/remote-script-hook`   | error       | A hook that downloads a script and runs it                                                                                                                                     |
+| `security/secret-in-config`     | error       | A literal secret in an MCP server or a hook                                                                                                                                    |
+| `security/unrestricted-shell`   | warn, error | Claude Code: the whole `Bash` or `PowerShell` tool allowed; an error with `bypassPermissions` in force. Codex: `danger-full-access`; an error with `approval_policy = "never"` |
+| `security/unpinned-mcp-package` | warn        | An MCP server started with `npx`, `uvx` and the like without an exact version                                                                                                  |
+| `security/insecure-mcp-url`     | warn        | An MCP server at an `http://` address of another machine                                                                                                                       |
+| `security/missing-hook-script`  | warn        | A hook of the repository whose script is not there. Commands that cannot be judged without running them are skipped                                                            |
+
+To change a level or switch a rule off, in `.daedalyze/config.yaml`:
+
+```yaml
+lint:
+  rules:
+    security/unpinned-mcp-package: info # error, warn, info or off
+```
+
 ## Optimize
 
 `dz optimize` proposes what to remove, the largest saving first: skills, agents, commands and MCP servers that no

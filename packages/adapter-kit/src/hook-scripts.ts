@@ -116,7 +116,8 @@ const RUNNERS: readonly [name: RegExp, options: RegExp][] = [
     /^node$/,
     /^--(?:no-warnings|no-deprecation|enable-source-maps|experimental-(?:strip|transform)-types)$/,
   ],
-  [/^(?:bun|uv)$/, /^(?:run|--script|--quiet|-q)$/],
+  [/^bun$/, /^run$/],
+  [/^uv$/, /^(?:run|--script|--quiet|-q|python[\d.]*)$/],
   [/^(?:tsx|ts-node|ruby|perl)$/, /^-w$/],
   [/^(?:pwsh|powershell)$/i, /^-(?:NoProfile|NoLogo|NonInteractive|File)$/i],
 ];
@@ -165,6 +166,8 @@ function placed(word: string, dirs: readonly string[], from: readonly string[]):
   const rel = dir === undefined ? word : word.slice(1).replace(/^\/+/, "");
   if (dir === undefined && /^(?:\/|~|[A-Za-z]:)/.test(rel)) return [];
   if (/[$%*?[\]{}\\\uE000-\uF8FF]|:\/\//.test(rel)) return [];
+  // `__NAME__`, to be filled in when the file is installed.
+  if (/__[A-Z][A-Z0-9_]*__/.test(rel)) return [];
   const paths = (dir === undefined ? from : [dir]).map((base) => posix.join(base, rel));
   const certain = paths.every((path) => {
     const parts = path.split("/");

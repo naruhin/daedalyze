@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { localCounter, type TraceSession } from "@daedalyze/engine";
 import type { TraceEvent } from "@daedalyze/ir";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyEdit,
   budgetReports,
@@ -69,6 +69,9 @@ const DB =
   "# Database\n\n- Keep queries in `src/db`, one file per table.\n- Never build SQL outside src/db/.\n";
 const STEPS = (topic: string) =>
   `${Array.from({ length: 12 }, (_, i) => `${i + 1}. Step ${i + 1} of the ${topic}, with all that it takes to do it right.`).join("\n")}\n`;
+
+// Each plan reads a repository several times; a slow macOS machine of CI once took over 20 s.
+vi.setConfig({ testTimeout: 60_000 });
 
 describe("sections", () => {
   it("are split at the highest level with several headings, not in code", () => {
