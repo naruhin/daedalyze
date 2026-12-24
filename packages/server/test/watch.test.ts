@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ReadLog } from "@daedalyze/adapter-kit";
+import { localCounter } from "@daedalyze/engine";
 import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { type ChangedNotification, HarnessService, HarnessWatcher } from "../src/index.ts";
 
@@ -11,8 +12,11 @@ afterAll(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const QUIET = 100;
-// The waits below may take 8 s each on a busy machine.
-vi.setConfig({ testTimeout: 30_000 });
+// The machines of the CI are up to ten times slower than a desktop.
+const PATIENCE = { timeout: 20_000, interval: 20 };
+vi.setConfig({ testTimeout: 60_000 });
+/** Shared: each one loads its tables for most of a second, with everything else standing still. */
+const counter = localCounter();
 
 function put(root: string, files: Record<string, string>) {
   for (const [file, text] of Object.entries(files)) {
@@ -37,6 +41,7 @@ async function start(
     home,
     logsHome: home,
     store: ":memory:",
+    counter,
     ...(options.home ? { user: true } : {}),
   });
   onTestFinished(() => service.close());
@@ -54,7 +59,7 @@ async function start(
   await sleep(QUIET * 4);
   expect(notes).toEqual([]);
   const next = async (count = 1) => {
-    await vi.waitFor(() => expect(notes).toHaveLength(count), { timeout: 8000, interval: 20 });
+    await vi.waitFor(() => expect(notes).toHaveLength(count), PATIENCE);
     // Nothing comes after it.
     await sleep(QUIET * 4);
     expect(notes).toHaveLength(count);
@@ -148,9 +153,7 @@ describe.concurrent.each([
   it("keeps the last good harness while the config is broken", async () => {
     const { root, service, silence, next, names } = await start(BASIC, mode);
     put(root, { ".daedalyze/config.yaml": "lint: [" });
-    await vi.waitFor(() => expect(service.watchState.message).toMatch(/config\.yaml/), {
-      timeout: 8000,
-    });
+    await vi.waitFor(() => expect(service.watchState.message).toMatch(/config\.yaml/), PATIENCE);
     await silence();
     expect(await names()).toContain("CLAUDE.md");
     put(root, { ".daedalyze/config.yaml": "{}\n" });
@@ -238,7 +241,7 @@ describe.concurrent("watching", () => {
     };
     await watcher.begin()(read("a.md"));
     // The first watch asks for one more look.
-    await vi.waitFor(() => expect(due).toBe(1));
+    await vi.waitFor(() => expect(due).toBe(1), PATIENCE);
 
     // Something else starts the wait, which ends in the middle of the reading.
     report[0]?.("change", "other.md");
@@ -247,6 +250,6 @@ describe.concurrent("watching", () => {
     await sleep(150);
     expect(due).toBe(1);
     await done(read("a.md", "sub/b.md"));
-    await vi.waitFor(() => expect(due).toBe(2));
+    await vi.waitFor(() => expect(due).toBe(2), PATIENCE);
   });
 });
