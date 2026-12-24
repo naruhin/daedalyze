@@ -124,7 +124,7 @@ describe("App shell", () => {
       "trace/import": () => new Promise((resolve) => (finish = resolve)),
     });
     renderWith(<App />, transport);
-    fireEvent.click(await screen.findByRole("button", { name: "Import logs" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Import sessions" }));
     await waitFor(() =>
       expect(transport.requests.some((r) => r.method === "trace/import")).toBe(true),
     );

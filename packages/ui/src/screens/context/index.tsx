@@ -10,7 +10,7 @@
  */
 import type { ContextSummary, SessionDetail } from "@daedalyze/server/protocol";
 import { useQueries } from "@tanstack/react-query";
-import { useId, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { keyOf, useReload, useRpc, useTransport } from "../../api.ts";
 import { formatNumber, plural, shortId } from "../../format.ts";
 import { agentLabel, vendorLabel } from "../../labels.ts";
@@ -47,6 +47,7 @@ import {
   StatTile,
 } from "../../ui/index.ts";
 import { useSessionsList } from "../sessions/state.ts";
+import { Guide } from "./Guide.tsx";
 import { Highlights } from "./Highlights.tsx";
 import {
   CONFIG_FILE,
@@ -64,7 +65,7 @@ import {
 } from "./model.ts";
 import { CopyButton, useFindingsByNode, useNodes } from "./parts.tsx";
 import { BenchShelf, GhostShelf, GrowthTable, HookShelf } from "./shelves.tsx";
-import { type ItemsView, useLoadout } from "./state.ts";
+import { type ItemsView, LIMIT_ID, useLoadout } from "./state.ts";
 import { ItemCards, type ItemsModel, RankList, Treemap, WhatIfBox } from "./views.tsx";
 import "./loadout.css";
 
@@ -105,7 +106,12 @@ function AgentContext() {
       label={agent ? `Context of ${agentLabel(agent.agent)}` : "Context"}
     >
       <div className="dz-stage ld-stage">
-        {!error && !isPending && !missing && <Highlights agent={agent} />}
+        {!error && !isPending && !missing && (
+          <>
+            <Highlights agent={agent} />
+            <Guide />
+          </>
+        )}
         {error ? (
           <ErrorView error={error} />
         ) : isPending ? (
@@ -571,8 +577,8 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
 
 /** "No capacity limit set": a button that shows a `budgets` snippet to copy into the config. */
 function ThresholdHint({ agent, total }: { agent: string | null; total: number }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
+  const open = useLoadout((s) => s.limitOpen);
+  const setOpen = useLoadout((s) => s.setLimitOpen);
   const snippet = thresholdSnippet(agent, total);
   return (
     <>
@@ -582,14 +588,14 @@ function ThresholdHint({ agent, total }: { agent: string | null; total: number }
           type="button"
           className="dz-link dz-textbtn"
           aria-expanded={open}
-          aria-controls={id}
+          aria-controls={LIMIT_ID}
           onClick={() => setOpen(!open)}
         >
           Set one
         </button>
       </p>
       {open && (
-        <div id={id} className="ld-snippet">
+        <div id={LIMIT_ID} tabIndex={-1} className="ld-snippet">
           <p>
             Add this to <SourceLink location={{ file: CONFIG_FILE }} /> at the workspace root. The
             numbers are about 25 % and 50 % above today's size, rounded up to 500.

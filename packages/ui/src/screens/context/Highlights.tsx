@@ -52,7 +52,7 @@ function targetHere(
 function labelOf(target: HighlightTarget): string {
   switch (target.to) {
     case "import":
-      return "Import logs";
+      return "Import sessions";
     case "user-layer":
       return "Count personal settings";
     case "queue":
@@ -96,7 +96,16 @@ function ImportButton({ describedBy }: { describedBy: string }) {
   );
 }
 
-function Statement({ item, target }: { item: Highlight; target?: HighlightTarget }) {
+function Statement({
+  item,
+  target,
+  main = false,
+}: {
+  item: Highlight;
+  target?: HighlightTarget;
+  /** Its button is the main thing to do on the screen. */
+  main?: boolean;
+}) {
   const textId = useId();
   return (
     <li className="ld-hl">
@@ -111,7 +120,7 @@ function Statement({ item, target }: { item: Highlight; target?: HighlightTarget
       ) : (
         target && (
           <Button
-            kind="secondary"
+            kind={main ? "primary" : "secondary"}
             size="sm"
             aria-describedby={textId}
             onClick={() => follow(target, item.level)}
@@ -121,6 +130,21 @@ function Statement({ item, target }: { item: Highlight; target?: HighlightTarget
         )
       )}
     </li>
+  );
+}
+
+/** The first statement alone, for the end of the first run. */
+export function TopHighlight() {
+  const { rows, isPending, error, refetch } = useQueueRows();
+  const findings = useMemo(() => rows.flatMap((r) => r.findings), [rows]);
+  // Until the sessions just imported have been read, the statement would still be about the import.
+  const top = useHighlights(findings, !isPending && !error)?.find((h) => h.code !== "no-sessions");
+  if (error) return <ErrorView error={error} retry={refetch} />;
+  if (!top) return <p className="ld-note">Reading the findings and sessions…</p>;
+  return (
+    <ol className="ld-hl-list">
+      <Statement item={top} target={top.target} main />
+    </ol>
   );
 }
 

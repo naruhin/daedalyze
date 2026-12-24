@@ -29,7 +29,14 @@ export function useSetUserLayer() {
 }
 
 /** The action that counts the user layer in, in the way of the shell. */
-export function CountUserLayer({ describedBy }: { describedBy?: string }) {
+export function CountUserLayer({
+  describedBy,
+  quiet = false,
+}: {
+  describedBy?: string;
+  /** Next to a sentence, not as an action of its own. */
+  quiet?: boolean;
+}) {
   const transport = useTransport();
   const set = useSetUserLayer();
   const label = "Count personal settings";
@@ -43,7 +50,7 @@ export function CountUserLayer({ describedBy }: { describedBy?: string }) {
   const { openSettings } = transport;
   return (
     <Button
-      kind="secondary"
+      kind={quiet ? "text" : "secondary"}
       size="sm"
       aria-describedby={describedBy}
       disabled={set.isPending}
@@ -64,7 +71,7 @@ export function UserLayerNote() {
         This repository only: your personal settings (<code>~/.claude</code>, <code>~/.codex</code>)
         load too, but are not counted here.
       </span>{" "}
-      <CountUserLayer describedBy="dz-layernote" />
+      <CountUserLayer describedBy="dz-layernote" quiet />
     </p>
   );
 }

@@ -378,7 +378,7 @@ describe("Usage map screen", () => {
     const transport = fakeTransport({ "sessions/list": () => ({ total: 0, sessions: [] }) });
     renderWith(<MapScreen />, transport);
     expect(await screen.findByText("No session imported.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Import logs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Import sessions" }));
     await waitFor(() =>
       expect(transport.requests.some((r) => r.method === "trace/import")).toBe(true),
     );

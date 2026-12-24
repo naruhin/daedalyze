@@ -1039,7 +1039,7 @@
               "code": "trace/unknown-component",
               "level": "warn",
               "message": "instruction src/api/CLAUDE.md was used in 1 session but is not in the config",
-              "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
+              "recommendation": "The file was removed, moved or renamed after those sessions.",
               "sessions": [
                 {
                   "vendor": "claude-code",
@@ -1202,7 +1202,7 @@
             "code": "trace/unknown-component",
             "level": "warn",
             "message": "instruction src/api/CLAUDE.md was used in 1 session but is not in the config",
-            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
+            "recommendation": "The file was removed, moved or renamed after those sessions.",
             "sessions": [
               {
                 "vendor": "claude-code",
@@ -2079,7 +2079,7 @@
             "code": "trace/unknown-component",
             "level": "warn",
             "message": "instruction src/api/CLAUDE.md was used in 1 session but is not in the config",
-            "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
+            "recommendation": "The file was removed, moved or renamed after those sessions.",
             "sessions": ["S1"],
             "eventIndex": {
               "S1": 2
@@ -2530,18 +2530,18 @@
             "startedAt": "2026-12-02T10:00:00.000Z",
             "endedAt": "2026-12-02T10:00:32.000Z",
             "events": 31,
-            "importedAt": "2026-12-24T15:24:29.364Z",
+            "importedAt": "2026-12-24T15:32:17.834Z",
             "importer": "2",
             "sources": [
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
                 "size": 7952,
-                "mtimeMs": 1798125868454
+                "mtimeMs": 1798126336922
               },
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
                 "size": 1500,
-                "mtimeMs": 1798125868455
+                "mtimeMs": 1798126336923
               }
             ],
             "summary": {
@@ -2572,18 +2572,18 @@
             "startedAt": "2026-12-01T10:00:01Z",
             "endedAt": "2026-12-01T10:00:34Z",
             "events": 41,
-            "importedAt": "2026-12-24T15:24:29.355Z",
+            "importedAt": "2026-12-24T15:32:17.825Z",
             "importer": "5",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
                 "size": 15726,
-                "mtimeMs": 1798125868451
+                "mtimeMs": 1798126336920
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
                 "size": 2010,
-                "mtimeMs": 1798125868449
+                "mtimeMs": 1798126336918
               }
             ],
             "summary": {
@@ -2614,18 +2614,18 @@
             "startedAt": "2026-11-01T09:00:00Z",
             "endedAt": "2026-11-01T09:00:07Z",
             "events": 16,
-            "importedAt": "2026-12-24T15:24:29.358Z",
+            "importedAt": "2026-12-24T15:32:17.827Z",
             "importer": "5",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
                 "size": 4011,
-                "mtimeMs": 1798125868451
+                "mtimeMs": 1798126336920
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
                 "size": 513,
-                "mtimeMs": 1798125868449
+                "mtimeMs": 1798126336917
               }
             ],
             "summary": {
@@ -2665,18 +2665,18 @@
           "startedAt": "2026-12-02T10:00:00.000Z",
           "endedAt": "2026-12-02T10:00:32.000Z",
           "events": 31,
-          "importedAt": "2026-12-24T15:24:29.364Z",
+          "importedAt": "2026-12-24T15:32:17.834Z",
           "importer": "2",
           "sources": [
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
               "size": 7952,
-              "mtimeMs": 1798125868454
+              "mtimeMs": 1798126336922
             },
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
               "size": 1500,
-              "mtimeMs": 1798125868455
+              "mtimeMs": 1798126336923
             }
           ]
         },
@@ -2905,7 +2905,7 @@
             "type": "tool.call",
             "callId": "call_2",
             "tool": "shell",
-            "inputDigest": "sha256:09c72780c3689485b052ac121820e4f9d01979d8762f6ba2c55996af04fed40a",
+            "inputDigest": "sha256:474c14e208d3b29624ff737c2441224953e6a45b2e22d541589785c461dedcfc",
             "paths": ["/w/basic/.agents/skills/security-checklist/SKILL.md"],
             "index": 5
           },
@@ -3603,18 +3603,18 @@
           "startedAt": "2026-12-01T10:00:01Z",
           "endedAt": "2026-12-01T10:00:34Z",
           "events": 41,
-          "importedAt": "2026-12-24T15:24:29.355Z",
+          "importedAt": "2026-12-24T15:32:17.825Z",
           "importer": "5",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
               "size": 15726,
-              "mtimeMs": 1798125868451
+              "mtimeMs": 1798126336920
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
               "size": 2010,
-              "mtimeMs": 1798125868449
+              "mtimeMs": 1798126336918
             }
           ]
         },
@@ -3879,7 +3879,7 @@
             "type": "tool.call",
             "callId": "tu_read",
             "tool": "Read",
-            "inputDigest": "sha256:e150992a6383ad52f1ba78f8c462fe025708fb34ac86b09b5b24762cbe468613",
+            "inputDigest": "sha256:f035ee7c8d2bc5a9cd8a6d4ab216c19ce2e5a782e1aecbd37e43e07ed4ff2314",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 4
           },
@@ -4261,7 +4261,7 @@
             "type": "tool.call",
             "callId": "tu_edit",
             "tool": "Edit",
-            "inputDigest": "sha256:de2a4e2ce52ded88342c43410d56d9563617b4d9e0d86f8cd8b679a9f3dd6bde",
+            "inputDigest": "sha256:1307d993a6c97656518f258e2541751b3e7413c4c76bd17d37f7cfe1362cd36c",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 24
           },
@@ -4501,7 +4501,7 @@
             "type": "tool.call",
             "callId": "tu_grep",
             "tool": "Grep",
-            "inputDigest": "sha256:97920573bc1a9ff92dbe0878a22227488295425bbfa4ef0af894e323588d4616",
+            "inputDigest": "sha256:c1e7f7c4c52cac2c69a78babd7cc255cef46a9d993bc71dfea2508a35b988bb8",
             "index": 37
           },
           {
@@ -4869,18 +4869,18 @@
           "startedAt": "2026-11-01T09:00:00Z",
           "endedAt": "2026-11-01T09:00:07Z",
           "events": 16,
-          "importedAt": "2026-12-24T15:24:29.358Z",
+          "importedAt": "2026-12-24T15:32:17.827Z",
           "importer": "5",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
               "size": 4011,
-              "mtimeMs": 1798125868451
+              "mtimeMs": 1798126336920
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
               "size": 513,
-              "mtimeMs": 1798125868449
+              "mtimeMs": 1798126336917
             }
           ]
         },
@@ -5137,7 +5137,7 @@
             "type": "tool.call",
             "callId": "tu_ls",
             "tool": "LS",
-            "inputDigest": "sha256:846bd355686dc2c5b01b4691fec4d81d865dd8295c7875fffc524d009a58fc56",
+            "inputDigest": "sha256:6b4f2b0a8d59449dc9ab1eb6520f23436d198a8041cb84cb928daf74f08180c6",
             "index": 6
           },
           {

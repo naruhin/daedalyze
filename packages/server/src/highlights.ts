@@ -310,7 +310,13 @@ export function highlights(input: HighlightInput): Highlight[] {
     free ? unused : undefined,
     userLayer(others.filter((f) => f.code === "trace/unknown-component" && f.level === "info")),
   ];
-  const found = ranked.filter((h) => h !== undefined).slice(0, MAX_HIGHLIGHTS);
+  // The order above holds inside a level; the import is the one thing that goes before all.
+  const urgency = (h: Highlight) =>
+    h.code === "no-sessions" ? -1 : ["error", "warn", "info"].indexOf(h.level);
+  const found = ranked
+    .filter((h) => h !== undefined)
+    .sort((a, b) => urgency(a) - urgency(b))
+    .slice(0, MAX_HIGHLIGHTS);
   if (found.length > 0) return found;
 
   if (components === 0) {

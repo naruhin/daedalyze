@@ -131,10 +131,8 @@
     .tl-lname,
     .ed-title,
     .dz-vs-name,
-    .dz-boot-left h1,
-    .dz-boot-title,
-    .dz-step h2,
-    .dz-step-no,
+    .dz-welcome h1,
+    .dz-welcome-act h2,
     .dz-nf h1,
     .dz-sd-head h2
   ) {
@@ -142,7 +140,7 @@
   letter-spacing: 0.005em;
 }
 :root[data-theme="daedalyze"]
-  :is(.dz-hero h1, .ld-ihero h1, .ss-line1 h1, .dz-boot-left h1, .dz-boot-title, .dz-nf h1) {
+  :is(.dz-hero h1, .ld-ihero h1, .ss-line1 h1, .dz-welcome h1, .dz-nf h1) {
   font-weight: 700;
   font-size: 36px;
   line-height: 1.05;
@@ -169,7 +167,7 @@
   font-size: 21px;
   line-height: 1.2;
 }
-:root[data-theme="daedalyze"] :is(.dz-h, .dz-empty .dz-empty-t, .dz-step h2) {
+:root[data-theme="daedalyze"] :is(.dz-h, .dz-empty .dz-empty-t, .dz-welcome-act h2) {
   font-size: 18px;
 }
 :root[data-theme="daedalyze"] :is(.dz-tierh h3, .dz-tierh .dz-tier-n, .dz-char .dz-char-nm) {
@@ -308,7 +306,7 @@
     font-size: 15px;
   }
   :root[data-theme="daedalyze"]
-    :is(.dz-hero h1, .ld-ihero h1, .ss-line1 h1, .dz-boot-left h1, .dz-boot-title, .dz-nf h1) {
+    :is(.dz-hero h1, .ld-ihero h1, .ss-line1 h1, .dz-welcome h1, .dz-nf h1) {
     font-size: 30px;
   }
   :root[data-theme="daedalyze"] .dz-big .dz-val {

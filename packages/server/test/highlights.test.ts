@@ -119,24 +119,31 @@ describe("highlights", () => {
       "errors",
       "never-used",
       "rules-violated",
-      "hook-blocks",
       "last-session",
+      "broken",
     ]);
     expect(all).toHaveLength(MAX_HIGHLIGHTS);
     expect(all.map((h) => h.text)).toEqual([
       "About security/secret-in-config",
       "2 skills were never used in 32 sessions, and cost 6,100 tokens at every start",
       "A rule is broken in test runs: Always run the tests.",
-      "About trace/hook-blocks",
       "The last session had 4 calls denied and 1 context compaction",
+      "3 things look broken: 1 used but not in the config, 1 broken reference and 1 other warning",
     ]);
     expect(all.map((h) => h.target)).toEqual([
       { to: "component", nodeId: "v:mcpServer:project:m" },
       { to: "queue", codes: ["trace/never-used"] },
       { to: "rules" },
-      { to: "component", nodeId: "v:hook:project:h" },
       { to: "session", session: LAST },
+      expect.objectContaining({ to: "queue" }),
     ]);
+    // What is only worth knowing comes after every warning.
+    const calm = rank(troubled.slice(0, 5));
+    expect(calm.map((h) => h.code)).toEqual(["broken", "drift", "hook-blocks"]);
+    expect(calm.at(-1)).toMatchObject({
+      text: "About trace/hook-blocks",
+      target: { to: "component", nodeId: "v:hook:project:h" },
+    });
     // Without the top topics the rest comes up.
     const rest = rank(troubled.slice(0, 4));
     expect(rest.map((h) => h.text)).toEqual([

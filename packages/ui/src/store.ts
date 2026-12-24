@@ -138,6 +138,8 @@ export interface UiState extends Place {
   liveCommands: boolean;
   /** Notices about running sessions while the user looks elsewhere; off until switched on. */
   liveNotices: boolean;
+  /** "Getting started" shows on Context until its steps are done; it can be hidden. */
+  guide: boolean;
   /** Browser: the editor whose links open files; `none` copies the path. */
   editor: EditorName;
   /** The place was set by the user or a link: the start rule (first run) no longer applies. */
@@ -175,6 +177,7 @@ export interface UiState extends Place {
   setShortcuts(on: boolean): void;
   setLiveCommands(on: boolean): void;
   setLiveNotices(on: boolean): void;
+  setGuide(on: boolean): void;
   setEditor(editor: EditorName): void;
 
   /** @deprecated Old screens: a tab name of the four-tab UI, mapped to a route. */
@@ -209,6 +212,7 @@ function subjectOf(p: Place): string {
 const SHORTCUTS_KEY = "daedalyze.shortcuts";
 const LIVE_COMMANDS_KEY = "daedalyze.live.commands";
 const LIVE_NOTICES_KEY = "daedalyze.live.notices";
+const GUIDE_KEY = "daedalyze.guide";
 
 function storedSwitch(key: string, standard: boolean): boolean {
   try {
@@ -258,6 +262,7 @@ export const useUi = create<UiState>((set, get) => {
     shortcuts: storedSwitch(SHORTCUTS_KEY, true),
     liveCommands: storedSwitch(LIVE_COMMANDS_KEY, false),
     liveNotices: storedSwitch(LIVE_NOTICES_KEY, false),
+    guide: storedSwitch(GUIDE_KEY, true),
     editor: storedEditor(),
     placed: false,
     navigate: go,
@@ -308,6 +313,10 @@ export const useUi = create<UiState>((set, get) => {
     setLiveNotices: (liveNotices) => {
       storeSwitch(LIVE_NOTICES_KEY, liveNotices);
       set({ liveNotices });
+    },
+    setGuide: (guide) => {
+      storeSwitch(GUIDE_KEY, guide);
+      set({ guide });
     },
     setEditor: (editor) => {
       saveEditor(editor);

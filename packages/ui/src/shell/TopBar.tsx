@@ -218,7 +218,7 @@ function Progress() {
 }
 
 /**
- * Feedback of Import logs and Reload, wherever they were started: a status
+ * Feedback of Import sessions and Reload, wherever they were started: a status
  * panel at the bottom of the window (the toast of the concept). Success goes
  * away by itself; a failure stays with its Retry.
  */
@@ -326,7 +326,7 @@ function ActivityStatus() {
 /**
  * The settings menu at the right of the top bar (a sliders icon, as the
  * title-bar actions of the IDE): the workspace, how tokens are counted, the
- * colour theme, the editor files open in (browser), and Import logs and Reload, which have buttons of their own
+ * colour theme, the editor files open in (browser), and Import sessions and Reload, which have buttons of their own
  * only from 900 px up. In VS Code a theme picked here holds for the panel;
  * the last item opens the setting `daedalyze.theme` that keeps it.
  */
@@ -450,7 +450,7 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
               onSelect={() => importing.mutate(undefined)}
             >
               <Icon name="import" size={14} />
-              {busy ? "Importing…" : "Import logs"}
+              {busy ? "Importing…" : "Import sessions"}
             </DropdownMenu.Item>
           )}
           <DropdownMenu.Item
@@ -470,7 +470,7 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
 /**
  * The top bar of every screen: the mark and the workspace path (home), Back
  * when there is history, the screens with their counts, the search field
- * that opens the palette, Import logs and Reload (only in the settings menu
+ * that opens the palette, Import sessions and Reload (only in the settings menu
  * below 900 px), and the settings menu. The screens fold into a menu of their
  * own below 760 px.
  */
@@ -530,16 +530,16 @@ export function TopBar() {
       </button>
       <div className="dz-top-actions">
         {traces && (
-          <Button
-            kind="secondary"
-            size="sm"
+          <button
+            type="button"
+            className="dz-iconbtn"
             disabled={busy}
             onClick={() => importing.mutate(undefined)}
-            title="Import the session logs of this repository"
+            aria-label={busy ? "Importing…" : "Import sessions"}
+            title="Import sessions: read the session logs of this repository again"
           >
-            <Icon name="import" size={14} />
-            {busy ? "Importing…" : "Import logs"}
-          </Button>
+            <Icon name="import" size={16} />
+          </button>
         )}
         <button
           type="button"

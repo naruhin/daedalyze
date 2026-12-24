@@ -1,17 +1,13 @@
 // @vitest-environment happy-dom
 import type {
   ContextResult,
-  ContextSummary,
   ImportResultMessage,
+  InitializeResult,
 } from "@daedalyze/server/protocol";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  budgetSnippet,
-  FirstRunScreen,
-  importedText,
-  suggestLimit,
-} from "../src/screens/firstrun/index.tsx";
+import { App } from "../src/App.tsx";
+import { FirstRunScreen, importedText } from "../src/screens/firstrun/index.tsx";
 import { guessOf, NotFoundScreen, whatIsMissing } from "../src/screens/notfound/index.tsx";
 import { useUi } from "../src/store.ts";
 import { fakeTransport, recorded, renderWith, resetUi } from "./fake.tsx";
@@ -35,65 +31,63 @@ const noSessions = {
 };
 
 describe("First run", () => {
-  it("shows the steps next to a live preview of the config", async () => {
+  it("says one fact from the config and offers the import, or to go on without", async () => {
     renderWith(<FirstRunScreen />, fakeTransport(noSessions));
-    expect(await screen.findByRole("heading", { level: 1 })).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Config scanned.Session history missing.",
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
+      "Claude Code loads ≈195 tokens before your first prompt",
     );
-    const steps = screen.getByRole("region", { name: "Getting started" });
-    expect(
-      await within(steps).findByText(/14 items and 9 rules from Claude Code and Codex/),
-    ).toBeTruthy();
-    expect(within(steps).getByText(".codex/config.toml")).toBeTruthy();
-    expect(within(steps).getByRole("listitem", { current: "step" }).textContent).toContain(
-      "Import session history",
-    );
-    // The budget snippet is suggested from the largest agent (209 tok): 1,000 / 2,000.
-    expect(await within(steps).findByText(/warn: 1000, fail: 2000/)).toBeTruthy();
-    expect(within(steps).getByText(/reviewer of Codex, 209 tok/)).toBeTruthy();
-    expect(
-      await within(steps).findByText(/2 pairs out of sync, 3 components in one vendor only/),
-    ).toBeTruthy();
-
-    const preview = screen.getByRole("region", { name: "Context preview" });
-    expect(within(preview).getByRole("heading", { level: 2, name: "Main agent" })).toBeTruthy();
-    expect(
-      await within(preview).findByRole("group", { name: "Context at session start, by item" }),
-    ).toBeTruthy();
-    expect(within(preview).getAllByText("Usage unknown: import sessions").length).toBe(4);
-    fireEvent.click(within(preview).getByRole("button", { name: "Codex · reviewer" }));
-    expect(
-      await within(preview).findByText("Codex · reviewer", { selector: ".dz-eyebrow" }),
-    ).toBeTruthy();
-    fireEvent.click(
-      await within(preview).findByRole("button", { name: /^Instruction AGENTS.md, 144 tokens/ }),
-    );
+    expect(screen.getByText(/Plus 1 of unknown size\. Codex: \d+ tokens\./)).toBeTruthy();
+    const bar = await screen.findByRole("group", { name: "Context at session start, by item" });
+    expect(screen.getByText(/^This repository only/)).toBeTruthy();
+    const panel = screen.getByRole("region", { name: "Which of them are used?" });
+    expect(within(panel).getByText(/^Your Claude Code and Codex session logs tell/)).toBeTruthy();
+    expect(within(panel).getByText(/^Everything stays on this computer/)).toBeTruthy();
+    expect(within(panel).getAllByRole("button")).toHaveLength(2);
+    fireEvent.click(within(bar).getByRole("button", { name: /^CLAUDE\.md, 152 tokens/ }));
     expect(useUi.getState()).toMatchObject({
       route: "item",
-      nodeId: "codex:instruction:project:AGENTS.md",
+      nodeId: "claude-code:instruction:project:CLAUDE.md",
     });
+    act(() => useUi.getState().showScreen("firstrun"));
+    fireEvent.click(within(panel).getByRole("button", { name: "Skip for now" }));
+    expect(useUi.getState().route).toBe("context");
   });
 
-  it("imports with progress and opens Context when sessions arrive", async () => {
+  it("imports with progress, stays, and leads to what stands out first", async () => {
     let finish: (r: ImportResultMessage) => void = () => {};
+    let done = false;
     const transport = fakeTransport({
-      ...noSessions,
+      "sessions/list": (params) =>
+        done ? recorded("sessions/list", params) : { total: 0, sessions: [] },
       "trace/import": () => new Promise<ImportResultMessage>((r) => (finish = r)),
     });
-    renderWith(<FirstRunScreen />, transport);
-    fireEvent.click(await screen.findByRole("button", { name: "Import sessions" }));
-    expect(await screen.findByRole("button", { name: "Importing…" })).toBeTruthy();
-    expect(screen.getByText("Looking for session logs…")).toBeTruthy();
+    useUi.setState({ route: "firstrun", placed: true });
+    renderWith(<App />, transport);
+    const panel = await screen.findByRole("region", { name: "Which of them are used?" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Import sessions" }));
+    expect(await within(panel).findByRole("button", { name: "Importing…" })).toBeTruthy();
+    expect(within(panel).getByText("Looking for session logs…")).toBeTruthy();
     act(() => useUi.setState({ importProgress: { vendor: "codex", done: 1, total: 4 } }));
-    expect(screen.getByText("Codex: 1 of 4 sessions")).toBeTruthy();
-    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("25");
-    useUi.setState({ placed: false, route: "firstrun" });
-    await act(async () => finish({ imported: 3, unchanged: 0, failed: [] }));
-    await waitFor(() => expect(useUi.getState().route).toBe("context"));
+    expect(within(panel).getByText("Codex: 1 of 4 sessions")).toBeTruthy();
+    expect(within(panel).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("25");
+    done = true;
+    await act(async () => {
+      finish({ imported: 3, unchanged: 0, failed: [] });
+      transport.notify("workspace/changed", { reason: "import" });
+    });
+    const result = await screen.findByRole("region", {
+      name: "Imported 3 sessions · Nov 1 – Dec 2",
+    });
+    expect(useUi.getState().route).toBe("firstrun");
+    // One statement, one button for it, and the way to everything else.
+    expect(await within(result).findAllByRole("listitem")).toHaveLength(1);
+    expect(within(result).getAllByRole("button")).toHaveLength(2);
+    expect(within(result).queryByRole("progressbar")).toBeNull();
+    fireEvent.click(within(result).getAllByRole("button")[0] as HTMLElement);
+    expect(useUi.getState().route).not.toBe("firstrun");
   });
 
-  it("says so when the import finds nothing new", async () => {
+  it("says so when the import finds nothing", async () => {
     renderWith(
       <FirstRunScreen />,
       fakeTransport({
@@ -102,24 +96,14 @@ describe("First run", () => {
       }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Import sessions" }));
-    expect(await screen.findByText(/No new session found/)).toBeTruthy();
-    expect(useUi.getState().route).toBe("context");
+    expect(await screen.findByText(/^No session of this repository found/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Skip for now" })).toBeTruthy();
   });
 
-  it("marks the import done with what was imported, and counts the queue as the queue does", async () => {
-    renderWith(<FirstRunScreen />);
-    const steps = screen.getByRole("region", { name: "Getting started" });
-    const step = (await within(steps).findByText(/^3 sessions · /)).closest("li");
-    expect(step?.textContent).toMatch(
-      /^✓Import session history \(done\)3 sessions · Nov 1 – Dec 2/,
-    );
-    expect(within(step as HTMLElement).queryByRole("progressbar")).toBeNull();
-    const preview = screen.getByRole("region", { name: "Context preview" });
-    const tile = (await within(preview).findByText("To fix")).closest(".dz-tile");
-    // 10 findings; the queue merges one ghost of two vendors: 9 rows.
-    await waitFor(() => expect(tile?.textContent).toMatch(/9\s*in queue.*3 warnings · 6 info/));
-    fireEvent.click(within(step as HTMLElement).getByRole("button", { name: "Open Sessions" }));
-    expect(useUi.getState().route).toBe("sessions");
+  it("starts a repository without a harness with an example", async () => {
+    const init = recorded<InitializeResult>("initialize");
+    renderWith(<FirstRunScreen />, fakeTransport({ initialize: () => ({ ...init, vendors: [] }) }));
+    expect(await screen.findByRole("heading", { name: "No agent setup here yet" })).toBeTruthy();
   });
 
   it("writes the imported sessions and their dates", () => {
@@ -140,18 +124,6 @@ describe("First run", () => {
         sessions: [at("2026-12-02T10:00:00Z"), at("2026-11-01T10:00:00Z")],
       }),
     ).toBe("9 sessions · latest Dec 2");
-  });
-
-  it("leads to the vendors and suggests a limit with room", async () => {
-    renderWith(<FirstRunScreen />, fakeTransport(noSessions));
-    fireEvent.click(await screen.findByRole("button", { name: "Compare vendors" }));
-    expect(useUi.getState().route).toBe("vendors");
-    const agent = (total: number) => ({ total }) as ContextSummary;
-    expect(suggestLimit([])).toBe(1000);
-    expect(suggestLimit([agent(209), agent(3200)])).toBe(6500);
-    expect(budgetSnippet(6500)).toBe(
-      "budgets:\n  always_loaded_tokens: { warn: 6500, fail: 13000 }",
-    );
   });
 });
 

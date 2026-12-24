@@ -248,7 +248,7 @@ function useEntries(open: boolean): PaletteEntry[] {
         ? [
             {
               id: "action:import",
-              title: "Import session logs",
+              title: "Import sessions",
               right: "trace/import",
               run: () => importing.mutate(undefined),
             },

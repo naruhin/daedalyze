@@ -5,7 +5,7 @@ import type {
   InitializeResult,
   SessionDetail,
 } from "@daedalyze/server/protocol";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { App } from "../src/App.tsx";
 import { ContextScreen } from "../src/screens/context/index.tsx";
@@ -131,6 +131,44 @@ describe("Context screen", () => {
     // The list opens on the vendor the tile counts.
     expect(useSessionsList.getState().vendor).toBe("claude-code");
     expect(useSessionsList.getState().scrollTop).toBe(0);
+  });
+
+  it("lists what is left to set up, and hides on request", async () => {
+    renderWith(<ContextScreen />);
+    const guide = await screen.findByRole("region", { name: "Getting started" });
+    expect(within(guide).getByText("0 of 3 done")).toBeTruthy();
+    // One line with the next step; the others unfold.
+    expect(within(guide).getByText(/Next: set a token limit/)).toBeTruthy();
+    expect(within(guide).queryByText(/^3 to fix/)).toBeNull();
+    fireEvent.click(within(guide).getByRole("button", { name: "All steps" }));
+    expect(within(guide).getByText(/^3 to fix/)).toBeTruthy();
+    fireEvent.click(within(guide).getByRole("button", { name: "Show the setting" }));
+    const snippet = await screen.findByText(/^budgets:/);
+    await waitFor(() => expect(document.activeElement?.contains(snippet)).toBe(true));
+    fireEvent.click(within(guide).getByRole("button", { name: "Hide" }));
+    expect(screen.queryByRole("region", { name: "Getting started" })).toBeNull();
+    expect(localStorage.getItem("daedalyze.guide")).toBe("off");
+    act(() => useUi.getState().setGuide(true));
+    expect(screen.getByRole("region", { name: "Getting started" })).toBeTruthy();
+  });
+
+  it("ticks a step by the data, and has nothing to say before the import", async () => {
+    const list = recorded<ContextListResult>("context/list");
+    if (list.contexts[0]) list.contexts[0].threshold = { warn: 1000 };
+    const { unmount } = renderWith(
+      <ContextScreen />,
+      fakeTransport({ "context/list": () => list }),
+    );
+    const guide = await screen.findByRole("region", { name: "Getting started" });
+    expect(within(guide).getByText("1 of 3 done")).toBeTruthy();
+    expect(within(guide).queryByRole("button", { name: "Show the setting" })).toBeNull();
+    unmount();
+    renderWith(
+      <ContextScreen />,
+      fakeTransport({ "sessions/list": () => ({ total: 0, sessions: [] }) }),
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "Main agent" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Getting started" })).toBeNull();
   });
 
   it("claims no dead weight check when the logs can show nothing", async () => {

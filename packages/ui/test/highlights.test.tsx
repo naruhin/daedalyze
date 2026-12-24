@@ -77,7 +77,7 @@ describe("What matters now", () => {
       "trace/import": () => ({ imported: 0, unchanged: 0, failed: [] }),
     });
     renderWith(<ContextScreen />, transport);
-    await press("Import logs");
+    await press("Import sessions");
     await waitFor(() =>
       expect(transport.requests.some((r) => r.method === "trace/import")).toBe(true),
     );

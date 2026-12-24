@@ -522,9 +522,11 @@ export function coverage(
       code: "trace/unknown-component",
       level: personal ? "info" : "warn",
       message: `${entry.kind} ${entry.name} was used in ${entry.sessions} session${entry.sessions === 1 ? "" : "s"} but is not in the config`,
-      recommendation: options.userLayer
-        ? "It was removed or renamed after those sessions, or it comes from a plugin that is no longer installed or enabled."
-        : "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
+      recommendation: !PERSONAL_KINDS.has(entry.kind)
+        ? "The file was removed, moved or renamed after those sessions."
+        : options.userLayer
+          ? "It was removed or renamed after those sessions, or it comes from a plugin that is no longer installed or enabled."
+          : "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
       ...entry.examples.take(EXAMPLES),
     });
   }

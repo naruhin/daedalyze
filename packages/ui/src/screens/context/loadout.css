@@ -160,6 +160,71 @@
   overflow-wrap: anywhere;
 }
 
+/* "Getting started": one line with the next step; all of them unfold under it. */
+.ld-guide {
+  margin: -12px 0 26px;
+  font-size: 13px;
+}
+.ld-guide-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 0 12px;
+}
+.ld-guide-text {
+  flex: 1 1 320px;
+  min-width: 0;
+  color: var(--dz-fg-2);
+}
+.ld-guide-text b {
+  font-weight: 600;
+  color: var(--dz-fg);
+}
+.ld-steps {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius-lg);
+  background: var(--dz-card);
+}
+.ld-step {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ld-step + .ld-step {
+  border-top: 1px solid var(--dz-border);
+}
+.ld-step b {
+  font-weight: 600;
+}
+.ld-step b ~ span:last-child {
+  color: var(--dz-fg-2);
+}
+.ld-step[data-done] {
+  color: var(--dz-muted);
+}
+.ld-step-box {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--dz-border-strong);
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1;
+}
+.ld-step[data-done] .ld-step-box {
+  border-color: var(--dz-ok);
+  color: var(--dz-ok);
+}
+
 /* ---------- item cards ---------- */
 
 .ld-slots {
@@ -1169,7 +1234,12 @@ button.ld-row:focus-visible {
     grid-template-columns: 58px minmax(0, 1fr);
     align-items: baseline;
   }
-  .ld-hl > button {
+  .ld-step {
+    grid-template-columns: 18px minmax(0, 1fr);
+    align-items: baseline;
+  }
+  .ld-hl > button,
+  .ld-step > button {
     grid-column: 2;
     justify-self: start;
   }

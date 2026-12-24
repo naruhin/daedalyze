@@ -325,7 +325,7 @@ function NoSessions() {
         each); import the session logs to see what is used and what is dead weight.
       </span>
       <Button size="sm" disabled={busy} onClick={() => importing.mutate(undefined)}>
-        {busy ? "Importing…" : "Import logs"}
+        {busy ? "Importing…" : "Import sessions"}
       </Button>
     </Panel>
   );
