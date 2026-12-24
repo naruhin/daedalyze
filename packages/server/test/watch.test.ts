@@ -15,6 +15,11 @@ const QUIET = 100;
 // The machines of the CI are up to ten times slower than a desktop.
 const PATIENCE = { timeout: 20_000, interval: 20 };
 vi.setConfig({ testTimeout: 60_000 });
+/**
+ * On macOS the watches of a process share one stream of events, which starts anew with
+ * every new or closed watch: cases side by side would lose each other's changes.
+ */
+const suite = process.platform === "darwin" ? describe : describe.concurrent;
 /** Shared: each one loads its tables for most of a second, with everything else standing still. */
 const counter = localCounter();
 
@@ -76,7 +81,7 @@ async function start(
 
 const BASIC = { "CLAUDE.md": "# Rules\n\nBe brief.\n", "src/index.ts": "export {};\n" };
 
-describe.concurrent.each([
+suite.each([
   ["as the platform does by default", {}],
   ["one watch per directory", { recursive: false }],
 ])("watching, %s", (_name, mode) => {
@@ -184,7 +189,7 @@ describe.concurrent.each([
   });
 });
 
-describe.concurrent("watching", () => {
+suite("watching", () => {
   it("is off until it is asked for", () => {
     expect(new HarnessService({ path: tmp }).watchState).toEqual({ state: "off" });
   });
@@ -251,5 +256,28 @@ describe.concurrent("watching", () => {
     expect(due).toBe(1);
     await done(read("a.md", "sub/b.md"));
     await vi.waitFor(() => expect(due).toBe(2), PATIENCE);
+  });
+
+  it("looks again after a watch is closed: macOS may have lost a change", async () => {
+    const root = mkdtempSync(join(tmp, "case-"));
+    put(root, { "a.md": "a", "sub/b.md": "b" });
+    const watch = (() => ({ on: () => {}, close: () => {} })) as unknown as typeof fsWatch;
+    let due = 0;
+    const options = { quiet: 50, recursive: false, watch, onFail: () => {} };
+    const watcher = new HarnessWatcher(root, { ...options, onDue: () => due++ });
+    onTestFinished(() => watcher.close());
+    const read = (...files: string[]) => {
+      const log = new ReadLog();
+      for (const file of files) log.file(root, join(root, file), "text");
+      return log;
+    };
+    await watcher.begin()(read("a.md", "sub/b.md"));
+    await vi.waitFor(() => expect(due).toBe(1), PATIENCE);
+    await watcher.begin()(read("a.md"));
+    await vi.waitFor(() => expect(due).toBe(2), PATIENCE);
+    // Nothing came or went: no further look.
+    await watcher.begin()(read("a.md"));
+    await sleep(200);
+    expect(due).toBe(2);
   });
 });

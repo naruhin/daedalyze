@@ -286,6 +286,9 @@ export class HarnessWatcher {
       if (target ? target.identity === identity : keep) continue;
       watcher.close();
       this.watches.delete(key);
+      // On macOS all watches of a process share one stream of events. It starts anew when
+      // one of them comes or goes, and what changes in between is never reported.
+      this.unknown = true;
     }
     for (const [path, { identity, recursive }] of targets) {
       const key = keyFor(path, recursive);
