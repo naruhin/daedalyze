@@ -33,6 +33,10 @@ const config = () => vscode.workspace.getConfiguration(SECTION);
 /** The folder the server analyses: the first of the workspace. */
 const folder = (): vscode.WorkspaceFolder | undefined => vscode.workspace.workspaceFolders?.[0];
 
+/** A context key for the `when` clauses of package.json. */
+const setContext = (key: string, value: boolean) =>
+  void vscode.commands.executeCommand("setContext", `${SECTION}.${key}`, value);
+
 /** Where reported files may be opened: the folder, and the user layer when it is read. */
 function sourceRoots(root: vscode.WorkspaceFolder): SourceRoots {
   return {
@@ -84,12 +88,17 @@ export function activate(context: vscode.ExtensionContext): void {
       return;
     }
     status.text = `$(sync~spin) ${text ?? "Importing sessions"}`;
-    status.tooltip = "Daedalyze is importing session logs";
+    status.tooltip = "Daedalyze is importing sessions";
     status.show();
   };
 
   const send: SendRequest = async (method, params, token) => {
-    if (method !== "trace/import") return server.request(method, params, token);
+    if (method !== "trace/import") {
+      const result = await server.request(method, params, token);
+      // A step of the walkthrough is done.
+      if (method === "edit/apply") setContext("fixed", true);
+      return result;
+    }
     importing++;
     showImport();
     try {
@@ -211,6 +220,8 @@ export function activate(context: vscode.ExtensionContext): void {
           case "running":
             lastFailure = undefined;
             view.message = undefined;
+            setContext("noNode", false);
+            setContext("ready", true);
             refreshAll();
             // The UI drops what it cached from the previous process.
             if (restarted) HarnessPanel.notify("workspace/changed", { reason: "reload" });
@@ -219,7 +230,9 @@ export function activate(context: vscode.ExtensionContext): void {
             // What the last server reported may be fixed already: show nothing stale.
             problemsRun++;
             diagnostics.clear();
-            components.clear(state.message);
+            // Without Node.js the view says what to do, with buttons (viewsWelcome).
+            setContext("noNode", state.cause === "node");
+            components.clear(state.cause === "node" ? undefined : state.message);
             if (state.message !== lastFailure) {
               lastFailure = state.message;
               void showFailure(state.message, state.cause);
@@ -299,7 +312,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const result = (await vscode.window.withProgress(
         {
           location: vscode.ProgressLocation.Notification,
-          title: "Daedalyze: importing session logs",
+          title: "Daedalyze: importing sessions",
           cancellable: true,
         },
         async (progress, token) => {
@@ -345,6 +358,13 @@ export function activate(context: vscode.ExtensionContext): void {
       showPanel();
     }),
     vscode.commands.registerCommand("daedalyze.import", () => importLogs()),
+    vscode.commands.registerCommand("daedalyze.gettingStarted", () =>
+      vscode.commands.executeCommand(
+        "workbench.action.openWalkthrough",
+        `${context.extension.id}#start`,
+        false,
+      ),
+    ),
     vscode.commands.registerCommand("daedalyze.reload", async () => {
       if (server.current.status === "failed" || server.current.status === "stopped") {
         await server.restart();

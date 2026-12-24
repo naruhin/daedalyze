@@ -40,8 +40,12 @@ export class ComponentsProvider implements vscode.TreeDataProvider<TreeElement> 
     return this.loading;
   }
 
-  /** Empties the tree, showing `message` instead (the server is not running). */
-  clear(message: string): void {
+  /**
+   * Empties the tree, showing `message` instead (the server is not running).
+   * Without one the view shows its welcome text (`viewsWelcome`), which VS Code
+   * hides behind any message.
+   */
+  clear(message?: string): void {
     this.cleared++;
     this.loading = undefined;
     this.roots = [];

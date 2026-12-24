@@ -116,6 +116,8 @@ const fake = vi.hoisted(() => {
     infos: [] as string[],
     shown: [] as { uri: Uri; options: Any }[],
     colorThemeKind: 2,
+    contexts: {} as Record<string, unknown>,
+    executed: [] as Any[][],
   };
 
   const vscode = {
@@ -250,7 +252,10 @@ const fake = vi.hoisted(() => {
         state.commands.set(id, fn);
         return { dispose: () => state.commands.delete(id) };
       },
-      executeCommand: async () => undefined,
+      executeCommand: async (id: string, ...args: Any[]) => {
+        if (id === "setContext") state.contexts[args[0]] = args[1];
+        else state.executed.push([id, ...args]);
+      },
     },
     env: { openExternal: async () => true },
   };
@@ -292,6 +297,7 @@ function context() {
   return {
     subscriptions: [] as { dispose(): unknown }[],
     extensionUri: fake.Uri.file(extension),
+    extension: { id: "daedalyze.daedalyze-vscode" },
     // The server from the sources instead of the bundle: node runs it with --import tsx.
     asAbsolutePath: (path: string) =>
       path === "dist/daedalyze.mjs" ? join(root, "packages/cli/src/bin.ts") : join(shell, path),
@@ -324,7 +330,15 @@ describe("extension", () => {
     await until(() => fake.state.errors.length > 0);
     expect(fake.state.errors[0]).toContain("daedalyze.nodePath");
     expect(fake.state.errorActions[0]).toContain("Get Node.js");
-    expect(fake.state.view.message).toBe(fake.state.errors[0]);
+    // The view shows its welcome text for this, which any message would hide.
+    expect(fake.state.view.message).toBeUndefined();
+    expect(fake.state.contexts["daedalyze.noNode"]).toBe(true);
+    await fake.state.commands.get("daedalyze.gettingStarted")?.();
+    expect(fake.state.executed.at(-1)).toEqual([
+      "workbench.action.openWalkthrough",
+      "daedalyze.daedalyze-vscode#start",
+      false,
+    ]);
     await deactivate();
     for (const disposable of ctx.subscriptions) disposable.dispose();
   });
@@ -346,6 +360,7 @@ describe("extension", () => {
 
     // Components tree from workspace/ir.
     await until(() => state.tree.getChildren().length > 0);
+    expect(state.contexts["daedalyze.noNode"]).toBe(false);
     const vendors = state.tree.getChildren();
     expect(vendors.map((v: { vendor: string }) => v.vendor)).toEqual(["claude-code", "codex"]);
     const kinds = state.tree.getChildren(vendors[0]);

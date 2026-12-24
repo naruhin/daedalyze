@@ -35,6 +35,9 @@ class DaedalyzeSettings : SimplePersistentStateComponent<DaedalyzeSettings.Value
         var nodePath by string("")
         var userLayer by property(false)
         var theme by enum(UiTheme.IDE)
+
+        /** The tool window was opened once, or introduced: there is nothing to introduce any more. */
+        var introduced by property(false)
     }
 
     fun interface Listener {
@@ -60,8 +63,9 @@ class DaedalyzeConfigurable : BoundConfigurable("Daedalyze") {
                     .comment("Colours of the Daedalyze tool window.")
             }
             row {
-                checkBox("Also read the user layer (~/.claude)")
+                checkBox("Also count your personal files (~/.claude, ~/.codex, ~/.agents)")
                     .bindSelected(values::userLayer)
+                    .comment("Agents load them in every project. Files with credentials are never opened.")
             }
             row("Node.js path:") {
                 textFieldWithBrowseButton(FileChooserDescriptorFactory.singleFile())
