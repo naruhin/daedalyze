@@ -1,4 +1,4 @@
-# Running Codex sessions, in the adapter (I7, step 5, first half)
+# Running Codex sessions (I7, step 5)
 
 - `packages/adapter-codex/src/live.ts`: `liveSessions` and `followTrace`, so `dz live` and the Live screen take Codex
   sessions in. They only read files; nothing in the user's Codex is changed.
@@ -17,4 +17,7 @@
 - Checked with Codex 0.166.0 and 0.180.0 against a local stand-in for the model: `codex exec` and the terminal window on
   Linux, `codex exec` on Windows (0.180.0), both generations of subagents. In every run the followed events equalled
   the import.
-- Left: labels in the UI and in `dz live` for what Codex does not say, and the documents. macOS was not tried.
+- What Codex does not tell is declared by the adapter (`traceGaps.waits`, `traceGaps.hooks`) and named by the Live screen
+  and `dz live` (`untold` of a session).
+- The same declaration corrects coverage: hooks of Codex were reported as never run, now they are not observable.
+- Left: macOS was not tried. A hook that tells of waits could be offered together with Live step 4c.

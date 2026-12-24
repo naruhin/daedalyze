@@ -141,6 +141,8 @@ export const adapter: HarnessAdapter = {
   },
   // Bump when a fix changes the events of unchanged logs.
   traceVersion: 3,
+  // Seen in 0.166 and 0.180: neither the rollout nor any other file has them.
+  traceGaps: { hooks: [{ missing: "all" }], waits: true },
 };
 
 async function detect(repo: RepoRef): Promise<Detection | null> {

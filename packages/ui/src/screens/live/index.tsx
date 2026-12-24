@@ -58,11 +58,13 @@ import {
   clock,
   duration,
   hintText,
+  isUntold,
   repoPath,
   rowText,
   STATE_TEXT,
   shortPath,
   tintOf,
+  untoldText,
   waitText,
 } from "./text.ts";
 import "../graph/graph.css";
@@ -178,7 +180,9 @@ function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
             {s.status === "waiting"
               ? waitText(s)
               : s.started
-                ? STATUS_TEXT[s.status]
+                ? s.status === "busy" && s.untold?.includes("waits")
+                  ? "working or asking you"
+                  : STATUS_TEXT[s.status]
                 : "not started yet"}
           </span>
           {s.startedAt && <small>open for {duration(now - Date.parse(s.startedAt))}</small>}
@@ -247,7 +251,7 @@ function Picker() {
         <EmptyState
           icon="live"
           title="No session is running here"
-          hint={`Start ${(list.data?.vendors ?? []).map(vendorLabel).join(" or ") || "a session"} in this repository and it appears in this list.`}
+          hint={`Start ${(list.data?.vendors ?? []).map(vendorLabel).join(" or ") || "a session"} in this repository and it appears in this list, at the latest with its first prompt.`}
           actions={wait}
         />
       ) : (
@@ -422,7 +426,10 @@ function Session({
 
   const node = selected ? model.nodes.get(selected) : undefined;
   const { hidden } = shownNodes(model, quiet);
-  const unused = [...model.nodes.values()].filter((n) => !n.main && !n.loaded && n.uses === 0);
+  const unused = [...model.nodes.values()].filter(
+    (n) => !n.main && !n.loaded && n.uses === 0 && !isUntold(n, session),
+  );
+  const untold = untoldText(vendorLabel(target.vendor), session?.untold);
   const openPage = (key: NodeKey) => {
     const n = model.nodes.get(key);
     if (n?.nodeId) ui().showNode(n.nodeId);
@@ -484,6 +491,7 @@ function Session({
           server, trying again: {feed.error.message}
         </p>
       )}
+      {untold && <p className="lv-note">{untold}</p>}
       <Totals feed={player} now={now} />
       <div className="lv-body">
         <div className="lv-graph">
@@ -598,7 +606,7 @@ function StateLine({ feed, now }: { feed: View; now: number }) {
           ? `${asks}: ${callLine(model, call, root)}`
           : asks
         : state === "calling" && call
-          ? `Running ${callLine(model, call, root)}`
+          ? `Running ${callLine(model, call, root)}${session.untold?.includes("waits") ? ", or asking you about it" : ""}`
           : state === "idle"
             ? model.totals.replies === 0
               ? "Work has not started yet"
@@ -799,7 +807,9 @@ function NodeDetails({
                 ? plural(node.uses, "time")
                 : node.loaded
                   ? "in context from the start"
-                  : "not in this session"}
+                  : isUntold(node, session)
+                    ? `not known: ${vendorLabel(session?.vendor ?? "")} does not log hook runs`
+                    : "not in this session"}
             </dd>
           </>
         )}

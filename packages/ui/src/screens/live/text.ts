@@ -8,12 +8,19 @@ import {
   type Call,
   callText,
   type LiveModel,
+  type LiveNode,
   type NodeKey,
   type Row,
 } from "./model.ts";
 
-export { repoPath, shortPath } from "@daedalyze/server/words";
+export { repoPath, shortPath, untoldText } from "@daedalyze/server/words";
 export { callText, hintText } from "./model.ts";
+
+/** A hook without a run in the log of a vendor that logs none: whether it ran is not known. */
+export const isUntold = (
+  n: Pick<LiveNode, "kind" | "uses">,
+  session: LiveSessionInfo | undefined,
+): boolean => n.kind === "hook" && n.uses === 0 && session?.untold?.includes("hooks") === true;
 
 /** `0.3s`, `12s`, `4m 05s`, `2h 10m`. */
 export function duration(ms: number): string {

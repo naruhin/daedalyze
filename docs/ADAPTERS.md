@@ -17,7 +17,8 @@ adapter: see [Custom harness](custom-harness.md).
 | Plugins       | `enabledPlugins`; with `--user`, contents of enabled installed plugins                          | with `--user`, `[plugins]` in `config.toml` and contents of installed plugins                           |
 | User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex`: AGENTS.md, skills, agents, hooks, MCP servers (redacted); `~/.agents/skills`                |
 | Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | with `--user`: `/etc/codex` (config, hooks, agents, skills), `managed_config.toml`, `requirements.toml` |
-| Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory                                                      |
+| Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory, with subagent logs                                  |
+| Running now   | `~/.claude/sessions/<pid>.json`                                                                 | held locks in `~/.codex/thread-writer-locks/`                                                           |
 
 `--launch` decides what loads at start and what on demand. Claude Code loads the configuration of
 the launch directory and its ancestors at start, and `CLAUDE.md`, rules and skills of
@@ -54,12 +55,18 @@ The Codex column is compared with a real Codex, its prompt and the hooks and MCP
 repositories and what Codex 0.166 and 0.180 made of them. Record a new version with
 `scripts/codex-context.ts`, best in a container (see its head); it calls no model.
 
+Codex itself does not tell some things, so no adapter can show them: when a running session waits for a permission or an
+answer, when hooks run, and which directory an open session belongs to before its first prompt. Coverage lists hooks of
+Codex as not observable. On macOS nothing tells whether a lock is held: a session that crashed may be listed for up to 30
+minutes, and one without news for longer disappears until it goes on.
+
 ## Writing an adapter
 
 1. Create `packages/adapter-<vendor>` that depends on `@daedalyze/adapter-kit` and
    `@daedalyze/ir`.
 2. Export a `HarnessAdapter`. `detect` and `parse` must only read files: no hooks, plugins or MCP
-   servers are ever started. `traceSources`/`importTrace` add session logs; `headless` lets the
+   servers are ever started. `traceSources`/`importTrace` add session logs, `liveSessions`/`followTrace`
+   running sessions, and `traceGaps` says what the vendor does not log; `headless` lets the
    runner start the vendor CLI in its sandbox.
 3. Add the vendor's files to `fixtures/basic/repo` (or add a new fixture).
 4. Add a test that calls `conformanceSuite(adapter, { fixture })` (and `traceConformanceSuite` for

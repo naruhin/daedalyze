@@ -178,6 +178,8 @@ describe("liveSessions", () => {
     expect(await liveSessions(t.repo)).toMatchObject([
       { sessionId: fresh, status: "unknown", via: "log" },
     ]);
+    t.write(t.rollout(fresh), event("task_started"));
+    expect(await liveSessions(t.repo)).toMatchObject([{ status: "busy", via: "log" }]);
     expect(await liveSessions({ root: t.root, homeDir: join(tmp, "none") })).toEqual([]);
   });
 

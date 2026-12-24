@@ -63,6 +63,11 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - What an organization deploys for Codex is read with `--user` too: `/etc/codex`, `managed_config.toml` and
   `requirements.toml`. MCP servers, hooks and plugins it forbids are shown as not loaded, its instructions count, and
   `security/unrestricted-shell` stays silent where it rules out full access.
+- Live follows running sessions of Codex too, with their subagents, on the screen and in `dz live`. What Codex does not
+  tell is named: when it waits for a permission or an answer, and when hooks run.
+- Fixed: subagents of Codex were missing in imported sessions. The sessions are imported again by themselves, so
+  numbers of sessions with subagents change.
+- Fixed: hooks of Codex counted as never run, although Codex does not log their runs. They are now "not observable".
 
 ## 0.1.3 (2026-12-24)
 

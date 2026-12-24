@@ -56,8 +56,11 @@ export function agentState(
     if (run.agent !== key || !isActive(run, session, now)) continue;
     runs += 1;
     // The status is the main agent's; a background subagent works on while it is idle.
+    // Where it is not told, an open call says that the session works.
+    const works =
+      session?.status === "busy" || (session?.status === "unknown" && run.pending.size > 0);
     const own: AgentState =
-      run.parent === undefined && session?.status !== "busy"
+      run.parent === undefined && !works
         ? restOf(session)
         : run.pending.size > 0
           ? "calling"

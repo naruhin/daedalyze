@@ -464,6 +464,18 @@ Claude Code keeps a file `~/.claude/sessions/<pid>.json` for every running proce
 
 Log delay, measured on 2026-12-23 on two sessions over 2.5 minutes: a tool result reaches the file after 0.12 s (median, 25 records), a call after 1.3 s (median, 21 calls; from 0.13 to 11 s). Claude Code writes a model reply once it is complete, so the calls of one reply appear together.
 
+#### Running Codex sessions (`liveSessions`)
+
+Codex documents no list of running sessions. This description comes from versions 0.166.0 and 0.180.0, run against a local stand-in for the model.
+
+- While a thread is open, Codex holds a lock on the empty file `~/.codex/thread-writer-locks/<thread id>.lock`. It deletes the file at exit; after a crash the file stays, without a lock. The adapter only looks: on Windows a held file cannot be read, on Linux it is listed in `/proc/locks`. macOS tells neither, so there a lock file counts while its log changed within the last 30 minutes (`via: "log"`).
+- A lock names no directory; the first line of the log does, and the log appears with the first prompt. An open session is therefore listed from its first prompt on. Subagents hold locks of their own and are not listed.
+- `busy` and `idle` come from the last `task_started`, `task_complete` or `turn_aborted` in the log. `startedAt` is the time of the lock file, `entrypoint` is `source`; the terminal window writes `vscode` there, so for it `originator` (`codex-tui`) is taken.
+- Without the directory of locks (older builds) a session counts as running when its log lies under today or yesterday and changed within the last 2 minutes.
+- That Codex waits for a permission or an answer, and that hooks run, stands in no file. The adapter declares both in `traceGaps`. Only the process that owns a thread knows that it waits: another `codex app-server` lists the thread as not loaded.
+
+A call reaches the log as soon as the reply with it is complete, 0.00 to 0.02 s after its time stamp.
+
 ### Codex session logs (`importTrace`)
 
 The description was compiled from the sources of [openai/codex](https://github.com/openai/codex) (`codex-rs`: `RolloutLine`, `SessionMeta`, `ResponseItem`, `rollout/policy.rs`), versions 0.20 to 0.180-alpha, and from the [ccusage guide](https://ccusage.com/guide/codex/). The fixture `fixtures/traces/codex` is synthetic.
@@ -484,6 +496,8 @@ The description was compiled from the sources of [openai/codex](https://github.c
 
 Limitations:
 
+- A subagent's rollout has the `session_id` of the root session; its own id is `id`. If it inherits the parent's history, the log begins with a copy of it up to `subagent_history_start_ordinal`, which is skipped. `CollabAgentToolCall` and `SubAgentActivity` items say which thread a `spawn_agent` call started (`agentId`), and the end of the subagent's turn is its `agent.returned`.
+- The same reader serves the import and `followTrace`, so no line may depend on a later one. What some builds log twice (a prompt as `user_message` and as an item, a compaction as an item and as a line) counts once until the agent goes on.
 - Codex logs are not grouped by project. To find the sessions of a repository, `traceSources` reads the first line of every rollout (`session_meta`, only `cwd` is needed from it). The other lines of unrelated sessions are not read.
 - Not logged: hook runs, command approvals, which AGENTS.md files were loaded. `instructionLoad` stays `computed`.
 - A `spawn_agent` call is not linked to the child's file in the log. The child is placed under its parent by `parent_thread_id` and gets the parent's turn at the moment the child started; `agent.returned` is not produced.
@@ -564,14 +578,14 @@ The graph shows possible links, not the order of execution: the model decides at
 
 Shows a running or past session on the graph of its harness: which components fired, which stay silent and what takes up the context. It only watches: the session cannot be controlled, and the vendor's settings are not changed.
 
-| Step | Contents                                                                                                                | State       |
-| ---- | ----------------------------------------------------------------------------------------------------------------------- | ----------- |
-| 1    | `liveSessions` and `followTrace` for Claude Code, the `live/*` methods, `daedalyze live`                                | Done        |
-| 2    | The Live screen: graph, animation of calls, sizes, failures, event feed, context                                        | Done        |
-| 3    | Effects; replay of a past session with pause and rewind                                                                 | Done        |
-| 4a   | Waiting for the user: the status `waiting` of Claude Code and its reason, in the list, on the screen and in the notices | Done        |
-| 4b   | Running Codex sessions                                                                                                  | Not started |
-| 4c   | Hooks if the user opts in: the start of a call before the log has it                                                    | Proposed    |
+| Step | Contents                                                                                                                | State    |
+| ---- | ----------------------------------------------------------------------------------------------------------------------- | -------- |
+| 1    | `liveSessions` and `followTrace` for Claude Code, the `live/*` methods, `daedalyze live`                                | Done     |
+| 2    | The Live screen: graph, animation of calls, sizes, failures, event feed, context                                        | Done     |
+| 3    | Effects; replay of a past session with pause and rewind                                                                 | Done     |
+| 4a   | Waiting for the user: the status `waiting` of Claude Code and its reason, in the list, on the screen and in the notices | Done     |
+| 4b   | Running Codex sessions                                                                                                  | Done     |
+| 4c   | Hooks if the user opts in: the start of a call before the log has it                                                    | Proposed |
 
 **Attaching.** To a running session, reading its log from the start; to a new one, by waiting for the next session of the repository. In Claude Code `/clear` starts a new session and ends the earlier one.
 
@@ -646,6 +660,8 @@ All but the last cover every running session of the repository and work on every
 - The list, `daedalyze live` and the state line say what the session waits for; with a single open call the state line names it. On the graph the main agent has a yellow ring and a question mark.
 - The file is not a documented interface, the command is. The file is read all the same, because it costs no process a second; when its format changes, the status becomes `unknown` and nothing else breaks.
 - Not checked on a real dialog: by the program text of 2.1.288, sessions of the VS Code extension and of the desktop app seem to write `idle` while one is open. Then the notice is the one of an ended turn, so it only says that the session waits.
+
+**What a vendor does not tell.** An adapter declares it in `traceGaps`, and the server passes it on as `untold` of the session: `waits`, `hooks`. The Live screen and `daedalyze live` then say so in a sentence. An open call of such a session reads "or asking you about it", and a hook without a run is "not logged", not "not used". Codex has both; notices of a needed permission cannot come from it.
 
 **Hooks (step 4c, proposed).** The log gets a call at the end of the reply that made it; a hook tells of it when it starts. A long command is seen running without hooks too, so all they add after step 4a is the time between the two. It is measured first on real sessions; if it is short, this step is dropped.
 
@@ -1383,12 +1399,12 @@ HTTP and WebSocket protection:
 
 The tool reads other people's configs and logs that contain code and secrets, and it starts agents, so the boundaries are set explicitly for each of the three actions.
 
-| Action         | Risk                                              | Measure                                                                                                                                                         |
-| -------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Config parsing | Execution of code from the repository             | `parse` only reads files. Hooks, plugins and MCP servers are not started                                                                                        |
-| Trace import   | Logs contain code, prompts, secrets               | Sizes and digests are stored, not the content. When prompts are extracted into a dataset, secrets are redacted by patterns and a person confirms the list       |
-| Watching live  | The same logs, and the vendor's list of processes | The same reductions, nothing is stored. Only `<pid>.json` is read from `~/.claude/sessions`, not the keys next to it                                            |
-| Scenario runs  | The agent executes commands and harness hooks     | Sandbox, a copy of the repository, closed network, a list of allowed tools, MCP on mocks, explicit confirmation of trust in the repository before the first run |
+| Action         | Risk                                              | Measure                                                                                                                                                                |
+| -------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Config parsing | Execution of code from the repository             | `parse` only reads files. Hooks, plugins and MCP servers are not started                                                                                               |
+| Trace import   | Logs contain code, prompts, secrets               | Sizes and digests are stored, not the content. When prompts are extracted into a dataset, secrets are redacted by patterns and a person confirms the list              |
+| Watching live  | The same logs, and the vendor's list of processes | The same reductions, nothing is stored. Only `<pid>.json` is read from `~/.claude/sessions`, not the keys next to it. Of the locks of Codex only whether they are held |
+| Scenario runs  | The agent executes commands and harness hooks     | Sandbox, a copy of the repository, closed network, a list of allowed tools, MCP on mocks, explicit confirmation of trust in the repository before the first run        |
 
 ### Other rules
 

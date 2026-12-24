@@ -105,7 +105,13 @@ describe("live sessions", () => {
     const { sessions } = await t.service.liveList();
     expect(sessions.map((s) => s.vendor).sort()).toEqual(["claude-code", "codex"]);
     const batch = await t.service.liveEvents({ vendor: "codex", sessionId: "c1", texts: true });
-    expect(batch.session).toMatchObject({ status: "unknown", via: "log", entrypoint: "exec" });
+    expect(batch.session).toMatchObject({
+      status: "unknown",
+      via: "log",
+      entrypoint: "exec",
+      untold: ["waits", "hooks"],
+    });
+    expect(sessions.find((s) => s.vendor === "claude-code")).not.toHaveProperty("untold");
     expect(types(batch)).toEqual([
       "session.start",
       "prompt.submitted",

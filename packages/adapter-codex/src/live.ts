@@ -243,7 +243,7 @@ export async function liveSessions(repo: RepoRef): Promise<LiveSession[]> {
     // would take a look at every rollout there is, each second.
     for (const file of await rolloutsIn(around(sessions, Date.now(), [-1, 0]))) {
       if ((await age(file)) > RECENT_LOG_MS || file.endsWith(".zst")) continue;
-      out.push(await sessionOf(repo, file, { status: "unknown", via: "log" }));
+      out.push(await sessionOf(repo, file, { status: await statusOf(file), via: "log" }));
     }
   }
   return out
