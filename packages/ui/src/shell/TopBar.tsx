@@ -12,11 +12,9 @@ import { Icon, Mark } from "../ui/icons.tsx";
 import { Kbd, OriginTag } from "../ui/primitives.tsx";
 import { useQueueRows } from "./data.ts";
 import { countLevels } from "./queueModel.ts";
+import { settingUri, useSetUserLayer, useUserLayer } from "./UserLayer.tsx";
 
-/** `command:` link of the theme setting; the panel allows only this command (shells/vscode). */
-const THEME_SETTING_URI = `command:workbench.action.openSettings?${encodeURIComponent(
-  JSON.stringify(["daedalyze.theme"]),
-)}`;
+const THEME_SETTING_URI = settingUri("daedalyze.theme");
 
 /**
  * Next to Context: the warning rows of the Fix queue (errors included), the
@@ -342,6 +340,8 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
   const setTheme = useUi((s) => s.setTheme);
   const editor = useUi((s) => s.editor);
   const setEditor = useUi((s) => s.setEditor);
+  const userLayer = useUserLayer();
+  const setUserLayer = useSetUserLayer();
   const root = init.data?.root ?? "";
   const vscode = transport.host === "vscode";
   return (
@@ -403,6 +403,23 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
               Keep it in settings…
               <small>this panel only</small>
             </DropdownMenu.Item>
+          )}
+          {transport.host !== "vscode" && !transport.openSettings && userLayer !== undefined && (
+            <>
+              <DropdownMenu.Separator className="dz-menu-sep" />
+              <DropdownMenu.CheckboxItem
+                className="dz-menu-item"
+                checked={userLayer}
+                disabled={setUserLayer.isPending}
+                onCheckedChange={(on) => setUserLayer.mutate(on === true)}
+              >
+                <span className="dz-menu-check" aria-hidden="true">
+                  <DropdownMenu.ItemIndicator>✓</DropdownMenu.ItemIndicator>
+                </span>
+                Count personal settings
+                <small>until dz ui stops</small>
+              </DropdownMenu.CheckboxItem>
+            </>
           )}
           {!transport.open && (
             <>

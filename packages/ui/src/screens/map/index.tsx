@@ -339,7 +339,7 @@ const TAG: Record<ItemStatus, (it: MapItem) => [text: string, title: string]> = 
     `Used ${plural(it.uses, "time")} in ${plural(it.sessions, "session")}${it.partial ? " (at least: not every run is logged)" : ""}`,
   ],
   dead: () => ["DEAD", "Dead weight: loaded at every start, never used in the imported sessions"],
-  never: (it) => ["NEVER", `Never used in the imported sessions of ${vendorLabel(it.vendor)}`],
+  never: (it) => ["never used", `Never used in the imported sessions of ${vendorLabel(it.vendor)}`],
   hidden: () => ["n/a", "The logs cannot show the use of this item"],
   nosessions: (it) => ["—", `No session of ${vendorLabel(it.vendor)} imported`],
   unknown: () => ["…", "Its use is not known"],
@@ -679,17 +679,21 @@ function AgentNode({ agent, ...rest }: NodeProps & { agent: MapAgent }) {
         } as CSSProperties
       }
       data-ghost={agent.inConfig ? undefined : ""}
-      label={`${name}, ${agentSaid(agent)}${agent.inConfig ? ": open its context" : ": not in the config, open Sessions"}`}
+      label={`${name}, ${agentSaid(agent)}${agent.inConfig ? ": open its context" : agent.builtin ? ": comes with the vendor's CLI, open Sessions" : ": not in the config, open Sessions"}`}
       title={
         agent.inConfig
           ? "Open its context"
-          : "Ran in the logs under this name, but no agent of the config has it"
+          : agent.builtin
+            ? "Comes with the vendor's CLI, so no file of yours defines it"
+            : "Ran in the logs under this name, but no agent of the config has it"
       }
       {...rest}
     >
       <b>
         {name}
-        {!agent.inConfig && <i className="dz-wn-ghost"> (not in config)</i>}
+        {!agent.inConfig && (
+          <i className="dz-wn-ghost"> {agent.builtin ? "(built in)" : "(not in config)"}</i>
+        )}
       </b>
       <span>{agentSub(agent, narrow)}</span>
     </Node>

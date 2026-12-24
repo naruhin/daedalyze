@@ -58,6 +58,15 @@ export function relativeToRepo(path: string, options: Pick<BindOptions, "root" |
   return file;
 }
 
+/** Kinds a user may keep in the user layer; an instruction names its file. */
+const PERSONAL_KINDS: ReadonlySet<string> = new Set([
+  "skill",
+  "agent",
+  "command",
+  "hook",
+  "mcpServer",
+]);
+
 /** `a` names `b`: equal, or one is the qualified form (`owner:name`, `plugin:name`) of the other. */
 const sameName = (a: string, b: string): boolean =>
   a === b || a.endsWith(`:${b}`) || b.endsWith(`:${a}`);
@@ -507,13 +516,15 @@ export function coverage(
   }
 
   for (const entry of unbound.values()) {
+    // Without the user layer nothing says that it is missing: it may be one of the user's own.
+    const personal = !options.userLayer && PERSONAL_KINDS.has(entry.kind);
     findings.push({
       code: "trace/unknown-component",
-      level: "warn",
+      level: personal ? "info" : "warn",
       message: `${entry.kind} ${entry.name} was used in ${entry.sessions} session${entry.sessions === 1 ? "" : "s"} but is not in the config`,
       recommendation: options.userLayer
         ? "It was removed or renamed after those sessions, or it comes from a plugin that is no longer installed or enabled."
-        : "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is read only when started with --user.",
+        : "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
       ...entry.examples.take(EXAMPLES),
     });
   }

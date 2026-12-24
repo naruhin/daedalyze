@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
-import type { ContextListResult, ContextResult, SessionDetail } from "@daedalyze/server/protocol";
+import type {
+  ContextListResult,
+  ContextResult,
+  InitializeResult,
+  SessionDetail,
+} from "@daedalyze/server/protocol";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { App } from "../src/App.tsx";
 import { ContextScreen } from "../src/screens/context/index.tsx";
 import {
   firstCallOf,
@@ -17,7 +23,7 @@ import { useSessionsList } from "../src/screens/sessions/state.ts";
 import { useQueueState } from "../src/shell/queueState.ts";
 import { useUi } from "../src/store.ts";
 import { RpcError } from "../src/transport.ts";
-import { fakeTransport, recorded, renderWith, resetUi } from "./fake.tsx";
+import { type FakeTransport, fakeTransport, recorded, renderWith, resetUi } from "./fake.tsx";
 
 beforeEach(() => {
   localStorage.clear();
@@ -111,9 +117,11 @@ describe("Context screen", () => {
     expect(within(tile("Loaded") as HTMLElement).getByText("◆ config")).toBeTruthy();
     expect(within(tile("Dead weight") as HTMLElement).getByText("0")).toBeTruthy();
     expect(
-      within(tile("Dead weight") as HTMLElement).getByText(/none: every trackable item was used/),
+      within(tile("Dead weight") as HTMLElement).getByText(
+        /none: every item the logs can show was used/,
+      ),
     ).toBeTruthy();
-    await waitFor(() => expect(within(tile("To fix") as HTMLElement).getByText("8")).toBeTruthy());
+    await waitFor(() => expect(within(tile("To fix") as HTMLElement).getByText("3")).toBeTruthy());
     expect(within(tile("Sessions") as HTMLElement).getByText("2")).toBeTruthy();
     useSessionsList.setState({ scrollTop: 300 });
     fireEvent.click(
@@ -123,6 +131,47 @@ describe("Context screen", () => {
     // The list opens on the vendor the tile counts.
     expect(useSessionsList.getState().vendor).toBe("claude-code");
     expect(useSessionsList.getState().scrollTop).toBe(0);
+  });
+
+  it("claims no dead weight check when the logs can show nothing", async () => {
+    const report = recorded<ContextResult>("context/get", MAIN);
+    for (const line of report.report.lines) delete line.usage;
+    renderWith(<ContextScreen />, fakeTransport({ "context/get": () => report }));
+    expect(await screen.findByText(/the logs cannot show the use of these items/)).toBeTruthy();
+    expect(screen.queryByText(/none: every item/)).toBeNull();
+  });
+
+  it("says that personal settings are not counted, and counts them on request", async () => {
+    const init = recorded<InitializeResult>("initialize");
+    let user = false;
+    const transport: FakeTransport = fakeTransport({
+      initialize: () => ({ ...init, layers: user ? [...init.layers, "user"] : init.layers }),
+      "workspace/layers": (params) => {
+        user = (params as { user: boolean }).user;
+        // The server says so once it has read the files again.
+        queueMicrotask(() => transport.notify("workspace/changed", { reason: "reload" }));
+        return init;
+      },
+    });
+    renderWith(<App />, transport);
+    expect(await screen.findByText(/^This repository only/)).toBeTruthy();
+    const note = document.querySelector(".dz-layernote") as HTMLElement;
+    fireEvent.click(within(note).getByRole("button", { name: "Count personal settings" }));
+    await waitFor(() => expect(screen.queryByText(/^This repository only/)).toBeNull());
+    expect(transport.requests).toContainEqual({
+      method: "workspace/layers",
+      params: { user: true },
+    });
+  });
+
+  it("starts a repository without a harness with an example", async () => {
+    const init = recorded<InitializeResult>("initialize");
+    renderWith(<ContextScreen />, fakeTransport({ initialize: () => ({ ...init, vendors: [] }) }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "No agent setup here yet" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
+    expect(screen.queryByText(/Nothing needs your attention/)).toBeNull();
   });
 
   it("suggests a limit with a snippet to copy when none is set", async () => {

@@ -98,6 +98,7 @@ export function parsePatch(value: unknown): { ops: IRPatchOp[] } {
 const PARAMS: Record<Method, z.ZodType> = {
   initialize: none,
   "workspace/reload": none,
+  "workspace/layers": z.strictObject({ user: z.boolean() }),
   "workspace/ir": z.object({ rules: z.boolean().optional() }).strict().optional(),
   "workspace/overview": none,
   "findings/list": none,
@@ -183,6 +184,7 @@ type Handler = (service: HarnessService, params: never, context: CallContext) =>
 const HANDLERS: Record<Method, Handler> = {
   initialize: (s) => s.initialize(),
   "workspace/reload": (s) => s.reload(),
+  "workspace/layers": (s, p) => s.layers(p),
   "workspace/ir": (s, p) => s.ir(p),
   "workspace/overview": (s) => s.overview(),
   "findings/list": (s) => s.findings(),

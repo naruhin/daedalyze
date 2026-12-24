@@ -2434,3 +2434,48 @@ button.dz-stat:hover {
 .dz-fixfoot > :first-child {
   margin-right: auto;
 }
+
+/*
+ * What a number leaves out (shell/UserLayer.tsx), and the page of a
+ * repository without a harness (shell/NoHarness.tsx).
+ */
+.dz-layernote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.dz-start {
+  max-width: 720px;
+}
+.dz-start-code {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--dz-border);
+  border-radius: 6px;
+  background: var(--dz-input);
+  font-family: var(--dz-mono);
+  font-size: 12px;
+  color: var(--dz-fg-2);
+}
+.dz-start-h {
+  margin: 24px 0 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.dz-start-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--dz-fg-2);
+}
+.dz-start-list li {
+  margin: 4px 0;
+}
+.dz-start-note {
+  margin: 16px 0 0;
+  color: var(--dz-fg-2);
+}

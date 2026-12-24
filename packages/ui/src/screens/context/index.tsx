@@ -24,7 +24,9 @@ import {
 } from "../../shell/data.ts";
 import { FixQueue, FixQueueBar } from "../../shell/FixQueue.tsx";
 import { Frame } from "../../shell/Frame.tsx";
-import { rowConcerns } from "../../shell/queueModel.ts";
+import { NoHarness, useNoHarness } from "../../shell/NoHarness.tsx";
+import { countToFix, rowConcerns } from "../../shell/queueModel.ts";
+import { UserLayerNote } from "../../shell/UserLayer.tsx";
 import { type ContextRef, useUi } from "../../store.ts";
 import { RpcError } from "../../transport.ts";
 import {
@@ -76,6 +78,10 @@ const isUnknown = (error: Error | null): boolean =>
   error instanceof RpcError && error.code === -32002;
 
 export function ContextScreen() {
+  return useNoHarness() ? <NoHarness /> : <AgentContext />;
+}
+
+function AgentContext() {
   const agent = useCurrentAgent();
   const { agents, isPending, error } = useAgents();
   // Shares the query of the Loadout: only its "unknown agent" answer matters here.
@@ -240,18 +246,20 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
   // Dead weight of unknown size (MCP tool schemas) is not 0: say so instead of "0 tok".
   const deadUnknown = lines.filter((l) => l.usage?.uses === 0 && l.tokens === null).length;
   const deadKnown = summary?.deadWeight?.tokens ?? 0;
-  const deadValue = !summary?.deadWeight
-    ? "—"
-    : deadUnknown === 0
-      ? formatNumber(deadKnown)
-      : deadKnown > 0
-        ? `≥${formatNumber(deadKnown)}`
-        : "?";
+  // Instructions are always on: with nothing else loaded, 0 would claim a check that was not made.
+  const trackable = lines.some((l) => l.usage?.observable && l.usage.uses !== null);
+  const deadValue =
+    !summary?.deadWeight || !trackable
+      ? "—"
+      : deadUnknown === 0
+        ? formatNumber(deadKnown)
+        : deadKnown > 0
+          ? `≥${formatNumber(deadKnown)}`
+          : "?";
   const kinds = [...new Set(lines.map((l) => l.kind))];
   const anyDead = lines.some(isDead);
   const anyOff = lines.some((l) => off.has(l.nodeId));
-  const toFix = rows.filter((row) => rowConcerns(row, agent, carried, summary?.nodeId));
-  const toFixInfo = toFix.filter((row) => row.level === "info").length;
+  const own = countToFix(rows.filter((row) => rowConcerns(row, agent, carried, summary?.nodeId)));
   const stats = firstCallStats(first.calls);
   const base = mode === "first" && stats ? Math.max(stats.median - eff, 0) : 0;
   const agentNode = summary?.nodeId ? nodes.get(summary.nodeId) : undefined;
@@ -367,6 +375,8 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
         }
       />
 
+      <UserLayerNote />
+
       <div className="ld-barhead">
         <CapacityLegend
           kinds={kinds}
@@ -441,7 +451,11 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
         <StatTile
           label="Dead weight"
           value={deadValue}
-          unit={summary?.deadWeight && deadUnknown < summary.deadWeight.items ? "tok" : undefined}
+          unit={
+            summary?.deadWeight && trackable && deadUnknown < summary.deadWeight.items
+              ? "tok"
+              : undefined
+          }
           tone={summary?.deadWeight?.items ? "bad" : undefined}
           detail={
             !summary?.deadWeight ? (
@@ -450,7 +464,9 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
               <>
                 {summary.deadWeight.items
                   ? `${plural(summary.deadWeight.items, "item")} never used${deadUnknown ? `, ${deadUnknown} of unknown size` : ""}`
-                  : "none: every trackable item was used"}{" "}
+                  : trackable
+                    ? "none: every item the logs can show was used"
+                    : "the logs cannot show the use of these items"}{" "}
                 <OriginTag origin="logs" />
               </>
             )
@@ -458,11 +474,11 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
         />
         <StatTile
           label="To fix"
-          value={toFix.length}
-          unit="in queue"
-          detail={`${toFix.length - toFixInfo} warnings · ${toFixInfo} info`}
+          value={own.toFix}
+          unit="for this agent"
+          detail={own.notes > 0 ? `and ${plural(own.notes, "note")}` : "no notes"}
           onClick={openQueue}
-          title={`Open the fix queue: ${toFix.length} rows about ${name}`}
+          title={`Open the fix queue: ${own.toFix} to fix about ${name}`}
         />
         <StatTile
           label="Sessions"

@@ -79,6 +79,12 @@ export interface InitializeResult {
   tokens: { method: "local" | "api"; id: string };
 }
 
+/** `workspace/layers`: which layers this server reads from now on, until it stops. */
+export interface LayersParams {
+  /** Also the user layer (`~/.claude`, `~/.codex`) and the managed layer, as with `--user`. */
+  user: boolean;
+}
+
 export interface IrParams {
   /** Include rule nodes and their `contains` edges. Default false. */
   rules?: boolean;
@@ -567,6 +573,8 @@ export interface UsageMapAgent {
   /** `null` for the main agent. */
   agent: string | null;
   nodeId?: string;
+  /** Comes with the vendor's CLI, so it is in no config. */
+  builtin?: true;
   /** Sessions in which the agent ran. */
   sessions: number;
 }
@@ -897,6 +905,7 @@ export interface RulesResult {
 export interface Methods {
   initialize: [Record<string, never> | undefined, InitializeResult];
   "workspace/reload": [Record<string, never> | undefined, InitializeResult];
+  "workspace/layers": [LayersParams, InitializeResult];
   "workspace/ir": [IrParams | undefined, HarnessIR];
   "workspace/overview": [Record<string, never> | undefined, Overview];
   "findings/list": [Record<string, never> | undefined, FindingsResult];

@@ -44,6 +44,19 @@ const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(" ")})`;
 
 describe("Usage map model", () => {
+  it("knows an agent of the vendor's CLI from one missing in the config", () => {
+    const map = recorded<UsageMapResult>("usage/map");
+    const agent = map.agents.find((a) => a.agent === "agent");
+    if (!agent) throw new Error("no logged agent");
+    agent.builtin = true;
+    const agents = buildModel({ map, structure: structure() }).agents;
+    expect(agents.find((a) => a.key === agent.key)).toMatchObject({
+      inConfig: false,
+      builtin: true,
+    });
+    expect(agents.find((a) => a.agent === "sidechain")?.builtin).toBeUndefined();
+  });
+
   it("joins agents, items, wires and sessions from the usage map and the structure", () => {
     const m = model();
     expect(m.vendors).toEqual(["claude-code", "codex"]);

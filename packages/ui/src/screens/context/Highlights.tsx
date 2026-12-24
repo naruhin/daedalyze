@@ -11,6 +11,7 @@ import { agentLabel, vendorLabel } from "../../labels.ts";
 import { sameAgent, useQueueRows } from "../../shell/data.ts";
 import { openQueueAt } from "../../shell/Frame.tsx";
 import { rescueFocus } from "../../shell/focus.ts";
+import { CountUserLayer } from "../../shell/UserLayer.tsx";
 import { type ContextRef, useUi } from "../../store.ts";
 import { Button, ErrorView, LevelTag, SectionHeader } from "../../ui/index.ts";
 
@@ -52,6 +53,8 @@ function labelOf(target: HighlightTarget): string {
   switch (target.to) {
     case "import":
       return "Import logs";
+    case "user-layer":
+      return "Count personal settings";
     case "queue":
       return "Show in the fix queue";
     case "component":
@@ -73,7 +76,7 @@ function follow(target: HighlightTarget, level: Highlight["level"]): void {
   else if (target.to === "component") ui.showNode(target.nodeId);
   else if (target.to === "context") ui.showContext({ vendor: target.vendor, agent: target.agent });
   else if (target.to === "session") ui.showSession(target.session);
-  else if (target.to !== "import") ui.showScreen(target.to);
+  else if (target.to !== "import" && target.to !== "user-layer") ui.showScreen(target.to);
 }
 
 function ImportButton({ describedBy }: { describedBy: string }) {
@@ -103,6 +106,8 @@ function Statement({ item, target }: { item: Highlight; target?: HighlightTarget
       </span>
       {target?.to === "import" ? (
         <ImportButton describedBy={textId} />
+      ) : target?.to === "user-layer" ? (
+        <CountUserLayer describedBy={textId} />
       ) : (
         target && (
           <Button

@@ -95,7 +95,13 @@ const live = demoLive();
 /** The demo is also published on GitHub Pages: say what to do instead. */
 const DEMO_ONLY = "This demo shows sample data. For your own: npx @daedalyze/cli ui";
 
-const WRITES = new Set(["trace/import", "workspace/reload", "edit/apply", "sessions/label"]);
+const WRITES = new Set([
+  "trace/import",
+  "workspace/reload",
+  "workspace/layers",
+  "edit/apply",
+  "sessions/label",
+]);
 
 const transport: Transport = {
   host: "test",

@@ -114,11 +114,10 @@ describe("First run", () => {
       /^✓Import session history \(done\)3 sessions · Nov 1 – Dec 2/,
     );
     expect(within(step as HTMLElement).queryByRole("progressbar")).toBeNull();
-    // The To fix tile counts the queue rows (a ghost of two vendors is one row), not the findings.
     const preview = screen.getByRole("region", { name: "Context preview" });
     const tile = (await within(preview).findByText("To fix")).closest(".dz-tile");
-    // 10 findings (6 warnings, 4 info); the queue merges one ghost of two vendors: 9 rows.
-    await waitFor(() => expect(tile?.textContent).toMatch(/9\s*in queue.*5 warnings · 4 info/));
+    // 10 findings; the queue merges one ghost of two vendors: 9 rows.
+    await waitFor(() => expect(tile?.textContent).toMatch(/9\s*in queue.*3 warnings · 6 info/));
     fireEvent.click(within(step as HTMLElement).getByRole("button", { name: "Open Sessions" }));
     expect(useUi.getState().route).toBe("sessions");
   });

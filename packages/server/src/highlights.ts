@@ -14,6 +14,8 @@ export const FAILED_CALLS = 5;
 
 export type HighlightTarget =
   | { to: "import" }
+  /** Read the user layer too (`workspace/layers`). */
+  | { to: "user-layer" }
   /** The Fix queue; `codes`: what the statement is about. */
   | { to: "queue"; codes: string[] }
   | { to: "component"; nodeId: string }
@@ -25,6 +27,7 @@ export type HighlightTarget =
 export interface Highlight {
   /** Topic; at most one statement of each. */
   code:
+    | "no-harness"
     | "no-sessions"
     | "errors"
     | "never-used"
@@ -34,6 +37,7 @@ export interface Highlight {
     | "last-session"
     | "broken"
     | "drift"
+    | "user-layer"
     | "healthy";
   level: "error" | "warn" | "info" | "ok";
   text: string;
@@ -245,6 +249,20 @@ function broken(found: readonly Finding[]): Highlight | undefined {
   return { code: "broken", level: "warn", text, target };
 }
 
+/**
+ * Used in sessions, not in the repository, and the user layer was not read: the
+ * engine reports these as `info`, since they may well be the user's own.
+ */
+function userLayer(found: readonly Finding[]): Highlight | undefined {
+  if (found.length === 0) return undefined;
+  return {
+    code: "user-layer",
+    level: "info",
+    text: `${plural(found.length, "component")} used in sessions ${found.length === 1 ? "is" : "are"} not in this repository. Your personal settings, which are not counted, may hold ${found.length === 1 ? "it" : "them"}`,
+    target: { to: "user-layer" },
+  };
+}
+
 function drift(found: readonly Finding[]): Highlight | undefined {
   if (found.length === 0) return undefined;
   return {
@@ -290,10 +308,16 @@ export function highlights(input: HighlightInput): Highlight[] {
     ),
     drift(warnings.filter((f) => f.source === "drift")),
     free ? unused : undefined,
+    userLayer(others.filter((f) => f.code === "trace/unknown-component" && f.level === "info")),
   ];
   const found = ranked.filter((h) => h !== undefined).slice(0, MAX_HIGHLIGHTS);
   if (found.length > 0) return found;
 
+  if (components === 0) {
+    return [
+      { code: "no-harness", level: "info", text: "No agent harness was found in this repository" },
+    ];
+  }
   const checked = [
     plural(components, "component"),
     ...(sessions.total > 0 ? [plural(sessions.total, "session")] : []),

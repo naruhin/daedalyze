@@ -14,7 +14,7 @@ export const dismissalKey = (rowId: string): string =>
 /** localStorage key of the dismissed Fix queue rows (browser and demo only). */
 export const DISMISSED_KEY = "daedalyze.dismissed";
 
-export type QueueScope = "all" | "agent" | "warn";
+export type QueueScope = "all" | "agent";
 
 interface QueueState {
   /** `dismissalKey` of the rows dismissed with D: hidden until restored. */
@@ -23,6 +23,8 @@ interface QueueState {
   last?: string;
   scope: QueueScope;
   order: QueueOrder;
+  /** The notes are unfolded; they always are when there is nothing to fix. */
+  notes: boolean;
   /** The row to focus next: the first with one of these finding codes, of this level if any. */
   wanted?: { codes: readonly string[]; level: string };
   /** Keep dismissals across reloads (browser); in VS Code they last for the panel. */
@@ -32,6 +34,7 @@ interface QueueState {
   restoreAll(): void;
   setScope(scope: QueueScope): void;
   setOrder(order: QueueOrder): void;
+  setNotes(notes: boolean): void;
   setPersist(persist: boolean): void;
 }
 
@@ -61,6 +64,7 @@ export const useQueueState = create<QueueState>((set, get) => ({
   dismissed: load(),
   scope: "all",
   order: "tiers",
+  notes: false,
   persist: true,
   dismiss: (id) => {
     const key = dismissalKey(id);
@@ -82,5 +86,6 @@ export const useQueueState = create<QueueState>((set, get) => ({
   },
   setScope: (scope) => set({ scope }),
   setOrder: (order) => set({ order }),
+  setNotes: (notes) => set({ notes }),
   setPersist: (persist) => set(persist ? { persist } : { persist, dismissed: new Set() }),
 }));

@@ -79,6 +79,28 @@ describe("highlights", () => {
     });
   });
 
+  it("does not call a repository without a harness healthy", () => {
+    const empty = one([], { components: 0, sessions: { total: 0 }, canImport: false });
+    expect(empty).toMatchObject({ code: "no-harness", level: "info" });
+    expect(empty?.target).toBeUndefined();
+  });
+
+  it("offers the user layer for what it may hold, and does not call it broken", () => {
+    const ghost = (name: string) =>
+      finding("trace/unknown-component", {
+        source: "trace",
+        level: "info",
+        message: `skill ${name} was used`,
+      });
+    expect(one([ghost("a")])).toMatchObject({
+      code: "user-layer",
+      level: "info",
+      text: expect.stringMatching(/^1 component used in sessions is not in this repository/),
+      target: { to: "user-layer" },
+    });
+    expect(one([ghost("a"), ghost("b")])?.text).toMatch(/^2 components .* may hold them$/);
+  });
+
   it("ranks a troubled harness, one statement per topic and five at most", () => {
     const troubled = [
       finding("drift/diverged", { source: "drift" }),
