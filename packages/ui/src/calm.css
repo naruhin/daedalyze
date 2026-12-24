@@ -106,11 +106,11 @@
   height: 30px;
   border-radius: 8px;
 }
-:root:root .dz-nav a[aria-current="page"] {
+:root:root .dz-nav a[aria-current] {
   background: var(--dz-control-fill);
   box-shadow: inset 0 0 0 1px var(--dz-fill-edge);
 }
-:root:root .dz-nav a[aria-current="page"]::after {
+:root:root .dz-nav a[aria-current]::after {
   display: none;
 }
 :root:root .dz-top {

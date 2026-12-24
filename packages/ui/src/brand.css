@@ -211,11 +211,11 @@
   font-weight: 600;
   font-size: 17px;
 }
-:root[data-theme="daedalyze"] .dz-nav a[aria-current="page"] {
+:root[data-theme="daedalyze"] .dz-nav a[aria-current] {
   background: none;
   box-shadow: none;
 }
-:root[data-theme="daedalyze"] .dz-nav a[aria-current="page"]::after {
+:root[data-theme="daedalyze"] .dz-nav a[aria-current]::after {
   display: block;
   height: 3px;
   border-radius: 0;

@@ -9,7 +9,7 @@ import { useNaming } from "./SessionName.tsx";
 /**
  * Keys of the whole app:
  * - Ctrl+K (⌘K): the command palette; `/` too while single-key shortcuts are on.
- * - Alt+1…8: Context, Structure, Sessions, Vendors, Usage map, Tests, Rules, Live (digits alone are taken in VS Code);
+ * - Alt+1…8: Context, Graph, History, Vendors, Usage map, Scenarios, Rules, Live (digits alone are taken in VS Code);
  *   Context keeps its agent, Live its session.
  * - `?`: the list of keys, while single-key shortcuts are on.
  * - Alt+←: back. In the browser, with an empty in-app history, history.ts handles it.

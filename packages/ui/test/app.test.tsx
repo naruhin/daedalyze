@@ -4,6 +4,7 @@ import type {
   ContextResult,
   Finding,
   FindingsResult,
+  InitializeResult,
   Method,
   UsageMapResult,
 } from "@daedalyze/server/protocol";
@@ -42,28 +43,71 @@ afterEach(() => {
 const nav = (name: string) => screen.getByRole("link", { name });
 
 describe("App shell", () => {
-  it("shows the repository and the seven screens with their counts", async () => {
+  it("shows the repository and the four groups of screens with their counts", async () => {
     renderWith(<App />);
     expect(await screen.findByText("/w/basic")).toBeTruthy();
-    for (const name of [
-      "Context",
-      "Structure",
-      "Sessions",
-      "Vendors",
-      "Usage map",
-      "Tests",
-      "Rules",
-      "Live",
-    ])
-      expect(nav(name)).toBeTruthy();
+    const groups = within(screen.getByRole("navigation", { name: "Screens" }));
+    expect(groups.getAllByRole("link").map((a) => a.title)).toEqual([
+      "Context (Alt+1)",
+      "Structure (Alt+2)",
+      "Sessions (Alt+3)",
+      "Tests (Alt+6)",
+    ]);
+    // Context is one screen: no row under the bar.
+    expect(screen.queryByRole("navigation", { name: /: screens$/ })).toBeNull();
     const describedBy = (el: HTMLElement) =>
       document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent;
     await waitFor(() => expect(describedBy(nav("Context"))).toBe("Fix queue: 3 warnings"));
     await waitFor(() => expect(describedBy(nav("Sessions"))).toBe("3 sessions imported"));
-    expect(nav("Vendors").getAttribute("aria-describedby")).toBeNull();
+    expect(nav("Structure").getAttribute("aria-describedby")).toBeNull();
     expect(nav("Context").getAttribute("aria-current")).toBe("page");
-    expect(nav("Context").getAttribute("title")).toBe("Context (Alt+1)");
     expect(screen.getAllByText("≈ est").length).toBeGreaterThan(0);
+  });
+
+  it("shows the screens of a group under the bar, and marks both", async () => {
+    renderWith(<App />);
+    await screen.findByText("/w/basic");
+    fireEvent.click(nav("Structure"));
+    const row = screen.getByRole("navigation", { name: "Structure: screens" });
+    expect(
+      within(row)
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["Graph", "Usage map", "Vendors"]);
+    fireEvent.click(within(row).getByRole("link", { name: "Usage map" }));
+    expect(useUi.getState().route).toBe("map");
+    expect(nav("Usage map").getAttribute("aria-current")).toBe("page");
+    expect(nav("Structure").getAttribute("aria-current")).toBe("true");
+    // The page of a session is under Sessions, without the row.
+    act(() => useUi.getState().showSession({ vendor: "codex", sessionId: "x" }));
+    expect(nav("Sessions").getAttribute("aria-current")).toBe("true");
+    expect(screen.queryByRole("navigation", { name: /: screens$/ })).toBeNull();
+  });
+
+  it("leaves Vendors out where there is one, unless it is open", async () => {
+    const init = recorded<InitializeResult>("initialize");
+    init.vendors = init.vendors.filter((v) => v.adapter === "codex");
+    renderWith(<App />, fakeTransport({ initialize: () => init }));
+    await screen.findByText("/w/basic");
+    fireEvent.click(nav("Structure"));
+    expect(screen.queryByRole("link", { name: "Vendors" })).toBeNull();
+    act(() => useUi.getState().showScreen("vendors"));
+    expect(nav("Vendors").getAttribute("aria-current")).toBe("page");
+  });
+
+  it("marks Sessions while one runs", async () => {
+    const running = { vendor: "codex", sessionId: "x", status: "busy", via: "log", started: true };
+    renderWith(
+      <App />,
+      fakeTransport({
+        "live/list": () => ({ cursor: "1", sessions: [running], vendors: ["codex"] }),
+      }),
+    );
+    await screen.findByText("/w/basic");
+    const describedBy = () =>
+      document.getElementById(nav("Sessions").getAttribute("aria-describedby") ?? "")?.textContent;
+    await waitFor(() => expect(describedBy()).toBe("3 sessions imported, 1 session running now"));
+    expect(nav("Sessions").querySelector(".dz-livedot")).toBeTruthy();
   });
 
   it("moves between screens with the nav, Alt+1…8, Back and Alt+Left", async () => {
@@ -491,7 +535,7 @@ describe("focus and counts", () => {
     renderWith(<App />);
     await screen.findByText("/w/basic");
     expect(document.activeElement?.tagName).not.toBe("H1");
-    const link = nav("Vendors");
+    const link = nav("Structure");
     link.focus();
     fireEvent.click(link);
     await waitFor(() => {
@@ -568,16 +612,16 @@ describe("narrow panel", () => {
     expect(items.map((i) => i.getAttribute("aria-keyshortcuts"))).toEqual([
       "Alt+1",
       "Alt+2",
-      "Alt+3",
-      "Alt+4",
       "Alt+5",
+      "Alt+4",
+      "Alt+3",
+      "Alt+8",
       "Alt+6",
       "Alt+7",
-      "Alt+8",
     ]);
     expect(items[0]?.getAttribute("aria-checked")).toBe("true");
-    expect(items[2]?.textContent).toContain("3 sessions imported");
-    fireEvent.click(items[2] as HTMLElement);
+    expect(items[4]?.textContent).toContain("3 sessions imported");
+    fireEvent.click(items[4] as HTMLElement);
     expect(useUi.getState().route).toBe("sessions");
     expect(await screen.findByRole("button", { name: /^Screens: Sessions/ })).toBeTruthy();
   });

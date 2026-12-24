@@ -22,7 +22,7 @@ import {
   sessionName,
   vendorLabel,
 } from "../labels.ts";
-import { NAV_ROUTES, ROUTE_TITLES, type Route, useUi } from "../store.ts";
+import { GROUP_OF, NAV_ROUTES, NAV_TITLES, type NavRoute, ROUTE_TITLES, useUi } from "../store.ts";
 import { saveTheme, THEMES, themeHint, themeLabel } from "../theme.ts";
 import { Icon } from "../ui/icons.tsx";
 import { Kbd } from "../ui/primitives.tsx";
@@ -114,6 +114,12 @@ function useOlderSession(query: string, enabled: boolean): PaletteEntry | undefi
   };
 }
 
+/** Where a screen is in the navigation, when its own name does not say it: `Structure › Graph`. */
+function subOf(route: NavRoute): string | undefined {
+  const { title, routes } = GROUP_OF[route];
+  return routes.length > 1 ? `${title} › ${NAV_TITLES[route]}` : undefined;
+}
+
 /** The store now: actions of the entries read it when they run. */
 const ui = () => useUi.getState();
 
@@ -154,12 +160,12 @@ function useEntries(open: boolean): PaletteEntry[] {
 
   return useMemo(() => {
     const out: PaletteEntry[] = [];
-    const screens: Route[] = [...NAV_ROUTES];
-    for (const route of screens) {
+    for (const route of NAV_ROUTES) {
       out.push({
         id: `screen:${route}`,
         group: "Go to",
         title: ROUTE_TITLES[route],
+        sub: subOf(route),
         right: "screen",
         icon:
           route === "map" || route === "structure" || route === "live" || route === "vendors"

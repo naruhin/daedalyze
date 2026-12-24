@@ -374,12 +374,13 @@ button {
 .dz-app {
   display: grid;
   /* minmax(0, …): the min-content of the top bar must not widen the page past a narrow panel. */
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  /* Named: the row of screens is not there on every page. */
+  grid-template: "top" auto "sub" auto "main" minmax(0, 1fr) / minmax(0, 1fr);
   height: 100%;
   overflow: hidden;
 }
 .dz-main {
+  grid-area: main;
   position: relative;
   min-height: 0;
   overflow: hidden;
@@ -446,13 +447,13 @@ button {
   font-size: 13px;
 }
 .dz-nav a:hover,
-.dz-nav a[aria-current="page"] {
+.dz-nav a[aria-current] {
   color: var(--dz-fg);
 }
 .dz-nav a:focus-visible {
   outline-offset: -2px;
 }
-.dz-nav a[aria-current="page"]::after {
+.dz-nav a[aria-current]::after {
   content: "";
   position: absolute;
   left: 10px;
@@ -462,6 +463,44 @@ button {
   border-radius: 2px 2px 0 0;
   background: var(--dz-accent);
   transform: skewX(calc(var(--dz-slant) * -30deg));
+}
+/* The screens of the current group. */
+.dz-subnav {
+  grid-area: sub;
+  display: flex;
+  gap: 4px;
+  padding: 6px 14px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--dz-border);
+  background: var(--dz-panel);
+  scrollbar-width: none;
+}
+.dz-subnav a {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: var(--dz-radius);
+  color: var(--dz-muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+.dz-subnav a:hover {
+  color: var(--dz-fg);
+}
+.dz-subnav a[aria-current] {
+  color: var(--dz-fg);
+  background: var(--dz-control-fill);
+}
+.dz-subnav a:focus-visible {
+  outline-offset: -2px;
+}
+/* Something goes on there now. */
+.dz-livedot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--dz-ok);
 }
 /* A count next to a screen name: a small pill. */
 .dz-count {
@@ -929,7 +968,8 @@ button {
  */
 @media (max-width: 759px) {
   .dz-brand b,
-  .dz-top .dz-nav {
+  .dz-top .dz-nav,
+  .dz-subnav {
     display: none;
   }
   .dz-screenmenu {

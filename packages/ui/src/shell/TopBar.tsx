@@ -1,179 +1,19 @@
 import type { ImportResultMessage } from "@daedalyze/server/protocol";
 import { DropdownMenu } from "radix-ui";
-import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useActivity, useImport, useImporting, useReload, useRpc, useTransport } from "../api.ts";
 import { Button } from "../components.tsx";
 import { EDITOR_LABELS, EDITORS, isEditor } from "../editor.ts";
 import { plural } from "../format.ts";
-import { formatPlace } from "../location.ts";
-import { NAV_OF, NAV_ROUTES, type NavRoute, navPlace, ROUTE_TITLES, useUi } from "../store.ts";
+import { ROUTE_TITLES, useUi } from "../store.ts";
 import { isTheme, saveTheme, THEMES, themeHint, themeLabel } from "../theme.ts";
 import { Icon, Mark } from "../ui/icons.tsx";
 import { Kbd, OriginTag } from "../ui/primitives.tsx";
-import { useQueueRows } from "./data.ts";
 import { HelpMenu } from "./Help.tsx";
-import { countLevels } from "./queueModel.ts";
+import { Nav, ScreenMenu } from "./Nav.tsx";
 import { settingUri, useSetUserLayer, useUserLayer } from "./UserLayer.tsx";
 
 const THEME_SETTING_URI = settingUri("daedalyze.theme");
-
-/**
- * Next to Context: the warning rows of the Fix queue (errors included), the
- * same rows and count as its "Warnings" filter, so dismissing one lowers it.
- * Next to Sessions: the imported sessions.
- */
-function useNavCounts(): Partial<
-  Record<NavRoute, { text: string; tone?: string; describe: string }>
-> {
-  const queue = useQueueRows();
-  const sessions = useRpc("sessions/list");
-  const counts: ReturnType<typeof useNavCounts> = {};
-  if (!queue.isPending) {
-    const { error, warn } = countLevels(queue.rows);
-    if (error > 0 || warn > 0) {
-      counts.context = {
-        text: `${error > 0 ? "✕" : "▲"}${error + warn}`,
-        tone: error > 0 ? "error" : "warn",
-        describe: `Fix queue: ${[
-          ...(error > 0 ? [plural(error, "error")] : []),
-          ...(warn > 0 ? [plural(warn, "warning")] : []),
-        ].join(", ")}`,
-      };
-    }
-  }
-  if (sessions.data && sessions.data.total > 0) {
-    counts.sessions = {
-      text: String(sessions.data.total),
-      describe: `${plural(sessions.data.total, "session")} imported`,
-    };
-  }
-  return counts;
-}
-
-function Nav() {
-  const route = useUi((s) => s.route);
-  const context = useUi((s) => s.context);
-  const live = useUi((s) => s.live);
-  const navigate = useUi((s) => s.navigate);
-  const counts = useNavCounts();
-  const current = NAV_OF[route];
-  return (
-    <>
-      <nav className="dz-nav" aria-label="Screens">
-        {NAV_ROUTES.map((r, i) => {
-          const place = navPlace(r, { context, live });
-          const count = counts[r];
-          return (
-            <a
-              key={r}
-              href={`#${formatPlace(place)}`}
-              aria-current={current === r ? "page" : undefined}
-              aria-describedby={count ? `dz-nav-count-${r}` : undefined}
-              aria-keyshortcuts={`Alt+${i + 1}`}
-              title={`${ROUTE_TITLES[r]} (Alt+${i + 1})`}
-              onClick={(e: MouseEvent) => {
-                if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
-                e.preventDefault();
-                navigate(place);
-              }}
-            >
-              {ROUTE_TITLES[r]}
-              {count && (
-                <span
-                  className="dz-count"
-                  data-tone={count.tone}
-                  aria-hidden="true"
-                  title={count.describe}
-                >
-                  {count.text}
-                </span>
-              )}
-            </a>
-          );
-        })}
-      </nav>
-      {NAV_ROUTES.map((r) =>
-        counts[r] ? (
-          <span key={r} id={`dz-nav-count-${r}`} hidden>
-            {counts[r]?.describe}
-          </span>
-        ) : null,
-      )}
-    </>
-  );
-}
-
-/**
- * The screens in one menu, for narrow windows (below 760 px, where the nav
- * row hides): the button names the current screen, the menu lists all four
- * with their counts and Alt+digit keys.
- */
-function ScreenMenu() {
-  const route = useUi((s) => s.route);
-  const context = useUi((s) => s.context);
-  const live = useUi((s) => s.live);
-  const navigate = useUi((s) => s.navigate);
-  const counts = useNavCounts();
-  const current = NAV_OF[route];
-  const count = current ? counts[current] : undefined;
-  return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <button
-          type="button"
-          className="dz-screenmenu"
-          aria-label={`Screens: ${current ? ROUTE_TITLES[current] : ROUTE_TITLES[route]}${count ? `, ${count.describe}` : ""}`}
-        >
-          <span className="dz-topmenu-name">
-            {current ? ROUTE_TITLES[current] : ROUTE_TITLES[route]}
-          </span>
-          {count && (
-            <span className="dz-count" data-tone={count.tone} aria-hidden="true">
-              {count.text}
-            </span>
-          )}
-          <span aria-hidden="true">▾</span>
-        </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content className="dz-blade dz-menu" align="start" sideOffset={6}>
-          <DropdownMenu.RadioGroup
-            value={current ?? ""}
-            onValueChange={(next) => navigate(navPlace(next as NavRoute, { context, live }))}
-          >
-            {NAV_ROUTES.map((r, i) => {
-              const c = counts[r];
-              return (
-                <DropdownMenu.RadioItem
-                  key={r}
-                  value={r}
-                  className="dz-menu-item"
-                  aria-keyshortcuts={`Alt+${i + 1}`}
-                >
-                  <span className="dz-menu-check" aria-hidden="true">
-                    <DropdownMenu.ItemIndicator>●</DropdownMenu.ItemIndicator>
-                  </span>
-                  {ROUTE_TITLES[r]}
-                  {c && (
-                    <>
-                      <span className="dz-count" data-tone={c.tone} aria-hidden="true">
-                        {c.text}
-                      </span>
-                      <span className="sr-only">, {c.describe}</span>
-                    </>
-                  )}
-                  <span className="dz-menu-key" aria-hidden="true">
-                    Alt+{i + 1}
-                  </span>
-                </DropdownMenu.RadioItem>
-              );
-            })}
-          </DropdownMenu.RadioGroup>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  );
-}
 
 /** Back to the place before the last move, when there is one. */
 function BackButton() {
@@ -470,7 +310,7 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
 
 /**
  * The top bar of every screen: the mark and the workspace path (home), Back
- * when there is history, the screens with their counts, the search field
+ * when there is history, the groups of screens with their counts, the search field
  * that opens the palette, Import sessions and Reload (only in the settings menu
  * below 900 px), the help menu and the settings menu. The screens fold into a menu of their
  * own below 760 px.

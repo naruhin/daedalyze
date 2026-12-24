@@ -967,6 +967,7 @@ describe("Live screen", () => {
       session({ sessionId: "L2-not-started", started: false, status: "idle" }),
     ]);
     renderWith(<App />, fake);
+    fireEvent.click(await screen.findByRole("link", { name: "Sessions" }));
     fireEvent.click(await screen.findByRole("link", { name: "Live" }));
     const list = await screen.findByRole("list", { name: "Running sessions" });
     expect(within(list).getByText("not started yet")).toBeTruthy();
@@ -989,6 +990,7 @@ describe("Live screen", () => {
     expect(within(details).getByText("Failed")).toBeTruthy();
     // The top navigation returns to the session followed.
     act(() => useUi.getState().showScreen("rules"));
+    fireEvent.click(screen.getByRole("link", { name: "Sessions" }));
     expect(screen.getByRole("link", { name: "Live" }).getAttribute("href")).toBe(
       "#/live/claude-code/L1",
     );

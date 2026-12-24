@@ -30,7 +30,7 @@ export type Route = (typeof ROUTES)[number];
 export const isRoute = (value: unknown): value is Route =>
   (ROUTES as readonly unknown[]).includes(value);
 
-/** The screens of the top navigation, in the order of Alt+1…8. */
+/** The screens of the navigation, in the order of Alt+1…8 (older than the groups, and kept). */
 export const NAV_ROUTES = [
   "context",
   "structure",
@@ -58,7 +58,32 @@ export const ROUTE_TITLES: Record<Route, string> = {
   notfound: "Not found",
 };
 
-/** The top-nav entry a route belongs to: a session is under Sessions, a component under Context. */
+/** The navigation: what the agents get, how it is wired, what they did, and whether it works. */
+export const NAV_GROUPS: readonly { title: string; routes: readonly [NavRoute, ...NavRoute[]] }[] =
+  [
+    { title: "Context", routes: ["context"] },
+    { title: "Structure", routes: ["structure", "map", "vendors"] },
+    { title: "Sessions", routes: ["sessions", "live"] },
+    { title: "Tests", routes: ["tests", "rules"] },
+  ];
+
+export const GROUP_OF = Object.fromEntries(
+  NAV_GROUPS.flatMap((group) => group.routes.map((route) => [route, group])),
+) as Record<NavRoute, (typeof NAV_GROUPS)[number]>;
+
+/** The name of a screen inside its group. */
+export const NAV_TITLES: Record<NavRoute, string> = {
+  context: "Context",
+  structure: "Graph",
+  map: "Usage map",
+  vendors: "Vendors",
+  sessions: "History",
+  live: "Live",
+  tests: "Scenarios",
+  rules: "Rules",
+};
+
+/** The screen of the navigation a route belongs to: a session is under Sessions. */
 export const NAV_OF: Record<Route, NavRoute | undefined> = {
   context: "context",
   item: undefined,
