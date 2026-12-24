@@ -12,6 +12,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { localCounter } from "@daedalyze/engine";
 import { type Driver, fakeDriver } from "@daedalyze/runner";
 import { RunStore } from "@daedalyze/store";
 import { afterAll, describe, expect, it } from "vitest";
@@ -414,6 +415,35 @@ describe("daedalyze serve", () => {
     expect(opened).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/auth\?token=[\w-]+$/);
     expect(stdout).toContain(opened);
     expect(page).toBe("<!doctype html><title>daedalyze</title>");
+  });
+
+  it.each([
+    ["on by default", [], "on"],
+    ["off with --no-watch", ["--no-watch"], "off"],
+    ["off where a save would send the text to a provider", ["--tokens", "api"], "off"],
+    ["on there when asked for", ["--tokens", "api", "--watch"], "on"],
+  ])("daedalyze serve watches the harness files: %s", async (_name, args, state) => {
+    let stdout = "";
+    let answer: unknown;
+    await program({ stdout: (t: string) => (stdout += t), stderr: () => {} }, () => {}, {
+      counter: () => localCounter(),
+      saveCounter: async () => {},
+      stopped: async () => {
+        const url = /open in a browser: (\S+)/.exec(stdout)?.[1] as string;
+        const response = await fetch(new URL("/rpc", url), {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${new URL(url).searchParams.get("token")}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
+        });
+        answer = await response.json();
+      },
+    }).parseAsync(["serve", repo("basic"), "--store", ":memory:", "--no-cache", ...args], {
+      from: "user",
+    });
+    expect(answer).toMatchObject({ result: { watch: { state } } });
   });
 
   it("exits 3 on a bad port or a missing directory", async () => {

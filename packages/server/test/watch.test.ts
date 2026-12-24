@@ -73,13 +73,11 @@ describe.concurrent.each([
 ])("watching, %s", (_name, mode) => {
   it("reports a change once, however many writes it took", async () => {
     const { root, next, service } = await start(BASIC, mode);
-    for (let i = 0; i < 5; i++) {
-      put(root, { "CLAUDE.md": `# Rules ${i}\n` });
-      await sleep(20);
-    }
+    for (let i = 0; i < 5; i++) put(root, { "CLAUDE.md": `# Rules ${i}\n` });
     expect(await next()).toEqual({
       reason: "files",
       files: [{ file: "CLAUDE.md", change: "changed" }],
+      tokens: [{ vendor: "claude-code", before: expect.any(Number), after: expect.any(Number) }],
     });
     expect(service.watchState).toEqual({ state: "on" });
   });
@@ -184,12 +182,31 @@ describe.concurrent("watching", () => {
     expect(new HarnessService({ path: tmp }).watchState).toEqual({ state: "off" });
   });
 
+  it("counts the start of every vendor before and after, one change after the other", async () => {
+    const { root, next, service } = await start(BASIC);
+    const total = async (vendor: string) =>
+      (await service.overview()).contexts.find((b) => b.vendor === vendor && b.agent === null)
+        ?.total;
+    const first = await total("claude-code");
+    put(root, { "CLAUDE.md": `# Rules\n\n${"Be brief and clear. ".repeat(40)}\n` });
+    const longer = (await next())?.tokens;
+    const second = await total("claude-code");
+    expect(longer).toEqual([{ vendor: "claude-code", before: first, after: second }]);
+    expect(second).toBeGreaterThan(first as number);
+    put(root, { ".codex/config.toml": 'model = "gpt-5"\n', "AGENTS.md": "# Agents\n" });
+    expect((await next(2))?.tokens).toEqual([
+      { vendor: "claude-code", before: second, after: await total("claude-code") },
+      { vendor: "codex", before: null, after: await total("codex") },
+    ]);
+  });
+
   it("says when the system refuses, and the server goes on", async () => {
     const refuse = (() => {
       throw Object.assign(new Error("ENOSPC: no watches left"), { code: "ENOSPC" });
     }) as unknown as typeof fsWatch;
     const { root, service, notes, names } = await start(BASIC, { watch: refuse });
     expect(service.watchState).toEqual({ state: "failed", message: "ENOSPC: no watches left" });
+    expect((await service.initialize()).watch).toEqual(service.watchState);
     put(root, { "AGENTS.md": "# Agents\n" });
     await service.reload();
     expect(notes).toEqual([{ reason: "reload" }]);

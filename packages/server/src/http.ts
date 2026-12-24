@@ -180,9 +180,15 @@ export async function serveHttp(
           send = (data) => {
             if (ws.readyState === 1) ws.send(data);
           };
-          unsubscribe = service.onChanged((change) =>
-            send(JSON.stringify({ jsonrpc: "2.0", method: "workspace/changed", params: change })),
-          );
+          const notify = (method: string, params: unknown) =>
+            send(JSON.stringify({ jsonrpc: "2.0", method, params }));
+          const stops = [
+            service.onChanged((change) => notify("workspace/changed", change)),
+            service.onWatch((state) => notify("workspace/watch", state)),
+          ];
+          unsubscribe = () => {
+            for (const stop of stops) stop();
+          };
         },
         async onMessage(event) {
           if (typeof event.data !== "string") return;

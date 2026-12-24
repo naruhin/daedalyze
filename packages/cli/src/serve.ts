@@ -54,7 +54,7 @@ export function openInBrowser(url: string): void {
 }
 
 /** What `dz ui` says in a terminal. The address stays on one line, for the terminal to link it. */
-function uiText(url: string, terminal: Terminal): string {
+function uiText(url: string, terminal: Terminal, watching: boolean): string {
   const page = new Page(terminal);
   page.line();
   for (const row of compactBanner(page.width, page.paint)) page.line(row);
@@ -65,7 +65,11 @@ function uiText(url: string, terminal: Terminal): string {
     "Opening the web UI in your browser. If it does not come up, open this address:",
   );
   page.line(page.paint("info", url));
-  page.note("Ctrl+C stops the server.");
+  page.note(
+    watching
+      ? "It refreshes when the harness files change. Ctrl+C stops the server."
+      : "The harness files are not watched: press Reload after a change. Ctrl+C stops the server.",
+  );
   return page.text();
 }
 
@@ -80,6 +84,7 @@ interface ServeOptions {
   model?: string;
   cache: boolean;
   open?: boolean;
+  watch?: boolean;
 }
 
 function common(command: Command): Command {
@@ -96,7 +101,12 @@ function common(command: Command): Command {
         .default("local"),
     )
     .option("--model <id>", "model whose tokenizer --tokens api uses")
-    .option("--no-cache", "do not use the token cache");
+    .option("--no-cache", "do not use the token cache")
+    .option(
+      "--watch",
+      "watch the harness files and refresh after a change (default, except with --stdio or --tokens api)",
+    )
+    .option("--no-watch", "do not watch them; Reload reads them again");
 }
 
 export function registerServeCommand(
@@ -123,7 +133,10 @@ export function registerServeCommand(
       ...(options.store ? { store: options.store } : {}),
       counter,
     });
+    // An IDE watches the files itself, and the API counter would send every saved text away.
+    const watching = options.watch ?? (!options.stdio && options.tokens !== "api");
     try {
+      if (watching) void service.watch();
       if (options.stdio) {
         // stdout carries the protocol: nothing else may be written there.
         await serveStdio(service).closed;
@@ -139,7 +152,7 @@ export function registerServeCommand(
         );
         io.stdout(
           options.open && io.terminal
-            ? uiText(server.url, io.terminal)
+            ? uiText(server.url, io.terminal, watching)
             : `daedalyze server on http://127.0.0.1:${server.port}\nopen in a browser: ${server.url}\n`,
         );
         if (!uiDir) io.stderr("daedalyze: the web UI is not built; run `pnpm build`\n");

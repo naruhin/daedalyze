@@ -77,6 +77,7 @@ export interface InitializeResult {
   vendors: VendorInfo[];
   /** How tokens are counted: a local estimate or the provider API. */
   tokens: { method: "local" | "api"; id: string };
+  watch: WatchState;
 }
 
 export interface IrParams {
@@ -92,6 +93,15 @@ export interface ChangedNotification {
   reason: "reload" | "import" | "label" | "files";
   /** With the reason `files`: what changed, as far as it is known. */
   files?: ChangedFile[];
+  /** With the reason `files`: tokens of each vendor's main agent at session start; absent when not counted. */
+  tokens?: StartChange[];
+}
+
+export interface StartChange {
+  vendor: string;
+  /** null: the vendor was, or is, not in the harness. */
+  before: number | null;
+  after: number | null;
 }
 
 export interface ChangedFile {
@@ -100,7 +110,7 @@ export interface ChangedFile {
   change: "added" | "changed" | "removed";
 }
 
-/** Whether the server watches the harness files. */
+/** Whether the server watches the harness files; also the `workspace/watch` notification. */
 export interface WatchState {
   /** `failed`: it tried and could not, or cannot any more; `workspace/reload` still works. */
   state: "off" | "on" | "failed";
@@ -1019,5 +1029,6 @@ export interface EditApplied {
 /** Server → client notifications. */
 export interface Notifications {
   "workspace/changed": ChangedNotification;
+  "workspace/watch": WatchState;
   "trace/progress": ImportProgressNotification;
 }

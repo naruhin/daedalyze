@@ -56,7 +56,6 @@ import {
 import { LiveSessions } from "./live.ts";
 import {
   type AgentRun,
-  type ChangedFile,
   type ChangedNotification,
   type CompactionLimit,
   type ComponentParams,
@@ -107,6 +106,7 @@ import {
   type SessionStats,
   type SessionsParams,
   type SessionsResult,
+  type StartChange,
   type StructureAgent,
   type StructureEnd,
   type StructureItem,
@@ -152,6 +152,18 @@ export interface ServiceOptions extends HarnessOptions {
   runStore?: string;
   /** Own names and pins of sessions. Default: the user data directory. */
   labels?: string;
+}
+
+/** Tokens of the main agent at session start by vendor. */
+type StartTokens = ReadonlyMap<string, number>;
+
+function startChanges(before?: StartTokens, after?: StartTokens): StartChange[] | undefined {
+  if (!before || !after) return undefined;
+  return [...new Set([...before.keys(), ...after.keys()])].map((vendor) => ({
+    vendor,
+    before: before.get(vendor) ?? null,
+    after: after.get(vendor) ?? null,
+  }));
 }
 
 type Listener = (notification: ChangedNotification) => void;
@@ -269,6 +281,8 @@ export class HarnessService {
   private readonly listeners = new Set<Listener>();
   /** What was read for a harness. */
   private readonly logs = new WeakMap<Harness, ReadLog>();
+  /** Tokens at session start per loaded harness, while watching. */
+  private readonly starts = new WeakMap<Harness, Promise<StartTokens | undefined>>();
   private watcher?: HarnessWatcher;
   private watching: WatchState = { state: "off" };
   private readonly watchListeners = new Set<(state: WatchState) => void>();
@@ -341,6 +355,7 @@ export class HarnessService {
       loading.catch(() => {
         if (this.harness === loading) this.harness = undefined;
       });
+      this.countStart(loading);
     }
     return this.harness;
   }
@@ -437,6 +452,7 @@ export class HarnessService {
     });
     this.watcher = watcher;
     this.setWatch({ state: "on" });
+    if (this.harness) this.countStart(this.harness);
     // Read it with the watcher listening; what was loaded before stays until it differs.
     await this.checkNext();
   }
@@ -491,27 +507,61 @@ export class HarnessService {
         { harness: after, log: is },
       ];
       if (sameReading(old, now)) return;
-      this.replace(after);
-      this.changed("files", changedFiles(old, now));
+      const taken = this.replace(after);
+      const tokens = startChanges(await this.starts.get(before), await this.starts.get(after));
+      // Reloaded while the tokens were counted: that was reported.
+      if (this.harness !== taken) return;
+      this.changed("files", {
+        files: changedFiles(old, now),
+        ...(tokens ? { tokens } : {}),
+      });
       return;
     }
     this.replace(after);
     // Nothing was loaded: nobody has seen another state, unless loading it failed.
-    if (loaded) this.changed("files", []);
+    if (loaded) this.changed("files", { files: [] });
   }
 
-  private replace(harness: Harness): void {
-    this.harness = Promise.resolve(harness);
+  private replace(harness: Harness): Promise<Harness> {
+    const taken = Promise.resolve(harness);
+    this.harness = taken;
+    this.starts.set(harness, this.startOf(harness));
     this.live.clear();
+    return taken;
   }
 
-  private changed(reason: ChangedNotification["reason"], files?: ChangedFile[]): void {
+  /** Counts a harness while its files are as it was read: the next change is compared with it. */
+  private countStart(loading: Promise<Harness>): void {
+    if (!this.watcher) return;
+    loading.then(
+      (harness) => this.starts.set(harness, this.startOf(harness)),
+      () => {},
+    );
+  }
+
+  private startOf(harness: Harness): Promise<StartTokens | undefined> {
+    return budgetReports(harness, {}, this.counter).then(
+      (reports) =>
+        new Map(
+          reports.flatMap(({ vendor, report }) =>
+            agentOf(report) === null ? [[vendor, report.total] as const] : [],
+          ),
+        ),
+      // The note does without them; the screens show why they cannot be counted.
+      () => undefined,
+    );
+  }
+
+  private changed(
+    reason: ChangedNotification["reason"],
+    details: Omit<ChangedNotification, "reason"> = {},
+  ): void {
     this.cache.clear();
     this.stamp = undefined;
     this.coverageCache.clear();
     this.sessions.clear();
     this.usageIndex = undefined;
-    for (const listener of this.listeners) listener({ reason, ...(files ? { files } : {}) });
+    for (const listener of this.listeners) listener({ reason, ...details });
   }
 
   // ---------- methods ----------
@@ -534,6 +584,7 @@ export class HarnessService {
         traces: Boolean(part.adapter.traceSources && part.adapter.importTrace),
       })),
       tokens: { method: this.counter.method === "api" ? "api" : "local", id: this.counter.id },
+      watch: this.watching,
     };
   }
 

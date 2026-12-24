@@ -181,6 +181,15 @@ logs, the CLI that answers model calls, Docker with the sandbox image, and the c
 
 The same UI opens with `dz ui`, in the VS Code extension and in the JetBrains plugin.
 
+`dz ui` and `dz serve` watch the files the harness is made of, imports and scenarios included. After a change the
+screens refresh in place and a note says what happened: "CLAUDE.md changed, +320 tokens at start". While a
+config is broken, the last good state stays and the UI says what is wrong. `--no-watch` switches this off;
+Reload reads the files at any time.
+
+- With `--tokens api` nothing is watched unless you add `--watch`: every save would send the changed text to
+  the provider to be counted.
+- With `--stdio` nothing is watched either: the editors watch the files themselves.
+
 - **Context**: what matters now, what each agent carries at session start and what of it is used, and the
   Fix queue. **Fix** shows the change of the files and writes it once you confirm.
 - **Structure**: the whole harness as a graph folded into groups: vendor, kind, folders. Open a

@@ -22,6 +22,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   switches them off.
 - Fixed: on the Live screen, sessions of more than 5,000 events with subagents could show hints and sizes counted in the
   wrong order.
+- `dz ui` and `dz serve` watch the harness files: the screens refresh by themselves after a change, keep the agent,
+  filters and scroll position, and a note says "CLAUDE.md changed, +320 tokens at start". `--no-watch` switches it off.
+  With `--tokens api` only `--watch` switches it on, since every save would send the text to the provider.
 - `dz doctor`: whether the machine and the repository are ready (Node.js, config, harness, stores, session logs, the CLI
   for model calls, Docker, credentials) and what to do where they are not, as text or JSON. It changes nothing and never
   prints a key. `dz run` points to it when Docker or credentials are missing.

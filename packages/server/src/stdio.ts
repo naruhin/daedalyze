@@ -50,13 +50,16 @@ export function serveStdio(
       subscription.dispose();
     }
   });
-  const unsubscribe = service.onChanged((change) => notify("workspace/changed", change));
+  const stops = [
+    service.onChanged((change) => notify("workspace/changed", change)),
+    service.onWatch((state) => notify("workspace/watch", state)),
+  ];
   const closed = new Promise<void>((resolve) => {
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
-      unsubscribe();
+      for (const stop of stops) stop();
       connection.dispose();
       // Stop reading: an open stdin would keep the process alive after `exit`.
       const stream = input as NodeJS.ReadableStream & { destroy?: () => void };
