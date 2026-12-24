@@ -81,4 +81,7 @@ They are not part of the context: only the vendor files made from them take effe
 - A harness written in code (LangGraph, an agent SDK) cannot be described.
 - `root` and links that lead outside the repository are not read; there is no user layer.
 - Custom sources have no context budget of their own, and `dz` does not know which vendor uses them.
-- A file read by a custom source and by a vendor adapter appears twice, once per vendor.
+- A file that a vendor has in its own layout too, as with `root: .claude`, is counted once, as the vendor's.
+  `dz lint` says so (`sources/shared-files`). A file that `CLAUDE.md` only imports with `@` stays in the source.
+- What a hook prints is told from its command: `cat .ai/policies/style.md` points at the file. What a script prints
+  is not known, and `dz lint` says that instead of calling a component unused.

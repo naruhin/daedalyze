@@ -408,7 +408,14 @@ wrong or empty result without saying so.
 | `root: ../shared`                                              | Files outside the repository are read                             | Fixed    |
 | An edge as a path relative to the file (`../docs/d.md`)        | Unresolved                                                        | Fixed    |
 | An edge list of objects (`[{ name: s }]`)                      | Dropped, not even listed as unresolved                            | Fixed    |
-| `root: .claude`, the same files as a vendor adapter            | Two nodes for one file, one per vendor                            | Open     |
+| `root: .claude`, the same files as a vendor adapter            | Two nodes for one file, one per vendor                            | Fixed    |
+| A hook prints a neutral file (`cat .ai/policies/style.md`)     | Called unused, with the advice to delete it                       | Fixed    |
+| An instruction names a file in plain text, or its directory    | The same wrong advice                                             | Fixed    |
+| The agent reads a neutral file with `cat` in Claude Code       | The read is not counted                                           | Fixed    |
+| A second `.ai/` in a package of a monorepo, not in the config  | No hint                                                           | Reported |
+| A component of the source that no session opened               | Missing from coverage                                             | Open     |
+| Budget of a custom source                                      | Not counted, and nothing says so                                  | Open     |
+| A shared harness in `~/.ai`                                    | Cannot be described                                               | Open     |
 | Several `.ai/` directories in a monorepo, one source with `**` | Works, names are told apart by path                               | —        |
 
 **Steps**
@@ -424,6 +431,8 @@ wrong or empty result without saying so.
      A source next to its vendor copies stays a vendor of its own: `dz drift` compares them, and `dz lint` no
      longer calls the original unused. Left: content brought in by a hook, the user layer, a launch from a
      nested directory, coverage on real logs. Ablation of custom components is refused with a reason.
+     State on 2026-12-25. Also done: content brought in by a hook, launch from a nested directory, files shared with
+     a vendor. Left: the user layer, and coverage of components no session opened.
 2. Done on 2026-12-23. Fix the defects: names from the directory for `SKILL.md`, BOM, linked directories,
    relative paths and objects in edge lists, a `root` that leaves the repository.
    Also done: what is lost silently is a finding (`sources/*`): empty globs, broken YAML, links that are

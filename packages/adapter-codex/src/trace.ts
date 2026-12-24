@@ -12,6 +12,7 @@ import {
   type RepoRef,
   type RunName,
   readJsonLines,
+  shellReadPaths,
   type TraceSource,
   type TraceSourceOptions,
   utf8Size,
@@ -177,31 +178,6 @@ export async function traceSources(
 }
 
 // ---------- shell commands ----------
-
-const READERS = new Set(["cat", "sed", "head", "tail", "nl", "bat", "less", "more"]);
-
-/** Splits a shell command into words; enough for reading paths, not a shell parser. */
-function words(command: string): string[] {
-  const out: string[] = [];
-  const re = /'([^']*)'|"((?:\\.|[^"\\])*)"|(\S+)/g;
-  for (let m = re.exec(command); m; m = re.exec(command)) out.push(m[1] ?? m[2] ?? m[3] ?? "");
-  return out;
-}
-
-/** Files a shell command reads with a plain reader (`cat`, `sed -n`, `head`, ...). */
-export function shellReadPaths(command: string): string[] {
-  const paths: string[] = [];
-  for (const segment of command.split(/&&|\|\||;|\||\n/)) {
-    const [program, ...args] = words(segment.trim());
-    if (!program || !READERS.has(posix.basename(program))) continue;
-    for (const arg of args) {
-      if (arg.startsWith("-") || arg.startsWith(">") || arg.startsWith("<")) continue;
-      // A path has a slash or an extension; `1,80p` (a sed script) has neither.
-      if (/[/\\]/.test(arg) || /\.[A-Za-z0-9]+$/.test(arg)) paths.push(arg);
-    }
-  }
-  return paths;
-}
 
 /** Files an `apply_patch` text adds, updates, moves or deletes. */
 export function patchPaths(patch: string): string[] {

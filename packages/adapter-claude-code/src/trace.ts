@@ -1,5 +1,5 @@
 import { readdir, readFile, stat } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, posix } from "node:path";
 import {
   asObject,
   digestOf,
@@ -11,6 +11,7 @@ import {
   type RepoRef,
   type RunName,
   readJsonLines,
+  shellReadPaths,
   type TraceSource,
   type TraceSourceOptions,
   utf8Size,
@@ -155,6 +156,21 @@ function toolPaths(input: Json | undefined): string[] | undefined {
     (p): p is string => p !== undefined,
   );
   return paths.length > 0 ? paths : undefined;
+}
+
+/**
+ * Files a shell command prints, absolute where the log says from where. Git Bash
+ * writes `C:/x` as `/c/x`; the other paths of the log do not.
+ */
+function shellPaths(input: Json | undefined, cwd: string | undefined): string[] | undefined {
+  const paths = shellReadPaths(str(input?.command) ?? "").map((written) => {
+    const path = written.replace(/\\/g, "/");
+    if (/^[A-Za-z]:\//.test(path) || !cwd) return path;
+    if (!path.startsWith("/")) return posix.join(cwd.replace(/\\/g, "/"), path);
+    const drive = /^[A-Za-z]:/.test(cwd) && /^\/([A-Za-z])\/(.*)$/.exec(path);
+    return drive ? `${drive[1]?.toUpperCase()}:/${drive[2]}` : path;
+  });
+  return paths.length > 0 ? [...new Set(paths)] : undefined;
 }
 
 /** `mcp__<server>__<tool>`; plugin servers are `mcp__plugin_<plugin>_<server>__<tool>`. */
@@ -539,7 +555,7 @@ export class LogReader {
             const name = str(b?.name);
             if (b?.type !== "tool_use" || !callId || !name || this.seenBlocks.has(callId)) continue;
             this.seenBlocks.add(callId);
-            this.toolCall(callId, name, obj(b.input), ts, at, turn, source);
+            this.toolCall(callId, name, obj(b.input), ts, at, turn, source, str(entry.cwd));
           }
           break;
         }
@@ -877,9 +893,10 @@ export class LogReader {
     path: string[],
     turn: number | undefined,
     source: { file: string; line: number },
+    cwd: string | undefined,
   ): void {
     this.toolNames.set(callId, name);
-    const paths = toolPaths(input);
+    const paths = name === "Bash" ? shellPaths(input, cwd) : toolPaths(input);
     const event = this.event("tool.call", ts, path, turn, source, {
       callId,
       tool: name,

@@ -6,9 +6,12 @@ import { adapter as claudeCode } from "@daedalyze/adapter-claude-code";
 import { adapter as codex } from "@daedalyze/adapter-codex";
 import { adapter as custom } from "@daedalyze/adapter-custom";
 import {
+  CONFIG_FILE,
   type ContextPoint,
   type DaedalyzeConfig,
   discoverRoots,
+  type FoldedIR,
+  foldShared,
   type HarnessAdapter,
   HOME_PREFIX,
   homeDirOf,
@@ -129,6 +132,8 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
     });
   }
   const merged = parts.length > 0 ? mergeIR(parts.map((part) => part.ir)) : emptyIR();
+  const { ir, folded } = foldShared(merged, describedVendors(parts));
+  diagnostics.push(...sharedFiles(merged, folded));
   return {
     repo,
     layers,
@@ -136,8 +141,39 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
     roots: await discoverRoots(repo),
     parts,
     diagnostics,
-    ir: await linkReferences(merged, repo),
+    ir: await linkReferences(ir, repo),
   };
+}
+
+/** Vendors that are sources of the config, not products with files of their own. */
+const describedVendors = (parts: readonly LoadedPart[]): ReadonlySet<string> =>
+  new Set(parts.filter((p) => p.adapter.id === custom.id).flatMap((p) => p.ir.vendors));
+
+/** Tells why files of a source are not listed under it. */
+function sharedFiles(ir: HarnessIR, folded: FoldedIR["folded"]): SourceDiagnostic[] {
+  const files = new Map<string, Set<string>>();
+  const owners = new Map<string, Set<string>>();
+  for (const node of ir.nodes) {
+    const same = folded.get(node.id);
+    if (!same) continue;
+    files.set(node.vendor, (files.get(node.vendor) ?? new Set()).add(node.source.file));
+    const of = owners.get(node.vendor) ?? new Set();
+    for (const { vendor } of same) of.add(vendor);
+    owners.set(node.vendor, of);
+  }
+  return [...files].map(([vendor, shared]) => {
+    const readBy = [...(owners.get(vendor) ?? [])].sort().join(" and ");
+    const [first] = shared;
+    const which = shared.size === 1 ? `${first} is` : `${shared.size} files (${first}, ...) are`;
+    return {
+      code: "shared-files",
+      message: `custom source ${vendor}: ${which} read by ${readBy} already and counted there only`,
+      recommendation:
+        "Nothing is lost. To say it in the config, leave these files out of the source.",
+      source: { file: CONFIG_FILE, range: [1, 1] },
+      vendor,
+    };
+  });
 }
 
 /** What a reading of the harness found, for a comparison with the next one. */
@@ -290,14 +326,31 @@ export async function budgetReports(
 
 // ---------- drift ----------
 
-export function driftReport(harness: Harness): Promise<DriftReport> {
+export async function driftReport(harness: Harness): Promise<DriftReport> {
   // A vendor that only borrows another one's files has nothing to keep in line.
   const borrowed = new Set(harness.parts.filter((p) => p.borrowed).flatMap((p) => p.ir.vendors));
-  const ir = { ...harness.ir, nodes: harness.ir.nodes.filter((n) => !borrowed.has(n.vendor)) };
-  return drift(ir, new SourceReader(harness.repo), {
+  // A file counted once is still in both harnesses: without it the source would seem to lack it.
+  const merged = harness.parts.length > 0 ? mergeIR(harness.parts.map((p) => p.ir)) : emptyIR();
+  const { folded } = foldShared(merged, describedVendors(harness.parts));
+  const ir = {
+    ...merged,
+    nodes: merged.nodes.filter((n) => !borrowed.has(n.vendor)),
+  };
+  const report = await drift(ir, new SourceReader(harness.repo), {
     config: driftConfig(harness.config),
     kinds: kindsByVendor(),
   });
+  if (folded.size === 0) return report;
+  // What is true of a file is told once, about the vendor it belongs to.
+  const known = new Set(harness.ir.nodes.map((n) => n.id));
+  return {
+    ...report,
+    items: report.items.filter(({ sides }) => sides.every((side) => known.has(side.nodeId))),
+    findings: report.findings.filter(
+      ({ nodeId, related }) =>
+        (!nodeId || known.has(nodeId)) && (related ?? []).every((id) => known.has(id)),
+    ),
+  };
 }
 
 // ---------- sessions and coverage ----------

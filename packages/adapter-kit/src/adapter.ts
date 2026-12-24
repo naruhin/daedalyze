@@ -72,6 +72,7 @@ export interface LoadedItem {
  * - `invalid-metadata`: a file whose metadata cannot be parsed;
  * - `unread-link`: a link that leads outside the repository or to nothing;
  * - `undeclared-directory`: looks like a harness, but no source describes it;
+ * - `shared-files`: a described source names files a vendor reads itself, and they are counted there;
  * - `missing-hook-script`: a hook runs a file of the repository that is not there;
  * - `unrestricted-shell`: the settings let the agent run any command unasked or without a sandbox.
  */
@@ -81,6 +82,7 @@ export interface SourceDiagnostic {
     | "invalid-metadata"
     | "unread-link"
     | "undeclared-directory"
+    | "shared-files"
     | "missing-hook-script"
     | "unrestricted-shell";
   /** Instead of the default level of the rule, when this case is graver or milder. */

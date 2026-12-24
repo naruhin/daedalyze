@@ -68,6 +68,13 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - Fixed: subagents of Codex were missing in imported sessions. The sessions are imported again by themselves, so
   numbers of sessions with subagents change.
 - Fixed: hooks of Codex counted as never run, although Codex does not log their runs. They are now "not observable".
+- Custom harnesses: `dz lint` no longer advises to delete a file that a hook prints into the context, or that an
+  instruction, agent, skill or command names in plain text or by its directory. When a hook runs a script, it says that
+  the output is not known.
+- A file that a custom source describes and a vendor reads itself (`root: .claude`) is counted once, as the vendor's.
+  Scenarios that name the component by the id of the source need the id of the vendor.
+- Files read with `cat`, `head` and the like count as read in Claude Code sessions too. Sessions are imported anew.
+- The hint about a harness that no source describes looks into the packages of a monorepo as well.
 
 ## 0.1.3 (2026-12-24)
 

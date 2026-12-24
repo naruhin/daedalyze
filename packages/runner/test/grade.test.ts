@@ -204,6 +204,11 @@ describe("component graders", () => {
       detail: "in scope of a touched file (.claude/rules/api.md)",
     });
     expect(verdict({ instruction_loaded: ".claude/rules/web.md" }, evidence)).toBe("fail");
+    // A command that prints a file does not bring in the rules for its directory.
+    const shell = events.map((e) => (e.type === "tool.call" ? { ...e, tool: "Bash" } : e));
+    expect(
+      verdict({ instruction_loaded: ".claude/rules/api.md" }, { ...evidence, events: shell }),
+    ).toBe("fail");
     expect(grade(g({ instruction_loaded: "src/api/*.ts" }), evidence)).toMatchObject({
       verdict: "pass",
       detail: "read with Read",

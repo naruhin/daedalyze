@@ -410,6 +410,24 @@ describe("custom adapter on temporary repositories", () => {
     expect(await diagnose(root)).toHaveLength(2);
   });
 
+  it("points at such directories in the packages of a monorepo too", async () => {
+    const root = make(
+      { root: ".ai" },
+      {
+        ".ai/skills/a.md": "x",
+        "apps/web/.ai/agents/a.md": "x",
+        "apps/web/.claude/agents/a.md": "x",
+        // The code of an application, samples of a test, and a directory too deep to look for.
+        "apps/web/ai/prompts/a.md": "x",
+        "packages/x/test/repo/.ai/agents/a.md": "x",
+        "a/b/c/d/.ai/agents/a.md": "x",
+      },
+    );
+    const found = await diagnose(root);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^undeclared-directory apps\/web\/.ai\/agents\/a.md:1 /);
+  });
+
   it("keeps ids unique for equal names in one file and across files", async () => {
     const root = make(
       { root: ".ai", entities: { agent: { files: ["*.yaml"], entries: "." } } },

@@ -3,7 +3,6 @@ import {
   CONFIG_FILE,
   leavesRepo,
   lineAt,
-  listDir,
   type RepoRef,
   readConfig,
   readText,
@@ -261,32 +260,56 @@ const KNOWN_DIRS = new Set([
 ]);
 const HARNESS_DIRS = new Set(["agents", "commands", "policies", "prompts", "rules", "skills"]);
 
-/** Top-level directories such as `.ai/` with agents or skills that no source reads. */
+/** Files of tests and examples describe no harness of the repository. */
+const SAMPLES = /^(?:fixtures?|testdata|tests?|__tests__|__fixtures__|examples?|samples?)$/i;
+/** How deep a directory of its own harness is looked for: `apps/team/web/.ai`. */
+const MAX_DEPTH = 3;
+
+/**
+ * Directories such as `.ai/` with agents or skills that no source reads, in the
+ * root and in the packages of a monorepo. A plain `ai/` counts in the root only:
+ * deeper it is more likely the code of an application.
+ */
 async function undeclared(
   repo: RepoRef,
   sources: readonly CustomSource[],
   read: ReadonlySet<string>,
 ): Promise<SourceDiagnostic[]> {
-  const found: SourceDiagnostic[] = [];
-  for (const { name, isDirectory } of await listDir(repo.root, "")) {
-    if (!isDirectory || KNOWN_DIRS.has(name) || !(name.startsWith(".") || name === "ai")) continue;
-    const inside = (path: string) => path === name || path.startsWith(`${name}/`);
-    if (sources.some((source) => inside(rootOf(source))) || [...read].some(inside)) continue;
-    const kinds = (await listDir(repo.root, name))
-      .filter((entry) => entry.isDirectory && HARNESS_DIRS.has(entry.name))
-      .map((entry) => entry.name);
-    const files: string[] = [];
-    for (const kind of kinds) {
-      files.push(...(await walk(repo.root, `${name}/${kind}`, (path) => /\.mdc?$/i.test(path))));
-    }
-    const first = files[0];
-    if (!first) continue;
-    found.push({
-      code: "undeclared-directory",
-      message: `${name}/ looks like a harness (${kinds.join(", ")}), but nothing describes it, so it is not analysed`,
-      recommendation: `Add an entry with \`adapter: custom\` and \`root: ${name}\` to \`sources\` in ${CONFIG_FILE}.`,
-      source: at1(first),
-    });
+  /** The likely harness directory a path is in, with the part of the path below it. */
+  const place = (path: string): { dir: string; below: string[] } | undefined => {
+    const parts = path.split("/");
+    const i = parts.findIndex((name, n) => name.startsWith(".") || (n === 0 && name === "ai"));
+    return i < 0 ? undefined : { dir: parts.slice(0, i + 1).join("/"), below: parts.slice(i + 1) };
+  };
+  const enter = (path: string): boolean => {
+    const parts = path.split("/");
+    const at = place(path);
+    if (!at) return parts.length <= MAX_DEPTH && !SAMPLES.test(parts.at(-1) ?? "");
+    if (KNOWN_DIRS.has(posix.basename(at.dir))) return false;
+    return at.below[0] === undefined || HARNESS_DIRS.has(at.below[0]);
+  };
+  const found = new Map<string, string[]>();
+  const files = await walk(
+    repo.root,
+    "",
+    (path) => /\.mdc?$/i.test(path) && (place(path)?.below.length ?? 0) > 1,
+    enter,
+  );
+  for (const file of files) {
+    const dir = place(file)?.dir;
+    if (dir) found.set(dir, [...(found.get(dir) ?? []), file]);
   }
-  return found;
+  return [...found].flatMap(([dir, inDir]): SourceDiagnostic[] => {
+    const inside = (path: string) => path === dir || path.startsWith(`${dir}/`);
+    if (sources.some((source) => inside(rootOf(source))) || [...read].some(inside)) return [];
+    const kinds = [...new Set(inDir.map((file) => place(file)?.below[0]))];
+    return [
+      {
+        code: "undeclared-directory",
+        message: `${dir}/ looks like a harness (${kinds.join(", ")}), but nothing describes it, so it is not analysed`,
+        recommendation: `Add an entry with \`adapter: custom\` and \`root: ${dir}\` to \`sources\` in ${CONFIG_FILE}.`,
+        source: at1(inDir[0] as string),
+      },
+    ];
+  });
 }

@@ -13,6 +13,12 @@ import { type Grader, graderLabel, judgeKey, type Target, type ToolRef } from ".
  * decided on them. An `unknown` grader does not count toward the score.
  */
 
+/**
+ * Shell tools whose reads are logged as paths. Claude Code applies path-scoped
+ * instructions when a file tool opens a file, not when a command prints it.
+ */
+const SHELL: ReadonlySet<string> = new Set(["Bash", "PowerShell"]);
+
 export type Verdict = "pass" | "fail" | "unknown";
 
 export interface GraderResult {
@@ -346,7 +352,9 @@ function instructionLoaded(
     return { verdict: "pass", detail: "loaded at session start", computed: true };
   }
   const touched = ev.events.flatMap((e) =>
-    e.type === "tool.call" ? (e.paths ?? []).map((p) => repoRelative(p, ev.root)) : [],
+    e.type === "tool.call" && !SHELL.has(e.tool)
+      ? (e.paths ?? []).map((p) => repoRelative(p, ev.root))
+      : [],
   );
   const conditional = candidates.find(
     (n) =>
@@ -398,7 +406,9 @@ export function nodeLoaded(
   }
   if (n.load === "conditional" && n.scope) {
     const touched = ev.events.flatMap((e) =>
-      e.type === "tool.call" ? (e.paths ?? []).map((p) => repoRelative(p, ev.root)) : [],
+      e.type === "tool.call" && !SHELL.has(e.tool)
+        ? (e.paths ?? []).map((p) => repoRelative(p, ev.root))
+        : [],
     );
     const hit = n.scope.paths.find((glob) => {
       const inScope = picomatch(glob, { dot: true });
