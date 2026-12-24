@@ -7,6 +7,7 @@ used.
 ```sh
 npm install -g @daedalyze/cli     # Node 22.13 or later; commands: daedalyze, or dz for short
 
+dz                      # start screen: the harness at a glance, what matters now, the next command
 dz scan                 # components by vendor, layer and load mode, with token estimates
 dz lint                 # static findings; --format text|json|sarif; --fix for the fixes that need no decision
 dz budget               # what every agent loads at session start; --base main for the change
@@ -14,6 +15,7 @@ dz drift                # components that differ between the vendors of the repo
 dz edit <component>     # change or remove a component: shows the change, writes it once you confirm
 dz trace import         # import local session logs (sizes and digests only, never prompt text)
 dz coverage             # which components the sessions used, and which never
+dz live                 # follow a running Claude Code session: calls, agents and tokens as they come
 dz report --base main   # lint, budget change and drift for a pull request (Markdown, JSON, SARIF)
 dz ui                   # the web UI in your browser, on 127.0.0.1
 dz dataset validate     # check the scenarios in .daedalyze/scenarios

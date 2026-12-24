@@ -11,8 +11,11 @@ Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS
 - **Context of every agent.** **Daedalyze: Open** shows what each agent loads at session start,
   how many tokens each item costs, and whether past sessions ever used it. Items loaded every
   time but never used are your _dead weight_.
-- **Fix queue.** Findings ranked by the tokens they cost. Keys: `J`/`K` move, `O` opens the file,
-  `C` or `Enter` opens the component, `D` hides a finding, `U` brings it back.
+- **What matters now.** Up to five statements about the whole harness, each with one button to the place to
+  act.
+- **Fix queue.** Findings ranked by the tokens they cost. **Fix** shows the change of the files and writes it
+  once you confirm. Keys: `J`/`K` move, `F` opens the fix, `O` opens the file, `C` or `Enter` opens the
+  component, `D` hides a finding, `U` brings it back.
 - **Component pages.** Where a component loads, the sessions that used it, its findings and a
   link to the exact line.
 - **Sessions.** Imported sessions with their outcome and context growth; a session page with a
@@ -21,8 +24,8 @@ Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS
   to, and which of those links the sessions used.
 - **Usage map.** Agents, components and sessions, coloured by the tokens they cost.
 - **Live.** A Claude Code session that runs now, on the graph of its harness: calls, failures and
-  denials as they happen, and the tokens each of them added. It only watches. Past sessions can be
-  replayed on the same graph.
+  denials as they happen, and the tokens each of them added. It only watches. **Notify me** tells when a
+  session waits for you. Past sessions can be replayed on the same graph.
 - **Vendors.** What differs between Claude Code and Codex in the same repository.
 - **Components view** in the activity bar: components by vendor and kind with token counts
   (`≈` marks a local estimate). Click to open the file.
@@ -35,7 +38,8 @@ without them you see the configuration, with them also what was used.
 ## Privacy
 
 - Everything runs locally, in a Node.js process the extension starts. No telemetry.
-- Daedalyze only reads files. It never runs the hooks, plugins or MCP servers of the repository.
+- Files of the harness change only through **Fix**, exactly as you saw and confirmed. The hooks, plugins and
+  MCP servers of the repository are never run.
 - Session logs are reduced to sizes, digests, tool and skill names and file paths. The text of
   your prompts and of tool results is not stored.
 - Your user-level Claude Code configuration (`~/.claude`) is read only when you turn on

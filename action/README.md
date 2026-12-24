@@ -24,7 +24,7 @@ jobs:
       pull-requests: write # the comment
       security-events: write # code scanning
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: naruhin/daedalyze/action@v0
 ```
 

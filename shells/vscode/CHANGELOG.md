@@ -5,11 +5,17 @@
 - **What matters now** at the top of Context: up to five statements about the whole harness, each with one
   button to the place to act.
 - **Fix** in the Fix queue: shows the change of the files and writes it once you confirm. For components
-  never used, rules written twice and missing descriptions.
+  never used, rules written twice, missing descriptions and misspelt references of custom sources.
 - Live: a running Claude Code session on the graph of its harness, with every call and its tokens.
 - Live: past sessions can be replayed on the same graph, with pause, rewind and speed.
 - Live: **Notify me** shows a message when a running session waits for you, needs a permission or
   ended in the middle of its work, while the panel is open.
+- Live: hints about files read again, calls that keep failing and results that fill the context.
+- More of the harness is read: files imported with `@path`, linked skills and rules, `AGENTS.md` in Claude Code
+  repositories without a `CLAUDE.md`.
+- The extension is on Open VSX, for Cursor, Windsurf and VSCodium.
+- Fixed: findings hidden in the Fix queue came back after the next import of sessions.
+- Fixed: agents started by a Claude Code workflow were missing from imported sessions.
 - Fixed: the Components view could show components again after the analysis server had failed.
 
 ## 0.1.1 (2026-12-23)

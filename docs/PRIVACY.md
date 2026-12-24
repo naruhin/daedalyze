@@ -9,6 +9,9 @@
   mocks replace them.
 - Trace import keeps sizes, digests, names and paths, never the text of prompts or tool results.
   `~/.claude.json` is read only for MCP server entries, with values redacted.
+- Live (`dz live` and the Live screen) reads the log of a running session and stores nothing. **Show commands**,
+  off by default, shows the command, search pattern or URL of each call, with known kinds of secrets and home
+  paths cut out.
 - `dataset mine` reads prompt text from the vendor logs, redacts keys, tokens, credentials and
   e-mail addresses, and writes proposals to `.daedalyze/proposals/` with a `.gitignore` next to
   them. Nothing enters a dataset until you accept it.
