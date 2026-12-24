@@ -2,7 +2,7 @@
   "name": "daedalyze-vscode",
   "displayName": "Daedalyze",
   "description": "Analyse the agentic harness of a repository: components, context budgets, findings and sessions of Claude Code and Codex",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "daedalyze",
   "private": true,
   "license": "Apache-2.0",

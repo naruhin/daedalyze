@@ -1,6 +1,6 @@
 {
   "name": "@daedalyze/adapter-codex",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Daedalyze adapter for Codex CLI",
   "license": "Apache-2.0",
   "repository": {

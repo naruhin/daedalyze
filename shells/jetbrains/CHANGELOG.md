@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 (2026-12-24)
 
 - Fixed: Node.js 22.13 and 22.14 were accepted although the analysis server does not start on them. 22.15 or
   newer is needed.

@@ -11,7 +11,7 @@ step 7 is done and checked with real calls on Claude Code; steps 8 and 9 are don
 is done. The phase criterion is met on Claude Code (repeatability, cost cap); runs on Codex are
 missing. Of the [backlog](BACKLOG.md), M1, M2, M4 and M6 are done, and so is Live up to step 4a. `pnpm check`:
 1076 tests, 26 Biome warnings. The code is in a public GitHub repository, branch `main`; the newest
-release is 0.1.2: npm, the VS Code Marketplace, Open VSX, the JetBrains Marketplace.
+release is 0.1.3: npm, the VS Code Marketplace, Open VSX, the JetBrains Marketplace.
 
 ### Open checks
 
@@ -30,12 +30,8 @@ decision is needed and the work then continues here.
 
 ### Publishing (needs the maintainer's accounts)
 
-- 0.1.2 is the first release whose shells go out from the split `release.yml`; 0.1.2-rc.0 checked npm and the
-  GitHub release.
-- Open VSX: 0.1.1 is public in the verified namespace `daedalyze`, trusted publishing is set up. Left:
-  the first release through it.
-- JetBrains Marketplace: 0.1.1 is approved and public, with screenshots; the `JETBRAINS_TOKEN` secret is
-  set. Left: the first upload by the release workflow.
+Nothing is open: 0.1.2 went to npm, the VS Code Marketplace, Open VSX and the JetBrains Marketplace from
+`release.yml`.
 
 ### Technical debt (can be done without the maintainer)
 

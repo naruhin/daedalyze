@@ -1,6 +1,6 @@
 {
   "name": "@daedalyze/adapter-custom",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Daedalyze adapter for a vendor-neutral layout described in .daedalyze/config.yaml",
   "license": "Apache-2.0",
   "repository": {
