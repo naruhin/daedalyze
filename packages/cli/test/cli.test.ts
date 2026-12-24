@@ -544,6 +544,33 @@ describe("daedalyze serve", () => {
   }, 30000);
 });
 
+describe("daedalyze serve --stdio --exit-with", () => {
+  it("ends with that process, also while its client keeps stdin open", async () => {
+    const owner = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+      stdio: "ignore",
+    });
+    const args = ["serve", repo("basic"), "--stdio", "--exit-with", String(owner.pid)];
+    const child = spawn(
+      process.execPath,
+      ["--import", "tsx", join(root, "packages/cli/src/bin.ts"), ...args, "--store", ":memory:"],
+      { cwd: root, stdio: ["pipe", "pipe", "ignore"] },
+    );
+    try {
+      const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" });
+      const answered = new Promise<void>((done) => child.stdout.once("data", () => done()));
+      child.stdin.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
+      await answered;
+      const exited = new Promise<number | null>((done) => child.on("exit", (code) => done(code)));
+      owner.kill();
+      const late = new Promise<string>((done) => setTimeout(() => done("timeout"), 10_000));
+      expect(await Promise.race([exited, late])).toBe(0);
+    } finally {
+      owner.kill();
+      child.kill();
+    }
+  }, 30_000);
+});
+
 describe("daedalyze dataset validate", () => {
   const copy = (scenarios: Record<string, string>) => {
     const dir = mkdtempSync(join(tmp, "dataset-"));

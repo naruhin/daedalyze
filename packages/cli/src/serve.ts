@@ -196,7 +196,9 @@ export function registerServeCommand(
       if (watching) void service.watch();
       if (options.stdio) {
         // stdout carries the protocol: nothing else may be written there.
-        await serveStdio(service).closed;
+        const server = serveStdio(service);
+        await (owner === undefined ? server.closed : Promise.race([server.closed, ended(owner)]));
+        server.close();
       } else {
         const uiDir = hooks.uiDir ?? defaultUiDir();
         const listen = (at: number) =>

@@ -13,7 +13,7 @@ const ID = "caef0bcf-cacc-4c61-a579-c59dcc5ec131";
 const PAGE = "http://127.0.0.1:9000";
 const T0 = Date.parse("2026-12-20T10:00:00Z");
 
-const session: LiveSessionInfo = {
+const busy: LiveSessionInfo = {
   vendor: "claude-code",
   sessionId: ID,
   cwd: "/w/basic",
@@ -59,7 +59,7 @@ describe("In the frame of another page", () => {
     });
   const told = (type: string) =>
     parent.postMessage.mock.calls.filter(([m]) => m.type === type).map(([m, to]) => [m, to]);
-  const open = () => {
+  const open = (session = busy) => {
     const fake = fakeTransport({
       "live/limits": () => ({ limits: [] }),
       "live/list": () => ({ cursor: "1", vendors: ["claude-code"], sessions: [session] }),
@@ -113,6 +113,24 @@ describe("In the frame of another page", () => {
     expect(told("live:open")).toEqual([[{ type: "live:open", id: work.id }, PAGE]]);
     fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
     expect(told("live:terminal")).toEqual([[{ type: "live:terminal", session: ID }, PAGE]]);
+  });
+
+  it("says what needs the user in which session, and takes it back when that is left", async () => {
+    open({ ...busy, status: "waiting", waitingFor: "permission" });
+    say({ type: "live:host", terminal: false });
+    say({ type: "live:show", session: ID, at: null });
+    const wait = { id: "wait:", level: "wait", text: "Needs your permission" };
+    await waitFor(() =>
+      expect(told("live:alerts").at(-1)).toEqual([
+        { type: "live:alerts", session: ID, alerts: [wait] },
+        PAGE,
+      ]),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Running sessions" }));
+    expect(told("live:alerts").at(-1)).toEqual([
+      { type: "live:alerts", session: ID, alerts: [] },
+      PAGE,
+    ]);
   });
 
   it("has no word of links and terminals without such a page", async () => {

@@ -2,7 +2,7 @@
 
 import type { LiveSessionInfo } from "@daedalyze/server/protocol";
 import { useEffect, useRef, useState } from "react";
-import { type LiveModel, openCalls } from "../model.ts";
+import { isHeld, type LiveModel, openCalls } from "../model.ts";
 import { HELLO, isSong, type Part, PHRASE, type Song, STEP_MS, score } from "./score.ts";
 import { type Desk, deskOf, play } from "./voices.ts";
 
@@ -123,12 +123,13 @@ export interface Sound {
   play: (key: string, kind: string) => void;
 }
 
-/** The sound of a look over what the graph shows now. */
+/** The sound of a look over what the graph shows now; a graph that stands still is silent. */
 export function useSound(
   look: string,
   model: LiveModel,
   session: LiveSessionInfo | undefined,
   now: number,
+  frozen = false,
 ): Sound {
   const [on, setOn] = useState(storedSound);
   const song = on && isSong(look) ? look : undefined;
@@ -159,7 +160,9 @@ export function useSound(
       return;
     }
     const kindOf = (key: string) => model.nodes.get(key as never)?.kind ?? "tool";
-    const calls = openCalls(model, session, now);
+    const calls = frozen
+      ? []
+      : openCalls(model, session, now).filter((c) => !isHeld(c, model, session));
     band.hold(new Map(calls.map((c) => [c.target, kindOf(c.target)])));
     // Calls shorter than the time between two pictures: their component was used once more.
     const before = uses.current?.of === model ? uses.current.count : undefined;

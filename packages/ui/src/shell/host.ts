@@ -60,7 +60,11 @@ export function forget(): void {
 type Told =
   | { type: "live:open"; id: string }
   | { type: "live:terminal"; session: string }
-  | { type: "live:alerts"; alerts: { id: string; level: Alert["level"]; text: string }[] };
+  | {
+      type: "live:alerts";
+      session: string;
+      alerts: { id: string; level: Alert["level"]; text: string }[];
+    };
 
 /** Nothing is sent before the page around this one has said who it is. */
 export function tellHost(message: Told): void {

@@ -49,6 +49,7 @@ import {
   type Call,
   contextParts,
   isActive,
+  isHeld,
   isQuiet,
   type LiveNode,
   type NodeKey,
@@ -669,8 +670,7 @@ export function LiveCanvas(props: Props) {
     const px = 1 / k;
     const anims = s.stage.at(now);
     const waiting = openCalls(model, session, clock);
-    const held = (call: Call) =>
-      session?.status === "waiting" && model.runs.get(call.run)?.parent === undefined;
+    const held = (call: Call) => isHeld(call, model, session);
     const waits = new Set(waiting.filter((call) => !held(call)).map((call) => call.target));
     // What is not on the graph leaves it as it is.
     const focus = s.hover ?? (selected && s.sim.get(selected) ? selected : undefined);

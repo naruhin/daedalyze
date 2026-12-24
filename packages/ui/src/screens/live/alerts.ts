@@ -3,7 +3,7 @@
  * far longer than usual, or calls of a component keep failing. Pure; no DOM.
  */
 import type { LiveSessionInfo } from "@daedalyze/server/protocol";
-import { type Call, type LiveModel, type NodeKey, openCalls } from "./model.ts";
+import { type Call, isHeld, type LiveModel, type NodeKey, openCalls } from "./model.ts";
 import { duration, waitText } from "./text.ts";
 import type { Spot, Work } from "./works.ts";
 
@@ -39,19 +39,30 @@ export function usualTime(model: LiveModel, call: Call): number | undefined {
   return took.length < KNOWN_AFTER ? undefined : took[Math.floor((took.length - 1) / 2)];
 }
 
-/** Since when nothing came from a subagent. */
-function silentFor(model: LiveModel, agent: NodeKey, now: number): number {
-  const last = [...model.runs.values()].filter((r) => r.agent === agent && !r.returned);
-  return last.length === 0 ? 0 : now - Math.max(...last.map((r) => Date.parse(r.lastAt)));
+/**
+ * The subagent that is silent the longest among those its open calls started. Which call
+ * started which run is not in the log before the run returns, so one alert speaks for all
+ * of them. A run from before these calls has ended without a word.
+ */
+function silent(
+  model: LiveModel,
+  agent: NodeKey,
+  calls: readonly Call[],
+  now: number,
+): Alert | undefined {
+  const since = Math.min(...calls.map((c) => Date.parse(c.ts)));
+  const [run] = [...model.runs.values()]
+    .filter((r) => r.agent === agent && !r.returned && Date.parse(r.startedAt) >= since)
+    .sort((a, b) => Date.parse(a.lastAt) - Date.parse(b.lastAt));
+  const ms = run ? now - Date.parse(run.lastAt) : 0;
+  if (!run || ms < SILENT_MS) return undefined;
+  const name = model.nodes.get(agent)?.label ?? "A subagent";
+  const text = `${name}: silent for ${duration(ms)}`;
+  return { id: `silent:${run.key}`, level: "stuck", key: agent, text };
 }
 
 function slow(model: LiveModel, call: Call, now: number): string | undefined {
-  const target = model.nodes.get(call.target);
-  const name = target?.label ?? call.tool;
-  if (target?.kind === "agent") {
-    const silent = silentFor(model, call.target, now);
-    return silent < SILENT_MS ? undefined : `${name}: silent for ${duration(silent)}`;
-  }
+  const name = model.nodes.get(call.target)?.label ?? call.tool;
   const ms = now - Date.parse(call.ts);
   const usual = usualTime(model, call);
   if (ms < (usual === undefined ? UNKNOWN_MS : Math.max(usual * LONGER, AT_LEAST_MS)))
@@ -68,8 +79,7 @@ export function alertsOf(
   if (!session?.running) return [];
   const out: Alert[] = [];
   const open = openCalls(model, session, now);
-  const own = (call: Call) => model.runs.get(call.run)?.parent === undefined;
-  const held = session.status === "waiting" ? open.filter(own) : [];
+  const held = open.filter((call) => isHeld(call, model, session));
   if (session.status === "waiting") {
     const [only] = held.length === 1 ? held : [];
     const target = only && model.nodes.get(only.target);
@@ -81,15 +91,25 @@ export function alertsOf(
       text: `${words[0]?.toUpperCase()}${words.slice(1)}${target ? `: ${target.label}` : ""}`,
     });
   }
+  const agents = new Map<NodeKey, Call[]>();
   for (const call of open) {
-    const text = held.includes(call) ? undefined : slow(model, call, now);
+    if (held.includes(call)) continue;
+    if (model.nodes.get(call.target)?.kind === "agent") {
+      agents.set(call.target, [...(agents.get(call.target) ?? []), call]);
+      continue;
+    }
+    const text = slow(model, call, now);
     if (text) out.push({ id: `slow:${call.id}`, level: "stuck", key: call.target, text });
+  }
+  for (const [agent, calls] of agents) {
+    const alert = silent(model, agent, calls, now);
+    if (alert) out.push(alert);
   }
   const failing = new Set<NodeKey>();
   for (const h of [...model.hints.list].reverse()) {
     if (h.kind !== "stuck" && h.kind !== "same-failure") continue;
     const key = h.node ?? h.agent;
-    if (now - Date.parse(h.ts) > FAILED_MS || failing.has(key)) continue;
+    if (now - Date.parse(h.lastAt) > FAILED_MS || failing.has(key)) continue;
     failing.add(key);
     const name = model.nodes.get(key)?.label ?? "A component";
     out.push({ id: `failed:${h.id}`, level: "failed", key, text: `${name} keeps failing` });

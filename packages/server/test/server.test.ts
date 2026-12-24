@@ -500,6 +500,7 @@ describe("web UI", () => {
     for (const origin of [
       "http://example.com:80",
       "https://127.0.0.1:1",
+      "http://localhost:9000",
       "http://127.0.0.1",
       "http://127.0.0.1:0",
       "http://127.0.0.1:70000",

@@ -107,6 +107,13 @@ export function openCalls(
   return out;
 }
 
+/** A call of the main agent stands while the session waits for the user. */
+export const isHeld = (
+  call: Call,
+  model: LiveModel,
+  session: LiveSessionInfo | undefined,
+): boolean => session?.status === "waiting" && model.runs.get(call.run)?.parent === undefined;
+
 export interface ContextPart {
   key: "start" | "results" | "replies" | "other";
   label: string;

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 /** What the looks with a sound play: only for a call, and always in one harmony. */
+import type { LiveSessionInfo } from "@daedalyze/server/protocol";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LiveModel } from "../src/screens/live/model.ts";
+import { type FeedEvent, LiveModel } from "../src/screens/live/model.ts";
 import { useSound } from "../src/screens/live/sound/index.ts";
 import { type Part, type Song, score } from "../src/screens/live/sound/score.ts";
 
@@ -108,8 +109,19 @@ describe("The sound of a look", () => {
   );
 
   // biome-ignore lint/correctness/noComponentHookFactories: only for these tests
-  function Probe({ look }: { look: string }) {
-    const sound = useSound(look, model, undefined, 0);
+  function Probe({
+    look,
+    of = model,
+    status,
+    frozen,
+  }: {
+    look: string;
+    of?: LiveModel;
+    status?: LiveSessionInfo["status"];
+    frozen?: boolean;
+  }) {
+    const session = status && ({ running: true, status } as LiveSessionInfo);
+    const sound = useSound(look, of, session, 0, frozen);
     return (
       <button type="button" onClick={() => sound.turn(!sound.on)}>
         {String(sound.on)}
@@ -143,6 +155,35 @@ describe("The sound of a look", () => {
     pass(20_000);
     expect(started).toBe(hello);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  /** A phrase had the time to end; then what is played in ten seconds. */
+  const heard = () => {
+    pass(10_000);
+    const before = started;
+    pass(10_000);
+    return started - before;
+  };
+  const calling = () => {
+    const m = new LiveModel({ agents: [], items: [], links: [] }, "claude-code");
+    const event = { ts: "2026-12-20T10:00:00Z", agentPath: ["main"], refs: [] };
+    m.fold([
+      { seq: 1, event: { ...event, type: "tool.call", callId: "a", tool: "Bash" } },
+    ] as unknown as FeedEvent[]);
+    return m;
+  };
+
+  it("plays while a call runs, not while it waits for the user or the player is paused", () => {
+    const of = calling();
+    const { rerender } = render(<Probe look="concert" of={of} status="busy" />);
+    act(() => void window.dispatchEvent(new Event("pointerdown")));
+    expect(heard()).toBeGreaterThan(0);
+    rerender(<Probe look="concert" of={of} status="waiting" />);
+    expect(heard()).toBe(0);
+    rerender(<Probe look="concert" of={of} status="busy" />);
+    expect(heard()).toBeGreaterThan(0);
+    rerender(<Probe look="concert" of={of} status="busy" frozen />);
+    expect(heard()).toBe(0);
   });
 
   it("says nothing on its own when a page opens with it, nor when it is off", () => {

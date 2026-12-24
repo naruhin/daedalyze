@@ -174,6 +174,43 @@ describe("Alerts", () => {
       ["stuck", "t:WebFetch", "WebFetch runs for 5m 01s"],
     ]);
   });
+
+  it("tell a silent subagent next to one that works, and all silent ones once", () => {
+    const at = (minutes: number) => new Date(T0 + minutes * 60_000).toISOString();
+    const spawn = (id: string) => [
+      { ...call(id, "Agent"), ts: at(1) },
+      { type: "agent.spawned", agent: "Explore", callId: id, ts: at(1) },
+    ];
+    const reads = (run: string, minutes: number) => ({
+      ...call(`${run}${minutes}`, "Read"),
+      agentPath: ["main", `Explore#${run}`],
+      ts: at(minutes),
+    });
+    // One from before has ended without a word: nobody waits for it.
+    const steps = [reads("old", 0), ...spawn("a"), ...spawn("b"), reads("x", 2), reads("y", 2)];
+    const silent = (m: LiveModel) =>
+      texts(m, session(), 32 * 60_000).filter(([, , text]) => text?.includes("silent"));
+    expect(silent(played([...steps, reads("y", 31)])).map(([, , text]) => text)).toEqual([
+      "Explore: silent for 30m 00s",
+    ]);
+    expect(silent(played(steps))).toHaveLength(1);
+    expect(silent(played([...steps, reads("x", 30), reads("y", 31)]))).toEqual([]);
+  });
+
+  it("name what keeps failing for as long as it fails, and a little longer", () => {
+    const steps = Array.from({ length: 10 }, (_, i) => {
+      const ts = new Date(T0 + (i + 1) * 60_000).toISOString();
+      const id = `f${i}`;
+      return [
+        { ...call(id, "Bash", { inputDigest: "same" }), ts },
+        { ...result(id, "Bash", 10, { status: "error" }), ts },
+      ];
+    }).flat();
+    const failed = ["failed", "t:Bash", "Bash keeps failing"];
+    const m = played(steps);
+    expect(texts(m, session(), 11 * 60_000)).toEqual([failed]);
+    expect(texts(m, session(), 14 * 60_000)).toEqual([]);
+  });
 });
 
 describe("The works around a session", () => {

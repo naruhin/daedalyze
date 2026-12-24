@@ -431,9 +431,9 @@ function Session({
   const needs = player.edge && phase === "following" ? alertsOf(model, session, now) : [];
   const alerts = [...needs, ...alertsOfWorks(works)];
   useSlowNotice(target, needs);
-  useHostAlerts(needs, now);
+  useHostAlerts(target.sessionId, needs, now);
   useWantedMoment(player, target.sessionId);
-  const sound = useSound(look, model, session, now);
+  const sound = useSound(look, model, session, now, player.frozen);
 
   if (phase === "gone") {
     return (
@@ -578,7 +578,7 @@ function Session({
                 onWork={openWork}
               />
               <div className="lv-over" data-over="top">
-                <Finder model={model} onFind={flyTo} />
+                <Finder model={model} session={session} onFind={flyTo} />
                 <DetailLevel model={model} detail={detail} onChange={choose} />
               </div>
               <AlertPills alerts={alerts} onShow={(a) => flyTo(a.key)} />
@@ -648,16 +648,20 @@ function Session({
   );
 }
 
-/** Tells the page around this one what needs the user, at once and with every half minute. */
-function useHostAlerts(alerts: readonly Alert[], now: number): void {
+/**
+ * Tells the page around this one what needs the user, at once and with every half minute.
+ * Nobody watches a session that was left: its alerts are taken back.
+ */
+function useHostAlerts(session: string, alerts: readonly Alert[], now: number): void {
   const last = useRef(alerts);
   last.current = alerts;
   const news = `${alerts.map((a) => a.id).join()} ${alerts.length && Math.floor(now / 30_000)}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: only with news
   useEffect(() => {
     const list = last.current.map(({ id, level, text }) => ({ id, level, text }));
-    tellHost({ type: "live:alerts", alerts: list });
-  }, [news]);
+    tellHost({ type: "live:alerts", session, alerts: list });
+  }, [session, news]);
+  useEffect(() => () => tellHost({ type: "live:alerts", session, alerts: [] }), [session]);
 }
 
 /** Goes to the moment the page around this one asked for, once the session is here. */

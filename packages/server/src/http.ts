@@ -18,8 +18,9 @@ export interface HttpOptions {
   /** Built web UI (`packages/ui/dist`), served at `/` to an authorised browser. */
   uiDir?: string;
   /**
-   * A local page that may show the UI in a frame: `http://127.0.0.1:<port>` or
-   * `http://localhost:<port>`. Default: no page may.
+   * A local page that may show the UI in a frame: `http://127.0.0.1:<port>`. Default: no
+   * page may. Not `localhost`: to a browser that is another site than the UI on 127.0.0.1,
+   * and the session cookie is not sent in a frame of another site.
    */
   frameAncestor?: string;
 }
@@ -35,11 +36,11 @@ export interface HttpServer {
 const MAX_BODY = 1024 * 1024;
 const HOST = "127.0.0.1";
 
-const LOCAL_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost):(\d{1,5})$/;
+const LOCAL_ORIGIN = /^http:\/\/127\.0\.0\.1:(\d{1,5})$/;
 
-/** An origin on loopback with a port, the only kind of page that may frame the UI. */
+/** An origin on 127.0.0.1 with a port, the only kind of page that may frame the UI. */
 export function isLocalOrigin(value: string): boolean {
-  const port = Number(LOCAL_ORIGIN.exec(value)?.[2]);
+  const port = Number(LOCAL_ORIGIN.exec(value)?.[1]);
   return Number.isInteger(port) && port > 0 && port <= 65535;
 }
 

@@ -100,15 +100,19 @@ export function useStuckNotice(feed: LiveFeed): void {
   );
 }
 
-/** Tells of a call that runs far longer than usual, once. */
+/** Tells of every call that runs far longer than usual, once; of several at a time together. */
 export function useSlowNotice(ref: SessionRef, alerts: readonly Alert[]): void {
   const transport = useTransport();
   const told = useRef(new Set<string>());
-  const slow = alerts.find((a) => a.level === "stuck")?.id;
+  const slow = alerts
+    .filter((a) => a.level === "stuck")
+    .map((a) => a.id)
+    .join("\n");
   const { vendor, sessionId } = ref;
   useEffect(() => {
-    if (!slow || told.current.has(slow)) return;
-    told.current.add(slow);
+    const fresh = slow.split("\n").filter((id) => id && !told.current.has(id));
+    if (fresh.length === 0) return;
+    for (const id of fresh) told.current.add(id);
     show(transport, noticeOf({ vendor, sessionId }, "slow"));
   }, [slow, transport, vendor, sessionId]);
 }

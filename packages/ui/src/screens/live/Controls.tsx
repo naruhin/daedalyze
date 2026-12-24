@@ -4,6 +4,7 @@
  * and what a click on a building does at the bottom. All carry `data-over`: the canvas keeps
  * its words and nodes out of them.
  */
+import type { LiveSessionInfo } from "@daedalyze/server/protocol";
 import { useId, useState } from "react";
 import { kindLabel } from "../../labels.ts";
 import { Icon, KindIcon, Segmented } from "../../ui/index.ts";
@@ -12,7 +13,7 @@ import { type Detail, find, LEVELS, type Level, visible } from "./detail.ts";
 import type { Move } from "./LiveCanvas.tsx";
 import type { LookInfo } from "./looks/index.ts";
 import { isQuiet, type LiveModel, type NodeKey } from "./model.ts";
-import { shortPath } from "./text.ts";
+import { isUntold, shortPath } from "./text.ts";
 import { STATE_WORD, type Work } from "./works.ts";
 
 /** Alerts on screen; the others are counted. */
@@ -65,7 +66,15 @@ export function DetailLevel({
 }
 
 /** Finds a component by name or kind; the camera flies to the one chosen. */
-export function Finder({ model, onFind }: { model: LiveModel; onFind: (key: NodeKey) => void }) {
+export function Finder({
+  model,
+  session,
+  onFind,
+}: {
+  model: LiveModel;
+  session: LiveSessionInfo | undefined;
+  onFind: (key: NodeKey) => void;
+}) {
   const id = useId();
   const [text, setText] = useState("");
   const [at, setAt] = useState(0);
@@ -122,7 +131,13 @@ export function Finder({ model, onFind }: { model: LiveModel; onFind: (key: Node
             >
               <KindIcon kind={n.kind} size={14} />
               <span>{n.label.includes("/") ? shortPath(n.label, 34) : n.label}</span>
-              <small>{isQuiet(n) ? "not used yet" : kindLabel(n.kind)}</small>
+              <small>
+                {isUntold(n, session)
+                  ? "runs not logged"
+                  : isQuiet(n)
+                    ? "not used yet"
+                    : kindLabel(n.kind)}
+              </small>
             </button>
           ))}
           {found.length === 0 && <p>No component has this name</p>}
