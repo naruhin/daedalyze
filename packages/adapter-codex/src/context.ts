@@ -1,5 +1,7 @@
 import { type ContextPoint, defaultResolveContext, type LoadedItem } from "@daedalyze/adapter-kit";
 import type { AgentNode, HarnessIR, IRNode } from "@daedalyze/ir";
+import { isUsable } from "./layers.ts";
+import { isListed } from "./skills.ts";
 
 const byId = (a: LoadedItem, b: LoadedItem): number =>
   a.nodeId < b.nodeId ? -1 : a.nodeId > b.nodeId ? 1 : 0;
@@ -16,7 +18,11 @@ function instructions(ir: HarnessIR): LoadedItem[] {
         reason:
           typeof cut === "number"
             ? `AGENTS.md chain, cut at ${cut} bytes by project_doc_max_bytes`
-            : "AGENTS.md chain from the project root to the launch directory",
+            : node.layer === "managed"
+              ? "added by the organization (requirements.toml)"
+              : node.layer === "user"
+                ? "the user's own AGENTS.md, before those of the project"
+                : "AGENTS.md chain from the project root to the launch directory",
         origin: "computed",
       },
     ];
@@ -27,11 +33,15 @@ function listings(ir: HarnessIR, withAgents: boolean): LoadedItem[] {
   return ir.nodes.flatMap((node: IRNode): LoadedItem[] => {
     if (node.load !== "on-invoke" && node.load !== "always") return [];
     if (node.kind === "skill") {
+      if (!isListed(node) || node.ext?.listing === "none") return [];
+      const described = node.ext?.listing === "description";
       return [
         {
           nodeId: node.id,
-          part: "name",
-          reason: "skill listing has names and locations only (Codex 0.176+)",
+          part: described ? "metadata" : "name",
+          reason: described
+            ? "skill listing with descriptions (omit_skill_descriptions = false)"
+            : "skill listing has names and locations only (Codex 0.176+)",
           origin: "computed",
         },
       ];
@@ -46,7 +56,7 @@ function listings(ir: HarnessIR, withAgents: boolean): LoadedItem[] {
         },
       ];
     }
-    if (node.kind === "agent" && withAgents) {
+    if (node.kind === "agent" && withAgents && isUsable(node)) {
       return [
         {
           nodeId: node.id,
@@ -61,9 +71,10 @@ function listings(ir: HarnessIR, withAgents: boolean): LoadedItem[] {
 }
 
 /**
- * Codex context semantics (December 2026 docs and source):
+ * Codex context semantics (December 2026 docs and source, compared with the prompt
+ * of Codex 0.166 and 0.180, see `test/reality`):
  *
- * - Main agent at start: the AGENTS.md chain (root to launch directory) under
+ * - Main agent at start: `~/.codex/AGENTS.md`, then the AGENTS.md chain (root to launch directory) under
  *   the shared `project_doc_max_bytes` budget computed at parse time; skills
  *   by name and path; custom agents by description; MCP servers by name, as
  *   their tools are deferred to tool search.
@@ -71,17 +82,19 @@ function listings(ir: HarnessIR, withAgents: boolean): LoadedItem[] {
  *   same AGENTS.md chain (the child re-discovers it from the inherited
  *   working directory), the inherited skill listing and MCP servers.
  *
- * Not modelled: the global `~/.codex/AGENTS.md`, `allow_implicit_invocation`
- * in `agents/openai.yaml`, `[features] omit_skill_descriptions = false`,
- * `skills.config` of an agent, the listing budget of 2% of the context
- * window, `enabled_tools` / `disabled_tools`.
+ * Before 0.176 the listing of skills had their descriptions.
+ *
+ * Not modelled: the listing budget of 2% of the context
+ * window, `enabled_tools` / `disabled_tools`, the `instructions` an MCP server
+ * sends (part of the prompt since 0.180, but only the running server knows them).
  */
 export function resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[] {
   if (at.phase !== "session-start") return defaultResolveContext(ir, at);
   if (at.agent === undefined) return [...instructions(ir), ...listings(ir, true)].sort(byId);
 
   const agent = ir.nodes.find(
-    (node): node is AgentNode => node.kind === "agent" && node.name === at.agent,
+    (node): node is AgentNode =>
+      node.kind === "agent" && node.name === at.agent && node.load !== "never",
   );
   if (!agent) return [];
   return [

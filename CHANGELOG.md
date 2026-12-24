@@ -49,6 +49,20 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   `security/unrestricted-shell`, when the settings of Claude Code or Codex let the agent run any command: a warning, or
   an error when nothing is asked at all (`bypassPermissions`; full access with `approval_policy = "never"`). Settings of
   your own count with `--user`. `lint.rules` in `.daedalyze/config.yaml` changes the levels or switches rules off.
+- The context of Codex is computed as Codex 0.180 builds it, compared with the prompt of the real CLI. Skills are also
+  read from `.codex/skills` and from nested directories, and a skill without a description is not counted, since Codex
+  drops it. An empty `AGENTS.override.md` hides the `AGENTS.md` next to it. `project_doc_fallback_filenames`,
+  `allow_implicit_invocation: false`, `omit_skill_descriptions` and `skills.include_instructions` are taken into account.
+- Hooks, MCP servers and agents of Codex are read from `.codex/` of every directory from the root to the launch
+  directory, not only of the launch directory, and combined as Codex does it. Agents declared as `[agents.<name>]` in
+  `config.toml` are read too. `dz lint` reports a `hooks.json` that Codex drops as a whole.
+- With `--user` the personal settings of Codex count in full, not only plugins: `~/.codex/AGENTS.md`, skills (also
+  `~/.agents/skills` and those that come with Codex), agents, hooks and MCP servers. Secret values of MCP servers are
+  redacted and `auth.json` is never opened. What Codex leaves out of a project marked as untrusted is shown as not
+  loaded.
+- What an organization deploys for Codex is read with `--user` too: `/etc/codex`, `managed_config.toml` and
+  `requirements.toml`. MCP servers, hooks and plugins it forbids are shown as not loaded, its instructions count, and
+  `security/unrestricted-shell` stays silent where it rules out full access.
 
 ## 0.1.3 (2026-12-24)
 

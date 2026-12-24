@@ -10,6 +10,7 @@ import {
   listHomeDir,
   markNotLoaded,
   nodeId,
+  OVERRIDDEN,
   overrideChain,
   parseFrontmatter,
   type RepoRef,
@@ -19,6 +20,7 @@ import {
 } from "@daedalyze/adapter-kit";
 import type { Edge, HookNode, IRNode, Layer, McpServerNode, PluginNode } from "@daedalyze/ir";
 import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser";
+import type { AllowsServer } from "./managed.ts";
 
 /**
  * Codex plugins, by the sources of `openai/codex` as of December 2026
@@ -40,7 +42,8 @@ import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser
  *   same name wins; among plugins, the first by plugin id.
  * - Hooks: the manifest's `hooks`, otherwise `hooks/hooks.json` (Agent Plugins:
  *   only the `com.openai` extension).
- * Apps (`.app.json`) and restrictions of managed requirements are not read.
+ * Managed requirements may switch off all plugins, those of a marketplace, or
+ * single MCP servers (see `managed.ts`). Apps (`.app.json`) are not read.
  */
 
 const VENDOR = "codex";
@@ -134,7 +137,13 @@ export async function addPlugins(
   repo: RepoRef,
   nodes: IRNode[],
   edges: Edge[],
-  options: { configs: readonly PluginConfigSource[]; withContents: boolean },
+  options: {
+    configs: readonly PluginConfigSource[];
+    withContents: boolean;
+    /** Why no plugin of this marketplace may load, if so. */
+    blocked(marketplace: string): string | undefined;
+    allowsServer: AllowsServer;
+  },
 ): Promise<void> {
   /** Per plugin id: the node of the strongest config and the merged settings. */
   const plugins = new Map<string, { node: PluginNode; settings: Json }>();
@@ -188,6 +197,11 @@ export async function addPlugins(
       declared.push(node);
     }
   }
+  const blocked = (id: string) => options.blocked(id.slice(id.lastIndexOf("@") + 1));
+  for (const node of declared) {
+    const by = blocked(node.name);
+    if (by && node.ext?.enabled) node.ext = { ...node.ext, enabled: false, disabledBy: by };
+  }
   nodes.push(...declared);
   if (!options.withContents) return;
 
@@ -196,9 +210,14 @@ export async function addPlugins(
   const byId = [...plugins].sort(([a], [b]) => (a < b ? -1 : 1));
   for (const [id, { node, settings }] of byId) {
     const dir = cacheDirOf(id);
-    if (settings.enabled === false || !dir || !node.version) continue;
+    if (settings.enabled === false || blocked(id) || !dir || !node.version) continue;
     const policies = isRecord(settings.mcp_servers) ? settings.mcp_servers : {};
-    const found = await readPlugin(repo, `${dir}/${node.version}`, namespaces, servers, policies);
+    const found = await readPlugin(repo, `${dir}/${node.version}`, {
+      namespaces,
+      takenServers: servers,
+      policies,
+      allowsServer: (name, server) => options.allowsServer(name, server, id),
+    });
     nodes.push(...found);
     for (const child of found) edges.push({ type: "contains", from: node.id, to: child.id });
   }
@@ -207,9 +226,17 @@ export async function addPlugins(
 async function readPlugin(
   repo: RepoRef,
   root: string,
-  namespaces: Set<string>,
-  takenServers: Set<string>,
-  policies: Json,
+  {
+    namespaces,
+    takenServers,
+    policies,
+    allowsServer,
+  }: {
+    namespaces: Set<string>;
+    takenServers: Set<string>;
+    policies: Json;
+    allowsServer: AllowsServer;
+  },
 ): Promise<IRNode[]> {
   const nodes: IRNode[] = [];
   const read = async (rel: string): Promise<Source | null> => {
@@ -297,6 +324,7 @@ async function readPlugin(
       });
       const policy = policies[name];
       if (isRecord(policy) && policy.enabled === false) markNotLoaded(server, "disabled");
+      else if (!allowsServer(name, map[name])) markNotLoaded(server, "managed-mcp");
       nodes.push(server);
     }
   };
@@ -391,7 +419,11 @@ export function pluginOverrides(nodes: readonly IRNode[]): Edge[] {
   for (const node of nodes) {
     if (node.kind === "mcpServer" && node.layer === "plugin" && node.load !== "never") {
       const own = nodes.find(
-        (n) => n.kind === "mcpServer" && n.layer !== "plugin" && n.name === node.name,
+        (n) =>
+          n.kind === "mcpServer" &&
+          n.layer !== "plugin" &&
+          n.name === node.name &&
+          n.ext?.notLoaded !== OVERRIDDEN,
       );
       if (own) edges.push(...overrideChain([own, node]));
     } else if (node.kind === "plugin" && node.layer === "user") {

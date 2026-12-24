@@ -34,7 +34,7 @@ function inDir(rel: string): string | null {
 }
 
 /** A policy directory the user may not read counts as empty, as does a missing one. */
-async function readable<T>(read: Promise<T>, otherwise: T): Promise<T> {
+export async function readable<T>(read: Promise<T>, otherwise: T): Promise<T> {
   try {
     return await read;
   } catch (error) {
