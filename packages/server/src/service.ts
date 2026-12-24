@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import {
   bindEvents,
   type CoverageRow,
@@ -19,9 +20,13 @@ import {
   type TraceEvent,
 } from "@daedalyze/ir";
 import {
+  defaultLabelStoreFile,
   defaultRunStoreFile,
   defaultStoreFile,
+  LabelStore,
+  labelKey,
   RunStore,
+  type SessionLabel,
   type SessionSummary,
   TraceStore,
 } from "@daedalyze/store";
@@ -75,6 +80,7 @@ import {
   type ImportResultMessage,
   type InitializeResult,
   type IrParams,
+  type LabelParams,
   type LineUsage,
   type LiveEventsParams,
   type LiveEventsResult,
@@ -132,8 +138,10 @@ export interface ServiceOptions extends HarnessOptions {
   counter?: TokenCounter;
   /** Home directory with vendor session logs, for `trace/import`. Default: the user's home. */
   logsHome?: string;
-  /** Run results file. Default: the user cache. */
+  /** Run results file. Default: the user data directory. */
   runStore?: string;
+  /** Own names and pins of sessions. Default: the user data directory. */
+  labels?: string;
 }
 
 type Listener = (notification: ChangedNotification) => void;
@@ -231,6 +239,7 @@ interface UsageIndex {
 export class HarnessService {
   private harness?: Promise<Harness>;
   private store?: Promise<TraceStore>;
+  private labelStore?: Promise<LabelStore>;
   /** Results that depend on the config only; cleared by `reload` and imports. */
   private readonly cache = new Map<string, Promise<unknown>>();
   /** IR with token counts, per loaded harness: a load that a reload overtook cannot leak in. */
@@ -263,6 +272,7 @@ export class HarnessService {
           throw error;
         }
       },
+      () => this.labels(),
     );
   }
 
@@ -276,6 +286,9 @@ export class HarnessService {
     const store = this.store;
     this.store = undefined;
     if (store) (await store.catch(() => undefined))?.close();
+    const labels = this.labelStore;
+    this.labelStore = undefined;
+    if (labels) (await labels.catch(() => undefined))?.close();
   }
 
   // ---------- caches ----------
@@ -301,6 +314,35 @@ export class HarnessService {
       });
     }
     return this.store;
+  }
+
+  private openLabels(): Promise<LabelStore> {
+    if (!this.labelStore) {
+      const opening = LabelStore.open(this.options.labels ?? defaultLabelStoreFile());
+      this.labelStore = opening;
+      opening.catch(() => {
+        if (this.labelStore === opening) this.labelStore = undefined;
+      });
+    }
+    return this.labelStore;
+  }
+
+  /**
+   * The own names and pins as they are now, in the field `label`. Reading makes no
+   * file. Labels that cannot be read must not hide the sessions: they are left
+   * out, and `label` says why when one is to be changed.
+   */
+  private async labels(): Promise<(ref: SessionRef) => { label?: SessionLabel }> {
+    let all: Map<string, SessionLabel> | undefined;
+    if (this.labelStore || existsSync(this.options.labels ?? defaultLabelStoreFile())) {
+      all = await this.openLabels()
+        .then((store) => store.all())
+        .catch(() => undefined);
+    }
+    return ({ vendor, sessionId }) => {
+      const label = all?.get(labelKey(vendor, sessionId));
+      return label ? { label } : {};
+    };
   }
 
   private memo<T>(key: string, make: () => Promise<T>): Promise<T> {
@@ -698,15 +740,22 @@ export class HarnessService {
     const from = params.from === undefined ? undefined : Date.parse(params.from);
     const to = params.to === undefined ? undefined : Date.parse(params.to);
     const started = (s: SessionSummary) => (s.startedAt ? Date.parse(s.startedAt) : Number.NaN);
-    const all = store
+    const labelled = await this.labels();
+    let all = store
       .sessions({ under: harness.repo.root })
       .filter((s) => !params.vendor || s.vendor === params.vendor)
       .filter((s) => from === undefined || started(s) >= from)
-      .filter((s) => to === undefined || started(s) < to);
+      .filter((s) => to === undefined || started(s) < to)
+      .map((s) => ({ ...s, ...labelled(s) }));
+    const pinnedFirst = <T extends { label?: SessionLabel }>(list: T[]): T[] =>
+      params.pinnedFirst
+        ? [...list.filter((s) => s.label?.pinned), ...list.filter((s) => !s.label?.pinned)]
+        : list;
     const offset = params.offset ?? 0;
     const limit = Math.min(params.limit ?? 50, MAX_SESSIONS);
     const outcome = params.outcome ?? "all";
     if (outcome === "all" && (params.sort ?? "newest") === "newest") {
+      all = pinnedFirst(all);
       return {
         total: all.length,
         sessions: all
@@ -725,7 +774,28 @@ export class HarnessService {
       // Stable: sessions of the same peak stay newest first.
       rows.sort((a, b) => (b.summary.peakContext ?? -1) - (a.summary.peakContext ?? -1));
     }
+    rows = pinnedFirst(rows);
     return { total: rows.length, sessions: rows.slice(offset, offset + limit) };
+  }
+
+  /** Names or pins a session of this repository, imported or running. */
+  async label({ vendor, sessionId, ...change }: LabelParams): Promise<SessionLabel> {
+    const harness = await this.load();
+    const store = await this.openStore();
+    const same = (s: SessionRef) => s.vendor === vendor && s.sessionId === sessionId;
+    if (
+      !store.sessions({ under: harness.repo.root, vendor }).some(same) &&
+      !(await this.live.list()).sessions.some(same)
+    ) {
+      throw new RpcError(
+        ErrorCodes.NotFound,
+        `no session ${vendor} ${sessionId} for this repository`,
+      );
+    }
+    const label = (await this.openLabels()).set(vendor, sessionId, change);
+    // No analysis depends on labels: the caches stay.
+    for (const listener of this.listeners) listener({ reason: "label" });
+    return label;
   }
 
   /** Totals of one session, read once per import of it. */
@@ -786,8 +856,12 @@ export class HarnessService {
       entry.uses += 1;
       uses.set(key, entry);
     }
+    const harness = await this.load();
+    const labelled = await this.labels();
     return {
       session: summary,
+      summary: this.sessionStats(await this.openStore(), summary, harness.repo.root),
+      ...labelled(ref),
       agents: agentTree(events),
       context: contextSamples(events),
       counts,
