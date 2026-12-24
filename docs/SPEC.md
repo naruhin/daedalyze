@@ -1334,7 +1334,7 @@ The user's own name and pin are the field `label` in `sessions/list`, `sessions/
 
 `live/events` is a request that waits, not a subscription: it works the same on all transports, and there is nothing to clean up after a client disconnects. The server reads the log at most once every 200 ms while a request is waiting, and forgets a session after a minute without requests.
 
-Server notifications: `workspace/changed {reason: "reload" | "import" | "label"}`, `trace/progress {vendor, done, total}`.
+Server notifications: `workspace/changed {reason: "reload" | "import" | "label" | "files", files?}` (`files`: the server watches the harness and saw a change on the disk), `trace/progress {vendor, done, total}`.
 
 Errors: the JSON-RPC 2.0 codes and our own: `-32001` configuration, `-32002` not found, `-32003` an import is already running, `-32004` the files changed since the preview, `-32800` request cancelled. Parameters are checked strictly: an extra field is a `-32602` error.
 

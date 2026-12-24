@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash } from "node:crypto";
 import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 
@@ -114,6 +115,55 @@ function overlayOf(root: string): Overlay | undefined {
   return overlay && overlay.root === resolve(root) ? overlay : undefined;
 }
 
+// ---------- what was read ----------
+
+/** A directory as it was listed. */
+export interface DirRead {
+  /** The directory the caller reads under: the repository, the home or a managed directory. */
+  root: string;
+  /** Its entries by name, and whether each is a directory. Empty when there was no such directory. */
+  entries: ReadonlyMap<string, boolean>;
+  /** Whether a new or a missing entry would matter to one of the readers. */
+  wants: ((name: string, isDirectory: boolean) => boolean)[];
+}
+
+export interface FileRead {
+  root: string;
+  /** Hash of the text; null when there is no file, undefined when only a part of it counts. */
+  digest: string | null | undefined;
+}
+
+/**
+ * Everything read through this module during `recordReads`, by absolute path:
+ * what has to stay the same for a second reading to give the same result.
+ */
+export class ReadLog {
+  readonly files = new Map<string, FileRead>();
+  readonly dirs = new Map<string, DirRead>();
+
+  file(root: string, path: string, text: string | null | undefined): void {
+    const digest =
+      typeof text === "string" ? createHash("sha256").update(text).digest("base64") : text;
+    this.files.set(resolve(path), { root: resolve(root), digest });
+  }
+
+  dir(root: string, path: string, entries: readonly Entry[], wants: DirRead["wants"][number]) {
+    const key = resolve(path);
+    this.dirs.set(key, {
+      root: resolve(root),
+      entries: new Map(entries.map((e) => [e.name, e.isDirectory])),
+      wants: [...(this.dirs.get(key)?.wants ?? []), wants],
+    });
+  }
+}
+
+const recording = new AsyncLocalStorage<ReadLog>();
+
+/** Runs `work` and notes in `log` what it reads through this module, also when it fails. */
+export function recordReads<T>(log: ReadLog, work: () => Promise<T>): Promise<T> {
+  return recording.run(log, work);
+}
+
 interface Entry {
   name: string;
   isDirectory: boolean;
@@ -137,8 +187,25 @@ async function entriesOf(path: string): Promise<Entry[]> {
 
 // ---------- reading ----------
 
-/** Reads a repo-relative file as text, or returns null when it does not exist. */
-export async function readText(root: string, rel: string): Promise<string | null> {
+/**
+ * Reads a repo-relative file as text, or returns null when it does not exist.
+ * `part`: the caller uses only a part of the file, so a `ReadLog` must not take
+ * every change of it for a change of the harness.
+ */
+export async function readText(
+  root: string,
+  rel: string,
+  { part = false }: { part?: boolean } = {},
+): Promise<string | null> {
+  const log = recording.getStore();
+  // Noted before the reading: a file that cannot be read now may be readable later.
+  log?.file(root, join(root, rel), undefined);
+  const text = await textOf(root, rel);
+  if (!part) log?.file(root, join(root, rel), text);
+  return text;
+}
+
+async function textOf(root: string, rel: string): Promise<string | null> {
   const overlay = overlayOf(root);
   if (overlay) {
     const place = await overlay.place(rel);
@@ -155,12 +222,26 @@ export async function readText(root: string, rel: string): Promise<string | null
   }
 }
 
-/** Sorted names of the entries directly under a repo-relative directory. */
+/**
+ * Sorted names of the entries directly under a repo-relative directory.
+ * `names`: the only names the caller looks for; others are left out.
+ */
 export async function listDir(
   root: string,
   rel: string,
+  names?: readonly string[],
+): Promise<{ name: string; isDirectory: boolean }[]> {
+  const entries = await list(root, rel, (name) => !names || names.includes(name));
+  return names ? entries.filter((entry) => names.includes(entry.name)) : entries;
+}
+
+async function list(
+  root: string,
+  rel: string,
+  wants: DirRead["wants"][number],
 ): Promise<{ name: string; isDirectory: boolean }[]> {
   let entries = await entriesOf(join(root, rel));
+  recording.getStore()?.dir(root, join(root, rel), entries, wants);
   const overlay = overlayOf(root);
   if (overlay) {
     const place = await overlay.place(rel);
@@ -185,13 +266,13 @@ export async function walk(
 ): Promise<string[]> {
   const found: string[] = [];
   const visit = async (dir: string): Promise<void> => {
-    for (const entry of await listDir(root, dir)) {
-      const path = dir === "" ? entry.name : posix.join(dir, entry.name);
-      if (entry.isDirectory) {
-        if (!IGNORED_DIRS.has(entry.name) && enter(path)) await visit(path);
-      } else if (match(path, entry.name)) {
-        found.push(path);
-      }
+    const at = (name: string) => (dir === "" ? name : posix.join(dir, name));
+    const wants = (name: string, isDirectory: boolean) =>
+      isDirectory ? !IGNORED_DIRS.has(name) && enter(at(name)) : match(at(name), name);
+    for (const entry of await list(root, dir, wants)) {
+      if (!wants(entry.name, entry.isDirectory)) continue;
+      if (entry.isDirectory) await visit(at(entry.name));
+      else found.push(at(entry.name));
     }
   };
   await visit(rel);
@@ -278,6 +359,8 @@ export async function walkLinked(
   onUnread: (path: string, reason: "outside" | "missing") => void = () => {},
 ): Promise<string[]> {
   const overlay = overlayOf(root);
+  const log = recording.getStore();
+  const wants = (name: string) => !IGNORED_DIRS.has(name);
   const realRoot = await realOf(root);
   let start = await realOf(join(root, rel));
   if (overlay && realRoot !== null) {
@@ -285,12 +368,15 @@ export async function walkLinked(
     if (place === null) return [];
     if (start === null && place !== undefined && overlay.has(place)) start = join(realRoot, place);
   }
+  // Nothing there yet: it may come.
+  if (start === null) log?.dir(root, join(root, rel), [], wants);
   if (realRoot === null || start === null || !contains(realRoot, start)) return [];
 
   const found: string[] = [];
   /** `open` holds the real paths of the directories from the start down to this one. */
   const visit = async (dir: string, real: string, open: readonly string[]): Promise<void> => {
     const onDisk = await entriesOf(real);
+    log?.dir(realRoot, real, onDisk, wants);
     const entries = overlay
       ? await overlay.entries(toPosix(relative(realRoot, real)), onDisk)
       : onDisk;
