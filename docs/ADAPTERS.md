@@ -9,7 +9,7 @@ adapter: see [Custom harness](custom-harness.md).
 | ------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | Instructions  | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/**/*.md` (`paths` frontmatter)                   | `AGENTS.override.md`, `AGENTS.md` or a name of `project_doc_fallback_filenames`, one per directory |
 | Rules         | requirement-like top-level list items (see "Rule selection" in the spec)                        | same                                                                                               |
-| Agents        | `.claude/agents/**/*.md`                                                                        | `.codex/agents/**/*.toml`                                                                          |
+| Agents        | `.claude/agents/**/*.md`                                                                        | `.codex/agents/**/*.toml`, `[agents.<name>]` in `.codex/config.toml`                               |
 | Skills        | `.claude/skills/*/SKILL.md`                                                                     | `SKILL.md` below `.agents/skills` and `.codex/skills`, six directories deep                        |
 | Commands      | `.claude/commands/**/*.md`                                                                      | not read                                                                                           |
 | Hooks         | `.claude/settings.json`, `.claude/settings.local.json` of the launch directory                  | `.codex/hooks.json`, `[hooks]` in `.codex/config.toml`                                             |
@@ -38,10 +38,16 @@ are not read are reported by `dz lint`.
 
 Known gaps: managed settings of Claude Code that are not files (the claude.ai console, a macOS
 profile, the Windows registry) and `CLAUDE_CONFIG_DIR`; the rest of the Codex user layer, admin
-skills, managed requirements and `.codex/` of intermediate directories. Nodes defined in TOML
+skills and managed requirements. Nodes defined in TOML
 point at the whole file (`ext.rangePrecision: "file"`).
 
-The Codex column is compared with the prompt of a real Codex: `packages/adapter-codex/test/reality` holds example
+Codex reads `.codex/` of every directory from the root to the launch directory. Hooks of all of them run. An MCP
+server defined in several is merged key by key: the node at the closest file has the values in force and lists the
+files in `ext.mergedFrom`. Of agents with one name the closest wins. A `hooks.json` that Codex drops as a whole (not
+plain JSON, or a key besides `hooks` and `description`) is reported by `dz lint`. A project that is not trusted in
+Codex has none of this, and the files do not show it.
+
+The Codex column is compared with a real Codex, its prompt and the hooks and MCP servers it reports: `packages/adapter-codex/test/reality` holds example
 repositories and what Codex 0.166 and 0.180 made of them. Record a new version with
 `pnpm tsx scripts/codex-context.ts <path to codex.js>`; it calls no model.
 

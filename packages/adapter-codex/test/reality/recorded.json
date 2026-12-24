@@ -33,7 +33,30 @@
     "a list of skills with descriptions": ["skill s-one with description"],
     "agents, also in nested directories": ["agent: About a-one", "agent: About a-two"],
     "agents of one name: the first file counts": ["agent: About a-first"],
-    "agents with gaps": []
+    "agents with gaps": [],
+    "hooks of all directories run": [
+      "hook app-toml",
+      "hook root-json",
+      "hook root-json",
+      "hook root-toml",
+      "hook web-json"
+    ],
+    "hooks.json without the key hooks is dropped": [],
+    "hooks.json with another key is dropped": [],
+    "hooks.json may have a description, but no comments": ["hook described"],
+    "hooks switched off": [],
+    "MCP servers are merged key by key": [
+      "server app no-such-app a b",
+      "server both no-such-web 1",
+      "server root no-such-root"
+    ],
+    "agents of all directories, the closest wins": [
+      "agent: About a-root",
+      "agent: About a-webfile"
+    ],
+    "an agent of a table wins over a file in its directory": ["agent: About a-table"],
+    "a file of a closer directory wins over a table": ["agent: About a-file"],
+    "tables with files": ["agent: About a-onefile", "agent: About a-twofile"]
   },
   "0.180.0": {
     "instructions from the root to the launch directory": ["I-app", "I-override", "I-root"],
@@ -65,6 +88,29 @@
     "a list of skills with descriptions": ["skill s-one with description"],
     "agents, also in nested directories": ["agent: About a-one", "agent: About a-two"],
     "agents of one name: the first file counts": ["agent: About a-first"],
-    "agents with gaps": []
+    "agents with gaps": [],
+    "hooks of all directories run": [
+      "hook app-toml",
+      "hook root-json",
+      "hook root-json",
+      "hook root-toml",
+      "hook web-json"
+    ],
+    "hooks.json without the key hooks is dropped": [],
+    "hooks.json with another key is dropped": [],
+    "hooks.json may have a description, but no comments": ["hook described"],
+    "hooks switched off": [],
+    "MCP servers are merged key by key": [
+      "server app no-such-app a b",
+      "server both no-such-web 1",
+      "server root no-such-root"
+    ],
+    "agents of all directories, the closest wins": [
+      "agent: About a-root",
+      "agent: About a-webfile"
+    ],
+    "an agent of a table wins over a file in its directory": ["agent: About a-table"],
+    "a file of a closer directory wins over a table": ["agent: About a-file"],
+    "tables with files": ["agent: About a-onefile", "agent: About a-twofile"]
   }
 }

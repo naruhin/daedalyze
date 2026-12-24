@@ -13,20 +13,21 @@ import {
   markdownComponent,
   patchEdits,
   type Removal,
-  readText,
   type TextEdit,
   type TextPlace,
 } from "@daedalyze/adapter-kit";
 import type { IRNode } from "@daedalyze/ir";
-import { parse as parseJsonc } from "jsonc-parser";
 import { editToml, editTomlText, removeFromConfig } from "./toml.ts";
 
 /** What taking a component out of a Codex harness means in its files. */
-async function removal(node: IRNode, root: string): Promise<Removal | { cannot: string }> {
+async function removal(node: IRNode): Promise<Removal | { cannot: string }> {
   const { file } = node.source;
   switch (node.kind) {
-    case "instruction":
     case "agent":
+      return node.ext?.declaredIn
+        ? { cannot: `it is declared in ${node.ext.declaredIn}; remove its table there` }
+        : "file";
+    case "instruction":
       return "file";
     case "rule":
       return "lines";
@@ -43,15 +44,12 @@ async function removal(node: IRNode, root: string): Promise<Removal | { cannot: 
       }
       const path = file.endsWith(".json") ? eventMapPath(node) : null;
       if (!path) return { cannot: "its place in hooks.json is not known" };
-      // hooks.json holds the event map either bare or under `hooks`.
-      const data = parseJsonc((await readText(root, file)) ?? "{}") as unknown;
-      const wrapped =
-        typeof data === "object" &&
-        data !== null &&
-        typeof (data as Record<string, unknown>).hooks === "object";
-      return { json: wrapped ? ["hooks", ...path] : path };
+      return { json: ["hooks", ...path] };
     }
     case "mcpServer":
+      // Codex merges the definitions, so without one of them the others stay in force.
+      if (Array.isArray(node.ext?.mergedFrom))
+        return { cannot: `it is put together from ${node.ext.mergedFrom.join(" and ")}` };
       return file.endsWith("config.toml")
         ? { path: ["mcp_servers", node.name], edit: removeFromConfig }
         : { cannot: "its place in the file is not known" };
@@ -102,6 +100,10 @@ function create(
   return { file: `${launch === "" ? "" : `${launch}/`}.codex/agents/${name}.toml`, text: toml };
 }
 
+/** An agent that is only a table of config.toml: its keys are not at the top of the file. */
+const inConfig = (node: IRNode): boolean =>
+  node.kind === "agent" && node.ext?.declaredIn === node.source.file;
+
 function field(
   node: IRNode,
   name: EditField,
@@ -109,6 +111,7 @@ function field(
 ): FieldPlace | { cannot: string } {
   if (node.kind !== "skill" && node.kind !== "agent")
     return { cannot: `Codex has no ${name} for this kind (${node.kind})` };
+  if (inConfig(node)) return { cannot: `it is written in ${node.source.file}` };
   if (name === "description") {
     if (value === null) return { cannot: `Codex needs a description to offer the ${node.kind}` };
     return { key: name, edit: node.kind === "skill" ? editFrontmatter : editToml };
@@ -125,6 +128,7 @@ function text(node: IRNode): TextPlace | { cannot: string } {
     case "skill":
       return "body";
     case "agent":
+      if (inConfig(node)) return { cannot: `it is written in ${node.source.file}` };
       return { key: "developer_instructions", edit: editTomlText };
     default:
       return { cannot: `a ${node.kind} has no text` };
@@ -134,7 +138,7 @@ function text(node: IRNode): TextPlace | { cannot: string } {
 export const write: NonNullable<HarnessAdapter["write"]> = (ir, patch, repo) =>
   patchEdits(ir, patch, repo, {
     vendor: "codex",
-    remove: (node) => removal(node, repo.root),
+    remove: (node) => removal(node),
     text,
     field,
     create: (op) => create(op, launchDirOf(repo)),

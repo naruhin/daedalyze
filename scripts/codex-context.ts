@@ -1,10 +1,11 @@
 /**
- * Records what a real Codex puts into the prompt for the example repositories
- * of `packages/adapter-codex/test/reality/cases.ts`:
+ * Records what a real Codex puts into the prompt, and which hooks and MCP
+ * servers it has in force, for the example repositories of `packages/adapter-codex/test/reality/cases.ts`:
  *
  *   pnpm tsx scripts/codex-context.ts <path to @openai/codex/bin/codex.js>
  *
- * It uses `codex debug prompt-input`, which calls no model and needs no login.
+ * It uses `codex debug prompt-input` and `codex app-server`, which call no model
+ * and need no login.
  * Codex starts MCP servers and hooks of the repository it runs in, so this is
  * for our own examples only. It runs with a home directory of its own; on
  * Windows it still lists the skills of `~/.agents/skills`, which are left out.
@@ -13,6 +14,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import {
   CASES,
@@ -41,7 +43,7 @@ function strings(value: unknown): string[] {
   return value && typeof value === "object" ? Object.values(value).flatMap(strings) : [];
 }
 
-async function prompt(example: Case, index: number): Promise<string> {
+async function record(example: Case, index: number): Promise<string[]> {
   const root = join(base, `${index}`, "repo");
   const home = join(base, `${index}`, "home");
   mkdirSync(join(root, example.launch ?? ""), { recursive: true });
@@ -49,16 +51,74 @@ async function prompt(example: Case, index: number): Promise<string> {
   put(home, { "config.toml": `[projects.'${root}']\ntrust_level = "trusted"\n` });
   execFileSync("git", ["init", "-q", root]);
   const { OPENAI_API_KEY: _, CODEX_API_KEY: __, ...env } = process.env;
-  const child = spawn(process.execPath, [codex, "debug", "prompt-input", "x"], {
+  const place = {
     cwd: join(root, example.launch ?? ""),
     env: { ...env, CODEX_HOME: home, HOME: home, USERPROFILE: home },
+  };
+  return [...marksOf(await prompt(place, example.name)), ...(await inForce(place))].sort();
+}
+
+interface Place {
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+}
+
+/** Hooks and MCP servers, as the app server lists them. */
+async function inForce({ cwd, env }: Place): Promise<string[]> {
+  const server = spawn(process.execPath, [codex, "app-server"], {
+    cwd,
+    env,
+    stdio: ["pipe", "pipe", "ignore"],
+    timeout: 60_000,
+  });
+  const send = (message: object) => server.stdin.write(`${JSON.stringify(message)}\n`);
+  const answers = new Map<number, unknown>();
+  send({
+    id: 0,
+    method: "initialize",
+    params: { clientInfo: { name: "daedalyze", version: "0" } },
+  });
+  for await (const line of createInterface({ input: server.stdout })) {
+    const { id, result, error } = JSON.parse(line);
+    if (error) throw new Error(`codex app-server: ${error.message}`);
+    if (id === undefined) continue;
+    answers.set(id, result);
+    if (id === 0) {
+      send({ method: "initialized" });
+      send({ id: 1, method: "hooks/list", params: { cwds: [cwd] } });
+      send({ id: 2, method: "config/read", params: { cwd } });
+    }
+    if (answers.size === 3) break;
+  }
+  // It ends with its input; killing the launcher would leave the real process behind.
+  const closed = new Promise((done) => server.on("close", done));
+  server.stdin.end();
+  server.stdout.resume();
+  await closed;
+  const hooks = answers.get(1) as { data: { hooks: { command?: string; enabled: boolean }[] }[] };
+  const { config } = answers.get(2) as {
+    config: {
+      mcp_servers?: Record<string, { command?: string; args?: string[]; enabled?: boolean }>;
+    };
+  };
+  return [
+    ...hooks.data.flatMap((d) => d.hooks.filter((h) => h.enabled).map((h) => `hook ${h.command}`)),
+    ...Object.entries(config.mcp_servers ?? {})
+      .filter(([, s]) => s.enabled !== false)
+      .map(([name, s]) => ["server", name, s.command, ...(s.args ?? [])].join(" ")),
+  ];
+}
+
+async function prompt(place: Place, name: string): Promise<string> {
+  const child = spawn(process.execPath, [codex, "debug", "prompt-input", "x"], {
+    ...place,
     stdio: ["ignore", "pipe", "inherit"],
     timeout: 60_000,
   });
   const chunks: Buffer[] = [];
   child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
   const code = await new Promise((done) => child.on("close", done));
-  if (code !== 0) throw new Error(`codex ended with ${code} for "${example.name}"`);
+  if (code !== 0) throw new Error(`codex ended with ${code} for "${name}"`);
   return strings(JSON.parse(Buffer.concat(chunks).toString())).join("\n");
 }
 
@@ -67,7 +127,7 @@ function marksOf(text: string): string[] {
     (m) => `skill ${m[1]}${m[2]?.trim() ? " with description" : ""}`,
   );
   const agents = [...text.matchAll(/^About a-[\w-]+$/gm)].map((m) => `agent: ${m[0]}`);
-  return [...instructionMarks(text), ...skills, ...agents].sort();
+  return [...instructionMarks(text), ...skills, ...agents];
 }
 
 try {
@@ -77,7 +137,7 @@ try {
   await Promise.all(
     Array.from({ length: 4 }, async () => {
       for (let next = queue.shift(); next; next = queue.shift())
-        found[next[1].name] = marksOf(await prompt(next[1], next[0]));
+        found[next[1].name] = await record(next[1], next[0]);
     }),
   );
   const all = JSON.parse(readFileSync(RECORD, "utf8")) as Record<string, unknown>;

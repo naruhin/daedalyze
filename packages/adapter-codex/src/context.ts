@@ -1,5 +1,6 @@
 import { type ContextPoint, defaultResolveContext, type LoadedItem } from "@daedalyze/adapter-kit";
 import type { AgentNode, HarnessIR, IRNode } from "@daedalyze/ir";
+import { isUsable } from "./layers.ts";
 import { isListed } from "./skills.ts";
 
 const byId = (a: LoadedItem, b: LoadedItem): number =>
@@ -23,14 +24,6 @@ function instructions(ir: HarnessIR): LoadedItem[] {
     ];
   });
 }
-
-/** Codex drops an agent file that lacks one of the three. */
-const isUsable = ({ raw }: AgentNode): boolean => {
-  const data = raw as Record<string, unknown>;
-  return ["name", "description", "developer_instructions"].every(
-    (key) => typeof data[key] === "string",
-  );
-};
 
 function listings(ir: HarnessIR, withAgents: boolean): LoadedItem[] {
   return ir.nodes.flatMap((node: IRNode): LoadedItem[] => {
@@ -97,7 +90,8 @@ export function resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[] {
   if (at.agent === undefined) return [...instructions(ir), ...listings(ir, true)].sort(byId);
 
   const agent = ir.nodes.find(
-    (node): node is AgentNode => node.kind === "agent" && node.name === at.agent,
+    (node): node is AgentNode =>
+      node.kind === "agent" && node.name === at.agent && node.load !== "never",
   );
   if (!agent) return [];
   return [

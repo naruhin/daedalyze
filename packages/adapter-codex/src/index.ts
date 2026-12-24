@@ -1,20 +1,14 @@
 import { posix } from "node:path";
 import {
-  asString,
-  asStringList,
   countLines,
   type Detection,
-  groupNodes,
   type HarnessAdapter,
   HOME_PREFIX,
-  hooksFromEventMap,
   type LayerSet,
   launchDirOf,
-  lineAt,
   listDir,
   missingHookScripts,
   nodeId,
-  overrideChain,
   parseFrontmatter,
   placeOf,
   type RepoRef,
@@ -33,12 +27,20 @@ import {
   type InstructionNode,
   IR_SCHEMA_VERSION,
   type IRNode,
-  type McpServerNode,
 } from "@daedalyze/ir";
-import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser";
-import { parse as parseToml } from "smol-toml";
 import { resolveContext } from "./context.ts";
 import { headless } from "./headless.ts";
+import {
+  agentsOf,
+  type ConfigDir,
+  fallbackNames,
+  hooksOf,
+  projectDir,
+  safeToml,
+  serversOf,
+  setting,
+  unreadHooks,
+} from "./layers.ts";
 import { type CodexConfig, unrestrictedShell } from "./permissions.ts";
 import { addPlugins, pluginOverrides } from "./plugins.ts";
 import { projectSkills, SKILL_DIRS, skillFiles } from "./skills.ts";
@@ -78,9 +80,7 @@ const DEFAULT_LAYERS: LayerSet = ["project"];
  * only the `plugins` table is used.
  *
  * Not read yet: the rest of the user layer (~/.codex, ~/.agents/skills),
- * admin skills, `.codex/` of directories between the root and the launch
- * directory (Codex merges all of them; only the launch directory's is read),
- * project trust. File locations
+ * admin skills, project trust. File locations
  * follow the Codex docs as of December 2026 and must be re-checked against
  * `upstream` before a release. Field names inside `.codex/agents/*.toml` are
  * kept in `raw` untouched; only `name`, `description` and `model` are lifted.
@@ -163,15 +163,13 @@ async function diagnose(
   found.push(...(await missingHookScripts(repo, nodes, { from: () => [launch, ""] })));
 
   const configs: CodexConfig[] = [];
-  const add = (file: string, text: string | null) => {
-    if (text !== null) configs.push({ file, text, data: safeToml(text) });
-  };
-  const config = ".codex/config.toml";
-  if (layers.includes("user")) add(`${HOME_PREFIX}${config}`, await readHomeText(repo, config));
-  for (const dir of launchPathOf(launch)) {
-    const file = `${dir === "" ? "" : `${dir}/`}${config}`;
-    add(file, await readText(repo.root, file));
-  }
+  const user = ".codex/config.toml";
+  const text = layers.includes("user") ? await readHomeText(repo, user) : null;
+  if (text !== null) configs.push({ file: `${HOME_PREFIX}${user}`, text, data: safeToml(text) });
+  const dirs: ConfigDir[] = [];
+  for (const dir of launchPathOf(launch)) dirs.push(await projectDir(repo.root, dir));
+  configs.push(...dirs.flatMap(({ config }) => config ?? []));
+  found.push(...(await unreadHooks(dirs)));
   found.push(...unrestrictedShell(VENDOR, configs));
   return found;
 }
@@ -186,23 +184,14 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
   const ruleOptions = (await readConfig(repo.root)).rules;
 
   const launch = launchDirOf(repo);
-  const prefix = launch === "" ? "" : `${launch}/`;
   const launchPath = launchPathOf(launch);
 
-  // `.codex/config.toml` of every directory from the root to the launch
-  // directory; the closest one that sets a key wins.
-  const configs: { file: string; text: string; data: Record<string, unknown> }[] = [];
-  let maxBytes: number = CODEX_LIMITS.projectDocMaxBytes;
-  let fallbacks: readonly string[] = [];
-  for (const dir of launchPath) {
-    const file = `${dir === "" ? "" : `${dir}/`}.codex/config.toml`;
-    const text = await readText(repo.root, file);
-    if (text === null) continue;
-    const config = safeToml(text);
-    configs.push({ file, text, data: config });
-    if (typeof config.project_doc_max_bytes === "number") maxBytes = config.project_doc_max_bytes;
-    fallbacks = asStringList(config.project_doc_fallback_filenames) ?? fallbacks;
-  }
+  // `.codex/` of every directory from the root to the launch directory.
+  const dirs: ConfigDir[] = [];
+  for (const dir of launchPath) dirs.push(await projectDir(repo.root, dir));
+  const limit = setting(dirs, "project_doc_max_bytes");
+  const maxBytes = typeof limit === "number" ? limit : CODEX_LIMITS.projectDocMaxBytes;
+  const fallbacks = fallbackNames(dirs);
 
   // Codex walks from the project root down to the launch directory and takes
   // one file per directory, the first that exists: AGENTS.override.md,
@@ -281,123 +270,17 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
   }
 
   // The merged config: how skills are listed is the same for all of them.
-  const listing = (key: string, table: string): unknown =>
-    configs
-      .map(({ data }) => (data[table] as Record<string, unknown> | undefined)?.[key])
-      .findLast((value) => value !== undefined);
-  const hidden = listing("include_instructions", "skills") === false;
-  const described = listing("omit_skill_descriptions", "features") === false;
+  const hidden = setting(dirs, "skills", "include_instructions") === false;
+  const described = setting(dirs, "features", "omit_skill_descriptions") === false;
   for (const skill of await projectSkills(repo.root, launchPath)) {
     if (hidden || described) skill.ext = { ...skill.ext, listing: hidden ? "none" : "description" };
     nodes.push(skill);
   }
 
-  const agents: IRNode[] = [];
-  for (const file of await walk(repo.root, `${prefix}.codex/agents`, (_p, name) =>
-    name.endsWith(".toml"),
-  )) {
-    const text = (await readText(repo.root, file)) ?? "";
-    const data = safeToml(text);
-    const name = asString(data.name) ?? posix.basename(file, ".toml");
-    const description = asString(data.description);
-    const model = asString(data.model);
-    const id = nodeId(VENDOR, "agent", "project", name);
-    const same = agents.filter((agent) => agent.name === name).length;
-    agents.push({
-      id: same === 0 ? id : `${id}#${same + 1}`,
-      kind: "agent",
-      name,
-      vendor: VENDOR,
-      layer: "project",
-      source: { file, range: [1, countLines(text)] },
-      load: "on-invoke",
-      raw: data,
-      ...(description ? { description } : {}),
-      ...(model ? { model } : {}),
-    });
-  }
-
-  nodes.push(...agents);
-  // Of agents with one name the first file by path counts.
-  for (const group of groupNodes(agents, (agent) => agent.name))
-    edges.push(...overrideChain(group));
-
-  // Hooks: hooks.json and the inline [hooks] tables share one event structure.
-  const hooksJsonFile = `${prefix}.codex/hooks.json`;
-  const hooksJson = await readText(repo.root, hooksJsonFile);
-  if (hooksJson !== null) {
-    const tree = parseTree(hooksJson);
-    const root = parseJsonc(hooksJson) as Record<string, unknown> | undefined;
-    const wrapped = root && typeof root.hooks === "object" && root.hooks !== null;
-    nodes.push(
-      ...hooksFromEventMap({
-        vendor: VENDOR,
-        layer: "project",
-        file: hooksJsonFile,
-        events: wrapped ? root.hooks : root,
-        rangeOf: (event, group, index) => {
-          const path = wrapped
-            ? ["hooks", event, group, "hooks", index]
-            : [event, group, "hooks", index];
-          const node = tree && findNodeAtLocation(tree, path);
-          if (!node) return [1, countLines(hooksJson)];
-          return [lineAt(hooksJson, node.offset), lineAt(hooksJson, node.offset + node.length)];
-        },
-      }),
-    );
-  }
-
-  const configFile = `${prefix}.codex/config.toml`;
-  const configToml = await readText(repo.root, configFile);
-  if (configToml !== null) {
-    const config = safeToml(configToml);
-    const wholeFile: [number, number] = [1, countLines(configToml)];
-    // smol-toml reports no positions, so TOML-defined nodes point at the whole
-    // file. `ext.rangePrecision` tells the UI not to trust the line range.
-    const imprecise = { rangePrecision: "file" };
-
-    const inlineHooks = hooksFromEventMap({
-      vendor: VENDOR,
-      layer: "project",
-      file: configFile,
-      events: config.hooks,
-      rangeOf: () => wholeFile,
-    }).map((hook) => ({
-      ...hook,
-      // hooks.json and config.toml may both define hooks; Codex loads both.
-      id: `${hook.id}@config.toml`,
-      name: `${hook.name}@config.toml`,
-      ext: imprecise,
-    }));
-    nodes.push(...inlineHooks);
-
-    const servers = config.mcp_servers;
-    if (servers && typeof servers === "object" && !Array.isArray(servers)) {
-      for (const name of Object.keys(servers).sort()) {
-        const raw = ((servers as Record<string, unknown>)[name] ?? {}) as Record<string, unknown>;
-        const command = asString(raw.command);
-        const url = asString(raw.url);
-        const args = Array.isArray(raw.args)
-          ? raw.args.filter((arg): arg is string => typeof arg === "string")
-          : undefined;
-        const server: McpServerNode = {
-          id: nodeId(VENDOR, "mcpServer", "project", name),
-          kind: "mcpServer",
-          name,
-          vendor: VENDOR,
-          layer: "project",
-          source: { file: configFile, range: wholeFile },
-          load: "always",
-          raw,
-          ext: imprecise,
-          transport: command ? "stdio" : url ? "http" : "unknown",
-          ...(command ? { command } : {}),
-          ...(args && args.length > 0 ? { args } : {}),
-          ...(url ? { url } : {}),
-        };
-        nodes.push(server);
-      }
-    }
+  nodes.push(...(await hooksOf(dirs)));
+  for (const found of [await agentsOf(dirs), serversOf(dirs)]) {
+    nodes.push(...found.nodes);
+    edges.push(...found.edges);
   }
 
   const userConfig = layers.includes("user")
@@ -416,20 +299,12 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
               data: safeToml(userConfig),
             },
           ]),
-      ...configs.map((c) => ({ ...c, layer: "project" as const })),
+      ...dirs.flatMap(({ config }) => (config ? [{ ...config, layer: "project" as const }] : [])),
     ],
   });
   edges.push(...pluginOverrides(nodes));
 
   return sortIR({ schemaVersion: IR_SCHEMA_VERSION, vendors: [VENDOR], nodes, edges });
-}
-
-function safeToml(text: string): Record<string, unknown> {
-  try {
-    return parseToml(text) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
 }
 
 export default adapter;

@@ -18,6 +18,12 @@ const agent = (name: string, about = name): string =>
 const long = (name: string): string => `I-${name}\n${"x".repeat(60)}\nI-${name}-end\n`;
 const skills = (paths: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(paths).map(([dir, name]) => [`${dir}/SKILL.md`, skill(name)]));
+const hooks = (...commands: string[]): string =>
+  JSON.stringify({
+    hooks: { Stop: [{ hooks: commands.map((command) => ({ type: "command", command })) }] },
+  });
+const hookTable = (command: string): string =>
+  `[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ntype = "command"\ncommand = "${command}"\n`;
 const CONFIG = ".codex/config.toml";
 
 export const CASES: readonly Case[] = [
@@ -173,6 +179,93 @@ export const CASES: readonly Case[] = [
       ".codex/agents/a-notext.toml": 'name = "a-notext"\ndescription = "About a-notext"\n',
       ".codex/agents/a-noname.toml":
         'description = "About a-noname"\ndeveloper_instructions = "x"\n',
+    },
+  },
+  {
+    name: "hooks of all directories run",
+    launch: "web/app",
+    files: {
+      ".codex/hooks.json": hooks("root-json"),
+      [CONFIG]: hookTable("root-toml"),
+      "web/.codex/hooks.json": hooks("web-json", "root-json"),
+      "web/app/.codex/config.toml": hookTable("app-toml"),
+      "web/app/deep/.codex/hooks.json": hooks("below"),
+    },
+  },
+  {
+    name: "hooks.json without the key hooks is dropped",
+    files: { ".codex/hooks.json": JSON.stringify(JSON.parse(hooks("bare")).hooks) },
+  },
+  {
+    name: "hooks.json with another key is dropped",
+    files: { ".codex/hooks.json": JSON.stringify({ ...JSON.parse(hooks("extra")), Stop: [] }) },
+  },
+  {
+    name: "hooks.json may have a description, but no comments",
+    launch: "web",
+    files: {
+      ".codex/hooks.json": JSON.stringify({ ...JSON.parse(hooks("described")), description: "x" }),
+      "web/.codex/hooks.json": `// comment\n${hooks("commented")}`,
+    },
+  },
+  {
+    name: "hooks switched off",
+    launch: "web",
+    files: {
+      [CONFIG]: hookTable("off"),
+      "web/.codex/config.toml": "[features]\nhooks = false\n",
+    },
+  },
+  {
+    name: "MCP servers are merged key by key",
+    launch: "web/app",
+    files: {
+      [CONFIG]: [
+        '[mcp_servers.both]\ncommand = "no-such-root"\nargs = ["1"]',
+        '[mcp_servers.root]\ncommand = "no-such-root"',
+        '[mcp_servers.off]\ncommand = "no-such-root"\n',
+      ].join("\n"),
+      "web/.codex/config.toml":
+        '[mcp_servers.both]\ncommand = "no-such-web"\n[mcp_servers.off]\nenabled = false\n',
+      "web/app/.codex/config.toml":
+        '[mcp_servers.app]\ncommand = "no-such-app"\nargs = ["a", "b"]\n',
+    },
+  },
+  {
+    name: "agents of all directories, the closest wins",
+    launch: "web/app",
+    files: {
+      ".codex/agents/x.toml": agent("a-same", "a-rootfile"),
+      ".codex/agents/y.toml": agent("a-root"),
+      "web/.codex/agents/x.toml": agent("a-same", "a-webfile"),
+      "web/app/deep/.codex/agents/z.toml": agent("a-below"),
+    },
+  },
+  {
+    name: "an agent of a table wins over a file in its directory",
+    files: {
+      [CONFIG]: '[agents]\nmax_threads = 4\n[agents.a-same]\ndescription = "About a-table"\n',
+      ".codex/agents/x.toml": agent("a-same", "a-file"),
+    },
+  },
+  {
+    name: "a file of a closer directory wins over a table",
+    launch: "web",
+    files: {
+      [CONFIG]: '[agents.a-same]\ndescription = "About a-table"\n',
+      "web/.codex/agents/x.toml": agent("a-same", "a-file"),
+    },
+  },
+  {
+    name: "tables with files",
+    files: {
+      [CONFIG]: [
+        '[agents.a-one]\ndescription = "About a-table"\nconfig_file = "roles/one.toml"',
+        '[agents.a-two]\nconfig_file = "roles/two.toml"',
+        '[agents.a-gone]\ndescription = "About a-gone"\nconfig_file = "roles/gone.toml"\n',
+      ].join("\n"),
+      ".codex/roles/one.toml": 'description = "About a-onefile"\ndeveloper_instructions = "x"\n',
+      ".codex/roles/two.toml": 'description = "About a-twofile"\ndeveloper_instructions = "x"\n',
     },
   },
 ];

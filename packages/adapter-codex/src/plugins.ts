@@ -10,6 +10,7 @@ import {
   listHomeDir,
   markNotLoaded,
   nodeId,
+  OVERRIDDEN,
   overrideChain,
   parseFrontmatter,
   type RepoRef,
@@ -391,7 +392,11 @@ export function pluginOverrides(nodes: readonly IRNode[]): Edge[] {
   for (const node of nodes) {
     if (node.kind === "mcpServer" && node.layer === "plugin" && node.load !== "never") {
       const own = nodes.find(
-        (n) => n.kind === "mcpServer" && n.layer !== "plugin" && n.name === node.name,
+        (n) =>
+          n.kind === "mcpServer" &&
+          n.layer !== "plugin" &&
+          n.name === node.name &&
+          n.ext?.notLoaded !== OVERRIDDEN,
       );
       if (own) edges.push(...overrideChain([own, node]));
     } else if (node.kind === "plugin" && node.layer === "user") {

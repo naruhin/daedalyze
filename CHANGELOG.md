@@ -53,6 +53,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   read from `.codex/skills` and from nested directories, and a skill without a description is not counted, since Codex
   drops it. An empty `AGENTS.override.md` hides the `AGENTS.md` next to it. `project_doc_fallback_filenames`,
   `allow_implicit_invocation: false`, `omit_skill_descriptions` and `skills.include_instructions` are taken into account.
+- Hooks, MCP servers and agents of Codex are read from `.codex/` of every directory from the root to the launch
+  directory, not only of the launch directory, and combined as Codex does it. Agents declared as `[agents.<name>]` in
+  `config.toml` are read too. `dz lint` reports a `hooks.json` that Codex drops as a whole.
 
 ## 0.1.3 (2026-12-24)
 

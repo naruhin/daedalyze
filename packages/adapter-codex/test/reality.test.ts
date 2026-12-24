@@ -19,7 +19,13 @@ async function computed({ files, launch }: Case): Promise<string[]> {
     writeFileSync(join(root, file), text);
   }
   const ir = await adapter.parse({ root, ...(launch ? { launchDir: launch } : {}) });
-  return adapter
+  const config = ir.nodes.flatMap((node): string[] => {
+    if (node.kind === "hook" && node.handler.type === "command")
+      return node.ext?.notLoaded ? [] : [`hook ${node.handler.command}`];
+    if (node.kind !== "mcpServer" || node.load === "never") return [];
+    return [["server", node.name, node.command, ...(node.args ?? [])].join(" ")];
+  });
+  const context = adapter
     .resolveContext(ir, { phase: "session-start" })
     .flatMap((item): string[] => {
       const node = ir.nodes.find((n) => n.id === item.nodeId);
@@ -31,8 +37,8 @@ async function computed({ files, launch }: Case): Promise<string[]> {
       if (node?.kind !== "skill") return [];
       const name = node.name.slice(node.name.lastIndexOf(":") + 1);
       return [`skill ${name}${item.part === "metadata" ? " with description" : ""}`];
-    })
-    .sort();
+    });
+  return [...context, ...config].sort();
 }
 
 const versions = Object.keys(recorded);

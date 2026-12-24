@@ -355,6 +355,7 @@ How this is reflected in the IR:
 - Claude Code, one name in several layers. Skills: managed, user, project; a skill beats a command. Agents: managed, project (the nearest directory first), user. MCP servers and the switch of a plugin: managed, local, project, user. Instructions and hooks of all layers add up.
 - Codex plugins, with the user layer. The documentation is thin, so the semantics come from the sources of `openai/codex`. `[plugins."<name>@<marketplace>"]` of `~/.codex/config.toml` and of the project turns a plugin on or off; the installed copy is `~/.codex/plugins/cache/<marketplace>/<name>/<version>/` (`local`, otherwise the highest version). A plugin installed from the account's catalog has no entry in the config: `ext.enabledOrigin: "unknown"`. Skills are named `<plugin>:<skill>`; MCP servers keep their names, and a server of `config.toml` with the same name wins.
 - Codex. An `AGENTS.md` that the vendor will not load in this session (below cwd, off the path, shadowed by an override, empty) stays in the IR with `load: "never"` and the reason in `ext.notLoaded`.
+- Codex, `.codex/` of the directories from the root to cwd (compared with Codex 0.166 and 0.180). Hooks add up; `[features] hooks = false` switches all off. MCP servers are merged key by key, arrays replaced, the closest directory wins; the other definitions stay in the IR as overridden, with the file in their id. Of agents with one name the closest wins; in one directory `[agents.<name>]` wins over a file of `agents/`, and an agent whose `config_file` is missing does not load. Ids of hooks and agents below the root start with the directory: `codex:hook:project:apps/web:Stop:*:0.0`.
 - `scope` was moved to the common node fields: not only an instruction can be conditional, but also a nested skill. For a skill in the `file-access` phase, only the metadata reaches the context.
 
 Differences from the original plan:
@@ -368,7 +369,7 @@ Differences from the original plan:
 Not implemented and still to be done:
 
 - Claude Code: managed settings that are not files (the claude.ai console, a macOS profile, the Windows registry; they outrank the files), `allowedMcpServers` and `deniedMcpServers`, a plugin MCP server dropped because another server has its endpoint, `CLAUDE_CONFIG_DIR`, `@path` imports (the content of an import is loaded together with `CLAUDE.md`, so it is `always`, not `instructed`), reading of `AGENTS.md` by Claude Code itself when there is no `CLAUDE.md`, `settings.local.json` in the root of the git repository (except on Windows).
-- Codex: the user layer except plugins, apps of plugins (`.app.json`), managed requirements, `.codex/` of intermediate directories, project trust, `project_doc_max_bytes`.
+- Codex: the user layer except plugins, apps of plugins (`.app.json`), managed requirements, project trust.
 - Claude Code auto memory (`~/.claude/projects/<p>/memory/MEMORY.md`) is loaded at start but lies in the forbidden `projects/`. This is a deliberate blind spot for the sake of privacy.
 
 ### Context composition by vendor (`resolveContext`)
@@ -385,7 +386,7 @@ Not implemented and still to be done:
 
 Claude Code reads `AGENTS.md` (since 2.1.277) when no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` is in the launch directory or above it; in a directory below, when that directory has none either. The setting `instructionFiles` of the user or managed settings can ask for both files, for `CLAUDE.md` only or for managed instructions only; without `--user` the default is assumed. A repository whose only file for Claude Code is `AGENTS.md` is detected as `borrowed`: its context is computed, but `drift` leaves the vendor out and `dz run` uses it only with `--vendor`.
 
-Not modeled yet: imports of the user and managed layers, the `MEMORY.md` auto memory, the skill list budget (1% of the context window in Claude Code, 2% in Codex; the size of the model's window is needed), `claudeMdExcludes`, the global `~/.codex/AGENTS.md`, `allow_implicit_invocation` and `skills.config` in Codex, `enabled_tools`/`disabled_tools`, truncation of nested Claude Code files loaded on demand (40,000 / 150,000 characters).
+Not modeled yet: imports of the user and managed layers, the `MEMORY.md` auto memory, the skill list budget (1% of the context window in Claude Code, 2% in Codex; the size of the model's window is needed), `claudeMdExcludes`, the global `~/.codex/AGENTS.md`, `skills.config` of the user in Codex, `enabled_tools`/`disabled_tools`, truncation of nested Claude Code files loaded on demand (40,000 / 150,000 characters).
 
 ### Claude Code session logs (`importTrace`)
 
