@@ -3,7 +3,7 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
-## Unreleased
+## 0.1.3 (2026-12-24)
 
 - Node.js 22.15 or later is required. 0.1.2 declared 22.13 but did not start on 22.13 and 22.14: it needs the
   zstd support that Node.js got in 22.15.
