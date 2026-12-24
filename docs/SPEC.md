@@ -606,6 +606,23 @@ Rules of the screen:
 | Hook blocks        | A hook blocked at least 3 times and at least half of its runs                                                                                                                                                    |
 | Context full again | A compaction within 15 replies after the previous one                                                                                                                                                            |
 
+Each threshold can be set in the config, and `off` switches a hint off. What is left out keeps its default; these are the defaults:
+
+```yaml
+# .daedalyze/config.yaml
+hints:
+  reread: 3
+  same_failure: 3
+  stuck: 3
+  heavy: { tokens: 20000, share: 0.2 }
+  denied: 3
+  hook_blocks: { count: 3, share: 0.5 }
+  refilled: 15
+```
+
+- A wrong value or name is an error with its path, such as `hints.heavy.share`. `dz doctor` reports it too.
+- The model of a session, the rules and the words of the hints are in `packages/server` (`@daedalyze/server/live-model`), without DOM or Node.js, so that every place that shows hints counts them the same way.
+
 **Notices.** "Notify me" on the Live screen, off by default and remembered by the browser, tells the user about running sessions while the page does not have the focus:
 
 - a session waits for the next prompt (`busy` → `idle`);

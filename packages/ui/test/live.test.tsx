@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+
+import type { Hint } from "@daedalyze/server/live-model";
 import type {
   LiveEventsParams,
   LiveEventsResult,
@@ -10,7 +12,6 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
 import { LiveFeed } from "../src/screens/live/feed.ts";
-import type { Hint } from "../src/screens/live/hints.ts";
 import {
   agentState,
   contextParts,

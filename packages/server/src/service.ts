@@ -32,6 +32,7 @@ import {
 } from "@daedalyze/store";
 import { applyEdit, type FixesOf, fixesFor, previewEdit, StalePreviewError } from "./edit.ts";
 import { matchesSearch, searchWords } from "./event-search.ts";
+import { hintConfig } from "./hint-config.ts";
 import {
   ADAPTERS,
   agentOf,
@@ -996,6 +997,7 @@ export class HarnessService {
    */
   async structure(params: StructureParams = {}): Promise<StructureResult> {
     const harness = await this.load();
+    const hints = hintConfig(harness.config);
     const counted = await this.ir({ rules: true });
     const [reports, index, coverage, counts] = await Promise.all([
       this.budgets(),
@@ -1167,6 +1169,7 @@ export class HarnessService {
           endText(a.to).localeCompare(endText(b.to)),
       ),
       sessions,
+      ...("hints" in harness.config ? { hints } : {}),
     };
   }
 

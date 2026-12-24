@@ -3,6 +3,7 @@ export * from "./delta.ts";
 export * from "./edit.ts";
 export * from "./git.ts";
 export * from "./highlights.ts";
+export * from "./hint-config.ts";
 export * from "./host.ts";
 export * from "./http.ts";
 export * from "./optimize.ts";

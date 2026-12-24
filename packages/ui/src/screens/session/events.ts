@@ -117,8 +117,4 @@ export function markText(
   return text;
 }
 
-/** A tool's short name for a lane: `tracker · create_issue` for `mcp__tracker__create_issue`. */
-export function toolShort(tool: string): string {
-  const mcp = /^mcp__(.+?)__(.+)$/.exec(tool);
-  return mcp ? `${mcp[1]} · ${mcp[2]}` : tool;
-}
+export { toolShort } from "@daedalyze/server/words";

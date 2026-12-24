@@ -1,7 +1,7 @@
 /**
  * Protocol of the local server: JSON-RPC 2.0 over stdio (IDE shells) and over
- * HTTP and WebSocket on loopback (browser). The UI imports only these types;
- * it never imports the engine. Every number carries its origin where it is
+ * HTTP and WebSocket on loopback (browser). The UI imports these types
+ * and the pure modules with an entry of their own; it never imports the engine. Every number carries its origin where it is
  * not obvious: `observed` (from logs) or `computed` (from the config).
  *
  * Versioning: new methods and new optional fields keep `PROTOCOL_VERSION`;
@@ -27,6 +27,7 @@ import type {
 } from "@daedalyze/ir";
 import type { ArmComparison, RuleStatusRow, RunCoverageReport } from "@daedalyze/runner";
 import type { LabelChange, SessionLabel, SessionSummary } from "@daedalyze/store";
+import type { HintLimits } from "./hints.ts";
 
 export const PROTOCOL_VERSION = 1;
 
@@ -668,6 +669,8 @@ export interface StructureResult {
   links: StructureLink[];
   /** Imported sessions per vendor; a vendor without any is absent. */
   sessions: Record<string, number>;
+  /** Thresholds of the hints on a session; absent: the config has none, the defaults apply. */
+  hints?: HintLimits;
 }
 
 // ---------- trace import ----------

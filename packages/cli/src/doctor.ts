@@ -24,7 +24,7 @@ import {
   imageSpec,
   missingCredentials,
 } from "@daedalyze/runner";
-import { traceState } from "@daedalyze/server";
+import { hintConfig, traceState } from "@daedalyze/server";
 import { inspectStore, type StoreKind, storeLocations, TraceStore } from "@daedalyze/store";
 import type { Command } from "commander";
 import {
@@ -101,7 +101,7 @@ function nodeCheck({ node }: Machine): Check {
 /** Every error of the config, not only the first: each section is read by its own part of the tool. */
 function configErrors(config: DaedalyzeConfig): string[] {
   const errors: string[] = [];
-  for (const read of [budgetConfig, lintConfig, driftConfig, customSources]) {
+  for (const read of [budgetConfig, lintConfig, driftConfig, hintConfig, customSources]) {
     try {
       read(config);
     } catch (error) {
