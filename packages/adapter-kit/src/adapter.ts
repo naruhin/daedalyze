@@ -72,7 +72,8 @@ export interface LoadedItem {
  * - `invalid-metadata`: a file whose metadata cannot be parsed;
  * - `unread-link`: a link that leads outside the repository or to nothing;
  * - `undeclared-directory`: looks like a harness, but no source describes it;
- * - `missing-hook-script`: a hook runs a file of the repository that is not there.
+ * - `missing-hook-script`: a hook runs a file of the repository that is not there;
+ * - `unrestricted-shell`: the settings let the agent run any command unasked or without a sandbox.
  */
 export interface SourceDiagnostic {
   code:
@@ -80,7 +81,10 @@ export interface SourceDiagnostic {
     | "invalid-metadata"
     | "unread-link"
     | "undeclared-directory"
-    | "missing-hook-script";
+    | "missing-hook-script"
+    | "unrestricted-shell";
+  /** Instead of the default level of the rule, when this case is graver or milder. */
+  level?: "error" | "warn" | "info";
   message: string;
   recommendation: string;
   source: SourceRef;
@@ -569,9 +573,10 @@ export interface HarnessAdapter {
   parse(repo: RepoRef, layers?: LayerSet): Promise<HarnessIR>;
   /**
    * What was skipped or could not be read. Called also when `detect` found
-   * nothing, since a typo in the config is a reason for that.
+   * nothing, since a typo in the config is a reason for that. `layers` are
+   * those of `parse`; files outside the repository are looked at only for them.
    */
-  diagnose?(repo: RepoRef): Promise<SourceDiagnostic[]>;
+  diagnose?(repo: RepoRef, layers?: LayerSet): Promise<SourceDiagnostic[]>;
   /** Vendor loading semantics: what is in context at the given point. */
   resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[];
 

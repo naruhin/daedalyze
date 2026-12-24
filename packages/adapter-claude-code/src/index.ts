@@ -55,6 +55,7 @@ import { followTrace, liveSessions } from "./live.ts";
 import { applyManagedPolicy, managedDir, parseManagedLayer } from "./managed.ts";
 import { model } from "./model.ts";
 import { overrideEdges } from "./overrides.ts";
+import { unrestrictedShell } from "./permissions.ts";
 import { addPluginContents } from "./plugins.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
 import { write } from "./write.ts";
@@ -320,7 +321,10 @@ function hookWords({ raw, handler }: HookNode): string[] | undefined {
   return Array.isArray(args) ? [handler.command, ...args.map(String)] : undefined;
 }
 
-async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
+async function diagnose(
+  repo: RepoRef,
+  layers: LayerSet = DEFAULT_LAYERS,
+): Promise<SourceDiagnostic[]> {
   const { nodes, diagnostics } = await collect(repo, DEFAULT_LAYERS);
   const launch = launchDirOf(repo);
   return [
@@ -331,6 +335,7 @@ async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
       variables: { CLAUDE_PROJECT_DIR: launch },
       words: hookWords,
     })),
+    ...(await unrestrictedShell(repo, layers, rangeOfJson)),
   ];
 }
 

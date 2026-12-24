@@ -16,4 +16,4 @@
 - The fixture `basic` stands for a healthy harness, so it got the script of its hook and an exact version.
 - Known gap: `npx name` runs a dependency of the project when there is one, with the version of the lockfile. The rule
   does not look at `package.json` and warns anyway.
-- Left: `security/unrestricted-shell` (needs `permission` nodes) and a run over real harnesses to count false alarms.
+- Left: `security/unrestricted-shell` and a run over real harnesses to count false alarms.

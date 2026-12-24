@@ -118,7 +118,7 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
   const parts: LoadedPart[] = [];
   const diagnostics: SourceDiagnostic[] = [];
   for (const adapter of ADAPTERS) {
-    if (adapter.diagnose) diagnostics.push(...(await adapter.diagnose(repo)));
+    if (adapter.diagnose) diagnostics.push(...(await adapter.diagnose(repo, layers)));
     const detection = await adapter.detect(repo);
     if (!detection) continue;
     parts.push({

@@ -36,7 +36,8 @@ export interface LintRule {
     ir: HarnessIR,
     options: Record<string, unknown>,
     diagnostics: readonly SourceDiagnostic[],
-  ): Omit<LintFinding, "code" | "level">[];
+    /** With a `level` where a case is graver or milder than the rule; the config still decides. */
+  ): (Omit<LintFinding, "code" | "level"> & { level?: LintLevel })[];
 }
 
 /**
@@ -158,10 +159,14 @@ const sourceRule = (
   check(ir, _options, diagnostics) {
     return diagnostics.flatMap((d) => {
       if (d.code !== code) return [];
-      // A file with several components does not say which one is meant.
-      const nodes = ir.nodes.filter(
-        (n) => n.kind !== "rule" && n.source.file === d.source.file && n.vendor === d.vendor,
-      );
+      // A file with several components does not say which one is meant, and what is
+      // said about the settings is about none of them.
+      const nodes =
+        category === "sources"
+          ? ir.nodes.filter(
+              (n) => n.kind !== "rule" && n.source.file === d.source.file && n.vendor === d.vendor,
+            )
+          : [];
       const nodeId = d.nodeId ?? (nodes.length === 1 ? nodes[0]?.id : undefined);
       return [
         {
@@ -170,6 +175,7 @@ const sourceRule = (
           source: d.source,
           ...(d.vendor ? { vendor: d.vendor } : {}),
           ...(nodeId ? { nodeId } : {}),
+          ...(d.level ? { level: d.level } : {}),
         },
       ];
     });
@@ -279,6 +285,12 @@ export const LINT_RULES: readonly LintRule[] = [
     "missing-hook-script",
     "warn",
     "A hook runs a script that is not in the repository.",
+    "security",
+  ),
+  sourceRule(
+    "unrestricted-shell",
+    "warn",
+    "The agent may run any shell command unasked or without a sandbox.",
     "security",
   ),
   {
@@ -536,11 +548,12 @@ export function lint(
   const findings: LintFinding[] = [];
   for (const rule of LINT_RULES) {
     const setting = config.rules[rule.code];
-    const level = typeof setting === "string" ? setting : (setting?.level ?? rule.defaultLevel);
-    if (level === "off") continue;
+    const chosen = typeof setting === "string" ? setting : setting?.level;
+    if (chosen === "off") continue;
     const options = typeof setting === "object" ? (setting.options ?? {}) : {};
     for (const finding of rule.check(ir, options, diagnostics)) {
-      findings.push({ code: rule.code, level, ...finding });
+      const level = chosen ?? finding.level ?? rule.defaultLevel;
+      findings.push({ ...finding, code: rule.code, level });
     }
   }
   return findings.sort(

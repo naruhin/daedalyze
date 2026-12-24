@@ -138,4 +138,24 @@ describe("lint", () => {
       source: { file: "s.json", range: [4, 5] },
     });
   });
+
+  it("lets a case be graver than its rule, the config decide, and blames no component", () => {
+    const shell = {
+      code: "unrestricted-shell" as const,
+      message: "m",
+      recommendation: "r",
+      source: { file: ".mcp.json", range: [1, 1] as [number, number] },
+      vendor: "v",
+    };
+    const one = { ...ir, nodes: ir.nodes.slice(2) };
+    const levels = (rules = {}) =>
+      lint(one, { rules }, [{ ...shell, level: "error" }, shell]).map((f) => [f.level, f.nodeId]);
+    expect(levels()).toEqual([
+      ["error", undefined],
+      ["warn", undefined],
+    ]);
+    const code = "security/unrestricted-shell";
+    expect(levels({ [code]: "info" }).map(([level]) => level)).toEqual(["info", "info"]);
+    expect(levels({ [code]: "off" })).toEqual([]);
+  });
 });
