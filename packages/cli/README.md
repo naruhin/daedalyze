@@ -17,7 +17,7 @@ dz optimize             # what to remove so that sessions start with fewer token
 dz edit <component>     # change or remove a component: shows the change, writes it once you confirm
 dz trace import         # import local session logs (sizes and digests only, never prompt text)
 dz coverage             # which components the sessions used, and which never
-dz live                 # follow a running Claude Code session: calls, agents and tokens as they come
+dz live                 # follow a running session: calls, agents and tokens as they come
 dz report --base main   # lint, budget change and drift for a pull request (Markdown, JSON, SARIF)
 dz ui                   # the web UI in your browser, on 127.0.0.1
 dz dataset validate     # check the scenarios in .daedalyze/scenarios

@@ -11,6 +11,8 @@
  * up in place. It is decorative for assistive technology: the feed and the
  * component list carry the same facts.
  */
+
+import type { LiveSessionInfo } from "@daedalyze/server/protocol";
 import { useEffect, useRef } from "react";
 import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { kindLabel } from "../../labels.ts";
@@ -57,7 +59,7 @@ import {
 } from "./model.ts";
 import type { View } from "./player.ts";
 import { type Anim, ease, orbits, progress, ringsOf, Stage } from "./stage.ts";
-import { callTokens, duration, shortPath, tintOf, waitText } from "./text.ts";
+import { callTokens, duration, isUntold, shortPath, tintOf, waitText } from "./text.ts";
 import { placed, type Spot, STATE_WORD, STEP, type Work } from "./works.ts";
 
 /** A wish about the view: a new one moves it. */
@@ -667,7 +669,6 @@ export function LiveCanvas(props: Props) {
     const px = 1 / k;
     const anims = s.stage.at(now);
     const waiting = openCalls(model, session, clock);
-    // Calls of the main agent stand while the session waits for the user.
     const held = (call: Call) =>
       session?.status === "waiting" && model.runs.get(call.run)?.parent === undefined;
     const waits = new Set(waiting.filter((call) => !held(call)).map((call) => call.target));
@@ -1741,7 +1742,7 @@ export function LiveCanvas(props: Props) {
     if (!el) return;
     const node = key ? state.current.props.feed.model.nodes.get(key) : undefined;
     const [title, text] = node
-      ? [node.label, nodeText(node)]
+      ? [node.label, nodeText(node, state.current.props.feed.session)]
       : work
         ? [work.label, workText(work)]
         : ["", ""];
@@ -1950,10 +1951,11 @@ function shape(ctx: CanvasRenderingContext2D, kind: string, p: Point, r: number,
 }
 
 /** A node in one line: kind, uses, tokens, failures. */
-export function nodeText(n: LiveNode): string {
+export function nodeText(n: LiveNode, session?: LiveSessionInfo): string {
   const bits = [n.main ? "Main agent" : n.kind === "agent" ? "Subagent" : kindLabel(n.kind)];
   if (n.uses > 0) bits.push(plural(n.uses, "use"));
   else if (n.loaded) bits.push("in context from the start");
+  else if (isUntold(n, session)) bits.push("its runs are not logged");
   else if (isQuiet(n)) bits.push("not used in this session");
   if (n.kind === "agent" && n.output > 0) bits.push(`wrote ${formatNumber(n.output)} tokens`);
   if (n.tokens > 0) {

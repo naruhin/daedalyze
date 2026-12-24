@@ -373,7 +373,8 @@
       },
       "type": "agent.spawned",
       "agent": "reviewer",
-      "callId": "call_7"
+      "callId": "call_7",
+      "agentId": "019a0000-0000-7000-8000-000000000002"
     },
     {
       "ts": "2026-12-02T10:00:24.000Z",
@@ -387,7 +388,7 @@
       "refs": [],
       "source": {
         "file": "2026/12/02/rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-        "line": 25
+        "line": 26
       },
       "type": "tool.result",
       "callId": "call_7",
@@ -407,7 +408,7 @@
       "refs": [],
       "source": {
         "file": "2026/12/02/rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-        "line": 26
+        "line": 27
       },
       "type": "model.call",
       "model": "gpt-5.1-codex",
@@ -427,7 +428,7 @@
       "refs": [],
       "source": {
         "file": "2026/12/02/rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-        "line": 27
+        "line": 28
       },
       "type": "context.compacted",
       "tokensBefore": 5000
@@ -444,7 +445,7 @@
       "refs": [],
       "source": {
         "file": "2026/12/02/rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-        "line": 30
+        "line": 31
       },
       "type": "prompt.submitted",
       "bytes": 12
@@ -461,7 +462,7 @@
       "refs": [],
       "source": {
         "file": "2026/12/02/rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-        "line": 31
+        "line": 32
       },
       "type": "tool.call",
       "callId": "call_8",
@@ -480,7 +481,7 @@
       "refs": [],
       "source": {
         "file": "2026/12/02/rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-        "line": 31
+        "line": 32
       },
       "type": "skill.invoked",
       "skill": "deploy-prod",
@@ -499,7 +500,7 @@
       "refs": [],
       "source": {
         "file": "2026/12/02/rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-        "line": 32
+        "line": 33
       },
       "type": "tool.result",
       "callId": "call_8",
@@ -519,7 +520,7 @@
       "refs": [],
       "source": {
         "file": "2026/12/02/rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-        "line": 33
+        "line": 34
       },
       "type": "error",
       "errorType": "turn_aborted",
@@ -538,7 +539,7 @@
       "refs": [],
       "source": {
         "file": "2026/12/02/rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
-        "line": 4
+        "line": 7
       },
       "type": "tool.call",
       "callId": "c_1",
@@ -561,7 +562,7 @@
       "refs": [],
       "source": {
         "file": "2026/12/02/rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
-        "line": 5
+        "line": 8
       },
       "type": "tool.result",
       "callId": "c_1",
@@ -582,13 +583,32 @@
       "refs": [],
       "source": {
         "file": "2026/12/02/rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
-        "line": 6
+        "line": 9
       },
       "type": "model.call",
       "model": "gpt-5.1-codex-mini",
       "inputTokens": 2000,
       "outputTokens": 50,
       "cachedTokens": 0
+    },
+    {
+      "ts": "2026-12-02T10:00:23.700Z",
+      "sessionId": "019a0000-0000-7000-8000-000000000001",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "vendor": "codex",
+      "origin": "observed",
+      "refs": [],
+      "source": {
+        "file": "2026/12/02/rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
+        "line": 10
+      },
+      "type": "agent.returned",
+      "agent": "reviewer",
+      "agentId": "019a0000-0000-7000-8000-000000000002",
+      "durationMs": 500
     },
     {
       "type": "session.end",

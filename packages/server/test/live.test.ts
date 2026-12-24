@@ -83,6 +83,46 @@ describe("live sessions", () => {
     await t.service.close();
   });
 
+  it("follows a session of Codex next to one of Claude Code", async () => {
+    const t = setup();
+    const now = new Date();
+    const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+    const dir = join(t.home, ".codex/sessions", ...day.map((n) => String(n).padStart(2, "0")));
+    mkdirSync(dir, { recursive: true });
+    const at = (type: string, payload: object) =>
+      `${JSON.stringify({ timestamp: now.toISOString(), type, payload })}\n`;
+    writeFileSync(
+      join(dir, "rollout-2026-12-24T10-00-00-c1.jsonl"),
+      at("session_meta", { id: "c1", cwd: t.repo, cli_version: "0.180.0", source: "exec" }) +
+        at("event_msg", { type: "user_message", message: "private words" }) +
+        at("response_item", {
+          type: "function_call",
+          name: "exec_command",
+          call_id: "x",
+          arguments: JSON.stringify({ cmd: "cat .agents/skills/security-checklist/SKILL.md" }),
+        }),
+    );
+    const { sessions } = await t.service.liveList();
+    expect(sessions.map((s) => s.vendor).sort()).toEqual(["claude-code", "codex"]);
+    const batch = await t.service.liveEvents({ vendor: "codex", sessionId: "c1", texts: true });
+    expect(batch.session).toMatchObject({
+      status: "unknown",
+      via: "log",
+      entrypoint: "exec",
+      untold: ["waits", "hooks"],
+    });
+    expect(sessions.find((s) => s.vendor === "claude-code")).not.toHaveProperty("untold");
+    expect(types(batch)).toEqual([
+      "session.start",
+      "prompt.submitted",
+      "tool.call",
+      "skill.invoked",
+    ]);
+    expect(batch.events[2]?.text).toContain("security-checklist");
+    expect(JSON.stringify(batch)).not.toContain("private words");
+    await t.service.close();
+  });
+
   it("waits with a cursor until the list changes", async () => {
     const t = setup();
     const { cursor } = await t.service.liveList();
@@ -236,7 +276,9 @@ describe("live sessions", () => {
       });
       return (await response.json()) as { result?: unknown; error?: { code: number } };
     };
-    expect((await call("live/list")).result).toMatchObject({ vendors: ["claude-code"] });
+    expect((await call("live/list")).result).toMatchObject({
+      vendors: ["claude-code", "codex"],
+    });
     expect((await call("live/events", ref)).result).toMatchObject({ reset: true });
     expect((await call("live/events", { ...ref, waitMs: 60_000 })).error?.code).toBe(
       ErrorCodes.InvalidParams,

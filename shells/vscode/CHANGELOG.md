@@ -20,6 +20,11 @@
 - Fixed: a reload no longer resets the zoom and the position of the graph on Structure.
 - New security findings in the Fix queue: MCP servers started without an exact version or reached over plain HTTP, hooks
   whose script is missing, and settings that let the agent run any command.
+- Live follows running sessions of Codex too, with their subagents. What Codex does not
+  tell is named: when it waits for a permission or an answer, and when hooks run.
+- Fixed: subagents of Codex were missing in imported sessions. The sessions are imported again by themselves, so
+  numbers of sessions with subagents change.
+- Fixed: hooks of Codex counted as never run, although Codex does not log their runs. They are now "not observable".
 
 ## 0.1.3 (2026-12-24)
 

@@ -80,7 +80,7 @@ delegate to, and which of those links your sessions used.
 
 ### Watch a session, or replay it
 
-**Live** follows a running Claude Code session on the graph of its harness: every call, failure and
+**Live** follows a running Claude Code or Codex session on the graph of its harness: every call, failure and
 denial, and the tokens each one added. Past sessions can be replayed with pause, rewind and speed.
 It only reads the log and stores nothing.
 
@@ -160,7 +160,7 @@ permissions:
 | MCP servers and plugins                    | ✅          | ✅                               |
 | Import of past sessions                    | ✅          | ✅                               |
 | User layer (`--user`)                      | ✅          | ✅                               |
-| Watching a running session                 | ✅          | not yet                          |
+| Watching a running session                 | ✅          | ✅, without waits and hook runs  |
 | Scenario runs in Docker                    | ✅          | built, not verified on real runs |
 
 A harness in a layout of your own, such as `.ai/`, can be described in `.daedalyze/config.yaml`: see
@@ -204,7 +204,7 @@ before 1.0.
 - [x] Past sessions, coverage, web UI, VS Code extension, GitHub Action
 - [x] Scenarios and rule checks on Claude Code
 - [x] JetBrains plugin, Open VSX
-- [x] Live: running Claude Code sessions, replay of past ones
+- [x] Live: running sessions of Claude Code and Codex, replay of past ones
 - [x] Changing the harness: fixes of findings, `dz edit`
 - [ ] Scenario runs verified on Codex
 - [ ] Component library

@@ -10,6 +10,7 @@ import {
   type JsonObject,
   type MinedPrompt,
   type RepoRef,
+  type RunName,
   readJsonLines,
   type TraceSource,
   type TraceSourceOptions,
@@ -30,14 +31,15 @@ import type { TraceEvent } from "@daedalyze/ir";
  * What Codex does not log: hook runs, approvals, which AGENTS.md files were
  * loaded. Skills show up as reads of their SKILL.md; edited files come from
  * the `apply_patch` text. Subagents write their own rollout, linked to the
- * parent by `session_meta.source.subagent.thread_spawn.parent_thread_id`.
+ * parent by `session_meta.source.subagent.thread_spawn.parent_thread_id`; it
+ * may begin with a copy of the parent's history, which is skipped.
  *
  * Privacy: prompts, tool arguments and outputs are reduced to sizes and
  * digests; only tool names, file paths and turn-abort reasons are kept.
  */
 
 const VENDOR = "codex";
-const MAIN = "main";
+export const MAIN = "main";
 
 type Json = JsonObject;
 const obj = asObject;
@@ -63,35 +65,38 @@ function outputText(output: unknown): string {
   return output === undefined ? "" : JSON.stringify(output);
 }
 
-/** Session id and parent thread of a `session_meta` payload. */
-function metaOf(entry: Json | undefined): {
+export interface Meta {
   id?: string;
   cwd?: string;
   parent?: string;
   role?: string;
-} {
+  /** Lines at the start that a subagent took over from its parent. */
+  copied?: number;
+}
+
+/** Thread id and parent thread of a `session_meta` payload. */
+export function metaOf(entry: Json | undefined): Meta {
   const payload = obj(entry?.payload);
   if (entry?.type !== "session_meta" || !payload) return {};
   const spawn = obj(obj(obj(payload.source)?.subagent)?.thread_spawn);
   const parent = str(spawn?.parent_thread_id) ?? str(payload.parent_thread_id);
-  const role =
-    str(spawn?.agent_role) ??
-    str(payload.agent_role) ??
-    str(spawn?.agent_nickname) ??
-    str(payload.agent_nickname);
+  // Not the nickname: it is drawn at random and names the run, not the agent.
+  const role = str(spawn?.agent_role) ?? str(payload.agent_role);
+  // `session_id` of a subagent is that of its root session (seen in 0.166 and 0.180).
+  const id = str(payload.id) ?? str(payload.session_id);
+  const copied = int(payload.subagent_history_start_ordinal);
   return {
-    ...((str(payload.session_id) ?? str(payload.id))
-      ? { id: str(payload.session_id) ?? str(payload.id) }
-      : {}),
+    ...(id ? { id } : {}),
     ...(str(payload.cwd) ? { cwd: str(payload.cwd) } : {}),
     ...(parent ? { parent } : {}),
     ...(role ? { role } : {}),
+    ...(copied ? { copied } : {}),
   };
 }
 
-const isRollout = (name: string) => /^rollout-.+\.jsonl(?:\.zst)?$/.test(name);
+export const isRollout = (name: string) => /^rollout-.+\.jsonl(?:\.zst)?$/.test(name);
 
-async function rolloutFiles(dir: string): Promise<string[]> {
+export async function rolloutFiles(dir: string): Promise<string[]> {
   const out: string[] = [];
   let entries: import("node:fs").Dirent[];
   try {
@@ -266,60 +271,123 @@ function inputSize(content: unknown): number {
 
 // ---------- reader ----------
 
-interface Context {
+export interface RolloutLog {
   file: string;
-  path: string[];
+  /** Session the events belong to: the root one, also for subagents. */
   sessionId: string;
+  path: string[];
+  /** Thread id of a subagent; its prompts are tasks, not turns. */
+  child?: string;
+  /** Turn of the parent a subagent was started in. */
+  turn?: number;
+  /** Leading lines that repeat the parent's history. */
+  copied?: number;
 }
 
-class RolloutReader {
+/** What the log says beside the events. It is shown or searched, never stored with the trace. */
+export interface TextListener {
+  /** The text of each prompt; only for `minePrompts`. */
+  prompt?: (prompt: { turn: number; ts: string; text: string }) => void;
+  /** The command of a shell call; only for `followTrace` with `texts`. */
+  call?: (event: TraceEvent, text: string) => void;
+  /** What a started subagent is called; only for `followTrace`. */
+  run?: (event: TraceEvent, name: RunName) => void;
+}
+
+type SpawnEvent = Extract<TraceEvent, { type: "agent.spawned" }>;
+
+/** Names the type of a subagent that was started without one. */
+const UNNAMED = "agent";
+
+/**
+ * Reads one rollout, whole or in the parts it is written in: the events are the
+ * same. So no line may depend on a later one, only the other way round.
+ */
+export class RolloutReader {
   readonly events: TraceEvent[] = [];
-
-  /** `onPrompt` receives the text of each prompt; only `minePrompts` passes it. */
-  constructor(
-    private readonly onPrompt?: (prompt: { turn: number; ts: string; text: string }) => void,
-  ) {}
-
+  /** Events changed after they were made; a follower empties it. */
+  readonly changed = new Set<TraceEvent>();
   private readonly tools = new Map<string, string>();
   private readonly mcpCalls = new Set<string>();
+  private readonly spawns = new Map<string, SpawnEvent>();
   private turn: number | undefined;
   private model: string | undefined;
   private cwd: string | undefined;
   private lastInput = 0;
+  private lastTotal = "";
+  /** This build writes a usage record per response; `token_count` only repeats it. */
+  private records = false;
+  /** Prompts logged one way that the other way may still repeat; negative: as items. */
+  private unpaired = 0;
+  /** The last compaction, until the agent goes on: it may be logged both ways. */
+  private compacted = false;
+  private opening: { no: number; meta: Json; model?: string } | undefined;
+  private firstTs: string | undefined;
 
-  private push(
-    ctx: Context,
-    no: number,
-    ts: string,
-    fields: Record<string, unknown> & { type: TraceEvent["type"] },
-  ): void {
-    this.events.push({
-      ts,
-      sessionId: ctx.sessionId,
-      ...(this.turn !== undefined ? { turn: this.turn } : {}),
-      agentPath: ctx.path,
+  constructor(
+    private readonly log: RolloutLog,
+    private readonly listener: TextListener = {},
+  ) {
+    this.turn = log.turn;
+  }
+
+  /** The start event of the session, as far as it is known. */
+  start(): Extract<TraceEvent, { type: "session.start" }> | undefined {
+    if (!this.opening || !this.firstTs) return undefined;
+    const { no, meta, model } = this.opening;
+    const version = str(meta.cli_version);
+    const cwd = str(meta.cwd);
+    const branch = str(obj(meta.git)?.branch);
+    return {
+      type: "session.start",
+      ts: this.firstTs,
+      sessionId: this.log.sessionId,
+      agentPath: [MAIN],
       vendor: VENDOR,
       origin: "observed",
       refs: [],
-      source: { file: ctx.file, line: no },
-      ...fields,
-    } as TraceEvent);
+      source: { file: this.log.file, line: no },
+      from: "log",
+      ...(version ? { vendorVersion: version } : {}),
+      ...(model ? { model } : {}),
+      ...(cwd ? { cwd } : {}),
+      ...(branch ? { gitBranch: branch } : {}),
+    };
   }
 
-  read(ctx: Context, lines: JsonLine[], child: boolean, turn: number | undefined): void {
-    this.turn = turn;
-    this.model = undefined;
-    const hasRecords = lines.some((l) => l.entry.type === "token_usage_record");
-    const hasCompacted = lines.some((l) => l.entry.type === "compacted");
-    // Clients of the app server (0.16x) log the typed prompt as a UserMessage item only.
-    const promptItems = !lines.some(
-      (l) => l.entry.type === "event_msg" && obj(l.entry.payload)?.type === "user_message",
-    );
-    let lastTotal = "";
+  /** The turn this agent was in at a time: a subagent started then belongs to it. */
+  turnAt(ts: string): number | undefined {
+    const depth = this.log.path.length;
+    return this.events.findLast((e) => e.agentPath.length === depth && e.ts <= ts)?.turn;
+  }
 
+  private push(
+    no: number,
+    ts: string,
+    fields: Record<string, unknown> & { type: TraceEvent["type"] },
+  ): TraceEvent {
+    const event = {
+      ts,
+      sessionId: this.log.sessionId,
+      ...(this.turn !== undefined ? { turn: this.turn } : {}),
+      agentPath: this.log.path,
+      vendor: VENDOR,
+      origin: "observed",
+      refs: [],
+      source: { file: this.log.file, line: no },
+      ...fields,
+    } as TraceEvent;
+    this.events.push(event);
+    return event;
+  }
+
+  read(lines: readonly JsonLine[]): void {
     for (const { no, entry } of lines) {
       const ts = str(entry.timestamp);
       const payload = obj(entry.payload);
+      if (ts) this.firstTs ??= ts;
+      if (payload && entry.type === "session_meta") this.opening ??= { no, meta: payload };
+      if (no <= (this.log.copied ?? 0)) continue;
       if (!ts || !payload) continue;
       switch (entry.type) {
         case "session_meta":
@@ -328,24 +396,22 @@ class RolloutReader {
         case "turn_context":
           this.model = str(payload.model) ?? this.model;
           this.cwd = str(payload.cwd) ?? this.cwd;
+          if (this.opening && this.model) this.opening.model ??= this.model;
           break;
         case "event_msg":
-          this.eventMsg(ctx, no, ts, payload, child, hasRecords, promptItems, (total) => {
-            if (total === lastTotal) return false;
-            lastTotal = total;
-            return true;
-          });
+          this.eventMsg(no, ts, payload);
           break;
         case "token_usage_record": {
           const usage = obj(payload.usage);
-          if (usage) this.modelCall(ctx, no, ts, usage, str(payload.model));
+          this.records = true;
+          if (usage) this.modelCall(no, ts, usage, str(payload.model));
           break;
         }
         case "response_item":
-          this.responseItem(ctx, no, ts, payload, hasCompacted);
+          this.responseItem(no, ts, payload);
           break;
         case "compacted":
-          this.push(ctx, no, ts, { type: "context.compacted", tokensBefore: this.lastInput });
+          this.compaction(no, ts);
           break;
         default:
           break;
@@ -353,20 +419,44 @@ class RolloutReader {
     }
   }
 
-  /** A typed prompt opens the next turn. */
-  private prompt(ctx: Context, no: number, ts: string, text: string, bytes = utf8Size(text)): void {
-    this.turn = (this.turn ?? 0) + 1;
-    this.push(ctx, no, ts, { type: "prompt.submitted", bytes });
-    this.onPrompt?.({ turn: this.turn, ts, text });
+  /** The agent went on: what comes now repeats nothing from before. */
+  private wentOn(): void {
+    this.unpaired = 0;
+    this.compacted = false;
   }
 
-  private modelCall(ctx: Context, no: number, ts: string, usage: Json, model?: string): void {
+  /** Remote compactions are logged as an item, local ones as a line, some as both. */
+  private compaction(no: number, ts: string): void {
+    if (this.compacted) return;
+    this.push(no, ts, { type: "context.compacted", tokensBefore: this.lastInput });
+    this.compacted = true;
+  }
+
+  /**
+   * Builds log a typed prompt as a `user_message`, clients of the app server
+   * (0.16x) as an item, some both ways: the second one is skipped.
+   */
+  private repeats(asItem: boolean): boolean {
+    const step = asItem ? -1 : 1;
+    const twin = this.unpaired * step < 0;
+    this.unpaired += step;
+    return twin;
+  }
+
+  /** A typed prompt opens the next turn. */
+  private prompt(no: number, ts: string, text: string, bytes = utf8Size(text)): void {
+    this.turn = (this.turn ?? 0) + 1;
+    this.push(no, ts, { type: "prompt.submitted", bytes });
+    this.listener.prompt?.({ turn: this.turn, ts, text });
+  }
+
+  private modelCall(no: number, ts: string, usage: Json, model?: string): void {
     const input = int(usage.input_tokens) ?? 0;
     const cached = int(usage.cached_input_tokens) ?? 0;
     const write = int(usage.cache_write_input_tokens);
     this.lastInput = input;
     // Codex counts cached tokens inside input_tokens; the schema keeps them apart.
-    this.push(ctx, no, ts, {
+    this.push(no, ts, {
       type: "model.call",
       model: model ?? this.model ?? "unknown",
       inputTokens: Math.max(0, input - cached),
@@ -376,36 +466,35 @@ class RolloutReader {
     });
   }
 
-  private eventMsg(
-    ctx: Context,
-    no: number,
-    ts: string,
-    payload: Json,
-    child: boolean,
-    hasRecords: boolean,
-    promptItems: boolean,
-    changed: (total: string) => boolean,
-  ): void {
+  private eventMsg(no: number, ts: string, payload: Json): void {
+    const { child } = this.log;
     switch (payload.type) {
+      case "task_started":
+      case "turn_started":
+        this.wentOn();
+        break;
       case "user_message": {
         // The typed text only; injected context arrives as response items.
-        if (child) break;
-        this.prompt(ctx, no, ts, str(payload.message) ?? "");
+        if (child || this.repeats(false)) break;
+        this.prompt(no, ts, str(payload.message) ?? "");
         break;
       }
       case "item_completed": {
         const item = obj(payload.item);
-        if (child || !promptItems || !/^user_?message$/i.test(str(item?.type) ?? "")) break;
-        this.prompt(ctx, no, ts, inputText(item?.content), inputSize(item?.content));
+        if (item) this.spawned(item);
+        if (child || !/^user_?message$/i.test(str(item?.type) ?? "") || this.repeats(true)) break;
+        this.prompt(no, ts, inputText(item?.content), inputSize(item?.content));
         break;
       }
       case "token_count": {
         const info = obj(payload.info);
         const last = obj(info?.last_token_usage);
-        if (hasRecords || !info || !last) break;
+        if (this.records || !info || !last) break;
         // token_count repeats after rate-limit updates; a new response changes the total.
-        if (!changed(JSON.stringify(info.total_token_usage ?? null))) break;
-        this.modelCall(ctx, no, ts, last);
+        const total = JSON.stringify(info.total_token_usage ?? null);
+        if (total === this.lastTotal) break;
+        this.lastTotal = total;
+        this.modelCall(no, ts, last);
         break;
       }
       case "mcp_tool_call_end": {
@@ -415,27 +504,29 @@ class RolloutReader {
         const tool = str(invocation?.tool);
         if (!server || !tool || (callId && this.mcpCalls.has(callId))) break;
         if (callId) this.mcpCalls.add(callId);
-        this.push(ctx, no, ts, { type: "mcp.call", server, tool, ...(callId ? { callId } : {}) });
+        this.push(no, ts, { type: "mcp.call", server, tool, ...(callId ? { callId } : {}) });
         break;
       }
       case "turn_aborted":
-        this.push(ctx, no, ts, {
+        this.push(no, ts, {
           type: "error",
           errorType: "turn_aborted",
           message: (str(payload.reason) ?? "").slice(0, 300),
         });
+        this.returned(no, ts, payload);
         break;
       case "task_complete":
       case "turn_complete": {
         const error = payload.error;
         if (error) {
           const message = str(error) ?? str(obj(error)?.message) ?? "turn failed";
-          this.push(ctx, no, ts, {
+          this.push(no, ts, {
             type: "error",
             errorType: "turn",
             message: message.slice(0, 300),
           });
         }
+        this.returned(no, ts, payload);
         break;
       }
       default:
@@ -443,17 +534,43 @@ class RolloutReader {
     }
   }
 
-  private responseItem(
-    ctx: Context,
-    no: number,
-    ts: string,
-    item: Json,
-    hasCompacted: boolean,
-  ): void {
+  /** A subagent has no result of its own in the log; the end of its turn is its return. */
+  private returned(no: number, ts: string, payload: Json): void {
+    const { child, path } = this.log;
+    if (!child) return;
+    const durationMs = int(payload.duration_ms);
+    this.push(no, ts, {
+      type: "agent.returned",
+      agentPath: path.slice(0, -1),
+      agent: (path.at(-1) ?? UNNAMED).split("#")[0],
+      agentId: child,
+      ...(durationMs !== undefined ? { durationMs } : {}),
+    });
+  }
+
+  /** The item that says which thread a `spawn_agent` call started; both generations of the tool. */
+  private spawned(item: Json): void {
+    const event = this.spawns.get(str(item.id) ?? "");
+    if (!event) return;
+    const [receiver] = Array.isArray(item.receiver_agents) ? item.receiver_agents : [];
+    const agentId =
+      str(item.agent_thread_id) ??
+      (Array.isArray(item.receiver_thread_ids) ? str(item.receiver_thread_ids[0]) : undefined);
+    if (!agentId) return;
+    event.agentId = agentId;
+    this.changed.add(event);
+    // `/root/fix_login`: the name the model gave the task; else the nickname Codex shows.
+    const name =
+      str(item.agent_path)?.split("/").filter(Boolean).at(-1) ?? str(obj(receiver)?.agent_nickname);
+    if (name) this.listener.run?.(event, { name });
+  }
+
+  private responseItem(no: number, ts: string, item: Json): void {
     switch (item.type) {
       case "function_call":
       case "custom_tool_call":
       case "local_shell_call": {
+        this.wentOn();
         const callId = str(item.call_id);
         if (!callId) break;
         const namespace = str(item.namespace)?.replace(/_+$/, "");
@@ -478,23 +595,25 @@ class RolloutReader {
           paths = command.startsWith("apply_patch") ? patchPaths(command) : shellReadPaths(command);
         }
         paths = paths.map((p) => absolute(p, cwd));
-        this.push(ctx, no, ts, {
+        const call = this.push(no, ts, {
           type: "tool.call",
           callId,
           tool: name,
           inputDigest: digestOf(item.arguments ?? input ?? action ?? null),
           ...(paths.length > 0 ? { paths } : {}),
         });
+        // A patch in a shell command is file content.
+        if (command && !command.startsWith("apply_patch")) this.listener.call?.(call, command);
 
         // Skills: read through the skills tool, or SKILL.md read with a shell command.
         if (namespace === "skills" && rawName === "read") {
           const skill = str(args?.package);
-          if (skill) this.push(ctx, no, ts, { type: "skill.invoked", skill, by: "model", callId });
+          if (skill) this.push(no, ts, { type: "skill.invoked", skill, by: "model", callId });
         }
         for (const path of paths) {
           const skill = /\/([^/]+)\/SKILL\.md$/i.exec(path)?.[1];
           if (skill && rawName !== "apply_patch")
-            this.push(ctx, no, ts, { type: "skill.invoked", skill, by: "model", callId });
+            this.push(no, ts, { type: "skill.invoked", skill, by: "model", callId });
         }
         if (rawName === "spawn_agent") {
           const agent =
@@ -502,8 +621,9 @@ class RolloutReader {
             str(args?.agent_role) ??
             str(args?.role) ??
             str(args?.agent) ??
-            "agent";
-          this.push(ctx, no, ts, { type: "agent.spawned", agent, callId });
+            UNNAMED;
+          const event = this.push(no, ts, { type: "agent.spawned", agent, callId });
+          this.spawns.set(callId, event as SpawnEvent);
         }
         const mcp = namespace?.startsWith("mcp__")
           ? { server: namespace.slice(5), tool: rawName }
@@ -515,7 +635,7 @@ class RolloutReader {
             : undefined;
         if (mcp && !this.mcpCalls.has(callId)) {
           this.mcpCalls.add(callId);
-          this.push(ctx, no, ts, { type: "mcp.call", ...mcp, callId });
+          this.push(no, ts, { type: "mcp.call", ...mcp, callId });
         }
         break;
       }
@@ -524,7 +644,7 @@ class RolloutReader {
         const callId = str(item.call_id);
         if (!callId) break;
         const text = outputText(item.output);
-        this.push(ctx, no, ts, {
+        this.push(no, ts, {
           type: "tool.result",
           callId,
           tool: this.tools.get(callId) ?? "unknown",
@@ -534,9 +654,10 @@ class RolloutReader {
         break;
       }
       case "compaction":
-        // Remote compaction; local compaction writes a `compacted` line instead.
-        if (!hasCompacted)
-          this.push(ctx, no, ts, { type: "context.compacted", tokensBefore: this.lastInput });
+        this.compaction(no, ts);
+        break;
+      case "message":
+        if (item.role === "assistant") this.wentOn();
         break;
       default:
         break;
@@ -597,9 +718,37 @@ export async function* minePrompts(source: TraceSource): AsyncIterable<MinedProm
   if (!meta.id || meta.parent) return;
   const sessionId = meta.id;
   const prompts: MinedPrompt[] = [];
-  const reader = new RolloutReader((p) => prompts.push({ sessionId, ...p }));
-  reader.read({ file: source.path, path: [MAIN], sessionId }, lines, false, undefined);
+  const reader = new RolloutReader(
+    { file: source.path, path: [MAIN], sessionId },
+    { prompt: (p) => prompts.push({ sessionId, ...p }) },
+  );
+  reader.read(lines);
   yield* prompts;
+}
+
+/** Reads the rollout of a subagent, given the reader of its parent. */
+export function childReader(
+  file: string,
+  meta: Meta & { id: string },
+  startedAt: string,
+  parent: { reader: RolloutReader; path: string[] },
+  sessionId: string,
+  listener?: TextListener,
+): { reader: RolloutReader; path: string[] } {
+  const path = [...parent.path, `${meta.role ?? UNNAMED}#${meta.id}`];
+  const turn = parent.reader.turnAt(startedAt);
+  const reader = new RolloutReader(
+    {
+      file,
+      sessionId,
+      path,
+      child: meta.id,
+      ...(turn !== undefined ? { turn } : {}),
+      ...(meta.copied ? { copied: meta.copied } : {}),
+    },
+    listener,
+  );
+  return { reader, path };
 }
 
 /** Events of one session: the root rollout, then each subagent rollout under its parent. */
@@ -607,71 +756,48 @@ export async function* importTrace(source: TraceSource): AsyncIterable<TraceEven
   const files = await Promise.all(
     source.files.map(async (file) => {
       const lines = await readJsonLines(file);
-      const first = lines.find((l) => l.entry.type === "session_meta");
-      return { file, lines, meta: metaOf(first?.entry), payload: obj(first?.entry.payload) };
+      return {
+        file,
+        lines,
+        meta: metaOf(lines.find((l) => l.entry.type === "session_meta")?.entry),
+      };
     }),
   );
   const root = files.find((f) => f.file === source.path);
-  if (!root?.meta.id || !root.payload) return; // before v0.33: no envelope, no timestamps
-  const sessionId = root.meta.id;
-  const firstTs = root.lines.map((l) => str(l.entry.timestamp)).find((t) => t !== undefined);
-  if (!firstTs) return;
-  const model = root.lines
-    .filter((l) => l.entry.type === "turn_context")
-    .map((l) => str(obj(l.entry.payload)?.model))
-    .find((m) => m !== undefined);
-  const git = obj(root.payload.git);
+  const sessionId = root?.meta.id;
+  if (!root || !sessionId) return; // before v0.33: no envelope, no timestamps
+  const main = new RolloutReader({ file: root.file, path: [MAIN], sessionId });
+  main.read(root.lines);
+  const start = main.start();
+  if (!start) return;
 
-  const reader = new RolloutReader();
-  reader.read({ file: root.file, path: [MAIN], sessionId }, root.lines, false, undefined);
-
-  // Subagents: place each under its parent; the spawning call itself is not linked in the log.
-  const paths = new Map<string, string[]>([[sessionId, [MAIN]]]);
+  const readers = new Map([[sessionId, { reader: main, path: [MAIN] }]]);
   const pending = files.filter((f) => f !== root && f.meta.id);
-  let progress = true;
-  while (pending.length > 0 && progress) {
+  for (let progress = true; progress; ) {
     progress = false;
-    for (let i = 0; i < pending.length; i++) {
-      const f = pending[i];
-      const parent = f?.meta.parent ? paths.get(f.meta.parent) : undefined;
-      if (!f?.meta.id || !parent) continue;
-      const path = [...parent, `${f.meta.role ?? "agent"}#${f.meta.id}`];
-      paths.set(f.meta.id, path);
-      // The child runs within the parent's turn that was current when it started.
-      const start = f.lines.map((l) => str(l.entry.timestamp)).find((t) => t !== undefined) ?? "";
-      const turn = reader.events
-        .filter((e) => e.agentPath.join(">") === parent.join(">") && e.ts <= start)
-        .at(-1)?.turn;
-      reader.read({ file: f.file, path, sessionId }, f.lines, true, turn);
-      pending.splice(i, 1);
-      i -= 1;
+    for (const f of [...pending]) {
+      const parent = f.meta.parent ? readers.get(f.meta.parent) : undefined;
+      const { id } = f.meta;
+      if (!id || !parent) continue;
+      const startedAt = str(f.lines[0]?.entry.timestamp) ?? "";
+      const child = childReader(f.file, { ...f.meta, id }, startedAt, parent, sessionId);
+      child.reader.read(f.lines);
+      readers.set(id, child);
+      pending.splice(pending.indexOf(f), 1);
       progress = true;
     }
   }
 
-  yield {
-    type: "session.start",
-    ts: firstTs,
-    sessionId,
-    agentPath: [MAIN],
-    vendor: VENDOR,
-    origin: "observed",
-    refs: [],
-    source: { file: root.file, line: root.lines[0]?.no ?? 1 },
-    from: "log",
-    ...(str(root.payload.cli_version) ? { vendorVersion: str(root.payload.cli_version) } : {}),
-    ...(model ? { model } : {}),
-    ...(root.meta.cwd ? { cwd: root.meta.cwd } : {}),
-    ...(str(git?.branch) ? { gitBranch: str(git?.branch) } : {}),
-  };
-  yield* reader.events;
+  yield start;
+  const events = [...readers.values()].flatMap((r) => r.reader.events);
+  yield* events;
   yield {
     type: "session.end",
     ts:
-      reader.events
+      events
         .map((e) => e.ts)
         .sort()
-        .at(-1) ?? firstTs,
+        .at(-1) ?? start.ts,
     sessionId,
     agentPath: [MAIN],
     vendor: VENDOR,

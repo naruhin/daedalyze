@@ -83,6 +83,23 @@ describe("daedalyze live", () => {
     );
   });
 
+  it("lists a session of Codex and says what Codex does not tell", async () => {
+    const t = setup();
+    const now = new Date();
+    const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+    const dir = join(t.home, ".codex/sessions", ...day.map((n) => String(n).padStart(2, "0")));
+    mkdirSync(dir, { recursive: true });
+    const meta = { id: "c1", cwd: t.repo, cli_version: "0.180.0", source: "exec" };
+    writeFileSync(
+      join(dir, "rollout-2026-12-24T10-00-00-c1.jsonl"),
+      `${JSON.stringify({ timestamp: now.toISOString(), type: "session_meta", payload: meta })}\n`,
+    );
+    const { stdout } = await daedalyze("live", t.repo, "--home", t.home, "--list");
+    expect(stdout).toMatch(/^c1 +codex /);
+    expect(stdout).toContain("codex does not say when it waits for your permission or answer");
+    expect(stdout).toContain("codex does not log hook runs.");
+  });
+
   it("sums up what happened before attaching, prints what follows and ends with the session", async () => {
     const t = setup();
     t.register(process.pid, "s1");

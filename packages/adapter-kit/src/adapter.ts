@@ -151,6 +151,12 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+/** Whether no version of the vendor logs any hook run. */
+export const logsNoHooks = (gaps: TraceGaps | undefined): boolean =>
+  (gaps?.hooks ?? []).some(
+    (g) => g.missing === "all" && !g.since && !g.until && !g.events && !g.except,
+  );
+
 /** The gap that applies to runs of `rawEvent` in a session of `version`, the widest first. */
 export function hookLogGap(
   gaps: TraceGaps | undefined,
@@ -207,6 +213,8 @@ export interface HookLogGap {
 
 export interface TraceGaps {
   hooks?: readonly HookLogGap[];
+  /** Nothing the vendor writes says that a running session waits for a permission or an answer. */
+  waits?: true;
 }
 
 /** One session in the vendor logs. */

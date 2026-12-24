@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { TraceEvent } from "@daedalyze/ir";
 import { HarnessService, HintReader, inOrder, type LiveSessionInfo } from "@daedalyze/server";
 import type { Hint } from "@daedalyze/server/live-model";
+import { untoldText } from "@daedalyze/server/words";
 import type { Command } from "commander";
 import {
   type CommonOptions,
@@ -94,7 +95,11 @@ export function registerLiveCommand(
         if (options.list) {
           if (asJson) io.stdout(json({ sessions: before }));
           else if (before.length === 0) io.stdout("no running sessions in this repository\n");
-          else io.stdout(before.map((s) => `${sessionLine(s, repo.root)}\n`).join(""));
+          else {
+            io.stdout(before.map((s) => `${sessionLine(s, repo.root)}\n`).join(""));
+            for (const note of new Set(before.map((s) => untoldText(s.vendor, s.untold))))
+              if (note) io.stdout(`${note}\n`);
+          }
           onExit(EXIT.ok);
           return;
         }
@@ -164,8 +169,10 @@ export function registerLiveCommand(
               io.stdout(
                 `${JSON.stringify({ ...(session ? {} : { formatVersion: FORMAT_VERSION }), session: batch.session })}\n`,
               );
-            else if (!session) io.stdout(`${sessionLine(batch.session, repo.root)}\n`);
-            else if (statusText(session) !== statusText(batch.session) && batch.session.running)
+            else if (!session) {
+              const note = untoldText(vendor, batch.session.untold);
+              io.stdout(`${sessionLine(batch.session, repo.root)}\n${note ? `${note}\n` : ""}`);
+            } else if (statusText(session) !== statusText(batch.session) && batch.session.running)
               io.stdout(
                 `${clock(new Date().toISOString())}      -- ${statusText(batch.session)}\n`,
               );

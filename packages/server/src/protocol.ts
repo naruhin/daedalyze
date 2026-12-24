@@ -782,6 +782,11 @@ export interface LiveSessionInfo extends SessionRef {
   via: "registry" | "log";
   /** It has a log: work has begun. */
   started: boolean;
+  /**
+   * What the vendor tells nobody: that the session `waits` for a permission or an
+   * answer, that `hooks` run. To be named, not shown as "does not" or zero.
+   */
+  untold?: ("waits" | "hooks")[];
 }
 
 export interface LiveListParams {

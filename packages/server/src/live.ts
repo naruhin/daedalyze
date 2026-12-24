@@ -1,12 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
-import type {
-  HarnessAdapter,
-  LiveSession,
-  RepoRef,
-  RunName,
-  TraceFollower,
+import {
+  type HarnessAdapter,
+  type LiveSession,
+  logsNoHooks,
+  type RepoRef,
+  type RunName,
+  type TraceFollower,
 } from "@daedalyze/adapter-kit";
 import { bindEvents } from "@daedalyze/engine";
 import type { TraceEvent } from "@daedalyze/ir";
@@ -60,8 +61,15 @@ interface Followed {
 /** Longest name of a subagent run or of a group of them. */
 const NAME = 60;
 
-const infoOf = (vendor: string, s: LiveSession): LiveSessionInfo => ({
-  vendor,
+const untold = ({ traceGaps }: HarnessAdapter, running: boolean): Partial<LiveSessionInfo> => {
+  const list: LiveSessionInfo["untold"] = [];
+  if (running && traceGaps?.waits) list.push("waits");
+  if (logsNoHooks(traceGaps)) list.push("hooks");
+  return list.length > 0 ? { untold: list } : {};
+};
+
+const infoOf = (adapter: HarnessAdapter, s: LiveSession): LiveSessionInfo => ({
+  vendor: adapter.id,
   sessionId: s.sessionId,
   cwd: s.cwd,
   running: true,
@@ -73,6 +81,7 @@ const infoOf = (vendor: string, s: LiveSession): LiveSessionInfo => ({
   ...(s.entrypoint ? { entrypoint: s.entrypoint } : {}),
   via: s.via,
   started: s.source !== undefined,
+  ...untold(adapter, true),
 });
 
 /**
@@ -126,7 +135,7 @@ export class LiveSessions {
     const repo = await this.repo();
     const adapters = ADAPTERS.filter((a) => a.liveSessions && a.followTrace);
     const lists = await Promise.all(
-      adapters.map(async (a) => ((await a.liveSessions?.(repo)) ?? []).map((s) => infoOf(a.id, s))),
+      adapters.map(async (a) => ((await a.liveSessions?.(repo)) ?? []).map((s) => infoOf(a, s))),
     );
     const labelled = await this.labels?.();
     const sessions = lists
@@ -185,7 +194,7 @@ export class LiveSessions {
     // Another call for the same session may have been faster.
     const made = this.followed.get(key) ?? {
       adapter,
-      info: infoOf(adapter.id, session),
+      info: infoOf(adapter, session),
       infoRev: 0,
       statusAt: now,
       ...(session.source ? { follower: adapter.followTrace?.(session.source, { texts }) } : {}),
@@ -224,6 +233,7 @@ export class LiveSessions {
         status: "unknown",
         via: "log",
         started: true,
+        ...untold(adapter, false),
       },
       infoRev: 0,
       statusAt: now,
@@ -277,7 +287,7 @@ export class LiveSessions {
       entry.statusAt = Date.now();
       const session = await this.find(entry.adapter, entry.info.sessionId);
       const info: LiveSessionInfo = session
-        ? infoOf(entry.adapter.id, session)
+        ? infoOf(entry.adapter, session)
         : { ...entry.info, running: false, status: "unknown", waitingFor: undefined };
       if (JSON.stringify(info) !== JSON.stringify(entry.info)) {
         entry.info = info;

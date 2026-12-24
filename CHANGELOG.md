@@ -73,6 +73,11 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - `dz serve --frame-ancestor http://127.0.0.1:<port>` lets one local page show the UI in a frame; that page can put its
   builds and deploys under the graph of Live. `--exit-with <pid>` stops the server together with another program.
 - Running and past Claude Code sessions are also found in the directory named by `CLAUDE_CONFIG_DIR`.
+- Live follows running sessions of Codex too, with their subagents, on the screen and in `dz live`. What Codex does not
+  tell is named: when it waits for a permission or an answer, and when hooks run.
+- Fixed: subagents of Codex were missing in imported sessions. The sessions are imported again by themselves, so
+  numbers of sessions with subagents change.
+- Fixed: hooks of Codex counted as never run, although Codex does not log their runs. They are now "not observable".
 
 ## 0.1.3 (2026-12-24)
 
