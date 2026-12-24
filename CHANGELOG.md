@@ -3,7 +3,7 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
-## Unreleased
+## 0.1.2 (2026-12-24)
 
 **New: change the harness**
 
