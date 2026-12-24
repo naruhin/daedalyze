@@ -14,6 +14,18 @@ export function shortTokens(n: number | null | undefined): string {
   return formatNumber(n);
 }
 
+/** What the vendor of a session tells nobody, in one sentence; `name` is the vendor's. */
+export function untoldText(
+  name: string,
+  untold: readonly ("waits" | "hooks")[] | undefined,
+): string | undefined {
+  const waits = untold?.includes("waits")
+    ? `${name} does not say when it waits for your permission or answer: an open call may be a question to you.`
+    : undefined;
+  const hooks = untold?.includes("hooks") ? `${name} does not log hook runs.` : undefined;
+  return [waits, hooks].filter(Boolean).join(" ") || undefined;
+}
+
 /** The fields of a node a display name needs; any IR node has them. */
 export interface NamedNode {
   kind: string;

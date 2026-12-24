@@ -31,7 +31,7 @@ dz trace list [path]         # imported sessions by name; pinned first, then new
 dz trace show <id> [path]    # timeline of one session, then what in it is worth a second look
 dz coverage [path]           # which components the sessions used; unknown components
 
-# Running sessions (Claude Code)
+# Running sessions (Claude Code, Codex)
 dz live [path] --list        # sessions running now in the repository
 dz live [path]               # follow one: tools, skills, agents, hooks, tokens and hints as they come
 dz live [path] --new         # wait for the next session; --session <id> picks a running one
@@ -230,7 +230,7 @@ Reload reads the files at any time.
 - **Live**: a session running now on the graph of its harness: every call as it is logged, nodes
   that grow with the tokens they add, failures and denials, a feed and what the context is made of.
   It only reads the log and stores nothing. **Notify me** (browser and VS Code) tells when a session waits for
-  you. An ended session can be replayed with pause, rewind and
+  you; Codex does not say when it needs a permission. An ended session can be replayed with pause, rewind and
   speed.
 
 In the browser a click on a file copies its path. To open files instead, choose an editor under

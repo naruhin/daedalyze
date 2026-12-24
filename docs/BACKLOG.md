@@ -336,6 +336,8 @@ over real harnesses shows that false positives are rare.
 2. The Codex user layer beyond plugins, `.codex/` of intermediate directories, managed requirements.
 3. Live for running Codex sessions (Live step 4b).
 
+Steps 2 and 3 are done; step 1 waits for a key.
+
 **Requirements**
 
 - Semantics are checked against an installed Codex (open check C7), not only the documentation.

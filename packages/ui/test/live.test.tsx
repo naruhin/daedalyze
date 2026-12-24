@@ -12,6 +12,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
 import { LiveFeed } from "../src/screens/live/feed.ts";
+import { nodeText } from "../src/screens/live/LiveCanvas.tsx";
 import {
   agentState,
   contextParts,
@@ -19,6 +20,7 @@ import {
   type FeedEvent,
   headroomOf,
   LiveModel,
+  type LiveNode,
   type NodeKey,
   openCalls,
   runsAround,
@@ -278,20 +280,30 @@ describe("LiveModel", () => {
     expect(agentState(m, MAIN, session(), now)).toEqual({ state: "calling", runs: 1 });
     expect(openCalls(m, session(), now).map((c) => c.id)).toEqual(["g", "r"]);
     expect(m.edges.get(`${REVIEWER}>t:Read`)?.uses).toBe(1);
+    const returned = {
+      type: "agent.returned",
+      agent: "code-reviewer",
+      agentId: "x1",
+      callId: "g",
+    };
     m.fold(log([result("r", "Read", 100, "ok", path)], 6));
     expect(agentState(m, REVIEWER, session(), now).state).toBe("thinking");
-    m.fold(
-      log(
-        [
-          result("g", "Agent", 900),
-          { type: "agent.returned", agent: "code-reviewer", agentId: "x1", callId: "g" },
-        ],
-        7,
-      ),
-    );
+    m.fold(log([result("g", "Agent", 900), returned], 7));
+    expect(agentState(m, REVIEWER, session(), now)).toEqual({ state: "off", runs: 0 });
+    // A line from before its end that is read late changes nothing; new work does.
+    m.fold(log([call("late", "Read", path)], 6));
+    expect(agentState(m, REVIEWER, session(), now)).toEqual({ state: "off", runs: 0 });
+    m.fold(log([call("more", "Read", path)], 20));
+    expect(agentState(m, REVIEWER, session(), now)).toEqual({ state: "calling", runs: 1 });
+    m.fold(log([result("more", "Read", 100, "ok", path), returned], 21));
     expect(agentState(m, REVIEWER, session(), now)).toEqual({ state: "off", runs: 0 });
     expect(agentState(m, MAIN, session(), now).state).toBe("thinking");
     expect(agentState(m, MAIN, session({ status: "idle" }), now).state).toBe("idle");
+    // A status that is not told: only an open call says that it works.
+    expect(agentState(m, MAIN, session({ status: "unknown" }), now).state).toBe("idle");
+    const open = model();
+    open.fold(log([reply(1000, 10), call("o", "Bash")]));
+    expect(agentState(open, MAIN, session({ status: "unknown" }), now).state).toBe("calling");
     const waiting = session({ status: "waiting", waitingFor: "permission" });
     expect(agentState(m, MAIN, waiting, now).state).toBe("asking");
     expect(agentState(m, MAIN, session({ running: false }), now).state).toBe("off");
@@ -1011,6 +1023,28 @@ describe("Live screen", () => {
     renderWith(<App />, fake);
     fireEvent.click(await screen.findByRole("button", { name: /Ship it.*needs your permission/ }));
     await screen.findByText("Needs your permission: Bash");
+  });
+
+  it("says what the vendor does not tell instead of showing nothing", async () => {
+    const quiet = session({ name: "Ship it", untold: ["waits", "hooks"] });
+    const open = log([reply(10_000, 120), call("a", "Bash")]);
+    const fake = fakeTransport({
+      "live/limits": () => ({ limits: [] }),
+      "live/list": () => ({ cursor: "1", vendors: [VENDOR], sessions: [quiet] }),
+      "live/events": (p) =>
+        (p as LiveEventsParams).cursor
+          ? new Promise(() => {})
+          : { session: quiet, cursor: "c", reset: true, events: open, more: false },
+    });
+    act(() => useUi.getState().showLive());
+    renderWith(<App />, fake);
+    fireEvent.click(await screen.findByRole("button", { name: /Ship it.*working or asking you/ }));
+    await screen.findByText("Running Bash, or asking you about it");
+    expect(screen.getByText(/does not log hook runs/)).toBeTruthy();
+    const hook = { kind: "hook", uses: 0, loaded: false } as unknown as LiveNode;
+    expect(nodeText(hook, quiet)).toContain("its runs are not logged");
+    expect(nodeText(hook, session())).toContain("not used in this session");
+    expect(nodeText({ ...hook, uses: 2 }, quiet)).toContain("2 uses");
   });
 
   it("shows commands only after they are switched on, and remembers it", async () => {

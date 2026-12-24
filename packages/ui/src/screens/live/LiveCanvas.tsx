@@ -9,6 +9,8 @@
  * up in place. It is decorative for assistive technology: the feed and the
  * component list carry the same facts.
  */
+
+import type { LiveSessionInfo } from "@daedalyze/server/protocol";
 import { useEffect, useRef } from "react";
 import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { kindLabel } from "../../labels.ts";
@@ -52,7 +54,7 @@ import {
   ringsOf,
   Stage,
 } from "./stage.ts";
-import { shortPath, tintOf } from "./text.ts";
+import { isUntold, shortPath, tintOf } from "./text.ts";
 
 interface Props {
   feed: View;
@@ -981,7 +983,7 @@ export function LiveCanvas(props: Props) {
     if (!node) return;
     const [name, what] = el.children;
     if (name) name.textContent = node.label;
-    if (what) what.textContent = nodeText(node);
+    if (what) what.textContent = nodeText(node, s.props.feed.session);
     const left = Math.min(sx + 14, s.size.w - el.offsetWidth - 8);
     const top = sy + 16 + el.offsetHeight > s.size.h ? sy - el.offsetHeight - 10 : sy + 16;
     el.style.transform = `translate(${Math.max(left, 8)}px, ${top}px)`;
@@ -1146,10 +1148,11 @@ function shape(ctx: CanvasRenderingContext2D, kind: string, p: Point, r: number,
 }
 
 /** A node in one line: kind, uses, tokens, failures. */
-export function nodeText(n: LiveNode): string {
+export function nodeText(n: LiveNode, session?: LiveSessionInfo): string {
   const bits = [n.main ? "Main agent" : n.kind === "agent" ? "Subagent" : kindLabel(n.kind)];
   if (n.uses > 0) bits.push(plural(n.uses, "use"));
   else if (n.loaded) bits.push("in context from the start");
+  else if (isUntold(n, session)) bits.push("its runs are not logged");
   else if (!n.main) bits.push("not used in this session");
   if (n.kind === "agent" && n.output > 0) bits.push(`wrote ${formatNumber(n.output)} tokens`);
   if (n.tokens > 0) {
