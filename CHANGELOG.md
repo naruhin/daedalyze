@@ -17,6 +17,10 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   If you choose so, it also limits a file of `.claude/rules` to the paths its rules name, or moves a long section of an
   instruction to a new skill. `--verify` runs your scenarios with and without the plan, after showing the cost and
   asking; a lower score ends with exit code 1.
+- `dz doctor`: whether the machine and the repository are ready (Node.js, config, harness, stores, session logs, the CLI
+  for model calls, Docker, credentials) and what to do where they are not, as text or JSON. It changes nothing and never
+  prints a key. `dz run` points to it when Docker or credentials are missing.
+- On a Node.js that is too old every command now says so, instead of failing with a missing export.
 - Fixed: **Fix** offered to remove a never-used skill that an agent of Claude Code preloads with `skills`, or an MCP
   server named in the tools of an agent, skill or command.
 

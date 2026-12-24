@@ -26,7 +26,7 @@ export interface LabelChange {
 /** Longest own name of a session, in characters. */
 export const MAX_SESSION_NAME = 200;
 
-const LABELS_VERSION = 1;
+export const LABELS_VERSION = 1;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS session_labels (

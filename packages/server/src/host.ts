@@ -366,6 +366,41 @@ export async function importTraces(
   return result;
 }
 
+export interface TraceState {
+  vendor: string;
+  /** Session logs of the repository. */
+  logs: number;
+  /** Those the store does not hold in their present state. */
+  pending: number;
+}
+
+/** What `importTraces` would find, by vendor. Imports nothing; without a store every log is pending. */
+export async function traceState(
+  root: string,
+  store: TraceStore | null,
+  options: Pick<ImportOptions, "home"> = {},
+): Promise<TraceState[]> {
+  const repo: RepoRef = { root, homeDir: options.home ? resolve(options.home) : homedir() };
+  const states: TraceState[] = [];
+  for (const adapter of ADAPTERS) {
+    if (!adapter.traceSources || !adapter.importTrace) continue;
+    const sources = await adapter.traceSources(repo, {});
+    const importer = String(adapter.traceVersion ?? 0);
+    let pending = 0;
+    for (const source of sources) {
+      // A log that went away since the listing, or cannot be read, is not imported either.
+      const files = await sourceFiles(source.files).catch(() => null);
+      const current =
+        files &&
+        source.sessionId &&
+        store?.isCurrent(adapter.id, source.sessionId, files, importer);
+      if (!current) pending += 1;
+    }
+    states.push({ vendor: adapter.id, logs: sources.length, pending });
+  }
+  return states;
+}
+
 /** A typed prompt with the events of the turn it opened. */
 export interface SessionPrompt extends MinedPrompt {
   vendor: string;

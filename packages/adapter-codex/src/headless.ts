@@ -168,6 +168,7 @@ async function collect(exit: HeadlessExit, _request: RunRequest): Promise<RunOut
 export const headless: HeadlessCli = {
   install: { npm: "@openai/codex", version: CODEX_VERSION },
   credentials: ["CODEX_API_KEY", "OPENAI_API_KEY"],
+  credentialsHelp: "Create an API key on platform.openai.com and set it as CODEX_API_KEY.",
   supports: { maxTurns: false, maxCost: false, toolLists: false, reportsCost: false },
   prepare,
   invocation,

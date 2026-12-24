@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { TraceEvent, type TraceEventType } from "@daedalyze/ir";
-import { prepareStore } from "./open.ts";
+import { openReadOnly, prepareStore } from "./open.ts";
 
 /** A vendor log file a session was imported from. Raw logs are never copied. */
 export interface SourceFile {
@@ -54,7 +54,7 @@ export interface EventFilter {
  * 3: Claude Code hook runs were counted twice (the run and its added context).
  * 4: sessions record the importer version; importer fixes no longer need a bump here.
  */
-const STORE_VERSION = 4;
+export const STORE_VERSION = 4;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS sessions (
@@ -104,6 +104,11 @@ export class TraceStore {
       db.exec(SCHEMA);
     });
     return new TraceStore(db);
+  }
+
+  /** For reading only: creates and migrates nothing, so the version must be the current one. */
+  static async openReadOnly(file: string): Promise<TraceStore> {
+    return new TraceStore(await openReadOnly(file));
   }
 
   close(): void {

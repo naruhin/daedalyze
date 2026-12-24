@@ -1136,6 +1136,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 | `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                                                  | no                 |
 | `daedalyze run`                                            | Scenario runs; `--runs`, `--vendor`, `--ablate`, `--max-cost`                                     | yes                |
 | `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                                              | no                 |
+| `daedalyze doctor`                                         | Whether the machine and the repository are ready, with advice                                     | no                 |
 | `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                                                   | no                 |
 
 ### Without arguments
@@ -1146,6 +1147,28 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 - The exit code is 0 whatever the findings: it is an overview, not a check. A broken config gives 3.
 - Into a file or a pipe `dz` prints the help to stderr and exits with 3, as before. `dz --help` has no logo.
 - Colours and the bar of token shares need a terminal with 256 colours and no `NO_COLOR`; every fact is also there in words. The logo is large from 73 columns on, compact below and left out when it does not fit. Control characters in names of the repository are removed.
+
+### Doctor
+
+`dz doctor` says, a line for each check, whether this machine and this repository are ready, and what to do where they are not. A line is `ok`, a `warning` (a part of the tool cannot be used yet) or a `problem` (something is broken).
+
+| Check                                      | Problem                                                 | Warning                                                                             |
+| ------------------------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `node`: Node.js                            | older than the CLI needs                                |                                                                                     |
+| `config`: `.daedalyze/config.yaml`         | unreadable, or an error in any section                  |                                                                                     |
+| `harness`: what is in the repository       | cannot be read                                          | none found; a likely directory without an entry in `sources`                        |
+| `store`: sessions, runs, names             | damaged, no access, or runs or names of a newer version | the session store is of another version                                             |
+| `logs`: session logs                       |                                                         | none; new, changed or read by an older version; unreadable                          |
+| `cli`: vendor CLIs that answer model calls |                                                         | not on `PATH`; on Windows also when there is only a script, which cannot be started |
+| `docker`, `image`: the sandbox             |                                                         | not installed, not running, silent for 10 seconds; image not built yet              |
+| `credentials`: by vendor of the harness    |                                                         | none of the variables is set                                                        |
+
+- What only `dz run` or a model call needs is never a problem. The exit code is 1 with a problem and 0 with warnings alone.
+- It changes nothing: stores are opened read-only where they are, without a migration, the move from a former location or new files. Nothing is imported or built, no network is used, and vendor CLIs are looked up, never started.
+- Of a key it says that it is set, not its value and not that it works: only a paid call would show that.
+- A broken config hides nothing but what it describes: the other checks are still made.
+- `--format json` gives `repository`, `problems`, `warnings` and `checks` with `id`, `status`, `text`, `advice` and, where there is one, `vendor`.
+- On a Node.js that is too old no command starts, `doctor` included: each prints what is needed and exits with 3.
 
 ### Output in a terminal
 

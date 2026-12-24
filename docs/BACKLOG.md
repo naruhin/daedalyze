@@ -36,7 +36,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I6  | More security lint rules              | Important    | M    | Partly (Static lint) | —          | Not started |
 | I7  | Codex on a par with Claude Code       | Important    | L    | Partly               | —          | Not started |
 | I8  | Test runs from the UI                 | Important    | L    | Partly (Screens)     | I9         | Not started |
-| I9  | `dz doctor`                           | Important    | S    | New                  | —          | Not started |
+| I9  | `dz doctor`                           | Important    | S    | Specified            | —          | Done        |
 | I10 | Custom harnesses in any layout        | Important    | L    | Partly (`custom`)    | —          | In progress |
 | I11 | Copilot CLI adapter                   | Important    | L    | Yes                  | M1         | Not started |
 | I12 | Cursor adapter                        | Important    | L    | Partly (vendors)     | M1         | Not started |
@@ -46,7 +46,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N4  | Token counts with a sense of scale    | Nice to have | S    | New                  | —          | Not started |
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Not started |
 
-**Suggested order:** M3, then I4, I5 and I9 as smaller tasks between the large ones.
+**Suggested order:** I4 and I5 as smaller tasks between the large ones.
 
 **Order of vendors:** I7 (Codex) → I10 (custom harnesses) → I11 (Copilot CLI) → I12 (Cursor) → N5
 (OpenCode). M1, which changed the adapter contract, is done, so new adapters can start.
@@ -430,7 +430,7 @@ wrong or empty result without saying so.
    MCP servers.
 4. Say which vendors use a source and how its files reach them. Today every node is `instructed`, and
    `dz budget` has no report for custom sources.
-5. `dz doctor` (I9) proposes a `custom` entry when it sees a likely directory without one.
+5. Done on 2026-12-24. `dz doctor` (I9) proposes a `custom` entry when it sees a likely directory without one.
 
 **Requirements**
 

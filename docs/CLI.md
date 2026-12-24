@@ -13,6 +13,9 @@ dz budget [path] --base main # change against a git ref, per vendor, agent and c
 dz drift  [path]             # components that differ between the vendors; --all, --fail-on
 dz graph  [path]             # --format json|dot|mermaid, --rules to include rule nodes
 
+# Check the setup
+dz doctor [path]             # Node.js, config, stores, session logs, Docker, credentials: what is missing, what to do
+
 # Change
 dz optimize [path]                  # what to change so that sessions start with fewer tokens; --all, --only, --skip
 dz optimize [path] --verify         # runs the scenarios with and without it, after a question; a lower score exits with 1
@@ -123,6 +126,18 @@ It needs no model and no network; run `dz trace import` first.
   `--max-cost` and `--yes` are those of `dz run`; `--tolerance 0.1` lets a score be a little lower. The exit code is 1
   when a scenario got worse and 2 when some could not be compared. With `--apply` nothing is written in either case.
 - `--apply` shows the change and asks, or takes `--confirm <id>`, as `dz edit` does.
+
+## Doctor
+
+`dz doctor` checks what the other commands need: Node.js, `.daedalyze/config.yaml`, the harness, the stores, the session
+logs, the CLI that answers model calls, Docker with the sandbox image, and the credentials of each vendor.
+
+- Each line is `ok`, `warning` or `problem`; the last two say what to do. What only `dz run` or a model call needs is a
+  warning.
+- The exit code is 1 with a problem and 0 with warnings alone.
+- It changes nothing, uses no network and starts no vendor CLI. Of a key it says that it is set, never its value; whether
+  the key works only shows in a run.
+- `--store` and `--run-store` name other files to check.
 
 ## Common options
 

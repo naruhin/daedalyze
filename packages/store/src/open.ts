@@ -1,4 +1,6 @@
+import { existsSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
 
 /** How long a process waits for another one that holds the database, ms. */
 const BUSY_TIMEOUT_MS = 5000;
@@ -54,4 +56,18 @@ export function prepareStore(
     db.exec("ROLLBACK");
     throw error;
   }
+}
+
+/**
+ * Opens a database without changing anything on disk. Even a reader of a WAL
+ * database creates `-wal` and `-shm`, unless the file is declared immutable;
+ * that is only right while no other process has it open, and then those two
+ * files are not there.
+ */
+export async function openReadOnly(file: string): Promise<DatabaseSync> {
+  const { DatabaseSync } = await import("node:sqlite");
+  const url = pathToFileURL(file);
+  const inUse = existsSync(`${file}-wal`) && existsSync(`${file}-shm`);
+  if (!inUse) url.searchParams.set("immutable", "1");
+  return new DatabaseSync(url, { readOnly: true });
 }
