@@ -13,6 +13,9 @@ export interface TokenCounter {
   count(texts: readonly string[]): Promise<number[]>;
 }
 
+/** Loading the tables takes most of a second and blocks the process; they never change, so once is enough. */
+let o200k: Tiktoken | undefined;
+
 /**
  * Local estimate with the `o200k_base` encoding of js-tiktoken. It is the
  * tokenizer of current OpenAI models, so it is close for Codex; for Claude it
@@ -20,13 +23,12 @@ export interface TokenCounter {
  * Reports carry `method: "local"` and must present it as approximate.
  */
 export function localCounter(): TokenCounter {
-  let encoding: Tiktoken | undefined;
   return {
     method: "local",
     id: "local:o200k_base",
     async count(texts) {
-      encoding ??= getEncoding("o200k_base");
-      const enc = encoding;
+      o200k ??= getEncoding("o200k_base");
+      const enc = o200k;
       return texts.map((text) => (text === "" ? 0 : enc.encode(text).length));
     },
   };
