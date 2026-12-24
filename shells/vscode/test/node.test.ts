@@ -3,7 +3,7 @@ import { checkNode, isSupportedNode, parseNodeVersion } from "../src/node.ts";
 
 describe("parseNodeVersion", () => {
   it("reads process.versions.node and node --version output", () => {
-    expect(parseNodeVersion("22.13.1\n")).toEqual([22, 13, 1]);
+    expect(parseNodeVersion("22.15.1\n")).toEqual([22, 15, 1]);
     expect(parseNodeVersion("v24.0.0")).toEqual([24, 0, 0]);
     expect(parseNodeVersion("  20.18.0-pre")).toEqual([20, 18, 0]);
   });
@@ -11,25 +11,25 @@ describe("parseNodeVersion", () => {
   it("rejects anything else", () => {
     expect(parseNodeVersion("")).toBeUndefined();
     expect(parseNodeVersion("node: command not found")).toBeUndefined();
-    expect(parseNodeVersion("22.13")).toBeUndefined();
+    expect(parseNodeVersion("22.15")).toBeUndefined();
   });
 });
 
 describe("isSupportedNode", () => {
-  it("needs 22.13 for node:sqlite without a flag", () => {
-    expect(isSupportedNode([22, 13, 0])).toBe(true);
+  it("needs 22.15 for zstd in node:zlib", () => {
+    expect(isSupportedNode([22, 15, 0])).toBe(true);
     expect(isSupportedNode([22, 21, 0])).toBe(true);
-    expect(isSupportedNode([23, 0, 0])).toBe(true);
-    expect(isSupportedNode([22, 12, 9])).toBe(false);
+    expect(isSupportedNode([24, 0, 0])).toBe(true);
+    expect(isSupportedNode([22, 14, 9])).toBe(false);
     expect(isSupportedNode([20, 18, 0])).toBe(false);
   });
 });
 
 describe("checkNode", () => {
   it("accepts a new enough node", () => {
-    expect(checkNode("node", false, { output: "22.13.0\n" })).toEqual({
+    expect(checkNode("node", false, { output: "22.15.0\n" })).toEqual({
       ok: true,
-      version: "22.13.0",
+      version: "22.15.0",
     });
   });
 
@@ -37,7 +37,7 @@ describe("checkNode", () => {
     const result = checkNode("node", false, { error: "not found" });
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.message).toContain("Node.js 22.13 or newer");
+    expect(result.message).toContain("Node.js 22.15 or newer");
     expect(result.message).toContain("https://nodejs.org");
     expect(result.message).toContain("daedalyze.nodePath");
   });

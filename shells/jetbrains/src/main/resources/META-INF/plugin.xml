@@ -17,7 +17,7 @@
     </ul>
     <p>Everything runs locally and there is no telemetry. Files of the harness change only as you confirmed. The
     hooks, plugins and MCP servers of the project are never run.</p>
-    <p>The analysis runs on Node.js 22.13 or newer. If there is none on the PATH, the plugin offers to download
+    <p>The analysis runs on Node.js 22.15 or newer. If there is none on the PATH, the plugin offers to download
     a copy from nodejs.org.</p>
     <p><a href="https://github.com/naruhin/daedalyze">Source code</a> ·
     <a href="https://github.com/naruhin/daedalyze/issues">Issues</a></p>

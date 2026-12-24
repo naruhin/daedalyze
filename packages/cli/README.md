@@ -5,7 +5,7 @@ hooks and MCP servers of Claude Code and Codex — and connect it with what past
 used.
 
 ```sh
-npm install -g @daedalyze/cli     # Node 22.13 or later; commands: daedalyze, or dz for short
+npm install -g @daedalyze/cli     # Node 22.15 or later; commands: daedalyze, or dz for short
 
 dz                      # start screen: the harness at a glance, what matters now, the next command
 dz scan                 # components by vendor, layer and load mode, with token estimates

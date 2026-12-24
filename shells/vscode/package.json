@@ -2,7 +2,7 @@
   "name": "daedalyze-vscode",
   "displayName": "Daedalyze",
   "description": "Analyse the agentic harness of a repository: components, context budgets, findings and sessions of Claude Code and Codex",
-  "version": "0.1.1",
+  "version": "0.1.3",
   "publisher": "daedalyze",
   "private": true,
   "license": "Apache-2.0",
@@ -151,7 +151,7 @@
         "daedalyze.nodePath": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Path to the Node.js executable that runs the analysis server. Node 22.13 or newer is required. Empty: `node` on the `PATH`.",
+          "markdownDescription": "Path to the Node.js executable that runs the analysis server. Node 22.15 or newer is required. Empty: `node` on the `PATH`.",
           "scope": "machine"
         },
         "daedalyze.userLayer": {

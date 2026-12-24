@@ -5,7 +5,7 @@ IR or of the adapter contract) open an issue first, so the design can be agreed 
 
 ## Setup
 
-Node 22.13 or later and pnpm 10 or later. Docker only for `dz run` and its tests of the sandbox.
+Node 22.15 or later and pnpm 10 or later. Docker only for `dz run` and its tests of the sandbox.
 
 ```sh
 pnpm install
@@ -51,7 +51,8 @@ Each has `repo/` and golden output in `expected/`:
 
 ## Before a pull request
 
-- `pnpm check` passes. CI runs it on Linux, Windows and macOS.
+- `pnpm check` passes. CI runs it on Linux, Windows and macOS, and on
+  Linux also with the oldest supported Node.js and the later LTS versions.
 - A change of adapter output comes with `pnpm test:update`, and the diff of
   `fixtures/*/expected/*.json` reviewed by hand.
 - A change of the shape of the IR bumps `IR_SCHEMA_VERSION` in `packages/ir` and regenerates the

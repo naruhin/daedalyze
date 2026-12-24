@@ -15,25 +15,34 @@ concurrency:
 
 jobs:
   check:
-    name: check (${{ matrix.os }})
+    name: check (${{ matrix.os }}, Node ${{ matrix.node }})
+    # A machine GitHub loses contact with would otherwise hold the check for up to six hours.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         # GitHub is short of macOS arm64 machines: jobs there are cancelled after 15 minutes in the queue.
         os: [ubuntu-latest, windows-latest, macos-26-intel]
+        node: [22]
+        include:
+          # The oldest supported version: `engines` of the packages, MIN_NODE of both shells, action.yml.
+          - { os: ubuntu-latest, node: 22.15.0 }
+          - { os: ubuntu-latest, node: 24 }
+          - { os: ubuntu-latest, node: 26 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
 
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -49,10 +58,17 @@ jobs:
         run: pnpm release:publish --dry-run
       - name: The packages work once installed from npm
         run: pnpm smoke:packages
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.15.0
+          package-manager-cache: false
+      - name: And on the oldest supported Node.js
+        run: pnpm smoke:packages
 
   # The action of this repository, from this commit, on this repository.
   harness:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: write # the comment
@@ -63,6 +79,7 @@ jobs:
 
   jetbrains:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -92,6 +109,7 @@ jobs:
     if: always()
     needs: [check, build, harness, jetbrains]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Every job passed
         env:
