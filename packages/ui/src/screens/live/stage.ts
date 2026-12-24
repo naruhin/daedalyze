@@ -65,30 +65,6 @@ export function orbits(runs: number): { ring: number; turn: number }[] {
   });
 }
 
-/** A label on the canvas: its middle at the top, and its size. */
-export interface LabelBox {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  /** The higher one stays where two lie on each other. */
-  rank: number;
-}
-
-/** The labels that can be read together, as on a map: the others give way. */
-export function legible<T extends LabelBox>(labels: readonly T[]): T[] {
-  const kept: T[] = [];
-  for (const l of [...labels].sort((a, b) => b.rank - a.rank)) {
-    const free = kept.every(
-      (o) =>
-        Math.abs(o.x - l.x) * 2 >= o.w + l.w ||
-        Math.abs(o.y + o.h / 2 - l.y - l.h / 2) * 2 >= o.h + l.h,
-    );
-    if (free) kept.push(l);
-  }
-  return kept;
-}
-
 export class Stage {
   private anims: Anim[] = [];
   /** When the flight out of a call ends; its result waits for it. */

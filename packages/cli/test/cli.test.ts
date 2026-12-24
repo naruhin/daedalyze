@@ -446,6 +446,45 @@ describe("daedalyze serve", () => {
     expect(answer).toMatchObject({ result: { watch: { state } } });
   });
 
+  it("stops when the process it was told to exit with is gone", async () => {
+    const owner = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+      stdio: "ignore",
+    });
+    let code = -1;
+    let served = false;
+    const io = {
+      stdout: () => {
+        served = true;
+        owner.kill();
+      },
+      stderr: () => {},
+    };
+    await program(io, (c) => (code = c), {
+      stopped: () => new Promise(() => {}), // no signal ever comes
+    }).parseAsync(
+      [
+        "serve",
+        repo("basic"),
+        "--exit-with",
+        String(owner.pid),
+        "--store",
+        ":memory:",
+        "--no-cache",
+      ],
+      { from: "user" },
+    );
+    expect(served).toBe(true);
+    expect(code).toBe(EXIT.ok);
+  }, 15000);
+
+  it("exits 3 on a frame ancestor that is not a local page, or a bad process id", async () => {
+    for (const origin of ["https://example.com", "http://127.0.0.1", "http://127.0.0.1:1/x", "*"]) {
+      const answer = await daedalyze("serve", repo("basic"), "--frame-ancestor", origin);
+      expect(answer.code, origin).toBe(EXIT.config);
+    }
+    expect((await daedalyze("serve", repo("basic"), "--exit-with", "0")).code).toBe(EXIT.config);
+  });
+
   it("exits 3 on a bad port or a missing directory", async () => {
     expect((await daedalyze("serve", repo("basic"), "--port", "70000")).code).toBe(EXIT.config);
     expect((await daedalyze("serve", join(tmp, "missing"))).code).toBe(EXIT.config);

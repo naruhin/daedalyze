@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TokenCounter } from "@daedalyze/engine";
-import { HarnessService, serveHttp, serveStdio } from "@daedalyze/server";
+import { HarnessService, isLocalOrigin, serveHttp, serveStdio } from "@daedalyze/server";
 import { type Command, Option } from "commander";
 import { compactBanner } from "./banner.ts";
 import { EXIT, type IO, type Terminal } from "./common.ts";
@@ -26,6 +26,23 @@ export const signals = () =>
   new Promise<void>((done) => {
     process.once("SIGINT", () => done());
     process.once("SIGTERM", () => done());
+  });
+
+const WATCH_MS = 1000;
+
+/** Resolves when the process is gone: the program that started the server may be killed without a word. */
+export const ended = (pid: number) =>
+  new Promise<void>((done) => {
+    const timer = setInterval(() => {
+      try {
+        process.kill(pid, 0); // signal 0 only asks whether the process is there
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "EPERM") return;
+        clearInterval(timer);
+        done();
+      }
+    }, WATCH_MS);
+    timer.unref();
   });
 
 /**
@@ -106,11 +123,18 @@ interface ServeOptions {
   cache: boolean;
   open?: boolean;
   watch?: boolean;
+  frameAncestor?: string;
+  exitWith?: string;
 }
 
 function common(command: Command): Command {
   return command
     .argument("[path]", "repository to analyse", ".")
+    .option(
+      "--frame-ancestor <origin>",
+      "a local page that may show the web UI in a frame: http://127.0.0.1:<port>",
+    )
+    .option("--exit-with <pid>", "also stop when the process with this id ends")
     .option("--launch <dir>", "directory the vendor CLI is started in, relative to the repository")
     .option("--user", "also read the user layer (~/.claude) and the managed layer of this machine")
     .option("--home <dir>", "home directory for the user layer and the session logs")
@@ -142,6 +166,18 @@ export function registerServeCommand(
       onExit(EXIT.config);
       return;
     }
+    const { frameAncestor } = options;
+    if (frameAncestor !== undefined && !isLocalOrigin(frameAncestor)) {
+      io.stderr(`daedalyze: --frame-ancestor must be http://127.0.0.1:<port>: ${frameAncestor}\n`);
+      onExit(EXIT.config);
+      return;
+    }
+    const owner = options.exitWith === undefined ? undefined : Number(options.exitWith);
+    if (owner !== undefined && !(Number.isInteger(owner) && owner > 0)) {
+      io.stderr(`daedalyze: invalid process id ${options.exitWith}\n`);
+      onExit(EXIT.config);
+      return;
+    }
     // Fail fast on a missing directory or a broken config, before a client connects.
     await loadHarness({ path, ...(options.launch ? { launch: options.launch } : {}) });
     const counter = hooks.counter(options);
@@ -164,16 +200,18 @@ export function registerServeCommand(
       } else {
         const uiDir = hooks.uiDir ?? defaultUiDir();
         const listen = (at: number) =>
-          serveHttp(service, { port: at, ...(uiDir ? { uiDir } : {}) }).catch(
-            (error: NodeJS.ErrnoException) => {
-              if (error.code === "EADDRINUSE" || error.code === "EACCES") {
-                // Not asked for, only preferred: another one does as well.
-                if (options.port === undefined && at !== 0) return undefined;
-                throw new UsageError(`cannot listen on 127.0.0.1:${at}: ${error.code}`);
-              }
-              throw error;
-            },
-          );
+          serveHttp(service, {
+            port: at,
+            ...(uiDir ? { uiDir } : {}),
+            ...(frameAncestor ? { frameAncestor } : {}),
+          }).catch((error: NodeJS.ErrnoException) => {
+            if (error.code === "EADDRINUSE" || error.code === "EACCES") {
+              // Not asked for, only preferred: another one does as well.
+              if (options.port === undefined && at !== 0) return undefined;
+              throw new UsageError(`cannot listen on 127.0.0.1:${at}: ${error.code}`);
+            }
+            throw error;
+          });
         const own = options.open && options.port === undefined ? uiPort(resolve(path)) : port;
         const server = (await listen(own)) ?? (await listen(0));
         if (!server) throw new UsageError("cannot listen on 127.0.0.1");
@@ -184,7 +222,8 @@ export function registerServeCommand(
         );
         if (!uiDir) io.stderr("daedalyze: the web UI is not built; run `pnpm build`\n");
         if (options.open) (hooks.openUrl ?? openInBrowser)(server.url);
-        await (hooks.stopped ?? signals)();
+        const stopped = (hooks.stopped ?? signals)();
+        await (owner === undefined ? stopped : Promise.race([stopped, ended(owner)]));
         await server.close();
       }
     } finally {

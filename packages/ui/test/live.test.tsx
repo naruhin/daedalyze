@@ -12,17 +12,19 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
 import { LiveFeed } from "../src/screens/live/feed.ts";
+import { nodeText } from "../src/screens/live/LiveCanvas.tsx";
+import { legible } from "../src/screens/live/labels.ts";
 import {
   agentState,
   contextParts,
   type Effect,
   type FeedEvent,
   headroomOf,
+  isQuiet,
   LiveModel,
   type NodeKey,
   openCalls,
   runsAround,
-  shownNodes,
   shownRun,
 } from "../src/screens/live/model.ts";
 import { marksOf, playTime } from "../src/screens/live/PlayerBar.tsx";
@@ -35,7 +37,7 @@ import {
   timeAt,
   WAIT_MS,
 } from "../src/screens/live/player.ts";
-import { BACK_MS, legible, OUT_MS, orbits, Stage } from "../src/screens/live/stage.ts";
+import { BACK_MS, OUT_MS, orbits, Stage } from "../src/screens/live/stage.ts";
 import {
   callLine,
   duration,
@@ -122,10 +124,19 @@ describe("LiveModel", () => {
     });
     // Another vendor's components are not its harness.
     expect([...m.nodes.keys()].some((k) => k.includes("codex"))).toBe(false);
-    const all = shownNodes(m, true);
-    const used = shownNodes(m, false);
-    expect(used.nodes.length).toBeLessThan(all.nodes.length);
-    expect(used.hidden).toBe(all.nodes.length - used.nodes.length);
+    const quiet = [...m.nodes.values()].filter(isQuiet).map((n) => n.key);
+    expect(quiet).toContain(`n:${SKILL}`);
+    expect(quiet).not.toContain(MAIN);
+    expect(quiet).not.toContain("n:claude-code:instruction:project:CLAUDE.md");
+  });
+
+  it("counts an agent that worked as used, also when no call names it", () => {
+    const m = model();
+    m.fold(log([reply(9000, 40, { agentPath: ["main", "planner#p1"] })]));
+    const planner = [...m.nodes.values()].find((n) => n.label === "planner");
+    expect(planner).toMatchObject({ kind: "agent", uses: 0, output: 40 });
+    expect(planner && isQuiet(planner)).toBe(false);
+    expect(planner && nodeText(planner)).toBe("Subagent · wrote 40 tokens");
   });
 
   it("estimates a result by its bytes, then takes the growth of the context", () => {
@@ -1010,7 +1021,7 @@ describe("Live screen", () => {
     act(() => useUi.getState().showLive());
     renderWith(<App />, fake);
     fireEvent.click(await screen.findByRole("button", { name: /Ship it.*needs your permission/ }));
-    await screen.findByText("Needs your permission: Bash");
+    await screen.findByText("Needs your permission: Bash", { selector: ".lv-state" });
   });
 
   it("shows commands only after they are switched on, and remembers it", async () => {
@@ -1032,6 +1043,89 @@ describe("Live screen", () => {
     await waitFor(() => expect(screen.queryByText(/pnpm test/)).toBeNull());
     await waitFor(() => expect(asked().at(-1)).toBeUndefined());
     expect(localStorage.getItem("daedalyze.live.commands")).toBe("off");
+  });
+
+  it("changes the look of the graph, and remembers it", async () => {
+    const { fake } = transport([session()]);
+    act(() => useUi.getState().showLive({ vendor: VENDOR, sessionId: "L1" }));
+    renderWith(<App />, fake);
+    const looks = await screen.findByRole("radiogroup", { name: "Look" });
+    const names = within(looks).getAllByRole("radio");
+    expect(names.map((n) => n.textContent)).toEqual([
+      "Classic",
+      "Lake",
+      "Space",
+      "Neon",
+      "Circuit",
+      "Blocks",
+      "Metro",
+      "Reef",
+      "Ink",
+      "Isles",
+      "Concert",
+      "Cat",
+      "OIIA",
+    ]);
+    expect(within(looks).getByRole("radio", { checked: true }).textContent).toBe("Blocks");
+    fireEvent.click(within(looks).getByRole("radio", { name: "Neon" }));
+    expect(within(looks).getByRole("radio", { checked: true }).textContent).toBe("Neon");
+    expect(localStorage.getItem("daedalyze.live.look")).toBe("neon");
+    screen.getByText(/a still link = no call now/);
+  });
+
+  it("shows as much of the harness as was chosen, and remembers it", async () => {
+    const { fake } = transport([session()]);
+    act(() => useUi.getState().showLive({ vendor: VENDOR, sessionId: "L1" }));
+    renderWith(<App />, fake);
+    const levels = await screen.findByRole("radiogroup", { name: "Show" });
+    const count = (name: RegExp) =>
+      Number(within(levels).getByRole("radio", { name }).textContent?.match(/\d+$/)?.[0]);
+    expect(within(levels).getByRole("radio", { checked: true }).textContent).toMatch(/^In use/);
+    // Every step to the right hides more, and says how many are left before it is chosen.
+    const counts = [/^Everything/, /^In use/, /^Used a lot/, /^Main only/].map(count);
+    expect([...counts].sort((x, y) => y - x)).toEqual(counts);
+    expect(counts[0]).toBeGreaterThan(counts[1] as number);
+    fireEvent.click(within(levels).getByRole("radio", { name: /^Used a lot/ }));
+    expect(localStorage.getItem("daedalyze.live.level")).toBe("often");
+  });
+
+  it("finds a component by name, takes it off the graph and brings it back", async () => {
+    const { fake } = transport([session()]);
+    act(() => useUi.getState().showLive({ vendor: VENDOR, sessionId: "L1" }));
+    renderWith(<App />, fake);
+    const field = await screen.findByRole("combobox", { name: "Find a component" });
+    fireEvent.change(field, { target: { value: "no such thing" } });
+    screen.getByText("No component has this name");
+    fireEvent.change(field, { target: { value: "bas" } });
+    const found = screen.getByRole("listbox", { name: "Components found" });
+    expect(within(found).getByRole("option", { selected: true }).textContent).toMatch(/^Bash/);
+    fireEvent.keyDown(field, { key: "Enter" });
+    const details = await screen.findByRole("region", { name: "Details of Bash" });
+    const used = () => screen.getByRole("radio", { name: /^In use/ }).textContent;
+    const before = used();
+    fireEvent.click(within(details).getByRole("button", { name: "Hide on the graph" }));
+    expect(screen.queryByRole("region", { name: "Details of Bash" })).toBeNull();
+    expect(used()).not.toBe(before);
+    fireEvent.click(screen.getByRole("button", { name: "Bring back 1" }));
+    expect(used()).toBe(before);
+  });
+
+  it("says in the graph that a session waits, and shows where", async () => {
+    const waiting = session({ status: "waiting", waitingFor: "permission" });
+    const open = log([reply(10_000, 120), call("a", "Bash")]);
+    const fake = fakeTransport({
+      "live/limits": () => ({ limits: [] }),
+      "live/list": () => ({ cursor: "1", vendors: [VENDOR], sessions: [waiting] }),
+      "live/events": (p) =>
+        (p as LiveEventsParams).cursor
+          ? new Promise(() => {})
+          : { session: waiting, cursor: "c", reset: true, events: open, more: false },
+    });
+    act(() => useUi.getState().showLive({ vendor: VENDOR, sessionId: "L1" }));
+    renderWith(<App />, fake);
+    const list = await screen.findByRole("list", { name: "Needs you" });
+    fireEvent.click(within(list).getByRole("button", { name: "Needs your permission: Bash" }));
+    await screen.findByRole("region", { name: "Details of Bash" });
   });
 
   it("waits for a new session and follows it without a history entry", async () => {

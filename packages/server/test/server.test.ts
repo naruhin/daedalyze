@@ -434,34 +434,39 @@ describe("web UI", () => {
   });
 
   // fetch() normalises `..`; a raw request keeps the path as sent.
-  const get = async (path: string, authorized = true) => {
+  const get = async (path: string, authorized = true, port = server.port) => {
     const { request } = await import("node:http");
-    return new Promise<{ status: number; type?: string; csp?: string; body: string }>(
-      (done, fail) => {
-        const req = request(
-          {
-            host: "127.0.0.1",
-            port: server.port,
-            path,
-            headers: authorized ? { authorization: `Bearer ${token}` } : {},
-          },
-          (res) => {
-            let body = "";
-            res.on("data", (chunk) => (body += chunk));
-            res.on("end", () =>
-              done({
-                status: res.statusCode ?? 0,
-                type: res.headers["content-type"],
-                csp: res.headers["content-security-policy"] as string | undefined,
-                body,
-              }),
-            );
-          },
-        );
-        req.on("error", fail);
-        req.end();
-      },
-    );
+    return new Promise<{
+      status: number;
+      type?: string;
+      csp?: string;
+      frame?: string;
+      body: string;
+    }>((done, fail) => {
+      const req = request(
+        {
+          host: "127.0.0.1",
+          port,
+          path,
+          headers: authorized ? { authorization: `Bearer ${token}` } : {},
+        },
+        (res) => {
+          let body = "";
+          res.on("data", (chunk) => (body += chunk));
+          res.on("end", () =>
+            done({
+              status: res.statusCode ?? 0,
+              type: res.headers["content-type"],
+              csp: res.headers["content-security-policy"] as string | undefined,
+              frame: res.headers["x-frame-options"] as string | undefined,
+              body,
+            }),
+          );
+        },
+      );
+      req.on("error", fail);
+      req.end();
+    });
   };
 
   it("serves the bundle with a strict content security policy", async () => {
@@ -475,6 +480,36 @@ describe("web UI", () => {
     expect(script).toMatchObject({ status: 200, body: "console.log(1)" });
     expect(script.type).toMatch(/^text\/javascript/);
     expect((await get("/index.html")).status).toBe(200);
+  });
+
+  it("lets no page frame the UI, unless one local page was named", async () => {
+    expect(await get("/")).toMatchObject({
+      frame: "DENY",
+      csp: expect.stringContaining("frame-ancestors 'none'"),
+    });
+    const frameAncestor = "http://127.0.0.1:9000";
+    const framed = await serveHttp(svc, { token, uiDir: ui, frameAncestor });
+    try {
+      const page = await get("/", true, framed.port);
+      expect(page.csp).toMatch(/; frame-ancestors http:\/\/127\.0\.0\.1:9000$/);
+      expect(page.frame).toBeUndefined();
+      expect((await get("/", false, framed.port)).status).toBe(401);
+    } finally {
+      await framed.close();
+    }
+    for (const origin of [
+      "http://example.com:80",
+      "https://127.0.0.1:1",
+      "http://127.0.0.1",
+      "http://127.0.0.1:0",
+      "http://127.0.0.1:70000",
+      "http://127.0.0.1:1/",
+      "http://127.0.0.1:1 *",
+      "*",
+    ])
+      await expect(serveHttp(svc, { token, frameAncestor: origin }), origin).rejects.toThrow(
+        "frame ancestor",
+      );
   });
 
   it("needs the session and serves nothing outside the bundle", async () => {

@@ -6,10 +6,11 @@
  * the system, so it has no session name, which may retell a prompt.
  */
 import type { LiveListResult, LiveSessionInfo, SessionRef } from "@daedalyze/server/protocol";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTransport } from "../api.ts";
 import { shortId } from "../format.ts";
 import { vendorLabel } from "../labels.ts";
+import type { Alert } from "../screens/live/alerts.ts";
 import type { LiveFeed } from "../screens/live/feed.ts";
 import { useUi } from "../store.ts";
 import type { Notice, Transport } from "../transport.ts";
@@ -29,6 +30,7 @@ const TEXT = {
   answer: "needs your answer",
   ended: "ended while it was working",
   stuck: "may be stuck: its calls keep failing",
+  slow: "may be stuck: a call runs far longer than usual",
 } as const;
 
 const keyOf = (s: SessionRef) => `${s.vendor}/${s.sessionId}`;
@@ -96,6 +98,19 @@ export function useStuckNotice(feed: LiveFeed): void {
     () => watchStuck(feed, () => show(transport, noticeOf(feed.ref, "stuck"))),
     [feed, transport],
   );
+}
+
+/** Tells of a call that runs far longer than usual, once. */
+export function useSlowNotice(ref: SessionRef, alerts: readonly Alert[]): void {
+  const transport = useTransport();
+  const told = useRef(new Set<string>());
+  const slow = alerts.find((a) => a.level === "stuck")?.id;
+  const { vendor, sessionId } = ref;
+  useEffect(() => {
+    if (!slow || told.current.has(slow)) return;
+    told.current.add(slow);
+    show(transport, noticeOf({ vendor, sessionId }, "slow"));
+  }, [slow, transport, vendor, sessionId]);
 }
 
 /** Watches the list of running sessions while notices are on, whatever screen is open. */

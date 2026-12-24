@@ -172,26 +172,9 @@ export function contextParts(run: Run | undefined): ContextPart[] {
   return parts.filter((p) => p.tokens > 0);
 }
 
-/** Never used and not in context. */
-export const isQuiet = (n: LiveNode): boolean => n.uses === 0 && !n.loaded && !n.main;
-
-/** Unused components shown per kind; the rest are only counted. */
-const QUIET_PER_KIND = 10;
-
-/** The nodes to draw: everything that worked, and the unused ones up to a limit per kind. */
-export function shownNodes(
-  model: LiveModel,
-  quiet: boolean,
-): { nodes: LiveNode[]; hidden: number } {
-  const seen = new Map<string, number>();
-  let hidden = 0;
-  const nodes = [...model.nodes.values()].filter((n) => {
-    if (!isQuiet(n)) return true;
-    const count = (seen.get(n.kind) ?? 0) + 1;
-    seen.set(n.kind, count);
-    if (quiet && count <= QUIET_PER_KIND) return true;
-    hidden += 1;
-    return false;
-  });
-  return { nodes, hidden };
-}
+/**
+ * Here, but neither used nor in context. An agent that worked has a tint, also when no
+ * call names it.
+ */
+export const isQuiet = (n: LiveNode): boolean =>
+  n.uses === 0 && n.tint === undefined && !n.loaded && !n.main;
