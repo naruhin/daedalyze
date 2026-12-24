@@ -17,6 +17,7 @@ import { formatLocation, plural, shortId } from "../format.ts";
 import { agentLabel, vendorLabel } from "../labels.ts";
 import { type ContextRef, useUi } from "../store.ts";
 import { Chip, EmptyState, KeyHint, LevelTag, OriginTag, Panel } from "../ui/primitives.tsx";
+import { Term } from "../ui/Term.tsx";
 import { useCarried, useQueueRows } from "./data.ts";
 import { openQueue, useRailScroll } from "./Frame.tsx";
 import { fixesOf, useFix } from "./fixState.ts";
@@ -404,7 +405,9 @@ function QueueList({
   const render = (item: Item) =>
     item.type === "tier" ? (
       <div className="dz-tierh">
-        <h3>{item.tier.label}</h3>
+        <h3>
+          {item.tier.id === "drift" ? <Term id="drift">{item.tier.label}</Term> : item.tier.label}
+        </h3>
         <span className="dz-tier-n">{item.count}</span>
         {item.tier.id === "notes" && foldable ? (
           <span className="dz-tier-u">

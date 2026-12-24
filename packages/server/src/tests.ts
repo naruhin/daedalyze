@@ -27,6 +27,7 @@ export async function testsResult(
   ir: HarnessIR,
   store: RunStore,
   batches: number,
+  command: string,
 ): Promise<TestsResult> {
   const dataset = await validateDataset({ root, ir });
   const runs = store
@@ -88,10 +89,10 @@ export async function testsResult(
     coverage,
     ...(ablation ? { ablation } : {}),
     commands: {
-      dryRun: `daedalyze run ${path} --dry-run`,
-      run: `daedalyze run ${path} --runs 1 --max-cost 1`,
-      mine: `daedalyze dataset mine ${path}`,
-      validate: `daedalyze dataset validate ${path}`,
+      dryRun: `${command} run ${path} --dry-run`,
+      run: `${command} run ${path} --runs 1 --max-cost 1`,
+      mine: `${command} dataset mine ${path}`,
+      validate: `${command} dataset validate ${path}`,
     },
   };
 }
@@ -102,6 +103,7 @@ export async function rulesResult(
   store: RunStore,
   batches: number,
   threshold: number,
+  command: string,
 ): Promise<RulesResult> {
   const dataset = await validateDataset({ root, ir });
   const runs = store.ruleRuns(root, batches).map((r) => ({
@@ -131,8 +133,8 @@ export async function rulesResult(
         message: d.message,
       })),
     commands: {
-      suggest: `daedalyze rules suggest ${path}`,
-      ablate: `daedalyze run ${path} --ablate <rule>`,
+      suggest: `${command} rules suggest ${path}`,
+      ablate: `${command} run ${path} --ablate <rule>`,
     },
   };
 }

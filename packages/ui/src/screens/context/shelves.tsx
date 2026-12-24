@@ -6,7 +6,7 @@ import type { CoverageResult, SessionListItem } from "@daedalyze/server/protocol
 import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { kindLabel, nodeDisplayName, sessionFacts, sessionName } from "../../labels.ts";
 import { useUi } from "../../store.ts";
-import { Button, OriginTag, SectionHeader, Sparkline } from "../../ui/index.ts";
+import { Button, OriginTag, SectionHeader, Sparkline, Term } from "../../ui/index.ts";
 import { day, loadText } from "./model.ts";
 import { type IRNode, MiniCard } from "./parts.tsx";
 
@@ -43,7 +43,7 @@ export function GrowthTable({
                 Peak context
               </th>
               <th scope="col" className="ld-r">
-                Compactions
+                <Term id="compaction">Compactions</Term>
               </th>
               <th scope="col">Growth</th>
             </tr>

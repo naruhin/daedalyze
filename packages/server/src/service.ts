@@ -147,6 +147,8 @@ export interface ServiceOptions extends HarnessOptions {
   runStore?: string;
   /** Own names and pins of sessions. Default: the user data directory. */
   labels?: string;
+  /** How the user starts the CLI, for the commands the UI shows. Default: `daedalyze`. */
+  command?: string;
 }
 
 type Listener = (notification: ChangedNotification) => void;
@@ -529,7 +531,13 @@ export class HarnessService {
     const harness = await this.load();
     const store = await RunStore.open(this.options.runStore ?? defaultRunStoreFile());
     try {
-      return await testsResult(harness.repo.root, harness.ir, store, params.batches ?? 20);
+      return await testsResult(
+        harness.repo.root,
+        harness.ir,
+        store,
+        params.batches ?? 20,
+        this.options.command ?? "daedalyze",
+      );
     } finally {
       store.close();
     }
@@ -545,6 +553,7 @@ export class HarnessService {
         store,
         params.batches ?? 20,
         params.threshold ?? 1,
+        this.options.command ?? "daedalyze",
       );
     } finally {
       store.close();

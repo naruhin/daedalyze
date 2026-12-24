@@ -12,6 +12,7 @@
  * the one saved by the switch. `?palette=<text>` opens the command palette
  * with that text (`?palette=1`: empty); `?queue=open` opens the fix queue
  * drawer; `?rail=open` the agent rail drawer (narrow windows);
+ * `?help=glossary|keys` the help window;
  * `?empty=sessions` answers as if no session was imported (First run, and
  * every screen without logs); `?sample=dead` bends the recording into a
  * SAMPLE with dead weight, a crossed budget and findings with impact
@@ -27,6 +28,7 @@ import { App } from "./App.tsx";
 import { createQueryClient, TransportContext } from "./api.ts";
 import { type DemoMode, demoAnswer, type Lookup } from "./demoData.ts";
 import { demoLive } from "./demoLive.ts";
+import { useHelp } from "./help.ts";
 import { syncBrowserHistory } from "./history.ts";
 import { formatPlace, parsePlace } from "./location.ts";
 import { listPage } from "./screens/sessions/list.ts";
@@ -145,6 +147,8 @@ useQueueState.getState().setPersist(false);
 const palette = query.get("palette");
 if (palette !== null) useUi.getState().openPalette(palette === "1" ? "" : palette);
 if (query.get("queue") === "open") useUi.getState().setQueueOpen(true);
+const help = query.get("help");
+if (help === "glossary" || help === "keys") useHelp.getState().show(help);
 if (query.get("commands") === "on") useUi.setState({ liveCommands: true });
 if (query.get("rail") === "open") useUi.getState().setRailOpen(true);
 

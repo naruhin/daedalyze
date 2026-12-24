@@ -13,7 +13,7 @@ import { openQueueAt } from "../../shell/Frame.tsx";
 import { rescueFocus } from "../../shell/focus.ts";
 import { CountUserLayer } from "../../shell/UserLayer.tsx";
 import { type ContextRef, useUi } from "../../store.ts";
-import { Button, ErrorView, LevelTag, SectionHeader } from "../../ui/index.ts";
+import { Button, ErrorView, LevelTag, SectionHeader, Term } from "../../ui/index.ts";
 
 /** The statements, once everything they are made of has been read. */
 function useHighlights(findings: readonly Finding[], ready: boolean): Highlight[] | undefined {
@@ -155,7 +155,15 @@ export function Highlights({ agent }: { agent?: ContextRef }) {
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className="ld-hls">
-      <SectionHeader id={titleId} title="What matters now" aside="the whole harness" />
+      <SectionHeader
+        id={titleId}
+        title="What matters now"
+        aside={
+          <>
+            the whole <Term id="harness">harness</Term>
+          </>
+        }
+      />
       {error ? (
         <ErrorView error={error} retry={refetch} />
       ) : items ? (

@@ -2,6 +2,7 @@ import { useRpc, useWorkspaceChanges } from "./api.ts";
 import { ErrorView, Loading } from "./components.tsx";
 import { FixDialog } from "./shell/FixDialog.tsx";
 import { useFocusOnMove } from "./shell/focus.ts";
+import { HelpDialog } from "./shell/Help.tsx";
 import { useShellKeys, useStartRoute } from "./shell/keys.ts";
 import { useNotices } from "./shell/notices.ts";
 import { CommandPalette } from "./shell/Palette.tsx";
@@ -35,6 +36,7 @@ export function App() {
       <CommandPalette />
       <FixDialog />
       <SessionNameDialog />
+      <HelpDialog />
     </div>
   );
 }

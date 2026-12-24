@@ -83,6 +83,13 @@ export function uiPort(root: string): number {
   return UI_PORTS.from + (digest.readUInt32BE(0) % UI_PORTS.count);
 }
 
+/**
+ * How to start the CLI from a terminal: an IDE runs the copy it brings, and
+ * `npx` leaves none behind, so there `daedalyze` alone may not be found.
+ */
+export const cliCommand = (stdio: boolean, env: NodeJS.ProcessEnv = process.env): string =>
+  stdio || env.npm_command === "exec" ? "npx @daedalyze/cli" : "daedalyze";
+
 interface ServeOptions {
   stdio?: boolean;
   port?: string;
@@ -135,6 +142,7 @@ export function registerServeCommand(
       ...(options.home ? { home: options.home, logsHome: options.home } : {}),
       ...(options.store ? { store: options.store } : {}),
       counter,
+      command: cliCommand(options.stdio === true),
     });
     try {
       if (options.stdio) {

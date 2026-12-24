@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Terminal } from "../src/common.ts";
 import { EXIT, program, run } from "../src/index.ts";
 import { Page } from "../src/page.ts";
-import { uiPort } from "../src/serve.ts";
+import { cliCommand, uiPort } from "../src/serve.ts";
 
 const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
 const basic = join(fixtures, "basic/repo");
@@ -181,6 +181,15 @@ describe("commands in a terminal", () => {
     blocker.close();
     expect(other.url).toMatch(/^http:/);
     expect(new URL(other.url).port).not.toBe(port);
+  });
+});
+
+describe("commands the UI shows", () => {
+  it("start the CLI in a way that works where it was started", () => {
+    expect(cliCommand(false, {})).toBe("daedalyze");
+    expect(cliCommand(false, { npm_command: "exec" })).toBe("npx @daedalyze/cli");
+    expect(cliCommand(false, { npm_command: "run-script" })).toBe("daedalyze");
+    expect(cliCommand(true, {})).toBe("npx @daedalyze/cli");
   });
 });
 

@@ -82,7 +82,7 @@ function Fact({ main, others }: { main?: ContextSummary; others: readonly Contex
         )}
       </h1>
       <p className="dz-welcome-sub">
-        <OriginTag origin={origin} />{" "}
+        <OriginTag origin={origin} explain />{" "}
         {main?.unknown ? `Plus ${main.unknown} of unknown size. ` : ""}
         {others.map((c) => `${vendorLabel(c.vendor)}: ${formatNumber(c.total)} tokens. `).join("")}
         They are read again at every start, whether the session needs them or not.

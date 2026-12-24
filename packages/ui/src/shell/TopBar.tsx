@@ -11,6 +11,7 @@ import { isTheme, saveTheme, THEMES, themeHint, themeLabel } from "../theme.ts";
 import { Icon, Mark } from "../ui/icons.tsx";
 import { Kbd, OriginTag } from "../ui/primitives.tsx";
 import { useQueueRows } from "./data.ts";
+import { HelpMenu } from "./Help.tsx";
 import { countLevels } from "./queueModel.ts";
 import { settingUri, useSetUserLayer, useUserLayer } from "./UserLayer.tsx";
 
@@ -471,7 +472,7 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
  * The top bar of every screen: the mark and the workspace path (home), Back
  * when there is history, the screens with their counts, the search field
  * that opens the palette, Import sessions and Reload (only in the settings menu
- * below 900 px), and the settings menu. The screens fold into a menu of their
+ * below 900 px), the help menu and the settings menu. The screens fold into a menu of their
  * own below 760 px.
  */
 export function TopBar() {
@@ -552,6 +553,7 @@ export function TopBar() {
           <Icon name="reload" size={16} />
         </button>
       </div>
+      <HelpMenu />
       <SettingsMenu tokens={tokens} traces={traces} />
       <Progress />
       <ActivityStatus />

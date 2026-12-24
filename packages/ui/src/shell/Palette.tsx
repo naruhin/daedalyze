@@ -12,6 +12,7 @@ import {
 import { keyOf, useImport, useOpener, useReload, useRpc, useTransport } from "../api.ts";
 import { kindColor } from "../components.tsx";
 import { shortId } from "../format.ts";
+import { useHelp } from "../help.ts";
 import {
   agentLabel,
   kindLabel,
@@ -29,6 +30,7 @@ import { useNodeNames, useQueueRows } from "./data.ts";
 import { useInspectRow } from "./FixQueue.tsx";
 import { openQueue } from "./Frame.tsx";
 import { currentSubject } from "./focus.ts";
+import { useStartGuide } from "./Help.tsx";
 
 export type PaletteGroup =
   "Go to" | "Agents" | "Components" | "Sessions" | "Findings" | "Files" | "Actions";
@@ -143,6 +145,8 @@ function useEntries(open: boolean): PaletteEntry[] {
   const inspect = useInspectRow();
   const reload = useReload();
   const importing = useImport();
+  const start = useRef(() => {});
+  start.current = useStartGuide();
   // What the entries say about the current state; the actions read the store when run.
   const theme = useUi((s) => s.theme);
   const shortcuts = useUi((s) => s.shortcuts);
@@ -150,7 +154,7 @@ function useEntries(open: boolean): PaletteEntry[] {
 
   return useMemo(() => {
     const out: PaletteEntry[] = [];
-    const screens: Route[] = [...NAV_ROUTES, "firstrun"];
+    const screens: Route[] = [...NAV_ROUTES];
     for (const route of screens) {
       out.push({
         id: `screen:${route}`,
@@ -277,10 +281,27 @@ function useEntries(open: boolean): PaletteEntry[] {
           saveTheme(value, transport.host);
         },
       })),
+      { id: "action:guide", title: "Getting started", right: "help", run: () => start.current() },
+      {
+        id: "action:glossary",
+        title: "Glossary",
+        sub: "what the words mean",
+        right: "help",
+        run: () => useHelp.getState().show("glossary"),
+        focuses: true,
+      },
+      {
+        id: "action:keys",
+        title: "Keyboard shortcuts",
+        sub: "the list of keys",
+        right: shortcuts ? "?" : "help",
+        run: () => useHelp.getState().show("keys"),
+        focuses: true,
+      },
       {
         id: "action:shortcuts",
-        title: `Keyboard shortcuts: turn ${shortcuts ? "off" : "on"}`,
-        sub: "single keys / [ ]",
+        title: `Single-key shortcuts: turn ${shortcuts ? "off" : "on"}`,
+        sub: "single keys / ? [ ]",
         right: "settings",
         run: () => ui().setShortcuts(!ui().shortcuts),
       },

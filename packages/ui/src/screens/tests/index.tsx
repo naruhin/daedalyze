@@ -24,6 +24,7 @@ import {
   SectionHeader,
   Segmented,
   SourceLink,
+  Term,
 } from "../../ui/index.ts";
 import { CommandLine, Problems } from "./parts.tsx";
 import "./tests.css";
@@ -97,11 +98,17 @@ function Body({ data }: { data: Tests }) {
       <PageHeader
         eyebrow={
           <span className="tx-eyebrow">
-            Dataset <OriginTag origin="runs" />
+            Dataset <OriginTag origin="runs" explain />
           </span>
         }
         title="Tests"
-        meta={meta}
+        meta={
+          <>
+            A <Term id="scenario">scenario</Term> is a prompt with the result you expect. Running it
+            shows whether your skills, agents, hooks and instructions really come into play.
+            <div className="tx-facts">{meta}</div>
+          </>
+        }
         aside={
           expected.length > 0 ? (
             <div className="tx-score" title="Components a scenario expects that fired in every run">
@@ -404,7 +411,7 @@ function Ablation({ ablation }: { ablation: NonNullable<Tests["ablation"]> }) {
     <section aria-labelledby="tx-ablation" className="tx-section">
       <SectionHeader
         id="tx-ablation"
-        title="Ablation"
+        title={<Term id="ablation" />}
         aside={`batch of ${shortDateTime(ablation.startedAt)}: mean score with and without`}
       />
       <div className="dz-wtable-wrap">

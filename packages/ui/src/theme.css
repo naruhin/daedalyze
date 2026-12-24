@@ -2479,3 +2479,115 @@ button.dz-stat:hover {
   margin: 16px 0 0;
   color: var(--dz-fg-2);
 }
+
+/* ---------- Terms and help ---------- */
+
+/* A word that explains itself on a click: the text around it, with a dotted line. */
+.dz-term {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-align: inherit;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--dz-muted);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.dz-term:hover,
+.dz-term[data-state="open"] {
+  text-decoration-color: currentColor;
+}
+.dz-term[data-plain] {
+  text-decoration: none;
+}
+.dz-term[data-plain]:hover {
+  text-decoration: underline dotted;
+}
+.dz-termbox {
+  --edge: var(--dz-border-strong);
+  --fill: var(--dz-raised);
+  z-index: 60;
+  width: min(340px, 90vw);
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: var(--dz-shadow-pop);
+}
+.dz-termbox p {
+  margin: 4px 0 8px;
+  color: var(--dz-fg-2);
+}
+.dz-term-ex > span {
+  color: var(--dz-muted);
+}
+.dz-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--dz-border);
+}
+.dz-help-head h2 {
+  margin: 0;
+  font-weight: 600;
+  font-size: 16px;
+}
+.dz-help-body {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 16px 16px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.dz-help-body h3 {
+  margin: 14px 0 4px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.dz-glossary,
+.dz-keys {
+  margin: 0;
+}
+.dz-glossary > div {
+  padding: 10px;
+  border-radius: var(--dz-radius);
+}
+.dz-glossary > div[data-at] {
+  background: var(--dz-focus-fill);
+}
+.dz-glossary dt {
+  font-weight: 600;
+}
+.dz-glossary dd {
+  margin: 2px 0 0;
+  color: var(--dz-fg-2);
+}
+.dz-glossary .dz-term-ex {
+  display: block;
+  margin-top: 2px;
+}
+.dz-keys > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 0;
+}
+.dz-keys dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.dz-keys dd {
+  margin: 0;
+  color: var(--dz-fg-2);
+}
+.dz-keys-off {
+  display: block;
+  margin-top: 16px;
+  color: var(--dz-fg-2);
+}

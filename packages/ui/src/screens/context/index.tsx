@@ -45,6 +45,7 @@ import {
   Segmented,
   SourceLink,
   StatTile,
+  Term,
 } from "../../ui/index.ts";
 import { useSessionsList } from "../sessions/state.ts";
 import { Guide } from "./Guide.tsx";
@@ -343,8 +344,8 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
         title={name}
         meta={
           <>
-            What this agent carries into its context at every session start, before the first
-            prompt.
+            What this agent carries into its <Term id="context">context</Term> at every session
+            start, before the first prompt.
             {model ? (
               <>
                 {" "}
@@ -430,7 +431,7 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
       )}
       {limit ? (
         <p className="ld-capfoot">
-          Limits:{" "}
+          <Term id="limit">Limits</Term>:{" "}
           {limit.warn !== undefined && (
             <span className="text-warn">warn {formatNumber(limit.warn)}</span>
           )}{" "}
@@ -455,7 +456,7 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
           }
         />
         <StatTile
-          label="Dead weight"
+          label={<Term id="dead-weight" />}
           value={deadValue}
           unit={
             summary?.deadWeight && trackable && deadUnknown < summary.deadWeight.items
@@ -583,7 +584,7 @@ function ThresholdHint({ agent, total }: { agent: string | null; total: number }
   return (
     <>
       <p className="ld-capfoot">
-        No capacity limit set for this agent.{" "}
+        No <Term id="limit">token limit</Term> set for this agent.{" "}
         <button
           type="button"
           className="dz-link dz-textbtn"

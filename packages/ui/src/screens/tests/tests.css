@@ -185,7 +185,17 @@
   font-size: 14px;
 }
 .tx-advice {
+  margin: -4px 0 10px;
+  font-size: 13px;
+  color: var(--dz-fg-2);
+}
+.tx-count {
+  color: var(--dz-muted);
+}
+.tx-facts {
   margin-top: 4px;
-  font-size: 12.5px;
-  color: var(--dz-accent-text);
+}
+/* A status as the title of its group: the size of the heading, not of a tag. */
+.tx-section .dz-h .dz-level {
+  font-size: inherit;
 }

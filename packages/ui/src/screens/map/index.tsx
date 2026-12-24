@@ -43,6 +43,7 @@ import {
   OriginTag,
   Panel,
   Segmented,
+  Term,
 } from "../../ui/index.ts";
 import {
   type GKey,
@@ -966,7 +967,7 @@ function Legend({ metric }: { metric: Metric }) {
         <svg width="26" height="8" aria-hidden="true">
           <path d="M0 4h26" stroke="var(--dz-muted)" strokeWidth={3} strokeDasharray="6 4" />
         </svg>
-        dead weight: carried, never used
+        <Term id="dead-weight">dead weight</Term>: carried, never used
       </span>
       <span>▸ a closed group carries the wires of everything inside it</span>
       <span>n/a = the logs can't show its use · — = no session imported</span>

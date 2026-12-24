@@ -7,9 +7,11 @@
 import { useId, useState } from "react";
 import { useRpc } from "../../api.ts";
 import { plural } from "../../format.ts";
+import { useHelp } from "../../help.ts";
 import { useAgents, useQueueRows } from "../../shell/data.ts";
 import { openQueue } from "../../shell/Frame.tsx";
 import { rescueFocus } from "../../shell/focus.ts";
+import { GUIDE_ID } from "../../shell/Help.tsx";
 import { countToFix } from "../../shell/queueModel.ts";
 import { useUi } from "../../store.ts";
 import { Button } from "../../ui/index.ts";
@@ -73,27 +75,28 @@ export function Guide() {
   const setGuide = useUi((s) => s.setGuide);
   const sessions = useRpc("sessions/list", { limit: 1 });
   const steps = useGuideSteps();
+  const asked = useHelp((s) => s.asked);
   const [open, setOpen] = useState(false);
   const listId = useId();
   // Before the import there is one step, and "What matters now" names it.
   if (!shown || !steps || !sessions.data?.total) return null;
   const next = steps.find((s) => !s.done);
-  if (!next) return null;
+  if (!next && !asked) return null;
   return (
-    <section aria-label="Getting started" className="ld-guide">
+    <section aria-label="Getting started" id={GUIDE_ID} tabIndex={-1} className="ld-guide">
       <div className="ld-guide-row">
         <span className="ld-guide-text">
           <b>Getting started</b>{" "}
           <span className="ld-dim">
             {steps.filter((s) => s.done).length} of {steps.length} done
           </span>
-          {!open && (
+          {!open && next && (
             <>
               {" · "}Next: {next.title.charAt(0).toLowerCase() + next.title.slice(1)}. {next.why}
             </>
           )}
         </span>
-        {!open && (
+        {!open && next && (
           <Button kind="secondary" size="sm" onClick={next.run}>
             {next.action}
           </Button>
@@ -105,7 +108,7 @@ export function Guide() {
           aria-controls={listId}
           onClick={() => setOpen(!open)}
         >
-          {open ? "Only the next" : "All steps"}
+          {open ? "Fold" : "All steps"}
         </Button>
         <Button
           kind="text"
@@ -113,6 +116,7 @@ export function Guide() {
           title="The help menu brings it back"
           onClick={() => {
             setGuide(false);
+            useHelp.setState({ asked: false });
             rescueFocus();
           }}
         >

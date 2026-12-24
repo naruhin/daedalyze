@@ -215,7 +215,7 @@ describe("Context screen", () => {
   it("suggests a limit with a snippet to copy when none is set", async () => {
     renderWith(<ContextScreen />);
     const set = await screen.findByRole("button", { name: "Set one" });
-    expect(screen.getByText(/No capacity limit set for this agent/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "token limit" })).toBeTruthy();
     expect(set.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(set);
     expect(set.getAttribute("aria-expanded")).toBe("true");

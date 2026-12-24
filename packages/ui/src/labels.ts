@@ -23,26 +23,6 @@ export function kindLabel(kind: string, options: { plural?: boolean } = {}): str
   return options.plural ? names[1] : names[0];
 }
 
-/**
- * Fixed three-letter codes of the kinds, for tags that must never truncate
- * (`SUB` is a subagent). Unknown kinds take their first three letters.
- */
-const KIND_CODE: Record<string, string> = {
-  instruction: "INS",
-  rule: "RUL",
-  document: "DOC",
-  skill: "SKL",
-  command: "CMD",
-  agent: "SUB",
-  hook: "HOK",
-  mcpServer: "MCP",
-  tool: "TOL",
-  permission: "PRM",
-  plugin: "PLG",
-};
-
-export const kindCode = (kind: string): string => KIND_CODE[kind] ?? kind.slice(0, 3).toUpperCase();
-
 const VENDOR: Record<string, [name: string, mono: string]> = {
   "claude-code": ["Claude Code", "CC"],
   codex: ["Codex", "CX"],
