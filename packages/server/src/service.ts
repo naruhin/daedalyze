@@ -1101,6 +1101,8 @@ export class HarnessService {
       const from = end(e.from);
       const to = end(e.to);
       if (!from || !to) continue;
+      // An agent that names what it loads anyway: the link with the size says it already.
+      if (e.type === "references" && links.has(linkKey("loads", from, to))) continue;
       const k = linkKey(e.type, from, to);
       if (!links.has(k)) links.set(k, { type: e.type, from, to });
     }

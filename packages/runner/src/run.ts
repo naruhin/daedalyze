@@ -158,7 +158,7 @@ export interface ExecuteOptions {
   drivers: Readonly<Record<string, Driver>>;
   ir?: HarnessIR;
   /** Binds events to the IR (fills `refs`); the engine's `bindEvents` in the CLI. */
-  bind?: (events: TraceEvent[], workdir: string) => TraceEvent[];
+  bind?: (events: TraceEvent[], workdir: string, ir: HarnessIR | undefined) => TraceEvent[];
   /** Rule checks of the repository (`.daedalyze/rules/`), graded in every run. */
   rules?: ReadonlyMap<string, RuleCheck>;
   /** Stops starting runs once the batch has cost this much. */
@@ -281,6 +281,7 @@ async function executeOne(
   if (!driver) return skippedRecord(run, `no driver for ${run.vendor}`);
   const ablation = run.ablate ? options.ablations?.get(run.ablate) : undefined;
   if (run.ablate && !ablation) return skippedRecord(run, `no ablation prepared for ${run.ablate}`);
+  const ir = ablation?.ir ?? options.ir;
   const runId = randomUUID();
   const startedAt = new Date();
   const ws = await prepareWorkspace(options.root, {
@@ -304,7 +305,7 @@ async function executeOne(
         allowedTools: scenario.allowed_tools,
         disallowedTools: scenario.disallowed_tools,
         env: scenario.env,
-        mcpMocks: mcpPlan(scenario, run.vendor, options.mocks, options.ir, ablation?.mcpOff).mocked,
+        mcpMocks: mcpPlan(scenario, run.vendor, options.mocks, ir, ablation?.mcpOff).mocked,
         signal,
       });
     } catch (error) {
@@ -319,11 +320,11 @@ async function executeOne(
     for (const path of fileTargets(scenario.graders)) files.set(path, await ws.readFile(path));
     // Paths in events are the ones the CLI saw (inside a container they differ from ws.dir).
     const events = options.bind
-      ? options.bind(outcome.events, outcome.workdir ?? ws.dir)
+      ? options.bind(outcome.events, outcome.workdir ?? ws.dir, ir)
       : outcome.events;
     const evidence: RunEvidence = {
       events,
-      ...(options.ir ? { ir: options.ir } : {}),
+      ...(ir ? { ir } : {}),
       root: outcome.workdir ?? ws.dir,
       createdFiles: await ws.createdFiles(),
       changedFiles: await changedText(ws),
@@ -332,7 +333,7 @@ async function executeOne(
       ...(outcome.lastMessage !== undefined ? { lastMessage: outcome.lastMessage } : {}),
       ...(outcome.transcript !== undefined ? { transcript: outcome.transcript } : {}),
       ...(outcome.costUsd !== undefined ? { costUsd: outcome.costUsd } : {}),
-      ...(options.rules ? { ruleCheck: ruleCheckLookup(options.ir, options.rules) } : {}),
+      ...(options.rules ? { ruleCheck: ruleCheckLookup(ir, options.rules) } : {}),
       ...(ablation ? { removed: ablation.removed } : {}),
     };
     // A run cut off at its cost limit says nothing about the harness: it gets no
@@ -346,12 +347,12 @@ async function executeOne(
       if (judged.calls > 0) judgeCostUsd = judged.costUsd;
     }
     let rules: RuleRunResult[] | undefined;
-    if (options.ir && outcome.events.length > 0 && !cut) {
+    if (ir && outcome.events.length > 0 && !cut) {
       const checks = options.rules ?? new Map<string, RuleCheck>();
       if (options.judge && outcome.status !== "error") {
         const known = evidence.judgements ?? new Map();
         // Criteria the scenario's graders already had judged are not asked again.
-        const pending = llmGraders(checksToJudge(options.ir, checks, run.vendor, evidence)).filter(
+        const pending = llmGraders(checksToJudge(ir, checks, run.vendor, evidence)).filter(
           (g) => !known.has(judgeKey(g)),
         );
         const judged = await judgeRun(pending, evidence, options.judge, options.signal);
@@ -361,7 +362,7 @@ async function executeOne(
         evidence.judgements = merged;
         if (judged.calls > 0) judgeCostUsd = (judgeCostUsd ?? 0) + judged.costUsd;
       }
-      rules = evaluateRules(options.ir, checks, run.vendor, evidence);
+      rules = evaluateRules(ir, checks, run.vendor, evidence);
     }
     // A run that ends on an error scores 0, like the native evals; the verdicts it
     // got that far are kept for the report.

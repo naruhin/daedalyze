@@ -359,7 +359,13 @@
             }
           }
         ],
-        "edges": []
+        "edges": [
+          {
+            "type": "references",
+            "from": "claude-code:agent:project:code-reviewer",
+            "to": "claude-code:skill:project:security-checklist"
+          }
+        ]
       }
     },
     {
@@ -912,6 +918,11 @@
             "type": "contains",
             "from": "codex:instruction:project:src/api/AGENTS.md",
             "to": "codex:rule:project:src/api/AGENTS.md#c2b1bb1158e3"
+          },
+          {
+            "type": "references",
+            "from": "claude-code:agent:project:code-reviewer",
+            "to": "claude-code:skill:project:security-checklist"
           }
         ]
       }
@@ -2519,18 +2530,18 @@
             "startedAt": "2026-12-02T10:00:00.000Z",
             "endedAt": "2026-12-02T10:00:32.000Z",
             "events": 31,
-            "importedAt": "2026-12-24T09:22:51.050Z",
+            "importedAt": "2026-12-24T10:34:24.509Z",
             "importer": "2",
             "sources": [
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
                 "size": 7952,
-                "mtimeMs": 1798104169945
+                "mtimeMs": 1798108463467
               },
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
                 "size": 1500,
-                "mtimeMs": 1798104169946
+                "mtimeMs": 1798108463467
               }
             ],
             "summary": {
@@ -2561,18 +2572,18 @@
             "startedAt": "2026-12-01T10:00:01Z",
             "endedAt": "2026-12-01T10:00:34Z",
             "events": 41,
-            "importedAt": "2026-12-24T09:22:51.040Z",
+            "importedAt": "2026-12-24T10:34:24.498Z",
             "importer": "5",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
                 "size": 15726,
-                "mtimeMs": 1798104169942
+                "mtimeMs": 1798108463464
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
                 "size": 2010,
-                "mtimeMs": 1798104169941
+                "mtimeMs": 1798108463463
               }
             ],
             "summary": {
@@ -2603,18 +2614,18 @@
             "startedAt": "2026-11-01T09:00:00Z",
             "endedAt": "2026-11-01T09:00:07Z",
             "events": 16,
-            "importedAt": "2026-12-24T09:22:51.043Z",
+            "importedAt": "2026-12-24T10:34:24.501Z",
             "importer": "5",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
                 "size": 4011,
-                "mtimeMs": 1798104169942
+                "mtimeMs": 1798108463464
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
                 "size": 513,
-                "mtimeMs": 1798104169940
+                "mtimeMs": 1798108463460
               }
             ],
             "summary": {
@@ -2654,18 +2665,18 @@
           "startedAt": "2026-12-02T10:00:00.000Z",
           "endedAt": "2026-12-02T10:00:32.000Z",
           "events": 31,
-          "importedAt": "2026-12-24T09:22:51.050Z",
+          "importedAt": "2026-12-24T10:34:24.509Z",
           "importer": "2",
           "sources": [
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
               "size": 7952,
-              "mtimeMs": 1798104169945
+              "mtimeMs": 1798108463467
             },
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
               "size": 1500,
-              "mtimeMs": 1798104169946
+              "mtimeMs": 1798108463467
             }
           ]
         },
@@ -2894,7 +2905,7 @@
             "type": "tool.call",
             "callId": "call_2",
             "tool": "shell",
-            "inputDigest": "sha256:30dbfa16864a3a2695d00339d078a69acc2f5f10edb1905bdf59833e2badda29",
+            "inputDigest": "sha256:432e923b3881ed9ea55b384c6a2c92b50d1fb943ab688b911456fe7174fea843",
             "paths": ["/w/basic/.agents/skills/security-checklist/SKILL.md"],
             "index": 5
           },
@@ -3582,18 +3593,18 @@
           "startedAt": "2026-12-01T10:00:01Z",
           "endedAt": "2026-12-01T10:00:34Z",
           "events": 41,
-          "importedAt": "2026-12-24T09:22:51.040Z",
+          "importedAt": "2026-12-24T10:34:24.498Z",
           "importer": "5",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
               "size": 15726,
-              "mtimeMs": 1798104169942
+              "mtimeMs": 1798108463464
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
               "size": 2010,
-              "mtimeMs": 1798104169941
+              "mtimeMs": 1798108463463
             }
           ]
         },
@@ -3858,7 +3869,7 @@
             "type": "tool.call",
             "callId": "tu_read",
             "tool": "Read",
-            "inputDigest": "sha256:43dcafc6ce7088b6ec716eec78fe8d6b403a449a5370ccd559bda855b80c4e1c",
+            "inputDigest": "sha256:9450bb82ebe107fd6ea0d1bd9891ad6dbdf4e25737b92d4bf95f8a6ae32de9b8",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 4
           },
@@ -4240,7 +4251,7 @@
             "type": "tool.call",
             "callId": "tu_edit",
             "tool": "Edit",
-            "inputDigest": "sha256:a0bc09cb16341233e1b62d125bb6de83fa2aef8a3bb015d6d9c0b17647965967",
+            "inputDigest": "sha256:0e9f8df13311e06c8614492a2fe83551d2d31832e474c8bd2286a365f70202a8",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 24
           },
@@ -4480,7 +4491,7 @@
             "type": "tool.call",
             "callId": "tu_grep",
             "tool": "Grep",
-            "inputDigest": "sha256:cfc8af5a81db5447add9aa697bf0939e7aee922315d1fffdb715a8b06a7f7ba5",
+            "inputDigest": "sha256:86143998a9dd1fa6ee32f2267490382cb8339d0b73a4c2b744184ccdcbf0d8c3",
             "index": 37
           },
           {
@@ -4838,18 +4849,18 @@
           "startedAt": "2026-11-01T09:00:00Z",
           "endedAt": "2026-11-01T09:00:07Z",
           "events": 16,
-          "importedAt": "2026-12-24T09:22:51.043Z",
+          "importedAt": "2026-12-24T10:34:24.501Z",
           "importer": "5",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
               "size": 4011,
-              "mtimeMs": 1798104169942
+              "mtimeMs": 1798108463464
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
               "size": 513,
-              "mtimeMs": 1798104169940
+              "mtimeMs": 1798108463460
             }
           ]
         },
@@ -5106,7 +5117,7 @@
             "type": "tool.call",
             "callId": "tu_ls",
             "tool": "LS",
-            "inputDigest": "sha256:0bd03a58946d02d0a32c2bdc0d6dc112511c1543f3189fa3cd15980e4aa522a2",
+            "inputDigest": "sha256:c3b960b36e9ccc871e36d67f0d2a90b13f00d921f117added47b1ca76c7af0d6",
             "index": 6
           },
           {
@@ -5969,7 +5980,7 @@
           "by": "name",
           "similarity": 1
         },
-        "loadedBy": []
+        "loadedBy": ["claude-code:agent:project:code-reviewer"]
       }
     },
     {

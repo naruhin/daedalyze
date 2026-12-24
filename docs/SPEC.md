@@ -126,7 +126,7 @@ The IR is a typed graph of harness components, the same for all vendors; whateve
 - `matches`: hook → event and tool.
 - `scopedTo`: instruction → path glob.
 - `overrides`: the node the vendor uses → the next of the same name it wins over. With three layers this is a chain. The order of the layers is the vendor's (for skills of Claude Code the user layer beats the project, for agents the other way round), so the adapters build these edges. A losing node gets `load: "never"`, `ext.notLoaded: "overridden"` and `ext.overriddenBy`.
-- `references`: a node refers to the file of another node (a path or link in the text, a list in the frontmatter).
+- `references`: a node refers to the file of another node (a path or link in the text, a list in the frontmatter). For Claude Code also: agent → the skills it preloads, and agent, skill or command → the MCP servers named in its tools or `mcpServers`.
 
 ### Common node fields
 
@@ -728,6 +728,29 @@ The numbers in the example are arbitrary; the specification sets no default valu
   - Line endings of the base are taken from the file in the working copy: with `core.autocrlf`, LF from the commit does not turn into a false delta.
   - The delta is calculated per vendor and agent, and rows go by node id: added, removed, size changed. Rule ids are built from the text hash, so shifted lines do not produce false changes.
 
+### Optimize
+
+A plan of what to change so that sessions start with fewer tokens (`optimizePlan` in `packages/server`). It needs no model and no network.
+
+- **Proposals.** Remove a skill, agent, command or MCP server that is in context at session start and was not used in 20 or more sessions of its vendor; remove a rule that is in context from another file anyway. The conditions are those of [the fixes](#fixes-of-findings).
+- **Saving** (`computed`): the difference between the budget now and with the patch applied in memory, so it is what `dz budget` reports after writing. It is given for each context (main agent and subagents); the number of a proposal is that of the main agent. A component whose size is not known, such as an MCP server, is named as not counted and never guessed. What saves nothing at session start is not proposed.
+- **Total**: one more budget with all patches applied together, not a sum, since proposals overlap. Of several copies of a rule one always stays.
+- **Evidence** is `observed` when it comes from imported sessions and `computed` when it comes from the files.
+- **Undecided**: components without a logged use that are not proposed, each with the reason: `few-sessions`, `log-gaps` (the logs leave out runs of the hook), `not-logged` (an instruction loaded at every start leaves no trace of its use), `kind` (a silent hook may guard a rare case), `relied-on`, `shared`, `not-editable`, `refused`, `no-saving`.
+- **Optional proposals** change when the model sees a text, so they are no part of the total and the patch until they are chosen. Their risk is `high`.
+  - `limit-to-paths`: a project instruction of its own file, loaded at every start, of whose rules at least half name existing paths of the repository (five at most), is limited to these paths. The adapter decides whether the vendor can: today only `.claude/rules` of Claude Code. Not offered when more than half of 20 or more sessions worked in these paths.
+  - `move-to-skill`: a section of 100 tokens or more of a project instruction becomes a skill, for every vendor that reads the file. The sections are those of the highest heading level that has several. A section with a rule stays, because a rule has to be in context before it is broken, unless all its rules name paths and at most a quarter of 20 or more sessions worked there. Sections with imports or relative links stay as well: they mean something else in another directory.
+  - The description of the new skill is taken from the heading and the first line, without a model; `--describe <proposal>=<text>` replaces it.
+  - Which files a session worked on comes from its tool calls; files touched only by shell commands are not in the logs.
+- Chosen proposals that cannot be written together, or that would take the kept copy of a removed duplicate out of the session start, are refused.
+- **`dz optimize`** prints the plan as text or JSON (the fields of `OptimizePlan`). `--only` and `--skip` pick proposals; the total is then counted for those. `--apply` goes through [the preview](#editing) and its confirmation; without it nothing is written. The exit code is 0 whatever the plan says.
+- **`--verify`** runs the scenarios twice in the sandbox, with the harness as it is and with the chosen proposals applied to the copy, as one arm for each vendor whose session start changes. It starts like `dz run`: plan and cost estimate first, then a question or `--yes`; `--dry-run` stops before. The arm is bound and graded against the harness as it is after the change, so that a new skill counts as one.
+  - A scenario is worse when its mean score is lower by more than `--tolerance` (default 0). One worse scenario is a regression, exit code 1. Without a worse one, but with a scenario that lacks a score on one side, nothing is decided: exit code 2. Scenarios that fail on both sides do not count as a regression.
+  - With `--apply` the change is offered for writing only when no scenario is worse and all could be compared.
+  - The batch is stored with the option `optimize` (ids of the proposals); its arm runs count neither for coverage nor for the status of rules.
+  - It says nothing of what the scenarios do not cover, and few runs make small differences noise.
+- What only a removed component relied on is proposed by the next plan, not by the same one.
+
 ### Runtime regulation
 
 The context can be limited while an agent is working only by the vendor's own means: disable a server or tool, narrow the agent's tool list, add a hook. The tool suggests such edits as recommendations on findings and applies them through the usual editing path.
@@ -1095,24 +1118,25 @@ The self-improving chain only proposes edits: a person applies them through the 
 
 The `daedalyze` CLI (alias `dz`) is the first interface of the product: everything the UI can do is available as a command with machine-readable output.
 
-| Command                                                    | Purpose                                                                      | Model calls        |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------ |
-| `daedalyze scan`                                           | Inventory of components by vendor and layer                                  | no                 |
-| `daedalyze lint`                                           | Static findings; `--deep` adds semantic rules                                | only with `--deep` |
-| `daedalyze budget`                                         | Context composition and threshold checks; `--base <ref>` shows the delta     | no                 |
-| `daedalyze graph`                                          | Graph export to JSON, DOT or Mermaid                                         | no                 |
-| `daedalyze drift`                                          | Differences between vendors                                                  | no                 |
-| `daedalyze edit <component>`                               | Preview of a change; writes it after a confirmation or with `--confirm <id>` | no                 |
-| `daedalyze report`                                         | `lint`, `budget` and `drift` against the base branch: a pull request report  | no                 |
-| `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                               | no                 |
-| `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works       | no                 |
-| `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs              | no                 |
-| `daedalyze dataset mine`, `generate`, `import`, `validate` | Work with datasets                                                           | only `generate`    |
-| `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run   | no                 |
-| `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                             | no                 |
-| `daedalyze run`                                            | Scenario runs; `--runs`, `--vendor`, `--ablate`, `--max-cost`                | yes                |
-| `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                         | no                 |
-| `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                              | no                 |
+| Command                                                    | Purpose                                                                                           | Model calls        |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------ |
+| `daedalyze scan`                                           | Inventory of components by vendor and layer                                                       | no                 |
+| `daedalyze lint`                                           | Static findings; `--deep` adds semantic rules                                                     | only with `--deep` |
+| `daedalyze budget`                                         | Context composition and threshold checks; `--base <ref>` shows the delta                          | no                 |
+| `daedalyze graph`                                          | Graph export to JSON, DOT or Mermaid                                                              | no                 |
+| `daedalyze drift`                                          | Differences between vendors                                                                       | no                 |
+| `daedalyze edit <component>`                               | Preview of a change; writes it after a confirmation or with `--confirm <id>`                      | no                 |
+| `daedalyze optimize`                                       | What to change so that sessions start with fewer tokens; `--apply` writes it after a confirmation | no                 |
+| `daedalyze report`                                         | `lint`, `budget` and `drift` against the base branch: a pull request report                       | no                 |
+| `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                                                    | no                 |
+| `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works                            | no                 |
+| `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs                                   | no                 |
+| `daedalyze dataset mine`, `generate`, `import`, `validate` | Work with datasets                                                                                | only `generate`    |
+| `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run                        | no                 |
+| `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                                                  | no                 |
+| `daedalyze run`                                            | Scenario runs; `--runs`, `--vendor`, `--ablate`, `--max-cost`                                     | yes                |
+| `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                                              | no                 |
+| `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                                                   | no                 |
 
 ### Without arguments
 

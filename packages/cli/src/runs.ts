@@ -27,6 +27,7 @@ function sideText(s: RepeatSide | null): string {
 }
 
 function ablated(b: BatchSummary): string {
+  if (Array.isArray(b.options.optimize)) return `check of a plan of ${b.options.optimize.length}`;
   const list = b.options.ablate;
   return Array.isArray(list) && list.length > 0 ? `ablation of ${list.length}` : "";
 }

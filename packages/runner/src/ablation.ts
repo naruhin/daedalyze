@@ -28,6 +28,11 @@ export interface Ablation {
   removed: ReadonlySet<string>;
   /** MCP servers that get no mock (runs reach MCP servers only through mocks). */
   mcpOff: string[];
+  /**
+   * The harness as it is with the edits, for an arm that changes more than it
+   * takes out: its runs are bound and graded against this one.
+   */
+  ir?: HarnessIR;
 }
 
 const REMOVABLE_LAYERS = new Set(["project", "local"]);

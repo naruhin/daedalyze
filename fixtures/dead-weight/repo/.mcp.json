@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "tracker": { "command": "npx", "args": ["-y", "@example/tracker-mcp"] },
+    "wiki": { "command": "npx", "args": ["-y", "@example/wiki-mcp"] }
+  }
+}
