@@ -42,3 +42,4 @@ export {
   StatTile,
 } from "./primitives.tsx";
 export { Sparkline, type SparkPoint } from "./Sparkline.tsx";
+export { Term } from "./Term.tsx";

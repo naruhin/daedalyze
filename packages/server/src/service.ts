@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { ReadLog } from "@daedalyze/adapter-kit";
+import { isBuiltin, ReadLog } from "@daedalyze/adapter-kit";
 import {
   bindEvents,
   type CoverageRow,
@@ -87,6 +87,7 @@ import {
   type InitializeResult,
   type IrParams,
   type LabelParams,
+  type LayersParams,
   type LineUsage,
   type LiveEventsParams,
   type LiveEventsResult,
@@ -152,6 +153,8 @@ export interface ServiceOptions extends HarnessOptions {
   runStore?: string;
   /** Own names and pins of sessions. Default: the user data directory. */
   labels?: string;
+  /** How the user starts the CLI, for the commands the UI shows. Default: `daedalyze`. */
+  command?: string;
 }
 
 /** Tokens of the main agent at session start by vendor. */
@@ -295,7 +298,7 @@ export class HarnessService {
   private readonly live: LiveSessions;
   readonly counter: TokenCounter;
 
-  constructor(private readonly options: ServiceOptions) {
+  constructor(private options: ServiceOptions) {
     this.counter = options.counter ?? localCounter();
     this.live = new LiveSessions(
       () => this.load(),
@@ -596,6 +599,12 @@ export class HarnessService {
     return this.initialize();
   }
 
+  /** Reads the user layer too, or no longer; the choice is not kept anywhere. */
+  async layers({ user }: LayersParams): Promise<InitializeResult> {
+    this.options = { ...this.options, user };
+    return this.reload();
+  }
+
   ir(params: IrParams = {}): Promise<HarnessIR> {
     return this.memo(`ir:${params.rules === true}`, async () => {
       const harness = await this.load();
@@ -697,7 +706,13 @@ export class HarnessService {
     const harness = await this.load();
     const store = await RunStore.open(this.options.runStore ?? defaultRunStoreFile());
     try {
-      return await testsResult(harness.repo.root, harness.ir, store, params.batches ?? 20);
+      return await testsResult(
+        harness.repo.root,
+        harness.ir,
+        store,
+        params.batches ?? 20,
+        this.options.command ?? "daedalyze",
+      );
     } finally {
       store.close();
     }
@@ -713,6 +728,7 @@ export class HarnessService {
         store,
         params.batches ?? 20,
         params.threshold ?? 1,
+        this.options.command ?? "daedalyze",
       );
     } finally {
       store.close();
@@ -1100,6 +1116,7 @@ export class HarnessService {
     const harness = await this.load();
     const [index, reports] = await Promise.all([this.usage(), this.budgets()]);
     const wanted = (vendor: string) => !params.vendor || vendor === params.vendor;
+    const builtins = builtinsByVendor();
     const agents = new Map<string, UsageMapResult["agents"][number]>();
     for (const a of index.agents.values()) {
       if (!wanted(a.vendor)) continue;
@@ -1108,6 +1125,9 @@ export class HarnessService {
         vendor: a.vendor,
         agent: a.agent,
         ...(a.nodeId ? { nodeId: a.nodeId } : {}),
+        ...(!a.nodeId && a.agent && isBuiltin(a.agent, builtins[a.vendor]?.agents)
+          ? { builtin: true as const }
+          : {}),
         sessions: a.sessions.size,
       });
     }

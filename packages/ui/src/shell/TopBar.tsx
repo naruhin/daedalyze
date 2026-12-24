@@ -1,182 +1,21 @@
 import type { ImportResultMessage } from "@daedalyze/server/protocol";
 import { DropdownMenu } from "radix-ui";
-import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useActivity, useImport, useImporting, useReload, useRpc, useTransport } from "../api.ts";
 import { Button } from "../components.tsx";
 import { EDITOR_LABELS, EDITORS, isEditor } from "../editor.ts";
 import { plural } from "../format.ts";
-import { formatPlace } from "../location.ts";
-import { NAV_OF, NAV_ROUTES, type NavRoute, navPlace, ROUTE_TITLES, useUi } from "../store.ts";
+import { ROUTE_TITLES, useUi } from "../store.ts";
 import { isTheme, saveTheme, THEMES, themeHint, themeLabel } from "../theme.ts";
 import { inEditor } from "../transport.ts";
 import { Icon, Mark } from "../ui/icons.tsx";
 import { Kbd, OriginTag } from "../ui/primitives.tsx";
 import { changeNote, watchProblem } from "./changes.ts";
-import { useQueueRows } from "./data.ts";
-import { countLevels } from "./queueModel.ts";
+import { HelpMenu } from "./Help.tsx";
+import { Nav, ScreenMenu } from "./Nav.tsx";
+import { settingUri, useSetUserLayer, useUserLayer } from "./UserLayer.tsx";
 
-/** `command:` link of the theme setting; the panel allows only this command (shells/vscode). */
-const THEME_SETTING_URI = `command:workbench.action.openSettings?${encodeURIComponent(
-  JSON.stringify(["daedalyze.theme"]),
-)}`;
-
-/**
- * Next to Context: the warning rows of the Fix queue (errors included), the
- * same rows and count as its "Warnings" filter, so dismissing one lowers it.
- * Next to Sessions: the imported sessions.
- */
-function useNavCounts(): Partial<
-  Record<NavRoute, { text: string; tone?: string; describe: string }>
-> {
-  const queue = useQueueRows();
-  const sessions = useRpc("sessions/list");
-  const counts: ReturnType<typeof useNavCounts> = {};
-  if (!queue.isPending) {
-    const { error, warn } = countLevels(queue.rows);
-    if (error > 0 || warn > 0) {
-      counts.context = {
-        text: `${error > 0 ? "✕" : "▲"}${error + warn}`,
-        tone: error > 0 ? "error" : "warn",
-        describe: `Fix queue: ${[
-          ...(error > 0 ? [plural(error, "error")] : []),
-          ...(warn > 0 ? [plural(warn, "warning")] : []),
-        ].join(", ")}`,
-      };
-    }
-  }
-  if (sessions.data && sessions.data.total > 0) {
-    counts.sessions = {
-      text: String(sessions.data.total),
-      describe: `${plural(sessions.data.total, "session")} imported`,
-    };
-  }
-  return counts;
-}
-
-function Nav() {
-  const route = useUi((s) => s.route);
-  const context = useUi((s) => s.context);
-  const live = useUi((s) => s.live);
-  const navigate = useUi((s) => s.navigate);
-  const counts = useNavCounts();
-  const current = NAV_OF[route];
-  return (
-    <>
-      <nav className="dz-nav" aria-label="Screens">
-        {NAV_ROUTES.map((r, i) => {
-          const place = navPlace(r, { context, live });
-          const count = counts[r];
-          return (
-            <a
-              key={r}
-              href={`#${formatPlace(place)}`}
-              aria-current={current === r ? "page" : undefined}
-              aria-describedby={count ? `dz-nav-count-${r}` : undefined}
-              aria-keyshortcuts={`Alt+${i + 1}`}
-              title={`${ROUTE_TITLES[r]} (Alt+${i + 1})`}
-              onClick={(e: MouseEvent) => {
-                if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
-                e.preventDefault();
-                navigate(place);
-              }}
-            >
-              {ROUTE_TITLES[r]}
-              {count && (
-                <span
-                  className="dz-count"
-                  data-tone={count.tone}
-                  aria-hidden="true"
-                  title={count.describe}
-                >
-                  {count.text}
-                </span>
-              )}
-            </a>
-          );
-        })}
-      </nav>
-      {NAV_ROUTES.map((r) =>
-        counts[r] ? (
-          <span key={r} id={`dz-nav-count-${r}`} hidden>
-            {counts[r]?.describe}
-          </span>
-        ) : null,
-      )}
-    </>
-  );
-}
-
-/**
- * The screens in one menu, for narrow windows (below 760 px, where the nav
- * row hides): the button names the current screen, the menu lists all four
- * with their counts and Alt+digit keys.
- */
-function ScreenMenu() {
-  const route = useUi((s) => s.route);
-  const context = useUi((s) => s.context);
-  const live = useUi((s) => s.live);
-  const navigate = useUi((s) => s.navigate);
-  const counts = useNavCounts();
-  const current = NAV_OF[route];
-  const count = current ? counts[current] : undefined;
-  return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <button
-          type="button"
-          className="dz-screenmenu"
-          aria-label={`Screens: ${current ? ROUTE_TITLES[current] : ROUTE_TITLES[route]}${count ? `, ${count.describe}` : ""}`}
-        >
-          <span className="dz-topmenu-name">
-            {current ? ROUTE_TITLES[current] : ROUTE_TITLES[route]}
-          </span>
-          {count && (
-            <span className="dz-count" data-tone={count.tone} aria-hidden="true">
-              {count.text}
-            </span>
-          )}
-          <span aria-hidden="true">▾</span>
-        </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content className="dz-blade dz-menu" align="start" sideOffset={6}>
-          <DropdownMenu.RadioGroup
-            value={current ?? ""}
-            onValueChange={(next) => navigate(navPlace(next as NavRoute, { context, live }))}
-          >
-            {NAV_ROUTES.map((r, i) => {
-              const c = counts[r];
-              return (
-                <DropdownMenu.RadioItem
-                  key={r}
-                  value={r}
-                  className="dz-menu-item"
-                  aria-keyshortcuts={`Alt+${i + 1}`}
-                >
-                  <span className="dz-menu-check" aria-hidden="true">
-                    <DropdownMenu.ItemIndicator>●</DropdownMenu.ItemIndicator>
-                  </span>
-                  {ROUTE_TITLES[r]}
-                  {c && (
-                    <>
-                      <span className="dz-count" data-tone={c.tone} aria-hidden="true">
-                        {c.text}
-                      </span>
-                      <span className="sr-only">, {c.describe}</span>
-                    </>
-                  )}
-                  <span className="dz-menu-key" aria-hidden="true">
-                    Alt+{i + 1}
-                  </span>
-                </DropdownMenu.RadioItem>
-              );
-            })}
-          </DropdownMenu.RadioGroup>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  );
-}
+const THEME_SETTING_URI = settingUri("daedalyze.theme");
 
 /** Back to the place before the last move, when there is one. */
 function BackButton() {
@@ -222,7 +61,7 @@ function Progress() {
 }
 
 /**
- * Feedback of Import logs and Reload, wherever they were started: a status
+ * Feedback of Import sessions and Reload, wherever they were started: a status
  * panel at the bottom of the window (the toast of the concept). Success goes
  * away by itself; a failure stays with its Retry. After them come the note about
  * a change of the harness files and what keeps the server from watching them.
@@ -365,7 +204,7 @@ function ActivityStatus() {
 /**
  * The settings menu at the right of the top bar (a sliders icon, as the
  * title-bar actions of the IDE): the workspace, how tokens are counted, the
- * colour theme, the editor files open in (browser), and Import logs and Reload, which have buttons of their own
+ * colour theme, the editor files open in (browser), and Import sessions and Reload, which have buttons of their own
  * only from 900 px up. In VS Code a theme picked here holds for the panel;
  * the last item opens the setting `daedalyze.theme` that keeps it.
  */
@@ -379,6 +218,8 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
   const setTheme = useUi((s) => s.setTheme);
   const editor = useUi((s) => s.editor);
   const setEditor = useUi((s) => s.setEditor);
+  const userLayer = useUserLayer();
+  const setUserLayer = useSetUserLayer();
   const root = init.data?.root ?? "";
   const vscode = transport.host === "vscode";
   return (
@@ -441,6 +282,23 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
               <small>this panel only</small>
             </DropdownMenu.Item>
           )}
+          {transport.host !== "vscode" && !transport.openSettings && userLayer !== undefined && (
+            <>
+              <DropdownMenu.Separator className="dz-menu-sep" />
+              <DropdownMenu.CheckboxItem
+                className="dz-menu-item"
+                checked={userLayer}
+                disabled={setUserLayer.isPending}
+                onCheckedChange={(on) => setUserLayer.mutate(on === true)}
+              >
+                <span className="dz-menu-check" aria-hidden="true">
+                  <DropdownMenu.ItemIndicator>✓</DropdownMenu.ItemIndicator>
+                </span>
+                Count personal settings
+                <small>until dz ui stops</small>
+              </DropdownMenu.CheckboxItem>
+            </>
+          )}
           {!transport.open && (
             <>
               <DropdownMenu.Separator className="dz-menu-sep" />
@@ -470,7 +328,7 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
               onSelect={() => importing.mutate(undefined)}
             >
               <Icon name="import" size={14} />
-              {busy ? "Importing…" : "Import logs"}
+              {busy ? "Importing…" : "Import sessions"}
             </DropdownMenu.Item>
           )}
           <DropdownMenu.Item
@@ -492,9 +350,9 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
 
 /**
  * The top bar of every screen: the mark and the workspace path (home), Back
- * when there is history, the screens with their counts, the search field
- * that opens the palette, Import logs and Reload (only in the settings menu
- * below 900 px), and the settings menu. The screens fold into a menu of their
+ * when there is history, the groups of screens with their counts, the search field
+ * that opens the palette, Import sessions and Reload (only in the settings menu
+ * below 900 px), the help menu and the settings menu. The screens fold into a menu of their
  * own below 760 px.
  */
 export function TopBar() {
@@ -553,16 +411,16 @@ export function TopBar() {
       </button>
       <div className="dz-top-actions">
         {traces && (
-          <Button
-            kind="secondary"
-            size="sm"
+          <button
+            type="button"
+            className="dz-iconbtn"
             disabled={busy}
             onClick={() => importing.mutate(undefined)}
-            title="Import the session logs of this repository"
+            aria-label={busy ? "Importing…" : "Import sessions"}
+            title="Import sessions: read the session logs of this repository again"
           >
-            <Icon name="import" size={14} />
-            {busy ? "Importing…" : "Import logs"}
-          </Button>
+            <Icon name="import" size={16} />
+          </button>
         )}
         <button
           type="button"
@@ -575,6 +433,7 @@ export function TopBar() {
           <Icon name="reload" size={16} />
         </button>
       </div>
+      <HelpMenu />
       <SettingsMenu tokens={tokens} traces={traces} />
       <Progress />
       <ActivityStatus />

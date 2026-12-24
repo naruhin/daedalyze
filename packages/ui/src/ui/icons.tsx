@@ -31,6 +31,11 @@ const PATHS: Record<string, string[]> = {
   theme: ["M12 3a9 9 0 1 0 0 18z", "M12 3a9 9 0 0 1 0 18"],
   keyboard: ["M3 7h18v10H3z", "M7 11h.01M11 11h.01M15 11h.01M7 14h10"],
   queue: ["M4 6h16M4 12h16M4 18h10"],
+  help: [
+    "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
+    "M9.5 9.5a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.1.9-1.1 1.7",
+    "M12 16.5h.01",
+  ],
   menu: ["M4 7h16M4 12h16M4 17h16"],
   settings: ["M4 7h9M17 7h3M4 17h3M11 17h9", "M15 5v4M9 15v4"],
   map: ["M4 6h4v4H4zM16 4h4v4h-4zM16 16h4v4h-4z", "M8 8l8-2M8 8l8 10"],

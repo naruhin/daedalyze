@@ -80,6 +80,9 @@ on popups and on input fields.
 - **Vendors.** Two sides of one table. Only differences have color; "same" is in secondary text.
 - **Session page.** The header has no card; key moments have no borders, except the current one.
 - **Usage map.** An expanded group is a heading without a border; rows are a fill and a kind stripe.
+- **Navigation.** Four groups in the top bar; the screens of the current group are a row under it, with the gray
+  fill of a selected segment. Its height is `--dz-subnav-h`: what fills the window subtracts it.
+- **Terms.** An explained word has a dotted underline, not the color of a link. Its text opens in a popup.
 - **Not in config.** The interface says "Not in config", not "Ghost".
 - **Provenance marks** (`logs`, `config`, `est`) are an icon and a word without a border.
 - **Bad news is never in the accent color** (dead weight, 0 uses): blue here means links.

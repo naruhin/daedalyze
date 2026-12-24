@@ -69,20 +69,20 @@ describe("Rules screen", () => {
   it("lists rules by status with their facts and advice, and filters them", async () => {
     renderWith(<RulesScreen />);
     expect(await screen.findByRole("heading", { name: "Rules", level: 1 })).toBeTruthy();
-    const list = screen.getByRole("list", { name: /^Rules, \d+ shown/ });
-    const items = within(list).getAllByRole("listitem");
+    const items = screen
+      .getAllByRole("list", { name: /^Rules: / })
+      .flatMap((list) => within(list).getAllByRole("listitem"));
     const data = recorded<RulesResult>("rules/get");
     expect(items).toHaveLength(data.rules.length);
     const npm = items.find(
-      (i) => i.textContent?.includes("npm test") && i.textContent.includes("holds"),
+      (i) => i.textContent?.includes("npm test") && i.textContent.includes("without it"),
     );
     expect(npm?.textContent).toContain("without it 0/2");
     fireEvent.click(screen.getByRole("radio", { name: /not loaded/ }));
-    expect(
-      within(screen.getByRole("list", { name: /^Rules, \d+ shown/ }))
-        .getAllByRole("listitem")
-        .every((i) => i.textContent?.includes("not loaded")),
-    ).toBe(true);
+    // One group is left; what to do is said once for all of its rules.
+    const group = screen.getByRole("list", { name: /^Rules: / });
+    expect(group.getAttribute("aria-label")).toBe("Rules: not loaded");
+    expect(screen.getAllByText(/^Never in the context: check/)).toHaveLength(1);
     expect(screen.getByText(/tests-before-commit/)).toBeTruthy();
   });
 });

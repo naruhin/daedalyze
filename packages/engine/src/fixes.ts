@@ -1,6 +1,6 @@
 import { type IRPatch, isOutsideRepo } from "@daedalyze/adapter-kit";
 import type { HarnessIR, IRNode, RuleNode } from "@daedalyze/ir";
-import { normalize } from "./lint.ts";
+import { areaOf, holds, normalize } from "./lint.ts";
 
 /**
  * How much of a fix is decided:
@@ -43,20 +43,6 @@ export const REMOVAL_SESSIONS = 20;
 const REMOVABLE = new Set<IRNode["kind"]>(["skill", "agent", "command", "mcpServer"]);
 /** Edges by which a component counts on another one. */
 const RELIES = new Set(["references", "canInvoke", "canDelegate", "canUse"]);
-
-/**
- * Directory a file speaks for: its own, or for a file in a dot directory
- * (`src/.tool/rules/x.md`) the one that holds the dot directory.
- */
-function areaOf(file: string): string[] {
-  const dirs = file.split("/").slice(0, -1);
-  const dot = dirs.findIndex((dir) => dir.startsWith("."));
-  return dot < 0 ? dirs : dirs.slice(0, dot);
-}
-
-/** `outer` holds the directory `inner` or is the same. */
-const holds = (outer: readonly string[], inner: readonly string[]): boolean =>
-  outer.every((dir, i) => inner[i] === dir);
 
 /** Edits (a letter more, less, other, or two swapped) that turn one name into another. */
 function distance(a: string, b: string): number {

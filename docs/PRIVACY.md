@@ -7,6 +7,9 @@
 - Adapters only read files. Hooks and plugins of the analysed repository run only inside the
   Docker sandbox of `daedalyze run`, which is what that command tests. Its MCP servers never run:
   mocks replace them.
+- Your personal files (`~/.claude`, `~/.codex`, `~/.agents`) are read only when you ask: `--user` on the command
+  line, **Count personal settings** in the browser (until `dz ui` stops), or the setting of the IDE. Files with
+  credentials are never opened.
 - Trace import keeps sizes, digests, names and paths, never the text of prompts or tool results.
   `~/.claude.json` is read only for MCP server entries, with values redacted.
 - Live (`dz live` and the Live screen) reads the log of a running session and stores nothing. **Show commands**,

@@ -192,6 +192,16 @@ describe("coverage", () => {
     ]);
   });
 
+  it("warns of what is not in the config only once the user layer was read", () => {
+    const ghost = (more: object) =>
+      coverage(ir, [S1], { ...options, ...more }).findings.find(
+        (f) => f.code === "trace/unknown-component" && f.message.includes("deploy-prod"),
+      );
+    expect(ghost({})).toMatchObject({ level: "info" });
+    expect(ghost({})?.recommendation).toContain("not read now");
+    expect(ghost({ userLayer: true })).toMatchObject({ level: "warn" });
+  });
+
   it("points a finding at its event in the timeline of the example session", () => {
     // Shuffled: the position follows the time, not the place in the log.
     const shuffled = { ...S1, events: [...S1.events].reverse() };

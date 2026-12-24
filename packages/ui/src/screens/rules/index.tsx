@@ -2,11 +2,11 @@
  * Rules (`route: "rules"`): every rule of the project's harness with its
  * status over the stored runs, as `daedalyze rules`: not loaded, unchecked,
  * not applied, untested, holds, violated, redundant (it holds without the
- * rule too, from ablation runs). Each row leads to its file and line and
- * says what to do next. Below: the check files in `.daedalyze/rules/`.
+ * rule too, from ablation runs). Grouped by status, each group says once what
+ * to do next; each row leads to its file and line. Below: the check files in `.daedalyze/rules/`.
  */
 import type { ResultOf } from "@daedalyze/server/protocol";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useRpc } from "../../api.ts";
 import { plural } from "../../format.ts";
 import { vendorLabel } from "../../labels.ts";
@@ -22,6 +22,7 @@ import {
   SectionHeader,
   Segmented,
   SourceLink,
+  Term,
 } from "../../ui/index.ts";
 import { CommandLine, Problems } from "../tests/parts.tsx";
 import "../tests/tests.css";
@@ -55,7 +56,6 @@ const STATUS: { status: Status; level: LevelName; word: string; hint: string }[]
   },
   { status: "holds", level: "ok", word: "holds", hint: "Its checks pass" },
 ];
-const STATUS_OF = new Map(STATUS.map((s) => [s.status, s]));
 
 export function RulesScreen() {
   const rules = useRpc("rules/get");
@@ -111,11 +111,18 @@ function Body({ data }: { data: Rules }) {
       <PageHeader
         eyebrow={
           <span className="tx-eyebrow">
-            Project harness <OriginTag origin="runs" />
+            Project harness <OriginTag origin="runs" explain />
           </span>
         }
         title="Rules"
-        meta={meta}
+        meta={
+          <>
+            What your instruction files ask of the agents, and whether they kept to it in{" "}
+            <Term id="scenario">test runs</Term>. A rule nobody checks can be broken for weeks
+            without a sign.
+            <div className="tx-facts">{meta}</div>
+          </>
+        }
       />
       <Problems problems={data.diagnostics} command={data.commands.suggest} />
       {data.rules.length === 0 ? (
@@ -153,11 +160,10 @@ function Body({ data }: { data: Rules }) {
               />
             )}
           </div>
-          <ul className="tx-rules" aria-label={`Rules, ${shown.length} shown`}>
-            {shown.map((r) => (
-              <RuleRow key={r.rule} row={r} />
-            ))}
-          </ul>
+          {STATUS.map((s) => {
+            const rows = shown.filter((r) => r.status === s.status);
+            return rows.length > 0 && <StatusGroup key={s.status} status={s} rows={rows} />;
+          })}
         </>
       )}
       <Checks data={data} />
@@ -165,8 +171,33 @@ function Body({ data }: { data: Rules }) {
   );
 }
 
+/** The rules of one status; what to do about it is the same for all of them, so it is said once. */
+function StatusGroup({ status, rows }: { status: (typeof STATUS)[number]; rows: Row[] }) {
+  const id = useId();
+  const advice = rows[0]?.advice;
+  return (
+    <section aria-labelledby={id} className="tx-section">
+      <SectionHeader
+        id={id}
+        title={
+          <>
+            <LevelTag level={status.level} word={status.word} />{" "}
+            <span className="tx-count">{rows.length}</span>
+          </>
+        }
+        aside={status.hint}
+      />
+      {advice && <p className="tx-advice">{advice.charAt(0).toUpperCase() + advice.slice(1)}.</p>}
+      <ul className="tx-rules" aria-label={`Rules: ${status.word}`}>
+        {rows.map((r) => (
+          <RuleRow key={r.rule} row={r} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function RuleRow({ row }: { row: Row }) {
-  const s = STATUS_OF.get(row.status);
   const facts: string[] = [];
   if (row.runs === 0) facts.push("no runs");
   else {
@@ -182,9 +213,6 @@ function RuleRow({ row }: { row: Row }) {
   return (
     <li className="tx-rule" data-status={row.status}>
       <div className="tx-rule-head">
-        <span title={s?.hint}>
-          <LevelTag level={s?.level ?? "info"} word={s?.word ?? row.status} />
-        </span>
         <span className="tx-muted">{vendorLabel(row.vendor)}</span>
         <SourceLink location={{ file: row.file, line: row.line }} />
       </div>
@@ -193,7 +221,6 @@ function RuleRow({ row }: { row: Row }) {
         {row.checks.length > 0 ? `checks: ${row.checks.join(", ")} · ` : ""}
         {facts.join(" · ")}
       </div>
-      {row.advice && <div className="tx-advice">{row.advice}</div>}
     </li>
   );
 }
@@ -220,7 +247,8 @@ function Checks({ data }: { data: Rules }) {
       )}
       <p className="tx-note">
         A model can propose a check for each rule without one; you review the proposals before they
-        are written. Whether a rule is redundant takes a run without it.
+        are written. Whether a rule is redundant takes a run without it (
+        <Term id="ablation">ablation</Term>).
       </p>
       <CommandLine command={data.commands.suggest} />
       <CommandLine command={data.commands.ablate} />

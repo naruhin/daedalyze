@@ -179,7 +179,12 @@ logs, the CLI that answers model calls, Docker with the sandbox image, and the c
 
 ## Screens of the web UI
 
-The same UI opens with `dz ui`, in the VS Code extension and in the JetBrains plugin.
+The same UI opens with `dz ui`, in the VS Code extension and in the JetBrains plugin. `dz ui` uses the same port
+for a repository every time, so that the browser keeps your settings; if the port is taken, it picks a free one.
+
+The screens are in four groups: **Context**, **Structure** (Graph, Usage map, Vendors), **Sessions** (History,
+Live) and **Tests** (Scenarios, Rules). `?` opens the help: first steps, a glossary and the keys. Words with a
+dotted underline explain themselves on a click.
 
 `dz ui` and `dz serve` watch the files the harness is made of, imports and scenarios included. After a change the
 screens refresh in place and a note says what happened: "CLAUDE.md changed, +320 tokens at start". While a
@@ -199,7 +204,7 @@ Reload reads the files at any time.
 - **Usage map**: agents, components in the same groups, sessions. Wires and rows are coloured from
   blue to red by the tokens they put into contexts, or by uses. Dashed wires are dead weight.
 - **Sessions**: the imported sessions, and a page for each one.
-- **Vendors**: what differs between the vendors configured in the repository.
+- **Vendors**: what differs between the vendors configured in the repository. Shown only if there are two.
 - **Tests** and **Rules**: scenarios, runs and the status of each rule, with the commands to copy.
 - **Live**: a session running now on the graph of its harness: every call as it is logged, nodes
   that grow with the tokens they add, failures and denials, a feed and what the context is made of.

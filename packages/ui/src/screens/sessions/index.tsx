@@ -234,7 +234,7 @@ function ImportAction() {
   const busy = useImporting();
   return (
     <Button disabled={busy} onClick={() => importing.mutate(undefined)}>
-      {busy ? "Importing…" : "Import logs"}
+      {busy ? "Importing…" : "Import sessions"}
     </Button>
   );
 }
@@ -431,7 +431,7 @@ export function SessionsScreen() {
           <>
             <ImportAction />
             <Button kind="secondary" onClick={() => useUi.getState().showScreen("firstrun")}>
-              First run guide
+              How it works
             </Button>
           </>
         }

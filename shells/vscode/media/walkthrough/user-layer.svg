@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 260" fill="none">
+  <title>The repository and your own files</title>
+  <rect x="0.5" y="0.5" width="519" height="259" rx="8" fill="var(--vscode-editorWidget-background, #f8f8f8)" stroke="var(--vscode-widget-border, var(--vscode-contrastBorder, #c8c8c8))"/>
+  <text x="24" y="50" font-family="var(--vscode-font-family, system-ui, sans-serif)" font-size="14" font-weight="600" fill="var(--vscode-foreground, #3b3b3b)" text-anchor="start">This repository</text>
+  <text x="24" y="70" font-family="var(--vscode-editor-font-family, monospace)" font-size="12" font-weight="400" fill="var(--vscode-descriptionForeground, #717171)" text-anchor="start">CLAUDE.md  .claude/</text>
+  <rect x="290" y="40" width="112" height="22" rx="3" fill="var(--vscode-charts-blue, #1a85ff)"/>
+  <text x="24" y="120" font-family="var(--vscode-font-family, system-ui, sans-serif)" font-size="14" font-weight="600" fill="var(--vscode-foreground, #3b3b3b)" text-anchor="start">Your own files</text>
+  <text x="24" y="140" font-family="var(--vscode-editor-font-family, monospace)" font-size="12" font-weight="400" fill="var(--vscode-descriptionForeground, #717171)" text-anchor="start">~/.claude  ~/.codex</text>
+  <rect x="290" y="110" width="86" height="22" rx="3" fill="var(--vscode-charts-green, #388a34)"/>
+  <path d="M24 164H496" stroke="var(--vscode-widget-border, var(--vscode-contrastBorder, #c8c8c8))"/>
+  <text x="24" y="204" font-family="var(--vscode-font-family, system-ui, sans-serif)" font-size="14" font-weight="600" fill="var(--vscode-foreground, #3b3b3b)" text-anchor="start">What the agent really loads</text>
+  <text x="24" y="224" font-family="var(--vscode-font-family, system-ui, sans-serif)" font-size="12" font-weight="400" fill="var(--vscode-descriptionForeground, #717171)" text-anchor="start">both together</text>
+  <rect x="290" y="194" width="112" height="22" rx="3" fill="var(--vscode-charts-blue, #1a85ff)"/>
+  <rect x="404" y="194" width="86" height="22" rx="3" fill="var(--vscode-charts-green, #388a34)"/>
+</svg>

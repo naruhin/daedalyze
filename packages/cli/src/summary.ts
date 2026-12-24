@@ -129,7 +129,9 @@ export function summaryText(facts: Facts, terminal: Terminal): string {
       "Looked for CLAUDE.md, .claude/ and .mcp.json (Claude Code), AGENTS.md, .codex/ and .agents/skills (Codex), and custom sources in .daedalyze/config.yaml.",
     );
     // A config that was not understood may be the reason.
-    const problems = statements.filter((s) => s.code !== "healthy" && s.code !== "no-sessions");
+    const problems = statements.filter(
+      (s) => !["healthy", "no-harness", "no-sessions"].includes(s.code),
+    );
     if (problems.length > 0) statementLines(page, problems);
     page.line();
     page.beside(

@@ -113,6 +113,7 @@ class HarnessService(private val project: Project) : Disposable {
             is ServerState.Running -> {
                 lastFailure = null
                 refreshFindings()
+                introduce()
             }
             is ServerState.Failed -> {
                 // What the last server reported may be fixed already: show nothing stale.
@@ -124,6 +125,17 @@ class HarnessService(private val project: Project) : Disposable {
             }
             else -> Unit
         }
+    }
+
+    /** Once per installation, in the first project with a harness: what the plugin is for and where it is. */
+    private fun introduce() {
+        val values = DaedalyzeSettings.values
+        if (values.introduced) return
+        values.introduced = true
+        notification("See what your coding agents load in this project, and what of it they use.", NotificationType.INFORMATION)
+            .addAction(NotificationAction.createSimpleExpiring("Open Daedalyze") { showPanel() })
+            .addAction(NotificationAction.createSimpleExpiring("Import sessions") { importLogs() })
+            .notify(project)
     }
 
     private fun showFailure(state: ServerState.Failed) {
@@ -243,7 +255,7 @@ class HarnessService(private val project: Project) : Disposable {
             importing.decrementAndGet()
             return
         }
-        object : Task.Backgroundable(project, "Importing session logs", true) {
+        object : Task.Backgroundable(project, "Importing sessions", true) {
             override fun run(indicator: ProgressIndicator) = runImport(indicator)
             override fun onFinished() {
                 importing.decrementAndGet()

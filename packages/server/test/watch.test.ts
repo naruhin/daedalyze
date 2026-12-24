@@ -212,6 +212,21 @@ suite("watching", () => {
     ]);
   });
 
+  it("follows the user layer from the moment it is switched on", async () => {
+    const { home, service, notes, next } = await start(BASIC);
+    put(home, { ".claude/CLAUDE.md": "# Mine\n" });
+    await sleep(QUIET * 4);
+    expect(notes).toEqual([]);
+    await service.layers({ user: true });
+    await sleep(QUIET * 8);
+    expect(notes).toEqual([{ reason: "reload" }]);
+    put(home, { ".claude/CLAUDE.md": "# Mine, new\n" });
+    expect(await next(2)).toMatchObject({
+      reason: "files",
+      files: [{ file: "~/.claude/CLAUDE.md", change: "changed" }],
+    });
+  });
+
   it("says when the system refuses, and the server goes on", async () => {
     const refuse = (() => {
       throw Object.assign(new Error("ENOSPC: no watches left"), { code: "ENOSPC" });

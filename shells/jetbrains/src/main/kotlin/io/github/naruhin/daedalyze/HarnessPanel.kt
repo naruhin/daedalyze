@@ -83,6 +83,7 @@ class HarnessPanel(private val service: HarnessService) : Disposable {
         }, browser.cefBrowser)
 
         service.panel = this
+        DaedalyzeSettings.values.introduced = true
         service.server.notificationListeners += onNotification
         service.server.stateListeners += onState
         val bus = ApplicationManager.getApplication().messageBus.connect(this)

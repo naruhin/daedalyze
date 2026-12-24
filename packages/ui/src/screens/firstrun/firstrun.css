@@ -1,128 +1,68 @@
-/*
- * First run (the Loadout prototype, "boot"): the steps at the left
- * on a dark red wash, the live preview at the right. Colours only from the
- * --dz-* tokens.
- */
-.dz-boot {
-  display: grid;
-  grid-template-columns: 470px minmax(0, 1fr);
-  height: 100%;
+/* First run: one column, one fact, one button. Colours only from the --dz-* tokens. */
+.dz-welcome {
+  max-width: 820px;
+  margin: 0 auto;
+  padding-top: 56px;
 }
-.dz-boot-left,
-.dz-boot-right {
-  min-height: 0;
-  overflow: auto;
-  scrollbar-width: thin;
-}
-.dz-boot-left {
-  padding: 34px 30px 40px;
-  border-right: 1px solid var(--dz-border);
-  background: var(--dz-panel);
-}
-.dz-boot-right {
-  padding: 22px 26px 40px;
-}
-.dz-boot-left h1 {
-  margin: 14px 0 8px;
+.dz-welcome h1 {
+  margin: 10px 0 8px;
   font-weight: 600;
-  font-size: 22px;
-  line-height: 1.2;
+  font-size: 24px;
+  line-height: 1.25;
+  text-wrap: balance;
 }
-.dz-boot-left h1 em {
+.dz-welcome h1 em {
   font-style: normal;
   color: var(--dz-accent-text);
 }
-.dz-boot-lead {
-  margin: 10px 0 18px;
+.dz-welcome-sub {
+  margin: 0 0 22px;
   color: var(--dz-fg-2);
 }
-
-.dz-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.dz-step {
-  --fill: var(--dz-raised);
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  gap: 4px 14px;
-  margin: 12px 0;
-  padding: 14px 16px;
-}
-.dz-step[data-state="now"] {
-  --fill: var(--dz-focus-fill);
-}
-.dz-step[data-state="done"] {
-  --edge: color-mix(in srgb, var(--dz-ok) 50%, transparent);
-}
-.dz-step-no {
-  grid-row: span 2;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
+.dz-welcome-act {
+  margin-top: 28px;
+  padding: 20px 22px;
   border: 1px solid var(--dz-border-strong);
-  background: var(--dz-input);
+  border-radius: var(--dz-radius-lg);
+  background: var(--dz-card);
+}
+.dz-welcome-act h2 {
+  margin: 0 0 6px;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 16px;
 }
-.dz-step[data-state="done"] .dz-step-no {
-  color: var(--dz-ok);
-  border-color: var(--dz-ok);
-}
-.dz-step[data-state="now"] .dz-step-no {
-  color: var(--dz-button-fg);
-  background: var(--dz-button);
-  border-color: var(--dz-accent);
-}
-.dz-step h2 {
-  margin: 0;
-  font-weight: 600;
-  font-size: 13.5px;
-}
-.dz-step-body {
-  min-width: 0;
-  font-size: 13px;
+.dz-welcome-act > p {
+  margin: 0 0 14px;
   color: var(--dz-fg-2);
 }
-.dz-step-body p {
-  margin: 0;
+.dz-welcome-act .ld-hl-list {
+  background: var(--dz-panel);
 }
-.dz-boot-files {
+.dz-welcome-btns {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 8px;
-}
-.dz-boot-files .dz-chip {
-  font-size: 11px;
-}
-.dz-boot-act {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 10px;
-  margin-top: 10px;
+  margin-top: 16px;
 }
-.dz-boot-bar {
+.dz-welcome-bar {
   height: 6px;
-  margin-top: 10px;
+  margin-top: 14px;
   overflow: hidden;
+  border-radius: 3px;
   background: var(--dz-badge);
 }
-.dz-boot-bar > i {
+.dz-welcome-bar > i {
   display: block;
   height: 100%;
   width: 0;
   background: var(--dz-accent);
   transition: width 0.25s linear;
 }
-.dz-boot-bar[data-busy] > i {
+.dz-welcome-bar[data-busy] > i {
   width: 30%;
-  animation: dz-boot-slide 1.2s linear infinite;
+  animation: dz-welcome-slide 1.2s linear infinite;
 }
-@keyframes dz-boot-slide {
+@keyframes dz-welcome-slide {
   from {
     transform: translateX(-100%);
   }
@@ -130,88 +70,33 @@
     transform: translateX(340%);
   }
 }
-.dz-boot-status {
-  min-height: 1.2em;
-  margin-top: 6px;
+@media (prefers-reduced-motion: reduce) {
+  .dz-welcome-bar[data-busy] > i {
+    width: 100%;
+    animation: none;
+  }
+}
+.dz-welcome-status {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--dz-fg-2);
+}
+.dz-welcome-status:empty {
+  display: none;
+}
+.dz-welcome-act > .dz-welcome-privacy {
+  margin: 12px 0 0;
   font-size: 12px;
   color: var(--dz-muted);
 }
-.dz-step-body .dz-boot-warn {
-  margin-top: 8px;
-  color: var(--dz-warn);
-}
-.dz-boot-code {
-  margin: 8px 0 0;
-  padding: 10px 12px;
-  overflow: auto;
-  border: 1px solid var(--dz-border);
-  background: var(--dz-input);
-  font-family: var(--dz-mono);
-  font-size: 12px;
-  color: var(--dz-fg-2);
-}
-
-/* Preview */
-.dz-boot-agents {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 14px;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.dz-boot-title {
-  margin: 2px 0;
-  font-weight: 600;
-  font-size: 21px;
-  line-height: 1.2;
-}
-.dz-boot-nolimit {
-  margin: 10px 0 16px;
-  font-size: 13px;
-  color: var(--dz-fg-2);
-}
-.dz-boot-preview .dz-tiles {
-  margin-bottom: 22px;
-}
-/* The preview uses the Context screen's cards (context/loadout.css). */
-.dz-boot-preview .ld-slots {
-  margin-bottom: 24px;
-}
-.dz-boot-done {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin: 0 0 6px;
-  color: var(--dz-fg);
-}
-.dz-boot-queue {
-  max-width: 760px;
-}
-
-@media (max-width: 1180px) {
-  .dz-boot {
-    grid-template-columns: 380px minmax(0, 1fr);
-  }
-}
 @media (max-width: 900px) {
-  .dz-boot {
-    display: block;
-    height: 100%;
-    overflow: auto;
+  .dz-welcome {
+    padding-top: 24px;
   }
-  .dz-boot-left,
-  .dz-boot-right {
-    overflow: visible;
+  .dz-welcome h1 {
+    font-size: 21px;
   }
-  .dz-boot-left {
-    padding: 22px 20px 10px;
-    border-right: 0;
-    border-bottom: 1px solid var(--dz-border);
-  }
-  .dz-boot-right {
-    padding: 18px 20px 30px;
+  .dz-welcome-act {
+    padding: 16px;
   }
 }

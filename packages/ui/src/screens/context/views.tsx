@@ -6,9 +6,17 @@
 import type { ContextLine, Finding } from "@daedalyze/server/protocol";
 import type { CSSProperties } from "react";
 import { formatNumber, shortTokens } from "../../format.ts";
-import { kindCode, kindLabel } from "../../labels.ts";
+import { kindLabel } from "../../labels.ts";
 import { useUi } from "../../store.ts";
-import { Button, KindTag, kindStyle, OriginTag, type OriginTagKind } from "../../ui/index.ts";
+import {
+  Button,
+  KindIcon,
+  KindTag,
+  kindStyle,
+  OriginTag,
+  type OriginTagKind,
+  Term,
+} from "../../ui/index.ts";
 import { isDead, minus, partLabel, squarify, type TreeRect, usageText, worstOf } from "./model.ts";
 import { type IRNode, KeepSwitch, Wrap } from "./parts.tsx";
 import { useLoadout } from "./state.ts";
@@ -115,8 +123,10 @@ export function WhatIfBox({ model, saved }: { model: ItemsModel; saved: number }
   return (
     <div className="dz-blade ld-whatif" data-on={saved ? "" : undefined}>
       <div>
-        <b>What-if</b> · switch items off to see what each session start would save. Nothing changes
-        on disk.{" "}
+        <b>
+          <Term id="what-if" />
+        </b>{" "}
+        · switch items off to see what each session start would save. Nothing changes on disk.{" "}
         {saved > 0 && (
           <>
             <span className="ld-sav dz-num">
@@ -291,7 +301,9 @@ export function Treemap({ model }: { model: ItemsModel }) {
             aria-label={`${name}, ${formatNumber(line.tokens ?? 0)} tokens, ${pct}%${dead ? ", dead weight" : ""}${isOff ? ", switched off" : ""}`}
           >
             {tiny ? (
-              <span className="ld-tm-tiny">{kindCode(line.kind)}</span>
+              <span className="ld-tm-tiny">
+                <KindIcon kind={line.kind} size={13} />
+              </span>
             ) : (
               <>
                 <b data-sm={small ? "" : undefined}>{name}</b>

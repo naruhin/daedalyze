@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The plugin introduces itself once, in the first project with a harness.
+- First steps: the first screen shows one fact about the repository and one button, and says what stands out once the
+  sessions are in. After that a line on Context names the next step, until nothing is left or you hide it.
+- A help menu (`?`) with a glossary and the keys. Words such as dead weight or drift explain themselves on a click.
+- Four groups in the navigation instead of eight screens: Context, Structure, Sessions, Tests. Addresses and
+  `Alt+1`…`Alt+8` stay. A dot at Sessions says that one is running.
+- The numbers say when your personal files (`~/.claude`, `~/.codex`) are not counted, with a button to the settings.
+- In a repository without a harness the UI says where it looked and gives a small file to start with.
+- Fewer false alarms in the Fix queue: a rule is a duplicate only between files that load together, a skill of yours
+  that is not in the repository is a note while your personal files are not read, and notes are folded and not counted.
 - Sessions have names made of their files, tools and times: "Edits in packages/ui · 3 subagents · 42 min".
 - Sessions can be renamed and pinned, on the session page, in Live, or with `F2` and `P` in the list.
 - Hints of the Live screen, such as files read again or repeated failures, are on the session page too. `hints` in

@@ -47,6 +47,8 @@ export interface MapAgent {
   sessions: number;
   /** The config defines it. Logged-only agents are not. */
   inConfig: boolean;
+  /** Not in the config because it comes with the vendor's CLI. */
+  builtin?: true;
   /** Known tokens at its session start (config); absent for logged-only agents. */
   total?: number;
   unknown?: number;
@@ -144,6 +146,7 @@ export function buildModel(input: {
         ...(a.nodeId ? { nodeId: a.nodeId } : {}),
         sessions: a.sessions,
         inConfig,
+        ...(a.builtin ? { builtin: true as const } : {}),
         ...(s && inConfig ? { total: s.total, unknown: s.unknown } : {}),
       };
     })

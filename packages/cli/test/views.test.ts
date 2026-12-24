@@ -7,14 +7,16 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LabelStore } from "@daedalyze/store";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Terminal } from "../src/common.ts";
 import { EXIT, program, run } from "../src/index.ts";
 import { Page } from "../src/page.ts";
+import { cliCommand, uiPort } from "../src/serve.ts";
 
 const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
 const basic = join(fixtures, "basic/repo");
@@ -170,6 +172,24 @@ describe("commands in a terminal", () => {
     expect(ui.url).toMatch(/^http:/);
     expect(ui.out.split("\n")).toContain(`  ${ui.url}`);
     expect((await start("serve")).out).toMatch(/^daedalyze server on http/);
+    // The browser keeps its settings by address: the same one at every start, if it is free.
+    const port = String(uiPort(resolve(basic)));
+    expect(new URL((await start("ui")).url).port).toBe(port);
+    const blocker = createServer();
+    await new Promise<void>((done) => blocker.listen(Number(port), "127.0.0.1", done));
+    const other = await start("ui");
+    blocker.close();
+    expect(other.url).toMatch(/^http:/);
+    expect(new URL(other.url).port).not.toBe(port);
+  });
+});
+
+describe("commands the UI shows", () => {
+  it("start the CLI in a way that works where it was started", () => {
+    expect(cliCommand(false, {})).toBe("daedalyze");
+    expect(cliCommand(false, { npm_command: "exec" })).toBe("npx @daedalyze/cli");
+    expect(cliCommand(false, { npm_command: "run-script" })).toBe("daedalyze");
+    expect(cliCommand(true, {})).toBe("npx @daedalyze/cli");
   });
 });
 

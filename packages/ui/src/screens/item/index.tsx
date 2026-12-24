@@ -33,6 +33,7 @@ import {
   Panel,
   SectionHeader,
   SourceLink,
+  Term,
 } from "../../ui/index.ts";
 import { day, loadText, minus, partLabel } from "../context/model.ts";
 import { type IRNode, KeepSwitch, MiniCard, useNodes, Wrap } from "../context/parts.tsx";
@@ -201,8 +202,6 @@ function ItemPage({ data }: { data: ComponentResult }) {
     node.kind === "agent" && a.agent !== null && a.vendor === node.vendor && a.agent === node.name;
 
   const pills = [
-    loadText(node.kind, node.load),
-    `layer: ${node.layer}`,
     node.kind === "agent" && node.model ? `model: ${node.model}` : undefined,
     node.kind === "agent" && node.tools?.length ? `tools: ${node.tools.join(", ")}` : undefined,
     node.kind === "hook" && node.handler.type === "command" ? node.handler.command : undefined,
@@ -250,6 +249,12 @@ function ItemPage({ data }: { data: ComponentResult }) {
               )}
               {description && <p className="ld-idesc">{description}</p>}
               <div className="ld-pills">
+                <span className="dz-chip">
+                  <Term id="load-mode">{loadText(node.kind, node.load)}</Term>
+                </span>
+                <span className="dz-chip">
+                  <Term id="layer">layer</Term>: {node.layer}
+                </span>
                 {pills.map((p) => (
                   <span key={p} className="dz-chip">
                     {p}
@@ -355,7 +360,7 @@ function ItemPage({ data }: { data: ComponentResult }) {
             <Panel className="dz-tile" tone={st.tone === "dead" ? "bad" : undefined}>
               <span className="dz-tile-l">Status</span>
               <span className="dz-tile-v block ld-status" data-tone={st.tone}>
-                {st.word}
+                {st.tone === "dead" ? <Term id="dead-weight">{st.word}</Term> : st.word}
               </span>
               <span className="dz-tile-d block">{st.detail}</span>
             </Panel>

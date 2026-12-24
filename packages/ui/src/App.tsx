@@ -2,7 +2,9 @@ import { useRpc, useWorkspaceChanges } from "./api.ts";
 import { ErrorView, Loading } from "./components.tsx";
 import { FixDialog } from "./shell/FixDialog.tsx";
 import { useFocusOnMove } from "./shell/focus.ts";
+import { HelpDialog } from "./shell/Help.tsx";
 import { useShellKeys, useStartRoute } from "./shell/keys.ts";
+import { SubNav } from "./shell/Nav.tsx";
 import { useNotices } from "./shell/notices.ts";
 import { CommandPalette } from "./shell/Palette.tsx";
 import { SCREENS } from "./shell/routes.tsx";
@@ -29,12 +31,14 @@ export function App() {
   return (
     <div className="dz-app">
       <TopBar />
+      <SubNav />
       <main id="dz-main" className="dz-main" aria-label={ROUTE_TITLES[route]}>
         <Screen />
       </main>
       <CommandPalette />
       <FixDialog />
       <SessionNameDialog />
+      <HelpDialog />
     </div>
   );
 }
