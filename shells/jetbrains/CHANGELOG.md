@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: Node.js 22.13 and 22.14 were accepted although the analysis server does not start on them. 22.15 or
+  newer is needed.
+
 ## 0.1.2 (2026-12-24)
 
 - `What matters now` at the top of Context: up to five statements about the whole harness, each with one

@@ -151,7 +151,7 @@
         "daedalyze.nodePath": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Path to the Node.js executable that runs the analysis server. Node 22.13 or newer is required. Empty: `node` on the `PATH`.",
+          "markdownDescription": "Path to the Node.js executable that runs the analysis server. Node 22.15 or newer is required. Empty: `node` on the `PATH`.",
           "scope": "machine"
         },
         "daedalyze.userLayer": {

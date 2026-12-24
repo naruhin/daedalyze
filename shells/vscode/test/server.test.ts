@@ -105,17 +105,17 @@ describe("ServerClient", () => {
   it("fails requests with a clear message when the server cannot be launched", async () => {
     const states: ServerState[] = [];
     const client = new ServerClient({
-      launch: async () => ({ error: "Node.js 22.13 or newer is needed", node: true }),
+      launch: async () => ({ error: "Node.js 22.15 or newer is needed", node: true }),
       log: () => {},
     });
     client.onState((state) => states.push(state));
     await expect(client.request("initialize", undefined)).rejects.toMatchObject({
       code: SERVER_UNAVAILABLE,
-      message: "Node.js 22.13 or newer is needed",
+      message: "Node.js 22.15 or newer is needed",
     });
     expect(states.at(-1)).toEqual({
       status: "failed",
-      message: "Node.js 22.13 or newer is needed",
+      message: "Node.js 22.15 or newer is needed",
       cause: "node",
     });
     // Stays failed until a restart.

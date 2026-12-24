@@ -1,15 +1,15 @@
 /**
  * Finding a Node.js that can run the analysis server. The server needs
- * `node:sqlite` without a flag: Node 22.13 or newer.
+ * `node:sqlite` without a flag (22.13) and zstd in `node:zlib` (22.15).
  */
 
-export const MIN_NODE: readonly [number, number, number] = [22, 13, 0];
+export const MIN_NODE: readonly [number, number, number] = [22, 15, 0];
 export const MIN_NODE_TEXT = `${MIN_NODE[0]}.${MIN_NODE[1]}`;
 const INSTALL = `Install Node.js ${MIN_NODE[0]} LTS or newer from https://nodejs.org`;
 
 export type NodeVersion = [number, number, number];
 
-/** Parses the output of `node -p process.versions.node` (`22.13.1`, `v22.13.1`, with a newline). */
+/** Parses the output of `node -p process.versions.node` (`22.15.1`, `v22.15.1`, with a newline). */
 export function parseNodeVersion(text: string): NodeVersion | undefined {
   const match = /^\s*v?(\d+)\.(\d+)\.(\d+)/.exec(text);
   if (!match) return undefined;
@@ -55,7 +55,7 @@ export function checkNode(command: string, configured: boolean, probe: NodeProbe
   if (!isSupportedNode(version)) {
     return {
       ok: false,
-      message: `Daedalyze needs Node.js ${MIN_NODE_TEXT} or newer (for node:sqlite), but ${where} is v${text}. ${INSTALL}, or point daedalyze.nodePath to a newer node.`,
+      message: `Daedalyze needs Node.js ${MIN_NODE_TEXT} or newer (for node:sqlite and zstd), but ${where} is v${text}. ${INSTALL}, or point daedalyze.nodePath to a newer node.`,
     };
   }
   return { ok: true, version: text };

@@ -10,7 +10,7 @@ session logs of Claude Code and Codex on your machine.
 
 - An IntelliJ-based IDE, 2025.3.1 or later, with the embedded browser (JCEF), which JetBrains ships
   by default.
-- Node.js 22.13 or newer on the `PATH`. Without it the plugin offers to download a pinned copy from
+- Node.js 22.15 or newer on the `PATH`. Without it the plugin offers to download a pinned copy from
   nodejs.org, checks its SHA-256 and keeps it in the system directory of the IDE.
 
 ## Use

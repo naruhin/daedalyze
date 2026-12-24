@@ -30,11 +30,11 @@ class FramingTest {
 
 class NodeVersionTest {
     @Test
-    fun `accepts 22_13 and later`() {
-        assertEquals(listOf(22, 13, 1), parseNodeVersion("v22.13.1\n"))
+    fun `accepts 22_15 and later`() {
+        assertEquals(listOf(22, 15, 1), parseNodeVersion("v22.15.1\n"))
         assertNull(parseNodeVersion("not node"))
-        for (good in listOf("22.13.0", "22.21.0", "24.0.0")) assertTrue(good, isSupportedNode(parseNodeVersion(good)!!))
-        for (bad in listOf("22.12.9", "20.19.0", "0.10.0")) assertFalse(bad, isSupportedNode(parseNodeVersion(bad)!!))
+        for (good in listOf("22.15.0", "22.21.0", "24.0.0")) assertTrue(good, isSupportedNode(parseNodeVersion(good)!!))
+        for (bad in listOf("22.14.9", "20.19.0", "0.10.0")) assertFalse(bad, isSupportedNode(parseNodeVersion(bad)!!))
     }
 }
 

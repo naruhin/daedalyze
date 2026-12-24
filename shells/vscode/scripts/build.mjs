@@ -31,7 +31,7 @@ await build({
   logLevel: "warning",
 });
 
-// The server: `daedalyze` with every dependency, run by the user's Node 22.13+.
+// The server: `daedalyze` with every dependency, run by the user's Node 22.15+.
 await build({
   entryPoints: [join(repo, "packages", "cli", "src", "bin.ts")],
   outfile: join(here, "dist", "daedalyze.mjs"),

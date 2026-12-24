@@ -40,7 +40,7 @@
 
 ## Quick start
 
-Requires Node.js 22.13 or later. In the repository you want to look at:
+Requires Node.js 22.15 or later. In the repository you want to look at:
 
 ```sh
 npx @daedalyze/cli                # the harness at a glance and what matters now; nothing is installed

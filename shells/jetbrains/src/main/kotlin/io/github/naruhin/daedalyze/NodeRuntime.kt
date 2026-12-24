@@ -17,8 +17,8 @@ import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.concurrent.TimeUnit
 
-/** `node:sqlite` works without a flag from here on. */
-private val MIN_NODE = listOf(22, 13, 0)
+/** `node:sqlite` works without a flag since 22.13, `node:zlib` has zstd since 22.15. */
+private val MIN_NODE = listOf(22, 15, 0)
 
 /** Parses the output of `node -p process.versions.node`. */
 internal fun parseNodeVersion(text: String): List<Int>? =
