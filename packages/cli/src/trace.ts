@@ -9,7 +9,9 @@ import {
   type ImportResult,
   importTraces,
   repositorySessions,
+  type SessionHint,
   type SessionListItem,
+  sessionHints,
   storedSessionStats,
 } from "@daedalyze/server";
 import {
@@ -67,6 +69,15 @@ async function readLabels(io: IO): Promise<Map<string, SessionLabel>> {
 
 export const shortId = (id: string) => (id.length > 12 ? id.slice(0, 8) : id);
 const day = (ts: string | null | undefined) => (ts ? ts.replace("T", " ").slice(0, 16) : "-");
+
+/** A hint on two lines: when, who and what; then what to do. */
+export function hintLines(h: SessionHint, when: string): [string, string] {
+  const agent = h.agentPath.length > 1 ? ` (${h.agentPath.at(-1)?.split("#")[0]})` : "";
+  return [
+    `${when}  ${plainText(h.title + agent)}`,
+    `${" ".repeat(when.length)}    ${plainText(h.advice)}`,
+  ];
+}
 
 export function describeEvent(event: TraceEvent, root: string): string {
   const rel = (p: string) => relativeToRepo(p, { root });
@@ -311,10 +322,12 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
         root: harness.repo.root,
         builtins: builtinsByVendor(),
       });
+      const hints = sessionHints(harness, session.vendor, bound.events);
       if (options.format === "json") {
         io.stdout(
           json({
             session,
+            hints,
             events: bound.events,
             unbound: bound.unbound.map(({ kind, name }) => ({ kind, name })),
           }),
@@ -329,21 +342,22 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
       const agents = [...new Set(events.map((e) => e.agentPath.join(" > ")))];
       out.push(`agents: ${agents.join("; ")}`, "");
       // Subagent logs are read after the main log; show everything in time order.
+      const offsetOf = (ts: string) =>
+        Number.isFinite(t0) ? `+${Math.round((Date.parse(ts) - t0) / 1000)}s` : "";
       const timeline = bound.events
         .map((event, i) => ({ event, i }))
         .sort((a, b) => a.event.ts.localeCompare(b.event.ts) || a.i - b.i)
         .map(({ event }) => event);
       for (const event of timeline) {
-        const offset = Number.isFinite(t0)
-          ? `+${Math.round((Date.parse(event.ts) - t0) / 1000)}s`
-          : "";
         const indent = "  ".repeat(event.agentPath.length - 1);
         const mark = event.refs.length > 0 ? " *" : "";
         out.push(
-          `${padStart(offset, 7)} ${padStart(event.turn ?? "", 3)}  ${indent}${pad(event.type, 20)} ${describeEvent(event, harness.repo.root)}${mark}`,
+          `${padStart(offsetOf(event.ts), 7)} ${padStart(event.turn ?? "", 3)}  ${indent}${pad(event.type, 20)} ${describeEvent(event, harness.repo.root)}${mark}`,
         );
       }
-      out.push("", "* bound to a component of the current config");
+      out.push("", "* bound to a component of the current config", "");
+      out.push(hints.length > 0 ? "hints:" : "hints: none");
+      for (const h of hints) out.push(...hintLines(h, padStart(offsetOf(h.ts), 7)));
       io.stdout(`${out.join("\n")}\n`);
       onExit(EXIT.ok);
     });

@@ -621,6 +621,8 @@ hints:
 ```
 
 - A wrong value or name is an error with its path, such as `hints.heavy.share`. `dz doctor` reports it too.
+- `daedalyze trace show` lists the hints after the timeline, with the time each first came up. `daedalyze live` prints one, marked `!`, when it comes up, and those from before attaching after its summary; a hint that grows is not printed again. JSON has them as `hints`, and in `live` as lines `{"hint": ...}`: `kind`, `title`, `advice`, `ts`, `lastAt`, `event` (index of the event that brought it), `agentPath`, `count` and what the kind adds.
+- The store holds no commands, so a hint on a stored session names the tool and the file, not the command.
 - The model of a session, the rules and the words of the hints are in `packages/server` (`@daedalyze/server/live-model`), without DOM or Node.js, so that every place that shows hints counts them the same way.
 
 **Notices.** "Notify me" on the Live screen, off by default and remembered by the browser, tells the user about running sessions while the page does not have the focus:

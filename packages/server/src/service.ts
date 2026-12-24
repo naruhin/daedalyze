@@ -116,6 +116,7 @@ import {
   type UsageMapParams,
   type UsageMapResult,
 } from "./protocol.ts";
+import { agentKey } from "./session-hints.ts";
 import { type NameContext, nameFacts, sessionName } from "./session-name.ts";
 import { rulesResult, testsResult } from "./tests.ts";
 
@@ -1585,9 +1586,6 @@ export function markOf(e: TraceEvent & { index: number }, start: number): Sessio
 }
 
 /** Key of an agent in the usage map. */
-const agentKey = (vendor: string, agent: string | null): string =>
-  agent === null ? `${vendor}:main` : `${vendor}:agent:${agent}`;
-
 /** Agent of each run of a session, by `agentPath`: its config name where bound, else the logged one. */
 function runAgents(
   events: readonly (TraceEvent & { index: number })[],

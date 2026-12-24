@@ -58,7 +58,7 @@ export function hintText(model: LiveModel, h: Hint, root: string | undefined): [
     case "refilled":
       return [
         `Context full again ${h.count} replies after a compaction`,
-        "Look under By tokens at what came in since.",
+        "Look at what came in since, the largest first.",
       ];
   }
 }

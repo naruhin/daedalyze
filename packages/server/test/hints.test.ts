@@ -1,11 +1,19 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { DaedalyzeConfig } from "@daedalyze/adapter-kit";
 import type { TraceEvent } from "@daedalyze/ir";
 import { afterAll, describe, expect, it } from "vitest";
-import { HarnessService, hintConfig } from "../src/index.ts";
+import {
+  HarnessService,
+  hintConfig,
+  loadHarness,
+  type StructureAgent,
+  type StructureItem,
+} from "../src/index.ts";
 import { DEFAULT_HINTS, type HintLimits, LiveModel } from "../src/live-model.ts";
+import { modelStructure } from "../src/session-hints.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "dz-hints-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -133,4 +141,27 @@ describe("hints of a session", () => {
     });
     await expect(structure("hints:\n  heavy: { share: 7 }\n")).rejects.toThrow("hints.heavy.share");
   });
+
+  it.each(["basic", "custom-spec", "managed", "workspace"])(
+    "are counted on the components the UI has: %s",
+    async (name) => {
+      const root = join(
+        fileURLToPath(new URL("../../../fixtures/", import.meta.url)),
+        name,
+        "repo",
+      );
+      const service = new HarnessService({ path: root, store: ":memory:", runStore: ":memory:" });
+      try {
+        const full = await service.structure();
+        const own = modelStructure(await loadHarness({ path: root }));
+        const agent = (a: StructureAgent) => `${a.key} ${a.vendor} ${a.agent} ${a.nodeId}`;
+        const item = (i: StructureItem) =>
+          `${i.nodeId} ${i.kind} ${i.name} ${i.event} ${i.matcher}`;
+        expect(own.agents.map(agent).sort()).toEqual(full.agents.map(agent).sort());
+        expect(own.items.map(item).sort()).toEqual(full.items.map(item).sort());
+      } finally {
+        await service.close();
+      }
+    },
+  );
 });

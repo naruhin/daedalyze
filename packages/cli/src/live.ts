@@ -1,7 +1,8 @@
 import { relative } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { TraceEvent } from "@daedalyze/ir";
-import { HarnessService, type LiveSessionInfo } from "@daedalyze/server";
+import { HarnessService, HintReader, inOrder, type LiveSessionInfo } from "@daedalyze/server";
+import type { Hint } from "@daedalyze/server/live-model";
 import type { Command } from "commander";
 import {
   type CommonOptions,
@@ -15,7 +16,7 @@ import {
   withCommon,
 } from "./common.ts";
 import { loadHarness, UsageError } from "./harness.ts";
-import { describeEvent, shortId } from "./trace.ts";
+import { describeEvent, hintLines, shortId } from "./trace.ts";
 
 export interface LiveHooks {
   /** Resolves when following should stop; default: SIGINT or SIGTERM. */
@@ -80,7 +81,8 @@ export function registerLiveCommand(
       if (options.new && options.session)
         throw new UsageError("--new and --session cannot be used together");
       const asJson = options.format === "json";
-      const { repo } = await loadHarness(harnessOptions(path, options));
+      const harness = await loadHarness(harnessOptions(path, options));
+      const { repo } = harness;
       const service = new HarnessService({
         ...harnessOptions(path, options),
         ...(options.home ? { logsHome: options.home } : {}),
@@ -128,7 +130,19 @@ export function registerLiveCommand(
         };
 
         const { vendor, sessionId } = await pick();
-        const printed = new Set<number>();
+        const reader = new HintReader(harness, vendor);
+        const printed = new Map<number, TraceEvent>();
+        /** Hints already told, by id: after a fresh start the same ones come up again. */
+        const told = new Set<string>();
+        const tell = (hints: readonly Hint[]) => {
+          for (const h of hints) {
+            if (told.has(h.id)) continue;
+            told.add(h.id);
+            const hint = reader.describe(h);
+            if (asJson) io.stdout(`${JSON.stringify({ hint })}\n`);
+            else io.stdout(`${hintLines(hint, `${clock(h.ts)}   !`).join("\n")}\n`);
+          }
+        };
         const line = (event: TraceEvent) => {
           const indent = "  ".repeat(Math.max(0, event.agentPath.length - 1));
           const mark = event.refs.length > 0 ? " *" : "";
@@ -157,16 +171,26 @@ export function registerLiveCommand(
               );
             session = batch.session;
           }
-          const events = [...batch.events].sort(
-            (a, b) => a.event.ts.localeCompare(b.event.ts) || a.seq - b.seq,
-          );
+          const events = inOrder(batch.events);
+          // The model only goes forward. The history comes log by log, and an event may change:
+          // then it takes all of them in anew, in their order.
+          const anew =
+            history !== undefined || batch.reset || events.some((e) => printed.has(e.seq));
           for (const { seq, event } of events) {
             const again = printed.has(seq);
-            printed.add(seq);
+            printed.set(seq, event);
             if (history && !options.all) history.push(event);
             else if (asJson) io.stdout(`${JSON.stringify({ seq, event })}\n`);
             // A change to a printed event is a detail (a hook's decision): only JSON has it.
             else if (!again) io.stdout(line(event));
+            if (!anew) tell(reader.take({ seq, event }));
+          }
+          if (history && batch.more) continue;
+          if (anew) {
+            reader.reset();
+            for (const item of inOrder([...printed].map(([seq, event]) => ({ seq, event }))))
+              reader.take(item);
+            if (!history) tell(reader.list);
           }
           if (batch.more) continue;
           if (history && !options.all && !asJson && history.length > 0) {
@@ -181,6 +205,7 @@ export function registerLiveCommand(
               `${history.length} events so far${context ? `, ${context.tokens} tokens in context${left}` : ""} (--all prints them); * bound to a component of the config\n`,
             );
           }
+          if (history) tell(reader.list);
           history = undefined;
           if (!batch.session.running) {
             if (!asJson) io.stdout("the session ended\n");

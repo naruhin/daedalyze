@@ -28,12 +28,12 @@ dz edit [path] --patch patch.json                           # several operations
 # Past sessions
 dz trace import [path]       # import Claude Code and Codex session logs of the repository
 dz trace list [path]         # imported sessions by name; pinned first, then newest first
-dz trace show <id> [path]    # timeline of one session
+dz trace show <id> [path]    # timeline of one session, then what in it is worth a second look
 dz coverage [path]           # which components the sessions used; unknown components
 
 # Running sessions (Claude Code)
 dz live [path] --list        # sessions running now in the repository
-dz live [path]               # follow one: tools, skills, agents, hooks and tokens as they come
+dz live [path]               # follow one: tools, skills, agents, hooks, tokens and hints as they come
 dz live [path] --new         # wait for the next session; --session <id> picks a running one
 
 # Test
