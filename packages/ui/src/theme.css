@@ -44,6 +44,8 @@
  */
 :root {
   color-scheme: light dark;
+  /* The row of screens under the top bar; what fills the window leaves room for it. */
+  --dz-subnav-h: 40px;
   --pal-bg: light-dark(#ffffff, #1c1c1e);
   --pal-panel: light-dark(#f5f5f7, #161618);
   --pal-card: light-dark(#ffffff, #2c2c2e);
@@ -468,8 +470,11 @@ button {
 .dz-subnav {
   grid-area: sub;
   display: flex;
+  align-items: center;
   gap: 4px;
-  padding: 6px 14px;
+  box-sizing: border-box;
+  height: var(--dz-subnav-h);
+  padding: 0 14px;
   overflow-x: auto;
   border-bottom: 1px solid var(--dz-border);
   background: var(--dz-panel);
@@ -967,6 +972,9 @@ button {
  * opened from the bar at the top of the screen.
  */
 @media (max-width: 759px) {
+  :root {
+    --dz-subnav-h: 0px;
+  }
   .dz-brand b,
   .dz-top .dz-nav,
   .dz-subnav {

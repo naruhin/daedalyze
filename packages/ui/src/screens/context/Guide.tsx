@@ -1,7 +1,8 @@
 /**
  * "Getting started" on Context: what is left to set up once the sessions are
- * in, as one line with the next step; the others unfold. Each step is judged by the data, not by a click, so a step done in the
- * config or by a fix is ticked by itself; the list goes once nothing is left.
+ * in, as one line with the next step; the others unfold. Each step is judged by
+ * the data, not by a click, so a step done in the config or by a fix is ticked
+ * by itself; the list goes once nothing is left.
  * It can be hidden, and comes back from the help menu.
  */
 import { useId, useState } from "react";
@@ -15,6 +16,7 @@ import { GUIDE_ID } from "../../shell/Help.tsx";
 import { countToFix } from "../../shell/queueModel.ts";
 import { useUi } from "../../store.ts";
 import { Button } from "../../ui/index.ts";
+import { limitOf } from "./model.ts";
 import { openLimit } from "./state.ts";
 
 export interface GuideStep {
@@ -38,7 +40,7 @@ function useGuideSteps(): GuideStep[] | undefined {
   return [
     {
       id: "limit",
-      done: agents.some((a) => a.threshold),
+      done: agents.some((a) => limitOf(a.threshold)),
       title: "Set a token limit",
       why: "Get a warning when the context at start grows, here and in CI.",
       action: "Show the setting",

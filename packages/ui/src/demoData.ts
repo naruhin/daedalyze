@@ -174,6 +174,7 @@ function dead(method: Method, params: unknown, answer: unknown, lookup: Lookup):
         if (c.vendor !== DEAD_VENDOR) continue;
         const tokens = deadTokens(lookup, c.vendor, c.agent);
         c.deadWeight = { tokens, items: tokens > 0 ? 1 : 0 };
+        if (c.agent === null) c.threshold = { ...DEAD_THRESHOLD };
       }
       return list;
     }
