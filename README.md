@@ -50,6 +50,7 @@ To keep it:
 
 ```sh
 npm install -g @daedalyze/cli     # commands: daedalyze, or dz for short
+dz                                # the harness at a glance, what matters now, the next command
 dz trace import                   # bring in your past Claude Code and Codex sessions
 dz ui                             # open the web UI in the browser
 ```

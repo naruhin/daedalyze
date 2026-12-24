@@ -45,7 +45,9 @@ import { registerReportCommand } from "./report.ts";
 import { registerRulesCommands } from "./rules.ts";
 import { registerRunsCommands } from "./runs.ts";
 import { registerServeCommand, type ServeHooks, signals } from "./serve.ts";
+import { printSummary } from "./summary.ts";
 import { registerTraceCommands } from "./trace.ts";
+import { budgetDeltaView, budgetView, lintView, scanView } from "./views.ts";
 
 export { loadHarness, UsageError } from "./harness.ts";
 export { REPORT_MARKER } from "./report.ts";
@@ -258,7 +260,7 @@ export function program(
             }),
           );
         } else {
-          io.stdout(scanText(harness, ir));
+          io.stdout(io.terminal ? scanView(harness, ir, io.terminal) : scanText(harness, ir));
         }
         onExit(EXIT.ok);
       },
@@ -295,7 +297,7 @@ export function program(
       if (options.format === "json") io.stdout(json({ findings }));
       else if (options.format === "sarif")
         io.stdout(`${JSON.stringify(toSarif(findings, VERSION), null, 2)}\n`);
-      else io.stdout(lintText(findings));
+      else io.stdout(io.terminal ? lintView(findings, io.terminal) : lintText(findings));
       const failing = LEVELS.slice(
         0,
         LEVELS.indexOf(options.failOn as (typeof LEVELS)[number]) + 1,
@@ -353,6 +355,8 @@ export function program(
         }
         await saveCounter(counter);
         if (options.format === "json") io.stdout(json(delta ? { reports, delta } : { reports }));
+        else if (io.terminal)
+          io.stdout(delta ? budgetDeltaView(delta, io.terminal) : budgetView(reports, io.terminal));
         else io.stdout(delta ? budgetDeltaText(delta) : budgetText(reports));
         const failed = reports.some((r) => r.report.findings.some((f) => f.level === "error"));
         onExit(failed ? EXIT.findings : EXIT.ok);
@@ -402,6 +406,12 @@ export async function run(
 ): Promise<number> {
   let code: number = EXIT.ok;
   try {
+    const { terminal } = io;
+    // Into a file or a pipe `dz` alone still prints the help.
+    if (argv.length === 0 && terminal) {
+      await printSummary(io, terminal, { path: "." });
+      return EXIT.ok;
+    }
     await program(
       io,
       (c) => {

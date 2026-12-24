@@ -4,6 +4,7 @@
 
 ```sh
 # See and measure
+dz                           # start screen: the harness at a glance, what matters now, the next command
 dz scan   [path]             # inventory by vendor, kind and load mode, with token estimates
 dz lint   [path]             # static findings; --format text|json|sarif, --fail-on error|warn|info|never
 dz lint   [path] --fix       # the fixes that need no decision: shows the change, writes it once you confirm

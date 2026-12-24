@@ -30,6 +30,7 @@ import {
 } from "./common.ts";
 import { loadHarness, UsageError } from "./harness.ts";
 import { runCoverageReport, runCoverageText } from "./run-coverage.ts";
+import { coverageView } from "./views.ts";
 
 interface StoreOptions {
   store?: string;
@@ -373,14 +374,13 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
         } finally {
           store.close();
         }
-        io.stdout(
-          options.format === "json"
-            ? json(report)
-            : coverageText(report, {
-                nodes: new Map(harness.ir.nodes.map((n) => [n.id, n])),
-                userLayer: harness.layers.includes("user"),
-              }),
-        );
+        const about = {
+          nodes: new Map(harness.ir.nodes.map((n) => [n.id, n])),
+          userLayer: harness.layers.includes("user"),
+        };
+        if (options.format === "json") io.stdout(json(report));
+        else if (io.terminal) io.stdout(coverageView(report, about, io.terminal));
+        else io.stdout(coverageText(report, about));
         onExit(report.findings.some((f) => f.level === "error") ? EXIT.findings : EXIT.ok);
       },
     );

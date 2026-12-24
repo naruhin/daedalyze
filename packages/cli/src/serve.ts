@@ -5,8 +5,10 @@ import { fileURLToPath } from "node:url";
 import type { TokenCounter } from "@daedalyze/engine";
 import { HarnessService, serveHttp, serveStdio } from "@daedalyze/server";
 import { type Command, Option } from "commander";
-import { EXIT, type IO } from "./common.ts";
+import { compactBanner } from "./banner.ts";
+import { EXIT, type IO, type Terminal } from "./common.ts";
 import { loadHarness, UsageError } from "./harness.ts";
+import { Page } from "./page.ts";
 
 export interface ServeHooks {
   counter(options: { tokens: string; model?: string; cache: boolean }): TokenCounter;
@@ -49,6 +51,22 @@ export function openInBrowser(url: string): void {
   const child = spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true });
   child.on("error", () => {});
   child.unref();
+}
+
+/** What `dz ui` says in a terminal. The address stays on one line, for the terminal to link it. */
+function uiText(url: string, terminal: Terminal): string {
+  const page = new Page(terminal);
+  page.line();
+  for (const row of compactBanner(page.width, page.paint)) page.line(row);
+  page.line();
+  page.beside(
+    "",
+    0,
+    "Opening the web UI in your browser. If it does not come up, open this address:",
+  );
+  page.line(page.paint("info", url));
+  page.note("Ctrl+C stops the server.");
+  return page.text();
 }
 
 interface ServeOptions {
@@ -120,7 +138,9 @@ export function registerServeCommand(
           },
         );
         io.stdout(
-          `daedalyze server on http://127.0.0.1:${server.port}\nopen in a browser: ${server.url}\n`,
+          options.open && io.terminal
+            ? uiText(server.url, io.terminal)
+            : `daedalyze server on http://127.0.0.1:${server.port}\nopen in a browser: ${server.url}\n`,
         );
         if (!uiDir) io.stderr("daedalyze: the web UI is not built; run `pnpm build`\n");
         if (options.open) (hooks.openUrl ?? openInBrowser)(server.url);

@@ -5,6 +5,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 ## Unreleased
 
+- `dz` without arguments in a terminal shows a start screen: the harness at a glance, what matters now and the next command. In a pipe it prints the help, as before.
+- `scan`, `lint`, `budget`, `drift` and `coverage` have colours, tables and bars in a terminal. Output to a file or a pipe, and JSON, are the same as before; `NO_COLOR` switches the colours off.
 - "What matters now" at the top of the Context screen: up to five statements about the whole harness, the most important first, each with one button to the place to act.
 - Fixed: findings dismissed in the Fix queue came back after the next import of sessions.
 - New option `dz lint --fix`: shows the fixes that leave nothing to decide as one change and writes it once
