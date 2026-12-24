@@ -8,6 +8,7 @@ used.
 npm install -g @daedalyze/cli     # Node 22.15 or later; commands: daedalyze, or dz for short
 
 dz                      # start screen: the harness at a glance, what matters now, the next command
+dz doctor               # is everything ready: Node.js, config, stores, logs, Docker, credentials; what to do if not
 dz scan                 # components by vendor, layer and load mode, with token estimates
 dz lint                 # static findings; --format text|json|sarif; --fix for the fixes that need no decision
 dz budget               # what every agent loads at session start; --base main for the change

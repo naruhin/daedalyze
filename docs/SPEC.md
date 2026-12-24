@@ -1158,7 +1158,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 | `config`: `.daedalyze/config.yaml`         | unreadable, or an error in any section                  |                                                                                     |
 | `harness`: what is in the repository       | cannot be read                                          | none found; a likely directory without an entry in `sources`                        |
 | `store`: sessions, runs, names             | damaged, no access, or runs or names of a newer version | the session store is of another version                                             |
-| `logs`: session logs                       |                                                         | none; new or changed since the last import; unreadable                              |
+| `logs`: session logs                       |                                                         | none; new, changed or read by an older version; unreadable                          |
 | `cli`: vendor CLIs that answer model calls |                                                         | not on `PATH`; on Windows also when there is only a script, which cannot be started |
 | `docker`, `image`: the sandbox             |                                                         | not installed, not running, silent for 10 seconds; image not built yet              |
 | `credentials`: by vendor of the harness    |                                                         | none of the variables is set                                                        |

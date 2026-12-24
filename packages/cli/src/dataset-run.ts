@@ -48,6 +48,9 @@ import {
 } from "./common.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
 import { confirm, type ResolvedModel, resolveModel, usd } from "./model.ts";
+import { program } from "./page.ts";
+
+const askDoctor = () => `${program()} doctor checks all that a run needs.`;
 
 /** Where `run` starts the vendor CLIs; replaceable in tests. */
 export interface SandboxHooks {
@@ -539,13 +542,13 @@ export async function runScenarios(
     }
     if (sandbox) {
       if (sandbox.docker === null)
-        throw new UsageError("the runs need Docker; start Docker and try again");
+        throw new UsageError(`the runs need Docker; start Docker and try again. ${askDoctor()}`);
       const absent = Object.entries(sandbox.missingCredentials);
       if (absent.length > 0) {
         throw new UsageError(
           `no credentials for ${absent
             .map(([vendor, names]) => `${vendor} (set ${names.join(" or ")})`)
-            .join(", ")}`,
+            .join(", ")}. ${askDoctor()}`,
         );
       }
     }

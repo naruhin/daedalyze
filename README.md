@@ -129,7 +129,7 @@ dz run --ablate security-checklist   # does this skill change anything?
 
 > [!IMPORTANT]
 > `dz run` needs Docker and calls a model with your key, so it costs money. It shows the plan first and
-> waits for your confirmation.
+> waits for your confirmation. `dz doctor` tells you beforehand what is missing.
 
 You can also check each rule of your instructions, grade past sessions without running anything, and
 build scenarios from your own prompts: see [Testing a harness](docs/TESTING.md).

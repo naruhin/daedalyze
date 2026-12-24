@@ -187,6 +187,14 @@ describe("dz doctor: each check", () => {
     expect(labels?.status).toBe("ok");
   });
 
+  it("stores: never advises to delete a file the user named", async () => {
+    const notes = put("notes.md", "# Notes\n\nThe wrong file after --store.\n".repeat(20));
+    const found = of(await checks({}, { store: notes, runStore: notes }), "store").slice(0, 2);
+    expect(found.map((c) => c.status)).toEqual(["problem", "problem"]);
+    expect(found[0]?.advice).toBe("Check that --store names the right file.");
+    expect(found[1]?.advice).toBe("Check that --run-store names the right file.");
+  });
+
   it("stores: no access is a problem", async () => {
     // A file where the directory should be: refused on every system, for root too.
     const blocked = join(put("blocked"), "store.sqlite");
@@ -224,7 +232,7 @@ describe("dz doctor: each check", () => {
     log("s1");
     const store = at("cache/daedalyze/store.sqlite");
     expect(of(await checks(), "logs")[0]?.text).toBe(
-      "1 session log (Claude Code 1), 1 new or changed since the last import",
+      "1 session log (Claude Code 1), 1 to import (new, changed, or read by an older version)",
     );
     const service = new HarnessService({ path: at("repo"), store, logsHome: at("home") });
     try {
@@ -238,7 +246,7 @@ describe("dz doctor: each check", () => {
     log("s2");
     const [some] = of(await checks(), "logs");
     expect(some).toMatchObject({ status: "warning", advice: "Run dz trace import." });
-    expect(some?.text).toContain("2 session logs (Claude Code 2), 1 new or changed");
+    expect(some?.text).toContain("2 session logs (Claude Code 2), 1 to import");
   });
 
   it("vendor CLI: a missing one is a warning that says what needs it", async () => {

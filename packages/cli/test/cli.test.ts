@@ -741,11 +741,13 @@ describe("daedalyze run", () => {
     expect(noKey.stderr).toContain(
       "no credentials for codex (set CODEX_API_KEY or OPENAI_API_KEY)",
     );
+    expect(noKey.stderr).toContain(" doctor checks all that a run needs");
     const noDocker = await sandboxRun(["run", dir, "--yes", "--run-store", store], false, {
       CODEX_API_KEY: "x",
     });
     expect(noDocker.code).toBe(EXIT.config);
     expect(noDocker.stderr).toContain("the runs need Docker");
+    expect(noDocker.stderr).toContain(" doctor checks all that a run needs");
     // Only checks ran: nothing was built or started.
     expect(new Set(calls.map((c) => c[0]))).toEqual(new Set(["version", "image"]));
   });

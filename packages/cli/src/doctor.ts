@@ -228,7 +228,8 @@ const STORES: Record<StoreKind, { name: string; option?: string }> = {
   labels: { name: "store of session names" },
 };
 
-async function storeCheck(kind: StoreKind, file: string): Promise<Check> {
+/** `named`: the user gave the file, so it may be any file of theirs and no advice may cost it. */
+async function storeCheck(kind: StoreKind, file: string, named = false): Promise<Check> {
   const { name, option } = STORES[kind];
   const found = await inspectStore(kind, file);
   const line = (status: Check["status"], text: string, advice?: string): Check => ({
@@ -251,10 +252,14 @@ async function storeCheck(kind: StoreKind, file: string): Promise<Check> {
     case "broken":
       return line(
         "problem",
-        `${file} is damaged (${found.error})`,
-        kind === "sessions"
-          ? `It is only a cache: delete the file and run ${program()} trace import.`
-          : "Move the file away, or put a backup in its place: what it holds cannot be made again.",
+        named
+          ? `${file} is not a store, or a damaged one (${found.error})`
+          : `${file} is damaged (${found.error})`,
+        named
+          ? `Check that ${option} names the right file.`
+          : kind === "sessions"
+            ? `It is only a cache: delete the file and run ${program()} trace import.`
+            : "Move the file away, or put a backup in its place: what it holds cannot be made again.",
       );
     default:
       // The session store is rebuilt whatever the other version is; the others are only brought forward.
@@ -299,7 +304,7 @@ async function logsCheck(root: string, file: string, home?: string): Promise<Che
     return {
       id: "logs",
       status: "warning",
-      text: `${text}, ${pending} new or changed since the last import`,
+      text: `${text}, ${pending} to import (new, changed, or read by an older version)`,
       advice: `Run ${program()} trace import.`,
     };
   } catch (error) {
@@ -458,8 +463,8 @@ export async function doctor(
   const runs = options.runStore ? resolve(options.runStore) : files.runs;
   const [stores, logs, docker] = await Promise.all([
     Promise.all([
-      storeCheck("sessions", sessions),
-      storeCheck("runs", runs),
+      storeCheck("sessions", sessions, options.store !== undefined),
+      storeCheck("runs", runs, options.runStore !== undefined),
       storeCheck("labels", files.labels),
     ]),
     logsCheck(root, sessions, options.home),
