@@ -99,6 +99,44 @@ const editable = (node: IRNode): boolean =>
 const sameLines = (a: IRNode, b: IRNode): boolean =>
   a.source.range[0] <= b.source.range[1] && b.source.range[0] <= a.source.range[1];
 
+/** Why a component without a use is not offered for removal. */
+export type RemovalObstacle =
+  /** Written outside the repository, or in a layer that is not edited. */
+  | "not-editable"
+  /** A kind whose silence proves nothing, e.g. a hook that guards a rare case. */
+  | "kind"
+  /** Another component refers to it. */
+  | "relied-on"
+  /** Something else is read from the same place, e.g. by another vendor. */
+  | "shared";
+
+/** What speaks against removing a component, apart from how long it was not used. */
+export function removalObstacle(
+  ir: HarnessIR,
+  { realFile = (file) => file }: FixerOptions = {},
+): (node: IRNode) => RemovalObstacle | undefined {
+  const reliedOn = new Set(ir.edges.filter((e) => RELIES.has(e.type)).map((e) => e.to));
+  const parts = new Set(
+    ir.edges.filter((e) => e.type === "contains").map((e) => `${e.from}\u0000${e.to}`),
+  );
+  return (node) => {
+    if (!REMOVABLE.has(node.kind)) return "kind";
+    if (!editable(node)) return "not-editable";
+    if (reliedOn.has(node.id)) return "relied-on";
+    // What else is read from there would go too, e.g. a skill that two vendors share.
+    const wholeFile = node.kind !== "mcpServer";
+    const file = realFile(node.source.file);
+    const shared = ir.nodes.some(
+      (other) =>
+        other !== node &&
+        !parts.has(`${node.id}\u0000${other.id}`) &&
+        realFile(other.source.file) === file &&
+        (wholeFile || sameLines(other, node)),
+    );
+    return shared ? "shared" : undefined;
+  };
+}
+
 /**
  * Works out the fixes of findings from the harness alone. A finding without a
  * safe fix gets none, and its recommendation is all there is. Whether the
@@ -121,7 +159,7 @@ export function fixer(
     const file = realFile(node.source.file);
     rulesIn.set(file, [...(rulesIn.get(file) ?? []), node]);
   }
-  const reliedOn = new Set(ir.edges.filter((e) => RELIES.has(e.type)).map((e) => e.to));
+  const obstacle = removalObstacle(ir, { realFile });
   const sameFile = (a: IRNode, b: IRNode): boolean =>
     realFile(a.source.file) === realFile(b.source.file);
 
@@ -185,18 +223,7 @@ export function fixer(
 
   const neverUsed = (finding: FixableFinding): FindingFix[] => {
     const node = finding.nodeId ? byId.get(finding.nodeId) : undefined;
-    if (!node || !editable(node) || !REMOVABLE.has(node.kind)) return [];
-    if ((finding.searched ?? 0) < REMOVAL_SESSIONS || reliedOn.has(node.id)) return [];
-    // What else is read from there would go too, e.g. a skill that two vendors share.
-    const wholeFile = node.kind !== "mcpServer";
-    const shared = ir.nodes.some(
-      (other) =>
-        other !== node &&
-        parentOf.get(other.id) !== node &&
-        sameFile(other, node) &&
-        (wholeFile || sameLines(other, node)),
-    );
-    if (shared) return [];
+    if (!node || (finding.searched ?? 0) < REMOVAL_SESSIONS || obstacle(node)) return [];
     return [
       {
         title: `Remove ${node.kind === "mcpServer" ? "MCP server" : node.kind} ${node.name}`,

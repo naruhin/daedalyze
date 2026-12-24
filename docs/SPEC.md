@@ -126,7 +126,7 @@ The IR is a typed graph of harness components, the same for all vendors; whateve
 - `matches`: hook → event and tool.
 - `scopedTo`: instruction → path glob.
 - `overrides`: the node the vendor uses → the next of the same name it wins over. With three layers this is a chain. The order of the layers is the vendor's (for skills of Claude Code the user layer beats the project, for agents the other way round), so the adapters build these edges. A losing node gets `load: "never"`, `ext.notLoaded: "overridden"` and `ext.overriddenBy`.
-- `references`: a node refers to the file of another node (a path or link in the text, a list in the frontmatter).
+- `references`: a node refers to the file of another node (a path or link in the text, a list in the frontmatter). For Claude Code also: agent → the skills it preloads, and agent, skill or command → the MCP servers named in its tools or `mcpServers`.
 
 ### Common node fields
 
@@ -727,6 +727,17 @@ The numbers in the example are arbitrary; the specification sets no default valu
   - The base files are extracted into a temporary directory only with commands that read objects (`rev-parse`, `ls-tree`, `cat-file --batch`), with `core.fsmonitor` and hooks disabled: no checkout is made, and the repository's smudge filters and fsmonitor are not started. Symlinks, submodules, `node_modules` and files larger than 512 KB are skipped.
   - Line endings of the base are taken from the file in the working copy: with `core.autocrlf`, LF from the commit does not turn into a false delta.
   - The delta is calculated per vendor and agent, and rows go by node id: added, removed, size changed. Rule ids are built from the text hash, so shifted lines do not produce false changes.
+
+### Optimize
+
+A plan of what to change so that sessions start with fewer tokens (`optimizePlan` in `packages/server`). It needs no model and no network.
+
+- **Proposals.** Remove a skill, agent, command or MCP server that is in context at session start and was not used in 20 or more sessions of its vendor; remove a rule that is in context from another file anyway. The conditions are those of [the fixes](#fixes-of-findings).
+- **Saving** (`computed`): the difference between the budget now and with the patch applied in memory, so it is what `dz budget` reports after writing. It is given for each context (main agent and subagents); the number of a proposal is that of the main agent. A component whose size is not known, such as an MCP server, is named as not counted and never guessed. What saves nothing at session start is not proposed.
+- **Total**: one more budget with all patches applied together, not a sum, since proposals overlap. Of several copies of a rule one always stays.
+- **Evidence** is `observed` when it comes from imported sessions and `computed` when it comes from the files.
+- **Undecided**: components without a logged use that are not proposed, each with the reason: `few-sessions`, `log-gaps` (the logs leave out runs of the hook), `not-logged` (an instruction loaded at every start leaves no trace of its use), `kind` (a silent hook may guard a rare case), `relied-on`, `shared`, `not-editable`, `refused`, `no-saving`.
+- What only a removed component relied on is proposed by the next plan, not by the same one.
 
 ### Runtime regulation
 

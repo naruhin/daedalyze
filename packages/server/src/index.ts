@@ -5,6 +5,7 @@ export * from "./git.ts";
 export * from "./highlights.ts";
 export * from "./host.ts";
 export * from "./http.ts";
+export * from "./optimize.ts";
 export * from "./protocol.ts";
 export {
   type CallContext,

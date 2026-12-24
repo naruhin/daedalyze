@@ -46,7 +46,7 @@ import {
 } from "@daedalyze/ir";
 import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser";
 import { instructionMode, keepManagedOnly } from "./agents-md.ts";
-import { resolveContext } from "./context.ts";
+import { frontmatterReferences, resolveContext } from "./context.ts";
 import { headless } from "./headless.ts";
 import { addImports } from "./imports.ts";
 import { followTrace, liveSessions } from "./live.ts";
@@ -511,6 +511,8 @@ async function collect(repo: RepoRef, layers: LayerSet): Promise<Sink> {
   if (mode === "managed-only") keepManagedOnly(sink.nodes);
   if (policy) applyManagedPolicy(policy, sink.nodes, sink.edges);
   sink.edges.push(...overrideEdges(sink.nodes));
+  // After the overrides: a component that lost to another one is not what the list means.
+  sink.edges.push(...frontmatterReferences(sink.nodes));
   return sink;
 }
 

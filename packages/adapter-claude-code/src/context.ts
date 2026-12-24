@@ -1,5 +1,5 @@
 import { type ContextPoint, defaultResolveContext, type LoadedItem } from "@daedalyze/adapter-kit";
-import type { AgentNode, HarnessIR, IRNode } from "@daedalyze/ir";
+import type { AgentNode, Edge, HarnessIR, IRNode } from "@daedalyze/ir";
 
 /**
  * Limits from the Claude Code docs, December 2026 (skills, sub-agents, mcp
@@ -74,6 +74,51 @@ function findAgent(ir: HarnessIR, name: string): AgentNode | undefined {
   return agents.find((a) => a.name === name) ?? agents.find((a) => plainName(a.name) === name);
 }
 
+/** The skills of an agent's `skills` list that load with it, each once. */
+function preloadedSkills(nodes: readonly IRNode[], agent: IRNode): IRNode[] {
+  const names = list(raw(agent).skills).slice(0, CLAUDE_CODE_LIMITS.agentPreloadedSkills);
+  const found = names.flatMap(
+    (name) =>
+      nodes.find(
+        (n) =>
+          n.kind === "skill" &&
+          n.load !== "never" &&
+          (n.name === name || plainName(n.name) === name) &&
+          !flag(n, "disable-model-invocation"),
+      ) ?? [],
+  );
+  return [...new Set(found)];
+}
+
+const MCP_TOOL = /^mcp__(.+?)(?:__.*)?$/;
+
+/**
+ * What a component names in its frontmatter and would miss: the skills an
+ * agent preloads, and the MCP servers in `mcpServers` of an agent or among the
+ * tools of an agent, skill or command.
+ */
+export function frontmatterReferences(nodes: readonly IRNode[]): Edge[] {
+  const edges: Edge[] = [];
+  const servers = nodes.filter((n) => n.kind === "mcpServer" && n.load !== "never");
+  for (const node of nodes) {
+    if (node.load === "never") continue;
+    const agent = node.kind === "agent";
+    if (!agent && node.kind !== "skill" && node.kind !== "command") continue;
+    const { tools, mcpServers, "allowed-tools": allowed } = raw(node);
+    const named = new Set(agent ? list(mcpServers) : []);
+    for (const tool of list(agent ? tools : allowed)) {
+      const server = MCP_TOOL.exec(tool)?.[1];
+      if (server) named.add(server);
+    }
+    const targets = [
+      ...(agent ? preloadedSkills(nodes, node) : []),
+      ...servers.filter((server) => named.has(server.name)),
+    ];
+    for (const to of targets) edges.push({ type: "references", from: node.id, to: to.id });
+  }
+  return edges;
+}
+
 /**
  * Claude Code context semantics (December 2026 docs):
  *
@@ -124,17 +169,8 @@ export function resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[] {
         !flag(agent, "omitClaudeMd") || (node.layer === "managed" && agent.layer !== "managed"),
     ),
   ];
-  const preload = list(raw(agent).skills).slice(0, CLAUDE_CODE_LIMITS.agentPreloadedSkills);
   const preloaded = new Set<string>();
-  for (const name of preload) {
-    const skill = ir.nodes.find(
-      (n) =>
-        n.kind === "skill" &&
-        n.load !== "never" &&
-        (n.name === name || plainName(n.name) === name) &&
-        !flag(n, "disable-model-invocation"),
-    );
-    if (!skill || preloaded.has(skill.id)) continue;
+  for (const skill of preloadedSkills(ir.nodes, agent)) {
     preloaded.add(skill.id);
     items.push({
       nodeId: skill.id,

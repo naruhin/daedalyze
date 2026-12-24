@@ -70,7 +70,7 @@ describe("commands in a terminal", () => {
     const scan = (await dz(WIDE, "scan", repo)).out;
     expect(scan).toMatch(/Claude Code · 13 nodes ─/);
     expect(scan).toMatch(/instruction\s+always\s+1\s+152 tokens/);
-    expect(scan).toContain("Edges: contains 9.");
+    expect(scan).toContain("Edges: contains 9, references 1.");
 
     const lint = (await dz(WIDE, "lint", repo)).out;
     expect(lint).toMatch(/• info {3}src\/api\/AGENTS\.md:1\n/);

@@ -327,6 +327,11 @@
       "type": "contains",
       "from": "claude-code:instruction:project:CLAUDE.md",
       "to": "claude-code:rule:project:CLAUDE.md#c7e18d75da3e"
+    },
+    {
+      "type": "references",
+      "from": "claude-code:agent:project:code-reviewer",
+      "to": "claude-code:skill:project:security-checklist"
     }
   ]
 }

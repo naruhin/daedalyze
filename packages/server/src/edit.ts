@@ -111,11 +111,8 @@ export async function refusalsOf(harness: Harness, patch: IRPatch): Promise<Writ
 
 export type FixesOf = (finding: FixableFinding) => Promise<FindingFix[]>;
 
-/**
- * The fixes to offer for findings of a harness: those whose patch the adapter
- * accepts. Reads files, writes none; the preview still decides what is written.
- */
-export async function fixesFor(harness: Harness): Promise<FixesOf> {
+/** The file behind each path of a harness, where links are followed. */
+export async function realFilesOf(harness: Harness): Promise<(file: string) => string> {
   const { root } = harness.repo;
   const real = new Map<string, string>();
   const files = new Set(
@@ -127,7 +124,28 @@ export async function fixesFor(harness: Harness): Promise<FixesOf> {
       if (path) real.set(file, path);
     }),
   );
-  const fixes = fixer(harness.ir, { realFile: (file) => real.get(file) ?? file });
+  return (file) => real.get(file) ?? file;
+}
+
+/** Runs `work` on the harness as it would be after the patch. Nothing is written. */
+export async function withPatch<T>(
+  harness: Harness,
+  options: HarnessOptions,
+  patch: IRPatch,
+  work: (after: Harness) => Promise<T>,
+): Promise<{ result: T } | { refused: WriteRefusal[] }> {
+  const planned = await planIn(harness, patch);
+  if ("refused" in planned) return planned;
+  const run = async () => work(await loadHarness(options));
+  return { result: await withChanges(harness.repo.root, planned.changes, run) };
+}
+
+/**
+ * The fixes to offer for findings of a harness: those whose patch the adapter
+ * accepts. Reads files, writes none; the preview still decides what is written.
+ */
+export async function fixesFor(harness: Harness): Promise<FixesOf> {
+  const fixes = fixer(harness.ir, { realFile: await realFilesOf(harness) });
   const asked = new Map<string, Promise<boolean>>();
   const accepted = (fix: FindingFix): Promise<boolean> => {
     // Any value will do to ask whether there is a place for one.
