@@ -41,6 +41,7 @@ import { baseTree } from "./git.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
 import { mechanicalFixes } from "./lint-fix.ts";
 import { registerLiveCommand } from "./live.ts";
+import { registerOptimizeCommand } from "./optimize.ts";
 import { registerReportCommand } from "./report.ts";
 import { registerRulesCommands } from "./rules.ts";
 import { registerRunsCommands } from "./runs.ts";
@@ -383,6 +384,7 @@ export function program(
   registerLiveCommand(root, io, onExit, { stopped: serve.stopped ?? signals });
   registerDriftCommand(root, io, onExit);
   registerEditCommand(root, io, onExit);
+  registerOptimizeCommand(root, io, onExit);
   registerDatasetCommands(root, io, onExit, hooks.model);
   registerRunCommand(root, io, onExit, hooks.drivers, hooks.sandbox, hooks.model);
   registerRulesCommands(root, io, onExit, hooks.model);

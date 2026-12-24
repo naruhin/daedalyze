@@ -737,6 +737,7 @@ A plan of what to change so that sessions start with fewer tokens (`optimizePlan
 - **Total**: one more budget with all patches applied together, not a sum, since proposals overlap. Of several copies of a rule one always stays.
 - **Evidence** is `observed` when it comes from imported sessions and `computed` when it comes from the files.
 - **Undecided**: components without a logged use that are not proposed, each with the reason: `few-sessions`, `log-gaps` (the logs leave out runs of the hook), `not-logged` (an instruction loaded at every start leaves no trace of its use), `kind` (a silent hook may guard a rare case), `relied-on`, `shared`, `not-editable`, `refused`, `no-saving`.
+- **`dz optimize`** prints the plan as text or JSON (the fields of `OptimizePlan`). `--only` and `--skip` pick proposals; the total is then counted for those. `--apply` goes through [the preview](#editing) and its confirmation; without it nothing is written. The exit code is 0 whatever the plan says.
 - What only a removed component relied on is proposed by the next plan, not by the same one.
 
 ### Runtime regulation
@@ -1106,24 +1107,25 @@ The self-improving chain only proposes edits: a person applies them through the 
 
 The `daedalyze` CLI (alias `dz`) is the first interface of the product: everything the UI can do is available as a command with machine-readable output.
 
-| Command                                                    | Purpose                                                                      | Model calls        |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------ |
-| `daedalyze scan`                                           | Inventory of components by vendor and layer                                  | no                 |
-| `daedalyze lint`                                           | Static findings; `--deep` adds semantic rules                                | only with `--deep` |
-| `daedalyze budget`                                         | Context composition and threshold checks; `--base <ref>` shows the delta     | no                 |
-| `daedalyze graph`                                          | Graph export to JSON, DOT or Mermaid                                         | no                 |
-| `daedalyze drift`                                          | Differences between vendors                                                  | no                 |
-| `daedalyze edit <component>`                               | Preview of a change; writes it after a confirmation or with `--confirm <id>` | no                 |
-| `daedalyze report`                                         | `lint`, `budget` and `drift` against the base branch: a pull request report  | no                 |
-| `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                               | no                 |
-| `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works       | no                 |
-| `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs              | no                 |
-| `daedalyze dataset mine`, `generate`, `import`, `validate` | Work with datasets                                                           | only `generate`    |
-| `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run   | no                 |
-| `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                             | no                 |
-| `daedalyze run`                                            | Scenario runs; `--runs`, `--vendor`, `--ablate`, `--max-cost`                | yes                |
-| `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                         | no                 |
-| `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                              | no                 |
+| Command                                                    | Purpose                                                                                           | Model calls        |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------ |
+| `daedalyze scan`                                           | Inventory of components by vendor and layer                                                       | no                 |
+| `daedalyze lint`                                           | Static findings; `--deep` adds semantic rules                                                     | only with `--deep` |
+| `daedalyze budget`                                         | Context composition and threshold checks; `--base <ref>` shows the delta                          | no                 |
+| `daedalyze graph`                                          | Graph export to JSON, DOT or Mermaid                                                              | no                 |
+| `daedalyze drift`                                          | Differences between vendors                                                                       | no                 |
+| `daedalyze edit <component>`                               | Preview of a change; writes it after a confirmation or with `--confirm <id>`                      | no                 |
+| `daedalyze optimize`                                       | What to change so that sessions start with fewer tokens; `--apply` writes it after a confirmation | no                 |
+| `daedalyze report`                                         | `lint`, `budget` and `drift` against the base branch: a pull request report                       | no                 |
+| `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                                                    | no                 |
+| `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works                            | no                 |
+| `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs                                   | no                 |
+| `daedalyze dataset mine`, `generate`, `import`, `validate` | Work with datasets                                                                                | only `generate`    |
+| `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run                        | no                 |
+| `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                                                  | no                 |
+| `daedalyze run`                                            | Scenario runs; `--runs`, `--vendor`, `--ablate`, `--max-cost`                                     | yes                |
+| `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                                              | no                 |
+| `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                                                   | no                 |
 
 ### Without arguments
 

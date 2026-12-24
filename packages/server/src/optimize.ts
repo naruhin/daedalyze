@@ -20,6 +20,7 @@ import {
   type Harness,
   type HarnessOptions,
   loadHarness,
+  UsageError,
   type VendorReport,
 } from "./host.ts";
 
@@ -297,8 +298,8 @@ export async function optimizePlan(
 
   // ---------- what each one saves ----------
   const ids = (h: Harness) => new Set(h.ir.nodes.map((n) => n.id));
-  const measure = async (patch: IRPatch) => {
-    const measured = await withPatch(harness, options, patch, async (after) => {
+  const measure = async (change: IRPatch) => {
+    const measured = await withPatch(harness, options, change, async (after) => {
       const left = ids(after);
       return {
         saving: savingOf(before, await budgetReports(after, {}, counter, true)),
@@ -360,6 +361,14 @@ export async function optimizePlan(
   if ((await refusalsOf(harness, plan.patch)).length > 0) plan = await combine(true);
   for (const next of plan.refused) drop(next, "refused");
   const { chosen, patch } = plan;
+  // Which copies are kept is known only now: one of them may go by another proposal.
+  for (const c of chosen) {
+    if (c.proposal.action !== "remove-duplicate") continue;
+    const others = new Set(chosen.flatMap((o) => (o === c ? [] : [...o.gone])));
+    for (const id of c.gone) others.delete(id);
+    const [fix] = fixer(without(ir, others), { realFile })(c.finding);
+    if (fix) c.proposal.title = fix.title;
+  }
   const together = chosen.length > 0 ? await measure(patch) : undefined;
 
   return {
@@ -373,4 +382,26 @@ export async function optimizePlan(
         (b.tokens ?? -1) - (a.tokens ?? -1) || a.component.id.localeCompare(b.component.id, "en"),
     ),
   };
+}
+
+/** The plan with only some of its proposals; the total is that of those together. */
+export async function selectProposals(
+  options: HarnessOptions,
+  plan: OptimizePlan,
+  ids: ReadonlySet<string>,
+  counter: TokenCounter,
+  loaded?: Harness,
+): Promise<OptimizePlan> {
+  const proposals = plan.proposals.filter((p) => ids.has(p.id));
+  if (proposals.length === plan.proposals.length) return plan;
+  const patch: IRPatch = { ops: proposals.flatMap((p) => p.patch.ops) };
+  if (proposals.length === 0) return { ...plan, proposals, patch, total: savingOf([], []) };
+  const harness = loaded ?? (await loadHarness(options));
+  const before = await budgetReports(harness, {}, counter, true);
+  const after = await withPatch(harness, options, patch, (h) =>
+    budgetReports(h, {}, counter, true),
+  );
+  // Each part of a patch that can be written can be written without the others.
+  if ("refused" in after) throw new UsageError(after.refused.map((r) => r.reason).join("\n"));
+  return { ...plan, proposals, patch, total: savingOf(before, after.result) };
 }

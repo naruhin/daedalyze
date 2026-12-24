@@ -126,6 +126,10 @@ describe("optimizePlan", () => {
     put(".claude/rules/b.md", `# C\n\n${rule}- Another rule there.\n`);
     const plan = await planWith(0);
     expect(plan.proposals).toHaveLength(2);
+    // The copies that go are not named as kept.
+    const kept = plan.proposals.map((p) => /keep it in (.*)$/.exec(p.title)?.[1]);
+    expect(new Set(kept).size).toBe(1);
+    expect(plan.proposals.map((p) => p.component.source.file)).not.toContain(kept[0]);
     // Each on its own saves as much as the other; together they are counted once each.
     expect(plan.total.tokens).toBeGreaterThan(plan.proposals[0]?.saving.tokens ?? 0);
     const result = await previewEdit({ path: repo }, plan.patch, localCounter());

@@ -14,6 +14,8 @@ dz drift  [path]             # components that differ between the vendors; --all
 dz graph  [path]             # --format json|dot|mermaid, --rules to include rule nodes
 
 # Change
+dz optimize [path]                  # what to change so that sessions start with fewer tokens; --all, --only, --skip
+dz optimize [path] --apply          # shows that as one change of the files, writes it once you confirm
 dz edit <component> [path] --set model=opus --unset tools   # fields: description, model, tools, paths
 dz edit <component> [path] --text new.md                    # replace the text; - reads standard input
 dz edit <component> [path] --remove
@@ -100,6 +102,19 @@ A patch file holds operations, which are written together or not at all:
 commands. A rule is created with `"kind": "rule"` and `"in"`, the id of its instruction. What a vendor
 has no place for is refused with the reason, and so are components of custom sources, of the user
 layer and of plugins.
+
+## Optimize
+
+`dz optimize` proposes what to remove, the largest saving first: skills, agents, commands and MCP servers that no
+imported session used (from 20 sessions of the vendor on), and rules that another file brings into context anyway.
+It needs no model and no network; run `dz trace import` first.
+
+- Each proposal has its saving, what it is based on (`observed` in sessions or `computed` from the files) and its risk.
+- The saving is the difference `dz budget` reports afterwards. The total is counted for all proposals together,
+  so it can differ from their sum. Sizes that are not known, such as those of MCP servers, are not guessed.
+- **Not proposed** lists what no session used but should not go on that ground alone, with the reason.
+- `--only` and `--skip` pick proposals by number, name, `kind:name` or id, and can be repeated.
+- `--apply` shows the change and asks, or takes `--confirm <id>`, as `dz edit` does.
 
 ## Common options
 
