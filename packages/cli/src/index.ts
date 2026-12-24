@@ -52,7 +52,7 @@ import { budgetDeltaView, budgetView, lintView, scanView } from "./views.ts";
 export { loadHarness, UsageError } from "./harness.ts";
 export { REPORT_MARKER } from "./report.ts";
 
-export const VERSION = "0.1.1";
+export const VERSION = "0.1.2-rc.0";
 export { EXIT, FORMAT_VERSION, type IO } from "./common.ts";
 
 interface LintOptions extends CommonOptions {
