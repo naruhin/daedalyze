@@ -17,7 +17,8 @@ import {
   kindLabel,
   type NamedNode,
   nodeDisplayName,
-  sessionTitle,
+  sessionFacts,
+  sessionName,
   vendorLabel,
 } from "../labels.ts";
 import { NAV_ROUTES, ROUTE_TITLES, type Route, useUi } from "../store.ts";
@@ -69,6 +70,9 @@ const VIRTUAL_FROM = 60;
 /** Sessions listed in the palette: the newest; an older one is found by its full id. */
 const SESSION_LIMIT = 500;
 
+/** The pinned ones come first: with an empty query they are the ones shown. */
+const SESSIONS = { limit: SESSION_LIMIT, pinnedFirst: true };
+
 /** A query that could be a whole session id (a uuid, a hex or word id), not a phrase. */
 const looksLikeSessionId = (q: string) => /^[\w.-]{8,}$/.test(q) && /\d/.test(q);
 
@@ -92,13 +96,15 @@ function useOlderSession(query: string, enabled: boolean): PaletteEntry | undefi
       retry: false,
     })),
   });
-  const found = results.find((r) => r.data)?.data?.session;
-  if (!found || !enabled) return undefined;
+  const detail = results.find((r) => r.data)?.data;
+  if (!detail || !enabled) return undefined;
+  const { session: found, summary, label } = detail;
+  const named = { ...found, ...(summary ? { summary } : {}), ...(label ? { label } : {}) };
   return {
     id: `session:${found.vendor}/${found.sessionId}`,
     group: "Sessions",
-    title: sessionTitle(found),
-    sub: `${shortId(found.sessionId)} · older than the newest ${SESSION_LIMIT}`,
+    title: sessionName(named),
+    sub: `${sessionFacts(named)} · ${shortId(found.sessionId)} · older than the newest ${SESSION_LIMIT}`,
     right: `${found.events} events`,
     icon: "session",
     color: "var(--dz-fg-2)",
@@ -129,7 +135,7 @@ function useEntries(open: boolean): PaletteEntry[] {
   const transport = useTransport();
   const opener = useOpener();
   const ir = useRpc("workspace/ir", undefined, { enabled: open });
-  const sessions = useRpc("sessions/list", { limit: SESSION_LIMIT }, { enabled: open });
+  const sessions = useRpc("sessions/list", SESSIONS, { enabled: open });
   const contexts = useRpc("context/list", undefined, { enabled: open });
   const init = useRpc("initialize");
   const { rows } = useQueueRows();
@@ -184,12 +190,21 @@ function useEntries(open: boolean): PaletteEntry[] {
       });
     }
     for (const s of sessions.data?.sessions ?? []) {
-      const top = (s as { summary?: { topSkill?: string } }).summary?.topSkill;
+      const top = s.summary?.topSkill;
+      const name = sessionName(s);
+      const facts = sessionFacts(s);
       out.push({
         id: `session:${s.vendor}/${s.sessionId}`,
         group: "Sessions",
-        title: sessionTitle(s),
-        sub: [shortId(s.sessionId), top ? `skill ${top}` : undefined].filter(Boolean).join(" · "),
+        title: name,
+        sub: [
+          s.label?.pinned ? "pinned" : undefined,
+          name === facts ? undefined : facts,
+          shortId(s.sessionId),
+          top ? `skill ${top}` : undefined,
+        ]
+          .filter(Boolean)
+          .join(" · "),
         right: `${s.events} events`,
         icon: "session",
         color: "var(--dz-fg-2)",
@@ -365,7 +380,7 @@ function PaletteBody({
 }) {
   const listed = useEntries(true);
   const [query, setQuery] = useState(initial);
-  const sessionList = useRpc("sessions/list", { limit: SESSION_LIMIT });
+  const sessionList = useRpc("sessions/list", SESSIONS);
   const cut = (sessionList.data?.total ?? 0) > (sessionList.data?.sessions.length ?? 0);
   const older = useOlderSession(query, cut);
   const entries = useMemo(

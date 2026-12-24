@@ -1,7 +1,7 @@
 /**
  * The page of one session (`route: "session"`, `session`, optional `event`):
  * the Workbench session screen in the Loadout look. A scoreboard (outcome,
- * vendor and start, branch and models, one factual sentence, the stat
+ * name, vendor and start, branch and models, one factual sentence, the stat
  * plate), key-moment chips, the timeline (context chart and one swimlane per
  * agent with a shared red cursor, or the same events as a table), the event
  * list with filters and search, and what the main agent carried. At the
@@ -14,8 +14,15 @@ import { type ReactNode, useMemo, useState } from "react";
 import { useRpc } from "../../api.ts";
 import { FIELD } from "../../components.tsx";
 import { compactTokens, formatNumber, plural, shortId, shortTokens } from "../../format.ts";
-import { shortDateTime, vendorLabel } from "../../labels.ts";
+import {
+  automaticName,
+  sessionName,
+  sessionTitle,
+  shortDateTime,
+  vendorLabel,
+} from "../../labels.ts";
 import { useNodeNames } from "../../shell/data.ts";
+import { SessionLabelButtons } from "../../shell/SessionName.tsx";
 import { useUi } from "../../store.ts";
 import { RpcError } from "../../transport.ts";
 import {
@@ -166,8 +173,12 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
   const s = detail.session;
   const start = s.startedAt ?? detail.agents.firstTs ?? "";
   const took = formatDuration(totals.durationMs);
-  const branch = item?.summary?.branch ?? startEvent?.gitBranch;
-  const models = item?.summary?.models.length ? item.summary.models : s.model ? [s.model] : [];
+  const stats = detail.summary ?? item?.summary;
+  const label = detail.label;
+  const named = { ...s, ...(stats ? { summary: stats } : {}), ...(label ? { label } : {}) };
+  const active = formatDuration(stats?.activeMs);
+  const branch = stats?.branch ?? startEvent?.gitBranch;
+  const models = stats?.models.length ? stats.models : s.model ? [s.model] : [];
   const subNames = [...new Set(agents.slice(1).map((a) => a.run.name))];
   const peakLane = model.peak ? model.lanes[model.peak.lane] : undefined;
   const sentence = summaryOf({
@@ -231,11 +242,7 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
           kind="secondary"
           size="sm"
           disabled={!newer}
-          title={
-            newer
-              ? `Newer: ${vendorLabel(newer.vendor)} · ${shortDateTime(newer.startedAt)}`
-              : "No newer session in the list"
-          }
+          title={newer ? `Newer: ${sessionTitle(newer)}` : "No newer session in the list"}
           onClick={() => newer && showSession({ vendor: newer.vendor, sessionId: newer.sessionId })}
         >
           ‹ Newer
@@ -244,11 +251,7 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
           kind="secondary"
           size="sm"
           disabled={!older}
-          title={
-            older
-              ? `Older: ${vendorLabel(older.vendor)} · ${shortDateTime(older.startedAt)}`
-              : "No older session in the list"
-          }
+          title={older ? `Older: ${sessionTitle(older)}` : "No older session in the list"}
           onClick={() => older && showSession({ vendor: older.vendor, sessionId: older.sessionId })}
         >
           Older ›
@@ -273,10 +276,11 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
             <span className="ss-outcome" title={OUTCOME[outcome][1]}>
               {OUTCOME[outcome][0]}
             </span>
-            <h1 tabIndex={-1}>
-              {vendorLabel(s.vendor)} · {shortDateTime(s.startedAt)}
-            </h1>
+            <h1 tabIndex={-1}>{sessionName(named)}</h1>
             <span className="ss-chips">
+              <span className="dz-chip" title="Vendor and start">
+                {vendorLabel(s.vendor)} · {shortDateTime(s.startedAt)}
+              </span>
               {branch && (
                 <span className="dz-chip dz-mono" title="Git branch at the start">
                   {branch}
@@ -300,6 +304,17 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
                 title="Every number of this page comes from the session log"
               />
             </span>
+            <span className="ss-label">
+              <SessionLabelButtons
+                session={{
+                  vendor: s.vendor,
+                  sessionId: s.sessionId,
+                  own: label?.name,
+                  automatic: automaticName(named),
+                }}
+                pinned={label?.pinned ?? false}
+              />
+            </span>
           </div>
           <p className="ss-story">
             {sentence.map((p, k) =>
@@ -315,7 +330,12 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
             )}
           </p>
           <div className="ss-stats">
-            <Stat label="Duration" value={took ?? "—"} title="From the first to the last event" />
+            <Stat
+              label="Duration"
+              value={took ?? "—"}
+              {...(active && active !== took ? { sub: `${active} active` } : {})}
+              title="From the first to the last event; active: without pauses of more than 10 minutes"
+            />
             <Stat label="Prompts" value={formatNumber(totals.prompts)} />
             <Stat label="Model calls" value={formatNumber(totals.modelCalls)} />
             <Stat

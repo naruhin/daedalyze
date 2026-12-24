@@ -21,6 +21,7 @@ const PATHS: Record<string, string[]> = {
   x: ["M6 6l12 12M18 6L6 18"],
   file: ["M6 3h8l4 4v14H6z", "M14 3v4h4"],
   ghost: ["M6 20V10a6 6 0 0 1 12 0v10l-2-2-2 2-2-2-2 2-2-2z", "M10 10h.01M14 10h.01"],
+  pin: ["M9 3h6l-1 7 4 4H6l4-4z", "M12 14v7"],
   session: ["M4 18l5-6 4 3 7-9", "M4 4v16h16"],
   screen: ["M3 5h18v12H3z", "M8 21h8"],
   finding: ["M12 3l9 16H3z", "M12 10v4M12 17h.01"],

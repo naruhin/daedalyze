@@ -6,6 +6,7 @@ import { useShellKeys, useStartRoute } from "./shell/keys.ts";
 import { useNotices } from "./shell/notices.ts";
 import { CommandPalette } from "./shell/Palette.tsx";
 import { SCREENS } from "./shell/routes.tsx";
+import { SessionNameDialog } from "./shell/SessionName.tsx";
 import { TopBar } from "./shell/TopBar.tsx";
 import { ROUTE_TITLES, useUi } from "./store.ts";
 
@@ -33,6 +34,7 @@ export function App() {
       </main>
       <CommandPalette />
       <FixDialog />
+      <SessionNameDialog />
     </div>
   );
 }

@@ -2519,21 +2519,22 @@
             "startedAt": "2026-12-02T10:00:00.000Z",
             "endedAt": "2026-12-02T10:00:32.000Z",
             "events": 31,
-            "importedAt": "2026-12-23T22:03:52.905Z",
+            "importedAt": "2026-12-24T09:22:51.050Z",
             "importer": "2",
             "sources": [
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
                 "size": 7952,
-                "mtimeMs": 1798063431916
+                "mtimeMs": 1798104169945
               },
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
                 "size": 1500,
-                "mtimeMs": 1798063431916
+                "mtimeMs": 1798104169946
               }
             ],
             "summary": {
+              "name": "Edits in src/api/users.ts · 1 subagent · 1 min",
               "prompts": 2,
               "modelCalls": 3,
               "toolCalls": 9,
@@ -2547,7 +2548,8 @@
               "sparkline": [4000, 5000],
               "branch": "main",
               "topSkill": "security-checklist",
-              "durationMs": 32000
+              "durationMs": 32000,
+              "activeMs": 32000
             }
           },
           {
@@ -2559,21 +2561,22 @@
             "startedAt": "2026-12-01T10:00:01Z",
             "endedAt": "2026-12-01T10:00:34Z",
             "events": 41,
-            "importedAt": "2026-12-23T22:03:52.894Z",
+            "importedAt": "2026-12-24T09:22:51.040Z",
             "importer": "5",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
                 "size": 15726,
-                "mtimeMs": 1798063431914
+                "mtimeMs": 1798104169942
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
                 "size": 2010,
-                "mtimeMs": 1798063431913
+                "mtimeMs": 1798104169941
               }
             ],
             "summary": {
+              "name": "Reads in src/api/users.ts · 1 subagent · 1 min",
               "prompts": 2,
               "modelCalls": 9,
               "toolCalls": 8,
@@ -2587,7 +2590,8 @@
               "sparkline": [910, 905, 925, 945, 965, 985, 1005],
               "branch": "main",
               "topSkill": "security-checklist",
-              "durationMs": 33000
+              "durationMs": 33000,
+              "activeMs": 33000
             }
           },
           {
@@ -2599,21 +2603,22 @@
             "startedAt": "2026-11-01T09:00:00Z",
             "endedAt": "2026-11-01T09:00:07Z",
             "events": 16,
-            "importedAt": "2026-12-23T22:03:52.898Z",
+            "importedAt": "2026-12-24T09:22:51.043Z",
             "importer": "5",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
                 "size": 4011,
-                "mtimeMs": 1798063431914
+                "mtimeMs": 1798104169942
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
                 "size": 513,
-                "mtimeMs": 1798063431912
+                "mtimeMs": 1798104169940
               }
             ],
             "summary": {
+              "name": "release-notes skill · 3 tool calls · 1 subagent",
               "prompts": 1,
               "modelCalls": 4,
               "toolCalls": 3,
@@ -2626,7 +2631,8 @@
               "models": ["claude-sonnet-4-5"],
               "sparkline": [4, 4],
               "topSkill": "release-notes",
-              "durationMs": 7000
+              "durationMs": 7000,
+              "activeMs": 7000
             }
           }
         ]
@@ -2648,20 +2654,38 @@
           "startedAt": "2026-12-02T10:00:00.000Z",
           "endedAt": "2026-12-02T10:00:32.000Z",
           "events": 31,
-          "importedAt": "2026-12-23T22:03:52.905Z",
+          "importedAt": "2026-12-24T09:22:51.050Z",
           "importer": "2",
           "sources": [
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
               "size": 7952,
-              "mtimeMs": 1798063431916
+              "mtimeMs": 1798104169945
             },
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
               "size": 1500,
-              "mtimeMs": 1798063431916
+              "mtimeMs": 1798104169946
             }
           ]
+        },
+        "summary": {
+          "name": "Edits in src/api/users.ts · 1 subagent · 1 min",
+          "prompts": 2,
+          "modelCalls": 3,
+          "toolCalls": 9,
+          "subagents": 1,
+          "errors": 1,
+          "toolFailures": 1,
+          "denied": 1,
+          "compactions": 1,
+          "peakContext": 5000,
+          "models": ["gpt-5.1-codex", "gpt-5.1-codex-mini"],
+          "sparkline": [4000, 5000],
+          "branch": "main",
+          "topSkill": "security-checklist",
+          "durationMs": 32000,
+          "activeMs": 32000
         },
         "agents": {
           "path": ["main"],
@@ -2870,7 +2894,7 @@
             "type": "tool.call",
             "callId": "call_2",
             "tool": "shell",
-            "inputDigest": "sha256:9cf419402e4a44fc88c8e80bdb17c37a63bb403c19704d09bfa7e5d5d1de91ac",
+            "inputDigest": "sha256:30dbfa16864a3a2695d00339d078a69acc2f5f10edb1905bdf59833e2badda29",
             "paths": ["/w/basic/.agents/skills/security-checklist/SKILL.md"],
             "index": 5
           },
@@ -3558,20 +3582,38 @@
           "startedAt": "2026-12-01T10:00:01Z",
           "endedAt": "2026-12-01T10:00:34Z",
           "events": 41,
-          "importedAt": "2026-12-23T22:03:52.894Z",
+          "importedAt": "2026-12-24T09:22:51.040Z",
           "importer": "5",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
               "size": 15726,
-              "mtimeMs": 1798063431914
+              "mtimeMs": 1798104169942
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
               "size": 2010,
-              "mtimeMs": 1798063431913
+              "mtimeMs": 1798104169941
             }
           ]
+        },
+        "summary": {
+          "name": "Reads in src/api/users.ts · 1 subagent · 1 min",
+          "prompts": 2,
+          "modelCalls": 9,
+          "toolCalls": 8,
+          "subagents": 1,
+          "errors": 2,
+          "toolFailures": 1,
+          "denied": 1,
+          "compactions": 1,
+          "peakContext": 1005,
+          "models": ["claude-opus-5-5", "claude-haiku-5-5"],
+          "sparkline": [910, 905, 925, 945, 965, 985, 1005],
+          "branch": "main",
+          "topSkill": "security-checklist",
+          "durationMs": 33000,
+          "activeMs": 33000
         },
         "agents": {
           "path": ["main"],
@@ -3816,7 +3858,7 @@
             "type": "tool.call",
             "callId": "tu_read",
             "tool": "Read",
-            "inputDigest": "sha256:13e13349fdcbe7758f840201cd16cc3b255741c8721dca871e427c9cc0e8aff6",
+            "inputDigest": "sha256:43dcafc6ce7088b6ec716eec78fe8d6b403a449a5370ccd559bda855b80c4e1c",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 4
           },
@@ -4198,7 +4240,7 @@
             "type": "tool.call",
             "callId": "tu_edit",
             "tool": "Edit",
-            "inputDigest": "sha256:28f7a32135a7c9256338a63cdba091722f14cd18de3127abc9fcbd8f6dfe7149",
+            "inputDigest": "sha256:a0bc09cb16341233e1b62d125bb6de83fa2aef8a3bb015d6d9c0b17647965967",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 24
           },
@@ -4438,7 +4480,7 @@
             "type": "tool.call",
             "callId": "tu_grep",
             "tool": "Grep",
-            "inputDigest": "sha256:08b22a1dfb3ba5cc4370c2c50478f065326c79beaaf16c66eb41b642a5a88ba6",
+            "inputDigest": "sha256:cfc8af5a81db5447add9aa697bf0939e7aee922315d1fffdb715a8b06a7f7ba5",
             "index": 37
           },
           {
@@ -4796,20 +4838,37 @@
           "startedAt": "2026-11-01T09:00:00Z",
           "endedAt": "2026-11-01T09:00:07Z",
           "events": 16,
-          "importedAt": "2026-12-23T22:03:52.898Z",
+          "importedAt": "2026-12-24T09:22:51.043Z",
           "importer": "5",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
               "size": 4011,
-              "mtimeMs": 1798063431914
+              "mtimeMs": 1798104169942
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
               "size": 513,
-              "mtimeMs": 1798063431912
+              "mtimeMs": 1798104169940
             }
           ]
+        },
+        "summary": {
+          "name": "release-notes skill · 3 tool calls · 1 subagent",
+          "prompts": 1,
+          "modelCalls": 4,
+          "toolCalls": 3,
+          "subagents": 1,
+          "errors": 0,
+          "toolFailures": 0,
+          "denied": 0,
+          "compactions": 0,
+          "peakContext": 4,
+          "models": ["claude-sonnet-4-5"],
+          "sparkline": [4, 4],
+          "topSkill": "release-notes",
+          "durationMs": 7000,
+          "activeMs": 7000
         },
         "agents": {
           "path": ["main"],
@@ -5047,7 +5106,7 @@
             "type": "tool.call",
             "callId": "tu_ls",
             "tool": "LS",
-            "inputDigest": "sha256:18c5fa216a86f76f29b4c6c14d6bffa8498b6476d22741289b49e665dcd1b4c9",
+            "inputDigest": "sha256:0bd03a58946d02d0a32c2bdc0d6dc112511c1543f3189fa3cd15980e4aa522a2",
             "index": 6
           },
           {
@@ -8619,6 +8678,7 @@
   ],
   "skipped": [
     "workspace/reload",
+    "sessions/label",
     "live/list",
     "live/limits",
     "live/events",

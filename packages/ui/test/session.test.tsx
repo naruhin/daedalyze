@@ -111,7 +111,10 @@ describe("session page", () => {
   it("shows the scoreboard: outcome, title, one sentence and the stat plate", async () => {
     open(S1);
     const h1 = await screen.findByRole("heading", { level: 1 });
-    expect(h1.textContent).toMatch(/^Claude Code · Dec 1, \d\d:00$/);
+    expect(h1.textContent).toBe("Reads in src/api/users.ts · 1 subagent · 1 min");
+    expect(screen.getByTitle("Vendor and start").textContent).toMatch(
+      /^Claude Code · Dec 1, \d\d:00$/,
+    );
     expect(screen.getByText("Failures")).toBeTruthy();
     // Branch and models from the history's totals; the session id as a chip.
     expect(await screen.findByText("claude-haiku-5-5")).toBeTruthy();

@@ -77,7 +77,7 @@ export const vendorMono = (vendor: string): string =>
 /** `Main agent` for the main agent (`null`), else the subagent's name. */
 export const agentLabel = (agent: string | null | undefined): string => agent ?? "Main agent";
 
-/** The fields of a session a title needs: `SessionSummary` and the optional fields the server may add. */
+/** The fields of a session its name and facts need: `SessionSummary` and the optional fields the server may add. */
 export interface TitledSession {
   vendor: string;
   sessionId: string;
@@ -86,7 +86,9 @@ export interface TitledSession {
   /** Git branch at the start, when the log records it. */
   branch?: string | null;
   /** Totals of `sessions/list`: the branch and the most used skill, when logged. */
-  summary?: { branch?: string; topSkill?: string };
+  summary?: { name?: string; branch?: string };
+  /** Own name of the user. */
+  label?: { name?: string };
 }
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -100,13 +102,26 @@ export function shortDateTime(iso: string | null | undefined): string {
   return `${months[d.getMonth()]} ${d.getDate()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/**
- * The title of a session. The store keeps no prompt text, so a session is
- * named by what is known: `Codex · Dec 2, 10:00 · main · gpt-5.1-codex`
- * (vendor, start, branch when known, model when known). The most used skill,
- * `session.summary.topSkill`, makes a good second line.
- */
+/** The name a session has without an own one: from its files, tools and times, else its facts. */
+export const automaticName = (session: TitledSession): string =>
+  session.summary?.name || sessionFacts(session);
+
+/** The name of a session: the user's own, else the automatic one. */
+export const sessionName = (session: TitledSession): string =>
+  session.label?.name || automaticName(session);
+
+/** Name and facts in one line, for screen readers and tooltips. */
 export function sessionTitle(session: TitledSession): string {
+  const name = sessionName(session);
+  const facts = sessionFacts(session);
+  return name === facts ? facts : `${name}, ${facts}`;
+}
+
+/**
+ * The second line under the name of a session: `Codex · Dec 2, 10:00 · main ·
+ * gpt-5.1-codex` (vendor, start, branch when known, model when known).
+ */
+export function sessionFacts(session: TitledSession): string {
   return [
     vendorLabel(session.vendor),
     session.startedAt ? shortDateTime(session.startedAt) : session.sessionId,

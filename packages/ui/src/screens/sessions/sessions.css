@@ -50,8 +50,8 @@
   --edge: var(--dz-border);
   display: grid;
   grid-template-columns:
-    6px 118px minmax(150px, 1.2fr) 150px 196px 150px minmax(110px, 0.8fr)
-    minmax(150px, 1fr);
+    6px 118px minmax(230px, 2.4fr) 136px 196px 138px minmax(110px, 0.7fr)
+    minmax(130px, 0.9fr);
   align-items: center;
   gap: 14px;
   width: 100%;
@@ -113,16 +113,23 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.sx-branch {
+.sx-who svg {
   flex: none;
-  padding: 0 6px;
+  color: var(--dz-accent-text);
+}
+/* Two lines at most: automatic names end with counts and the time. */
+.sx-name {
+  line-height: 1.35;
+  white-space: normal;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.sx-branch {
   font-family: var(--dz-mono);
-  font-weight: 400;
   font-size: 11px;
-  line-height: 16px;
-  color: var(--dz-fg-2);
-  border: 1px solid var(--dz-border-strong);
-  background: var(--dz-input);
 }
 .sx-id {
   font-family: var(--dz-mono);
@@ -233,7 +240,7 @@
 
 @media (max-width: 1240px) {
   .sx-row {
-    grid-template-columns: 6px 110px minmax(140px, 1fr) 140px 188px 140px minmax(120px, 1fr);
+    grid-template-columns: 6px 110px minmax(200px, 2fr) 130px 188px 130px minmax(110px, 0.8fr);
   }
   .sx-skill {
     display: none;
@@ -241,7 +248,7 @@
 }
 @media (max-width: 1040px) {
   .sx-row {
-    grid-template-columns: 6px 104px minmax(130px, 1fr) 136px 188px minmax(110px, 1fr);
+    grid-template-columns: 6px 104px minmax(180px, 2fr) 130px 188px minmax(100px, 0.8fr);
   }
   .sx-kda {
     display: none;
@@ -251,8 +258,9 @@
   .sx-row {
     grid-template-columns: 6px minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
-      "stripe who when"
-      "stripe outcome ctx"
+      "stripe who who"
+      "stripe outcome when"
+      "stripe ctx ctx"
       "stripe flags flags";
     gap: 6px 12px;
     padding: 10px 12px 10px 0;

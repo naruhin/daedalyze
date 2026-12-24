@@ -1193,6 +1193,15 @@ Other `info` findings stay in the queue. When nothing is left, one line says wha
 
 The block stands above the header of the agent and replaces the short copy of the Fix queue that narrow windows had. Each statement is a list item with its level in words and one button, described by the statement. A button that leads to the queue sets its filter to All and focuses the first row the statement is about. The budget of the agent on screen leads to its row, not to the same page. A session list that could not be read is not taken for an empty one.
 
+### Names of sessions
+
+A session is shown by its own name, else by the automatic one (`summary.name`, "Local server protocol"), in Sessions, on the session page, in the palette, on the Context shelves and among the sessions to replay in Live. Vendor, start, branch and model stay next to it as a second line or in the columns; without totals from the server they are the name.
+
+- A running session in Live has its own name, else the title of the vendor, else vendor and id. The title of the vendor may retell the prompt, so it is shown only there.
+- **Rename** and **Pin** are buttons on the session page and in Live. On a row of Sessions, `F2` renames and `P` pins, the latter while single-key shortcuts are on; after a pin the focus goes along with the row. An empty name gives the automatic one back.
+- Pinned sessions come first in Sessions and in the palette. Newer and Older on the session page follow the time, or the sort chosen in the list, and leave pins out.
+- The time next to a session in lists is the active time, as in its name; the session page shows both.
+
 ### UI requirements
 
 - Four themes. The default is `ide` in an IDE extension ("Follow editor"; in the browser, "Follow system") and `daedalyze` in the web interface. `ide`: a calm look with gray surfaces, a blue accent, rounded corners, the IDE font and normal case; colors come from the IDE theme variables, and without them from a light or dark palette that follows the OS scheme. `light` and `dark`: the same look with a fixed palette. `daedalyze`: the brand theme with graphite, a red accent and narrow headings. Described in `docs/design/calm.md` and `docs/design/daedalyze.md`. The theme is chosen in the settings menu of the header and in the command palette; in VS Code, with the `daedalyze.theme` setting (default `ide`). Finding levels differ from the accent by hue, icon and word, not only by color; text contrast is at least WCAG AA.

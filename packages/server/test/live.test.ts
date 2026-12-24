@@ -188,7 +188,12 @@ describe("live sessions", () => {
     await t.service.label({ ...ref, name: "Login bug", pinned: true });
     const label = { name: "Login bug", pinned: true };
     expect((await waiting).sessions).toMatchObject([{ ...ref, label }]);
-    expect((await t.service.liveEvents(ref)).session.label).toEqual(label);
+    const { cursor: at, session } = await t.service.liveEvents(ref);
+    expect(session.label).toEqual(label);
+    // Who follows the session hears of a new name without a new event.
+    const news = t.service.liveEvents({ ...ref, cursor: at, waitMs: 5000 });
+    await t.service.label({ ...ref, name: null });
+    expect((await news).session.label).toEqual({ pinned: true });
     await t.service.close();
   });
 

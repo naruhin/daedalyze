@@ -110,7 +110,13 @@ put(
   ].join("\n"),
 );
 const runStore = join(tmp, "runs.sqlite");
-const svc = new HarnessService({ path: repo, logsHome: home, store: ":memory:", runStore });
+const svc = new HarnessService({
+  path: repo,
+  logsHome: home,
+  store: ":memory:",
+  runStore,
+  labels: join(tmp, "labels.sqlite"),
+});
 {
   const ir = await svc.ir({ rules: true });
   const dataset = await validateDataset({ root: repo, ir });

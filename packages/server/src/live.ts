@@ -99,6 +99,14 @@ export class LiveSessions {
     this.followed.clear();
   }
 
+  /** The own name or pin of a session changed: who waits for its events is told at once. */
+  relabelled(ref: SessionRef): void {
+    for (const entry of this.followed.values()) {
+      if (entry.info.vendor === ref.vendor && entry.info.sessionId === ref.sessionId)
+        entry.infoRev = ++entry.rev;
+    }
+  }
+
   private async repo(): Promise<RepoRef> {
     return { root: (await this.harness()).repo.root, homeDir: this.home ?? homedir() };
   }

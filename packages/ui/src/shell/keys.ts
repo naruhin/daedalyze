@@ -3,6 +3,7 @@ import { useRpc } from "../api.ts";
 import { NAV_ROUTES, navPlace, useUi } from "../store.ts";
 import { isTyping } from "./AgentRail.tsx";
 import { useFix } from "./fixState.ts";
+import { useNaming } from "./SessionName.tsx";
 
 /**
  * Keys of the whole app:
@@ -17,7 +18,7 @@ export function useShellKeys(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const ui = useUi.getState();
-      if (ui.palette.open || useFix.getState().row) return;
+      if (ui.palette.open || useFix.getState().row || useNaming.getState().session) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         ui.openPalette();
         e.preventDefault();

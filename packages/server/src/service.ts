@@ -793,6 +793,7 @@ export class HarnessService {
       );
     }
     const label = (await this.openLabels()).set(vendor, sessionId, change);
+    this.live.relabelled({ vendor, sessionId });
     // No analysis depends on labels: the caches stay.
     for (const listener of this.listeners) listener({ reason: "label" });
     return label;
