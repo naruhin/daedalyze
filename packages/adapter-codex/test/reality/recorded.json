@@ -1,0 +1,70 @@
+{
+  "0.166.0": {
+    "instructions from the root to the launch directory": ["I-app", "I-override", "I-root"],
+    "an empty override leaves the directory without instructions": [],
+    "a blank override does the same": [],
+    "an empty AGENTS.md is not replaced by a fallback": [],
+    "fallback names stand in where there is no AGENTS.md": ["I-other", "I-web"],
+    "the budget cuts the file that crosses it": ["I-root", "I-root-end", "I-web"],
+    "the closest config sets the budget": ["I-root"],
+    "a budget of nothing": [],
+    "skills from the root to the launch directory, of two places": [
+      "skill s-codex with description",
+      "skill s-root with description",
+      "skill s-web with description",
+      "skill s-webcodex with description"
+    ],
+    "skills in nested directories, six deep, not in hidden ones": [
+      "skill s-bare with description",
+      "skill s-child with description",
+      "skill s-dist with description",
+      "skill s-six with description",
+      "skill s-top with description"
+    ],
+    "skills of one name": ["skill s-x with description", "skill s-x with description"],
+    "skills with gaps in their metadata": [
+      "skill s-colon with description",
+      "skill s-dirname with description",
+      "skill s-wordy with description"
+    ],
+    "a skill for the user only": ["skill s-on with description"],
+    "a project cannot switch a skill off": ["skill s-one with description"],
+    "no list of skills": [],
+    "a list of skills with descriptions": ["skill s-one with description"],
+    "agents, also in nested directories": ["agent: About a-one", "agent: About a-two"],
+    "agents of one name: the first file counts": ["agent: About a-first"],
+    "agents with gaps": []
+  },
+  "0.180.0": {
+    "instructions from the root to the launch directory": ["I-app", "I-override", "I-root"],
+    "an empty override leaves the directory without instructions": [],
+    "a blank override does the same": [],
+    "an empty AGENTS.md is not replaced by a fallback": [],
+    "fallback names stand in where there is no AGENTS.md": ["I-other", "I-web"],
+    "the budget cuts the file that crosses it": ["I-root", "I-root-end", "I-web"],
+    "the closest config sets the budget": ["I-root"],
+    "a budget of nothing": [],
+    "skills from the root to the launch directory, of two places": [
+      "skill s-codex",
+      "skill s-root",
+      "skill s-web",
+      "skill s-webcodex"
+    ],
+    "skills in nested directories, six deep, not in hidden ones": [
+      "skill s-bare",
+      "skill s-child",
+      "skill s-dist",
+      "skill s-six",
+      "skill s-top"
+    ],
+    "skills of one name": ["skill s-x", "skill s-x"],
+    "skills with gaps in their metadata": ["skill s-colon", "skill s-dirname", "skill s-wordy"],
+    "a skill for the user only": ["skill s-on"],
+    "a project cannot switch a skill off": ["skill s-one"],
+    "no list of skills": [],
+    "a list of skills with descriptions": ["skill s-one with description"],
+    "agents, also in nested directories": ["agent: About a-one", "agent: About a-two"],
+    "agents of one name: the first file counts": ["agent: About a-first"],
+    "agents with gaps": []
+  }
+}

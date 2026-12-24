@@ -34,7 +34,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I4  | Hints outside the Live screen         | Important    | M    | Specified            | —          | Done        |
 | I5  | Automatic refresh in the browser      | Important    | M    | Specified            | —          | Done        |
 | I6  | More security lint rules              | Important    | M    | Partly (Static lint) | —          | Done        |
-| I7  | Codex on a par with Claude Code       | Important    | L    | Partly               | —          | Not started |
+| I7  | Codex on a par with Claude Code       | Important    | L    | Partly               | —          | In progress |
 | I8  | Test runs from the UI                 | Important    | L    | Partly (Screens)     | I9         | Not started |
 | I9  | `dz doctor`                           | Important    | S    | Specified            | —          | Done        |
 | I10 | Custom harnesses in any layout        | Important    | L    | Partly (`custom`)    | —          | In progress |

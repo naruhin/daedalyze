@@ -5,19 +5,19 @@ adapter: see [Custom harness](custom-harness.md).
 
 ## What the adapters read today
 
-|               | Claude Code                                                                                     | Codex                                                                         |
-| ------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Instructions  | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/**/*.md` (`paths` frontmatter)                   | `AGENTS.md`, `AGENTS.override.md`, one per directory                          |
-| Rules         | requirement-like top-level list items (see "Rule selection" in the spec)                        | same                                                                          |
-| Agents        | `.claude/agents/**/*.md`                                                                        | `.codex/agents/*.toml`                                                        |
-| Skills        | `.claude/skills/*/SKILL.md`                                                                     | `.agents/skills/*/SKILL.md`                                                   |
-| Commands      | `.claude/commands/**/*.md`                                                                      | not read                                                                      |
-| Hooks         | `.claude/settings.json`, `.claude/settings.local.json` of the launch directory                  | `.codex/hooks.json`, `[hooks]` in `.codex/config.toml`                        |
-| MCP servers   | `.mcp.json` of the launch directory; with `--user`, `~/.claude.json` (redacted)                 | `[mcp_servers]` in `.codex/config.toml`                                       |
-| Plugins       | `enabledPlugins`; with `--user`, contents of enabled installed plugins                          | with `--user`, `[plugins]` in `config.toml` and contents of installed plugins |
-| User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex/config.toml`: plugins only                                          |
-| Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | not read                                                                      |
-| Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory                            |
+|               | Claude Code                                                                                     | Codex                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Instructions  | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/**/*.md` (`paths` frontmatter)                   | `AGENTS.override.md`, `AGENTS.md` or a name of `project_doc_fallback_filenames`, one per directory |
+| Rules         | requirement-like top-level list items (see "Rule selection" in the spec)                        | same                                                                                               |
+| Agents        | `.claude/agents/**/*.md`                                                                        | `.codex/agents/**/*.toml`                                                                          |
+| Skills        | `.claude/skills/*/SKILL.md`                                                                     | `SKILL.md` below `.agents/skills` and `.codex/skills`, six directories deep                        |
+| Commands      | `.claude/commands/**/*.md`                                                                      | not read                                                                                           |
+| Hooks         | `.claude/settings.json`, `.claude/settings.local.json` of the launch directory                  | `.codex/hooks.json`, `[hooks]` in `.codex/config.toml`                                             |
+| MCP servers   | `.mcp.json` of the launch directory; with `--user`, `~/.claude.json` (redacted)                 | `[mcp_servers]` in `.codex/config.toml`                                                            |
+| Plugins       | `enabledPlugins`; with `--user`, contents of enabled installed plugins                          | with `--user`, `[plugins]` in `config.toml` and contents of installed plugins                      |
+| User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex/config.toml`: plugins only                                                               |
+| Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | not read                                                                                           |
+| Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory                                                 |
 
 `--launch` decides what loads at start and what on demand. Claude Code loads the configuration of
 the launch directory and its ancestors at start, and `CLAUDE.md`, rules and skills of
@@ -40,6 +40,10 @@ Known gaps: managed settings of Claude Code that are not files (the claude.ai co
 profile, the Windows registry) and `CLAUDE_CONFIG_DIR`; the rest of the Codex user layer, admin
 skills, managed requirements and `.codex/` of intermediate directories. Nodes defined in TOML
 point at the whole file (`ext.rangePrecision: "file"`).
+
+The Codex column is compared with the prompt of a real Codex: `packages/adapter-codex/test/reality` holds example
+repositories and what Codex 0.166 and 0.180 made of them. Record a new version with
+`pnpm tsx scripts/codex-context.ts <path to codex.js>`; it calls no model.
 
 ## Writing an adapter
 

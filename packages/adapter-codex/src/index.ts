@@ -1,18 +1,20 @@
 import { posix } from "node:path";
 import {
   asString,
+  asStringList,
   countLines,
   type Detection,
+  groupNodes,
   type HarnessAdapter,
   HOME_PREFIX,
   hooksFromEventMap,
   type LayerSet,
   launchDirOf,
   lineAt,
-  linkTarget,
   listDir,
   missingHookScripts,
   nodeId,
+  overrideChain,
   parseFrontmatter,
   placeOf,
   type RepoRef,
@@ -39,6 +41,7 @@ import { resolveContext } from "./context.ts";
 import { headless } from "./headless.ts";
 import { type CodexConfig, unrestrictedShell } from "./permissions.ts";
 import { addPlugins, pluginOverrides } from "./plugins.ts";
+import { projectSkills, SKILL_DIRS, skillFiles } from "./skills.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
 import { write } from "./write.ts";
 
@@ -148,10 +151,10 @@ async function diagnose(
 ): Promise<SourceDiagnostic[]> {
   const found: SourceDiagnostic[] = [];
   for (const owner of launchPathOf(launchDirOf(repo))) {
-    const base = `${owner === "" ? "" : `${owner}/`}.agents/skills`;
-    for (const { name } of await listDir(repo.root, base)) {
-      const target = await linkTarget(repo.root, `${base}/${name}`);
-      if (typeof target === "string") found.push(unreadLink(VENDOR, `${base}/${name}`, target));
+    for (const place of SKILL_DIRS) {
+      await skillFiles(repo.root, `${owner === "" ? "" : `${owner}/`}${place}`, (path, target) =>
+        found.push(unreadLink(VENDOR, path, target)),
+      );
     }
   }
   // Hooks run in the working directory of the session.
@@ -186,23 +189,11 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
   const prefix = launch === "" ? "" : `${launch}/`;
   const launchPath = launchPathOf(launch);
 
-  // AGENTS.md: Codex walks from the project root down to the launch directory
-  // and takes at most one file per directory, AGENTS.override.md first (an
-  // empty file does not count). Nothing below the launch directory is loaded.
-  const guidance = await walk(
-    repo.root,
-    "",
-    (_path, name) => name === "AGENTS.md" || name === "AGENTS.override.md",
-  );
-  const texts = new Map<string, string>();
-  for (const file of guidance) texts.set(file, (await readText(repo.root, file)) ?? "");
-
-  // The loaded chain shares one byte budget, root first: the file that crosses
-  // it is cut, the ones after it (closest to the launch directory) are dropped.
   // `.codex/config.toml` of every directory from the root to the launch
   // directory; the closest one that sets a key wins.
   const configs: { file: string; text: string; data: Record<string, unknown> }[] = [];
   let maxBytes: number = CODEX_LIMITS.projectDocMaxBytes;
+  let fallbacks: readonly string[] = [];
   for (const dir of launchPath) {
     const file = `${dir === "" ? "" : `${dir}/`}.codex/config.toml`;
     const text = await readText(repo.root, file);
@@ -210,22 +201,43 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
     const config = safeToml(text);
     configs.push({ file, text, data: config });
     if (typeof config.project_doc_max_bytes === "number") maxBytes = config.project_doc_max_bytes;
+    fallbacks = asStringList(config.project_doc_fallback_filenames) ?? fallbacks;
   }
+
+  // Codex walks from the project root down to the launch directory and takes
+  // one file per directory, the first that exists: AGENTS.override.md,
+  // AGENTS.md, then `project_doc_fallback_filenames`. An empty file counts too
+  // and leaves the directory without guidance. Nothing below the launch
+  // directory is loaded.
+  const guidance = await walk(
+    repo.root,
+    "",
+    (_path, name) => name === "AGENTS.md" || name === "AGENTS.override.md",
+  );
+  const chosen = new Map<string, string>();
+  for (const dir of launchPath) {
+    const at = (name: string) => (dir === "" ? name : `${dir}/${name}`);
+    const own = [at("AGENTS.override.md"), at("AGENTS.md")].find((f) => guidance.includes(f));
+    if (own) chosen.set(dir, own);
+    else {
+      for (const name of fallbacks) {
+        if (name.includes("/") || (await readText(repo.root, at(name))) === null) continue;
+        chosen.set(dir, at(name));
+        guidance.push(at(name));
+        break;
+      }
+    }
+  }
+  const texts = new Map<string, string>();
+  for (const file of guidance) texts.set(file, (await readText(repo.root, file)) ?? "");
+
+  // The loaded chain shares one byte budget, root first: the file that crosses
+  // it is cut, the ones after it (closest to the launch directory) are dropped.
   const budget = new Map<string, { truncatedToBytes: number } | { notLoaded: "size-budget" }>();
-  const dirOf = (file: string): string => (posix.dirname(file) === "." ? "" : posix.dirname(file));
-  const chain = guidance
-    .filter((file) => {
-      const dir = dirOf(file);
-      const text = texts.get(file) ?? "";
-      const override = `${dir === "" ? "" : `${dir}/`}AGENTS.override.md`;
-      const shadowed =
-        posix.basename(file) === "AGENTS.md" && (texts.get(override) ?? "").trim() !== "";
-      return placeOf(dir, launch) === "on-path" && !shadowed && text.trim() !== "";
-    })
-    .sort((a, b) => a.split("/").length - b.split("/").length);
   let remaining = maxBytes;
-  for (const file of chain) {
+  for (const file of launchPath.flatMap((dir) => chosen.get(dir) ?? [])) {
     const size = Buffer.byteLength(texts.get(file) ?? "", "utf8");
+    if ((texts.get(file) ?? "").trim() === "") continue;
     if (remaining <= 0) budget.set(file, { notLoaded: "size-budget" });
     else if (size > remaining) budget.set(file, { truncatedToBytes: remaining });
     remaining -= size;
@@ -235,17 +247,16 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
     const text = texts.get(file) ?? "";
     const { data, body, bodyStartLine } = parseFrontmatter(text);
     const dir = posix.dirname(file) === "." ? "" : posix.dirname(file);
-    const override = `${dir === "" ? "" : `${dir}/`}AGENTS.override.md`;
-    const shadowed =
-      posix.basename(file) === "AGENTS.md" && (texts.get(override) ?? "").trim() !== "";
     const place = placeOf(dir, launch);
+    const winner = chosen.get(dir);
+    const shadowed = place === "on-path" && winner !== undefined && winner !== file;
     const limited = budget.get(file);
     const dropped = limited !== undefined && "notLoaded" in limited;
     const loaded = place === "on-path" && !shadowed && text.trim() !== "" && !dropped;
     const why = limited
       ? { ...limited, maxBytes }
       : shadowed
-        ? { notLoaded: "shadowed", shadowedBy: override }
+        ? { notLoaded: "shadowed", shadowedBy: winner }
         : place === "below"
           ? { notLoaded: "below-launch-dir" }
           : place === "aside"
@@ -269,36 +280,19 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
     edges.push(...rules.edges);
   }
 
-  // Skills: `.agents/skills` of the launch directory and of every ancestor up to the root.
-  for (const owner of launchPath) {
-    const base = `${owner === "" ? "" : `${owner}/`}.agents/skills`;
-    for (const entry of await listDir(repo.root, base)) {
-      if (!entry.isDirectory) {
-        // Links to skill folders are followed (documentation, December 2026).
-        const target = await linkTarget(repo.root, `${base}/${entry.name}`);
-        if (target === null || typeof target === "string" || !target.isDirectory) continue;
-      }
-      const file = `${base}/${entry.name}/SKILL.md`;
-      const text = await readText(repo.root, file);
-      if (text === null) continue;
-      const { data } = parseFrontmatter(text);
-      const plain = asString(data.name) ?? entry.name;
-      const name = owner === "" ? plain : `${owner}:${plain}`;
-      const description = asString(data.description);
-      nodes.push({
-        id: nodeId(VENDOR, "skill", "project", name),
-        kind: "skill",
-        name,
-        vendor: VENDOR,
-        layer: "project",
-        source: { file, range: [1, countLines(text)] },
-        load: "on-invoke",
-        raw: data,
-        ...(description ? { description } : {}),
-      });
-    }
+  // The merged config: how skills are listed is the same for all of them.
+  const listing = (key: string, table: string): unknown =>
+    configs
+      .map(({ data }) => (data[table] as Record<string, unknown> | undefined)?.[key])
+      .findLast((value) => value !== undefined);
+  const hidden = listing("include_instructions", "skills") === false;
+  const described = listing("omit_skill_descriptions", "features") === false;
+  for (const skill of await projectSkills(repo.root, launchPath)) {
+    if (hidden || described) skill.ext = { ...skill.ext, listing: hidden ? "none" : "description" };
+    nodes.push(skill);
   }
 
+  const agents: IRNode[] = [];
   for (const file of await walk(repo.root, `${prefix}.codex/agents`, (_p, name) =>
     name.endsWith(".toml"),
   )) {
@@ -307,8 +301,10 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
     const name = asString(data.name) ?? posix.basename(file, ".toml");
     const description = asString(data.description);
     const model = asString(data.model);
-    nodes.push({
-      id: nodeId(VENDOR, "agent", "project", name),
+    const id = nodeId(VENDOR, "agent", "project", name);
+    const same = agents.filter((agent) => agent.name === name).length;
+    agents.push({
+      id: same === 0 ? id : `${id}#${same + 1}`,
       kind: "agent",
       name,
       vendor: VENDOR,
@@ -320,6 +316,11 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
       ...(model ? { model } : {}),
     });
   }
+
+  nodes.push(...agents);
+  // Of agents with one name the first file by path counts.
+  for (const group of groupNodes(agents, (agent) => agent.name))
+    edges.push(...overrideChain(group));
 
   // Hooks: hooks.json and the inline [hooks] tables share one event structure.
   const hooksJsonFile = `${prefix}.codex/hooks.json`;
