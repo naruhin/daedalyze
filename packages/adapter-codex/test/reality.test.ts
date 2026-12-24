@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { adapter } from "../src/index.ts";
-import { CASES, type Case, instructionMarks } from "./reality/cases.ts";
+import { CASES, type Case, filesOf, instructionMarks } from "./reality/cases.ts";
 
 const recorded = JSON.parse(
   readFileSync(new URL("./reality/recorded.json", import.meta.url), "utf8"),
@@ -12,13 +12,23 @@ const base = mkdtempSync(join(tmpdir(), "dz-reality-"));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 
 /** What the adapter says is in the context, in the words of `recorded.json`. */
-async function computed({ files, launch }: Case): Promise<string[]> {
-  const root = mkdtempSync(join(base, "case-"));
+async function computed(example: Case): Promise<string[]> {
+  const { launch } = example;
+  const at = mkdtempSync(join(base, "case-"));
+  const [root, homeDir] = [join(at, "repo"), join(at, "home")];
+  const { repo, home } = filesOf(example, { root, home: homeDir });
+  const files = {
+    ...Object.fromEntries(Object.entries(repo).map(([file, text]) => [`repo/${file}`, text])),
+    ...Object.fromEntries(Object.entries(home).map(([file, text]) => [`home/${file}`, text])),
+  };
   for (const [file, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, file)), { recursive: true });
-    writeFileSync(join(root, file), text);
+    mkdirSync(dirname(join(at, file)), { recursive: true });
+    writeFileSync(join(at, file), text);
   }
-  const ir = await adapter.parse({ root, ...(launch ? { launchDir: launch } : {}) });
+  const ir = await adapter.parse({ root, homeDir, ...(launch ? { launchDir: launch } : {}) }, [
+    "user",
+    "project",
+  ]);
   const config = ir.nodes.flatMap((node): string[] => {
     if (node.kind === "hook" && node.handler.type === "command")
       return node.ext?.notLoaded ? [] : [`hook ${node.handler.command}`];
@@ -30,7 +40,10 @@ async function computed({ files, launch }: Case): Promise<string[]> {
     .flatMap((item): string[] => {
       const node = ir.nodes.find((n) => n.id === item.nodeId);
       if (node?.kind === "instruction") {
-        const text = readFileSync(join(root, node.source.file));
+        const { file } = node.source;
+        const text = readFileSync(
+          file.startsWith("~/") ? join(homeDir, file.slice(2)) : join(root, file),
+        );
         return instructionMarks(text.subarray(0, item.truncate?.max).toString());
       }
       if (node?.kind === "agent") return [`agent: ${node.description}`];

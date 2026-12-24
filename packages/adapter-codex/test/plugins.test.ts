@@ -77,7 +77,7 @@ describe("codex plugins", () => {
   it("never copies credentials, plugin data, install records or other user settings", () => {
     const golden = readFileSync(join(fixture, "expected/codex.ir.json"), "utf8");
     expect(golden).not.toContain("DECOY");
-    expect(golden).not.toContain("private-server");
+    expect(golden).toContain('"TOKEN": "<redacted>"');
   });
 
   it("orders versions as Codex does", () => {

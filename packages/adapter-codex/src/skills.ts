@@ -1,15 +1,22 @@
+import { join as joinPath } from "node:path";
 import {
   asString,
   countLines,
+  HOME_PREFIX,
+  homeDirOf,
+  isSensitiveHomePath,
   type LinkTarget,
   linkTarget,
   listDir,
+  markNotLoaded,
   nodeId,
   parseFrontmatter,
+  type RepoRef,
   readText,
   realFile,
+  samePath,
 } from "@daedalyze/adapter-kit";
-import type { SkillNode } from "@daedalyze/ir";
+import type { Layer, SkillNode } from "@daedalyze/ir";
 
 /**
  * Skills of a repository as Codex finds them (checked with `codex debug
@@ -23,6 +30,10 @@ import type { SkillNode } from "@daedalyze/ir";
  * - `allow_implicit_invocation: false` in `agents/openai.yaml` keeps a skill out
  *   of the listing; the user can still name it.
  * - Skills of one name stand next to each other.
+ *
+ * Those of the user are searched the same way in `~/.agents/skills` and
+ * `~/.codex/skills`; `.system` in the latter holds the ones Codex brings along.
+ * `[[skills.config]]` of the user's config switches skills off, the project's too.
  */
 const VENDOR = "codex";
 export const SKILL_DIRS = [".agents/skills", ".codex/skills"] as const;
@@ -69,45 +80,105 @@ function metadata(text: string): Record<string, unknown> {
   );
 }
 
-export async function projectSkills(root: string, owners: readonly string[]): Promise<SkillNode[]> {
+interface SkillPlace {
+  /** Directory the search starts in, relative to `root`. */
+  base: string;
+  owner: string;
+  bundled?: boolean;
+}
+
+const USER_PLACES: readonly SkillPlace[] = [
+  ...SKILL_DIRS.map((base) => ({ base, owner: "" })),
+  { base: ".codex/skills/.system", owner: "", bundled: true },
+];
+
+export const projectSkills = (root: string, owners: readonly string[]): Promise<SkillNode[]> =>
+  skillsIn(
+    root,
+    "project",
+    owners.flatMap((owner) => SKILL_DIRS.map((dir) => ({ base: join(owner, dir), owner }))),
+  );
+
+/** `bundled`: whether the skills that come with Codex are on. */
+export const userSkills = (repo: RepoRef, bundled: boolean): Promise<SkillNode[]> =>
+  skillsIn(
+    homeDirOf(repo),
+    "user",
+    USER_PLACES.filter((place) => bundled || !place.bundled),
+  );
+
+async function skillsIn(
+  root: string,
+  layer: Layer,
+  places: readonly SkillPlace[],
+): Promise<SkillNode[]> {
+  const prefix = layer === "user" ? HOME_PREFIX : "";
   const nodes: SkillNode[] = [];
   const taken = new Map<string, number>();
-  for (const owner of owners) {
-    for (const place of SKILL_DIRS) {
-      for (const file of await skillFiles(root, join(owner, place))) {
-        const text = await readText(root, file);
-        if (text === null) continue;
-        const dir = file.slice(0, -"/SKILL.md".length);
-        const data = metadata(text);
-        const plain = asString(data.name) ?? dir.slice(dir.lastIndexOf("/") + 1);
-        const name = owner === "" ? plain : `${owner}:${plain}`;
-        const description = asString(data.description);
-        const id = nodeId(VENDOR, "skill", "project", name);
-        const n = (taken.get(id) ?? 0) + 1;
-        taken.set(id, n);
-        const policy = await readText(root, `${dir}/agents/openai.yaml`);
-        const explicit =
-          policy !== null && /^\s+allow_implicit_invocation:\s*false\s*(?:#.*)?$/m.test(policy);
-        nodes.push({
-          id: n === 1 ? id : `${id}#${n}`,
-          kind: "skill",
-          name,
-          vendor: VENDOR,
-          layer: "project",
-          source: { file, range: [1, countLines(text)] },
-          load: "on-invoke",
-          raw: data,
-          ...(description ? { description } : {}),
-          ...(explicit ? { ext: { implicitInvocation: false } } : {}),
-        });
-      }
+  for (const { base, owner, bundled } of places) {
+    for (const file of await skillFiles(root, base)) {
+      // A link in the home directory may lead to a file that stays closed.
+      if (layer === "user" && isSensitiveHomePath(await realFile(root, file))) continue;
+      const text = await readText(root, file);
+      if (text === null) continue;
+      const dir = file.slice(0, -"/SKILL.md".length);
+      const data = metadata(text);
+      const plain = asString(data.name) ?? dir.slice(dir.lastIndexOf("/") + 1);
+      const name = owner === "" ? plain : `${owner}:${plain}`;
+      const description = asString(data.description);
+      const id = nodeId(VENDOR, "skill", layer, name);
+      const n = (taken.get(id) ?? 0) + 1;
+      taken.set(id, n);
+      const policy = await readText(root, `${dir}/agents/openai.yaml`);
+      const explicit =
+        policy !== null && /^\s+allow_implicit_invocation:\s*false\s*(?:#.*)?$/m.test(policy);
+      nodes.push({
+        id: n === 1 ? id : `${id}#${n}`,
+        kind: "skill",
+        name,
+        vendor: VENDOR,
+        layer,
+        source: { file: `${prefix}${file}`, range: [1, countLines(text)] },
+        load: "on-invoke",
+        raw: data,
+        ...(description ? { description } : {}),
+        ...(explicit || bundled
+          ? {
+              ext: {
+                ...(explicit ? { implicitInvocation: false } : {}),
+                ...(bundled ? { bundled: true } : {}),
+              },
+            }
+          : {}),
+      });
     }
   }
   return nodes;
 }
 
+/** `[[skills.config]]` of the user, by name or by path of the SKILL.md; the last entry counts. */
+export function switchSkillsOff(skills: readonly SkillNode[], config: unknown, repo: RepoRef) {
+  if (!Array.isArray(config)) return;
+  for (const skill of skills) {
+    const { file } = skill.source;
+    const path = file.startsWith(HOME_PREFIX)
+      ? joinPath(homeDirOf(repo), file.slice(HOME_PREFIX.length))
+      : joinPath(repo.root, file);
+    const plain = plainName(skill);
+    const entry = (config as { name?: unknown; path?: unknown; enabled?: unknown }[]).findLast(
+      (e) =>
+        typeof e?.path === "string"
+          ? samePath(e.path, path)
+          : typeof e?.name === "string" && e.name === plain,
+    );
+    if (entry?.enabled === false) markNotLoaded(skill, "disabled");
+  }
+}
+
+const plainName = ({ name }: SkillNode): string => name.slice(name.lastIndexOf(":") + 1);
+
 /** Whether the model gets to see the skill in its list. */
 export const isListed = (node: SkillNode): boolean =>
   node.description !== undefined &&
   node.ext?.implicitInvocation !== false &&
-  node.name.slice(node.name.lastIndexOf(":") + 1).length <= MAX_NAME;
+  plainName(node).length <= MAX_NAME;

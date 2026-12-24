@@ -56,6 +56,10 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - Hooks, MCP servers and agents of Codex are read from `.codex/` of every directory from the root to the launch
   directory, not only of the launch directory, and combined as Codex does it. Agents declared as `[agents.<name>]` in
   `config.toml` are read too. `dz lint` reports a `hooks.json` that Codex drops as a whole.
+- With `--user` the personal settings of Codex count in full, not only plugins: `~/.codex/AGENTS.md`, skills (also
+  `~/.agents/skills` and those that come with Codex), agents, hooks and MCP servers. Secret values of MCP servers are
+  redacted and `auth.json` is never opened. What Codex leaves out of a project marked as untrusted is shown as not
+  loaded.
 
 ## 0.1.3 (2026-12-24)
 

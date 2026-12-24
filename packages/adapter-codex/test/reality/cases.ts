@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 /**
  * Small repositories that show how Codex builds its context. What the real
  * Codex put into the prompt is in `recorded.json`, written by
@@ -8,7 +10,32 @@
 export interface Case {
   name: string;
   files: Record<string, string>;
+  /** Files of the home directory. `{root}` and `{home}` in a text stand for the directories. */
+  home?: Record<string, string>;
+  /** Trust per directory of the repository; the root is trusted by default. */
+  trust?: Record<string, "trusted" | "untrusted">;
   launch?: string;
+}
+
+/** The files of an example that lies in `root`, with the user's in `home`. */
+export function filesOf({ files, home: own = {}, trust = { "": "trusted" } }: Case, at: Places) {
+  const fill = (map: Record<string, string>) =>
+    Object.fromEntries(
+      Object.entries(map).map(([file, text]) => [
+        file,
+        text.replaceAll("{root}", at.root).replaceAll("{home}", at.home),
+      ]),
+    );
+  const projects = Object.entries(trust).map(
+    ([dir, level]) => `[projects.'${join(at.root, dir)}']\ntrust_level = "${level}"\n`,
+  );
+  const home = { ...own, [CONFIG]: [own[CONFIG] ?? "", ...projects].join("\n") };
+  return { repo: fill(files), home: fill(home) };
+}
+
+interface Places {
+  root: string;
+  home: string;
 }
 
 const skill = (name: string): string =>
@@ -268,6 +295,155 @@ export const CASES: readonly Case[] = [
       ".codex/roles/two.toml": 'description = "About a-twofile"\ndeveloper_instructions = "x"\n',
     },
   },
+  {
+    name: "the user's files come with those of the project",
+    launch: "web",
+    files: {
+      "AGENTS.md": "I-root",
+      ".agents/skills/one/SKILL.md": skill("s-one"),
+      ".codex/agents/x.toml": agent("a-x", "a-xproject"),
+      ".codex/hooks.json": hooks("project-json"),
+      [CONFIG]: '[mcp_servers.db]\nargs = ["p"]\n[mcp_servers.off]\nenabled = false\n',
+    },
+    home: {
+      ".codex/AGENTS.md": "I-user",
+      ".codex/agents/x.toml": agent("a-x", "a-xuser"),
+      ".codex/agents/sub/y.toml": agent("a-y"),
+      ".codex/tab.toml": 'developer_instructions = "Work"\n',
+      ".codex/skills/nested/deep/SKILL.md": skill("s-deep"),
+      ".codex/skills/one/SKILL.md": skill("s-one"),
+      ".codex/skills/.hidden/h/SKILL.md": skill("s-hidden"),
+      ".agents/skills/agents/SKILL.md": skill("s-agents"),
+      ".codex/hooks.json": hooks("user-json"),
+      [CONFIG]: [
+        '[mcp_servers.db]\ncommand = "no-such-db"\nargs = ["u"]',
+        '[mcp_servers.off]\ncommand = "no-such-off"',
+        '[mcp_servers.own]\ncommand = "no-such-own"',
+        '[agents.a-tab]\ndescription = "About a-tab"\nconfig_file = "tab.toml"',
+        hookTable("user-toml"),
+      ].join("\n"),
+    },
+  },
+  {
+    name: "a blank override of the user does not hide AGENTS.md",
+    files: {},
+    home: { ".codex/AGENTS.override.md": " \n", ".codex/AGENTS.md": "I-user" },
+  },
+  {
+    name: "an override of the user",
+    files: {},
+    home: { ".codex/AGENTS.override.md": "I-over", ".codex/AGENTS.md": "I-user" },
+  },
+  {
+    name: "the user's settings: fallback names, a budget that leaves out the user's file",
+    files: { "ALT.md": "I-alt\nI-cut" },
+    home: {
+      ".codex/AGENTS.md": "I-user",
+      ".codex/ALT.md": "I-homealt",
+      [CONFIG]: 'project_doc_fallback_filenames = ["ALT.md"]\nproject_doc_max_bytes = 5\n',
+    },
+  },
+  {
+    name: "the project switches hooks on again",
+    files: { ".codex/hooks.json": hooks("project"), [CONFIG]: "[features]\nhooks = true\n" },
+    home: { ".codex/hooks.json": hooks("user"), [CONFIG]: "[features]\nhooks = false\n" },
+  },
+  {
+    name: "the user switches one hook off",
+    files: { ".codex/hooks.json": hooks("one", "two") },
+    home: {
+      ".codex/hooks.json": hooks("user"),
+      [CONFIG]: `[hooks.state.'${join("{root}", ".codex", "hooks.json")}:stop:0:1']\nenabled = false\n`,
+    },
+  },
+  {
+    name: "the user switches skills off by name and by path",
+    files: skills({
+      ".agents/skills/one": "s-one",
+      ".agents/skills/two": "s-two",
+      ".agents/skills/dir": "s-dir",
+      ".agents/skills/back": "s-back",
+    }),
+    home: {
+      ...skills({ ".codex/skills/one": "s-one", ".codex/skills/user": "s-user" }),
+      [CONFIG]: [
+        '[[skills.config]]\nname = "s-one"\nenabled = false',
+        `[[skills.config]]\npath = '${join("{root}", ".agents", "skills", "two", "SKILL.md")}'\nenabled = false`,
+        `[[skills.config]]\npath = '${join("{root}", ".agents", "skills", "dir")}'\nenabled = false`,
+        `[[skills.config]]\npath = '${join("{home}", ".codex", "skills", "user", "SKILL.md")}'\nenabled = false`,
+        '[[skills.config]]\nname = "s-back"\nenabled = false',
+        `[[skills.config]]\npath = '${join("{root}", ".agents", "skills", "back", "SKILL.md")}'\nenabled = true`,
+      ].join("\n"),
+    },
+  },
+  {
+    name: "a skill switched off by path and on by name",
+    files: skills({ ".agents/skills/one": "s-one", ".agents/skills/two": "s-two" }),
+    home: {
+      [CONFIG]: [
+        `[[skills.config]]\npath = '${join("{root}", ".agents", "skills", "one", "SKILL.md")}'\nenabled = false`,
+        '[[skills.config]]\nname = "s-one"\nenabled = true',
+      ].join("\n"),
+    },
+  },
+  ...([[".marker"], [], [".nowhere"]] as const).map((markers) => ({
+    name: `root markers of the user: ${JSON.stringify(markers)}`,
+    launch: "web/app",
+    files: {
+      "AGENTS.md": "I-root",
+      "web/.marker": "",
+      "web/AGENTS.md": "I-web",
+      "web/app/AGENTS.md": "I-app",
+      ...skills({ ".agents/skills/root": "s-root", "web/.agents/skills/web": "s-web" }),
+      ".codex/hooks.json": hooks("root"),
+      "web/.codex/hooks.json": hooks("web"),
+      "web/app/.codex/hooks.json": hooks("app"),
+    },
+    home: { [CONFIG]: `project_root_markers = ${JSON.stringify(markers)}\n` },
+  })),
+  ...(
+    [
+      { "": "trusted", web: "untrusted" },
+      { "": "untrusted", web: "trusted" },
+      { web: "trusted" },
+      { "": "untrusted" },
+    ] as const
+  ).map((trust) => ({
+    name: `trust: ${JSON.stringify(trust)}`,
+    launch: "web/app",
+    trust: trust as Record<string, "trusted" | "untrusted">,
+    files: {
+      "AGENTS.md": "I-root",
+      ".agents/skills/root/SKILL.md": skill("s-root"),
+      ".codex/agents/root.toml": agent("a-root"),
+      ".codex/hooks.json": hooks("root"),
+      [CONFIG]: '[mcp_servers.db]\ncommand = "no-such-root"\n',
+      "web/.codex/agents/web.toml": agent("a-web"),
+      "web/.codex/hooks.json": hooks("web"),
+      "web/.codex/config.toml": '[mcp_servers.db]\ncommand = "no-such-web"\n',
+      "web/app/.codex/hooks.json": hooks("app"),
+    },
+    home: { ".codex/hooks.json": hooks("user") },
+  })),
+  ...(
+    [
+      { "": "trusted", web: "untrusted" },
+      { "": "untrusted", web: "trusted" },
+      { web: "untrusted" },
+    ] as const
+  ).map((trust) => ({
+    name: `instructions with trust: ${JSON.stringify(trust)}`,
+    launch: "web",
+    trust: trust as Record<string, "trusted" | "untrusted">,
+    files: {
+      "AGENTS.md": "I-root",
+      "web/AGENTS.md": "I-web",
+      ...skills({ ".agents/skills/root": "s-root", "web/.agents/skills/web": "s-web" }),
+      ".codex/hooks.json": hooks("root"),
+      "web/.codex/hooks.json": hooks("web"),
+    },
+    home: { ".codex/AGENTS.md": "I-user" },
+  })),
 ];
 
 /** Marks of instructions in a text. */

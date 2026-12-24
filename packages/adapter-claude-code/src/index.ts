@@ -27,6 +27,7 @@ import {
   redactServer,
   rulesOf,
   type SourceDiagnostic,
+  samePath,
   sortIR,
   underDir,
   unreadLink,
@@ -823,13 +824,6 @@ function mcpNode(
 }
 
 const CLAUDE_JSON = ".claude.json";
-const samePath = (a: string, b: string) => {
-  const norm = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
-  return process.platform === "win32"
-    ? norm(a).toLowerCase() === norm(b).toLowerCase()
-    : norm(a) === norm(b);
-};
-
 /**
  * MCP servers of the user scope (top-level `mcpServers`) and of the local scope
  * (`projects[<launch dir>].mcpServers`) in `~/.claude.json`, plus the

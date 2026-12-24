@@ -7,8 +7,12 @@
  * It uses `codex debug prompt-input` and `codex app-server`, which call no model
  * and need no login.
  * Codex starts MCP servers and hooks of the repository it runs in, so this is
- * for our own examples only. It runs with a home directory of its own; on
- * Windows it still lists the skills of `~/.agents/skills`, which are left out.
+ * for our own examples only. It runs with a home directory of its own. Codex on
+ * Windows takes `~/.agents/skills` from the real one all the same, so record in
+ * a container (`<dir>` holds an npm install of the version for Linux):
+ *
+ *   docker run --rm -v "$PWD:/src" -v "<dir>:/cx:ro" -w /src node:22 \\
+ *     node scripts/codex-context.ts /cx/node_modules/@openai/codex/bin/codex.js
  */
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -19,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import {
   CASES,
   type Case,
+  filesOf,
   instructionMarks,
 } from "../packages/adapter-codex/test/reality/cases.ts";
 
@@ -47,13 +52,14 @@ async function record(example: Case, index: number): Promise<string[]> {
   const root = join(base, `${index}`, "repo");
   const home = join(base, `${index}`, "home");
   mkdirSync(join(root, example.launch ?? ""), { recursive: true });
-  put(root, example.files);
-  put(home, { "config.toml": `[projects.'${root}']\ntrust_level = "trusted"\n` });
+  const files = filesOf(example, { root, home });
+  put(root, files.repo);
+  put(home, files.home);
   execFileSync("git", ["init", "-q", root]);
   const { OPENAI_API_KEY: _, CODEX_API_KEY: __, ...env } = process.env;
   const place = {
     cwd: join(root, example.launch ?? ""),
-    env: { ...env, CODEX_HOME: home, HOME: home, USERPROFILE: home },
+    env: { ...env, CODEX_HOME: join(home, ".codex"), HOME: home, USERPROFILE: home },
   };
   return [...marksOf(await prompt(place, example.name)), ...(await inForce(place))].sort();
 }

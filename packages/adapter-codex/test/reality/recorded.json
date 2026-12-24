@@ -56,7 +56,92 @@
     ],
     "an agent of a table wins over a file in its directory": ["agent: About a-table"],
     "a file of a closer directory wins over a table": ["agent: About a-file"],
-    "tables with files": ["agent: About a-onefile", "agent: About a-twofile"]
+    "tables with files": ["agent: About a-onefile", "agent: About a-twofile"],
+    "the user's files come with those of the project": [
+      "I-root",
+      "I-user",
+      "agent: About a-tab",
+      "agent: About a-xproject",
+      "agent: About a-y",
+      "hook project-json",
+      "hook user-json",
+      "hook user-toml",
+      "server db no-such-db p",
+      "server own no-such-own",
+      "skill s-agents with description",
+      "skill s-deep with description",
+      "skill s-one with description",
+      "skill s-one with description"
+    ],
+    "a blank override of the user does not hide AGENTS.md": ["I-user"],
+    "an override of the user": ["I-over"],
+    "the user's settings: fallback names, a budget that leaves out the user's file": [
+      "I-alt",
+      "I-user"
+    ],
+    "the project switches hooks on again": ["hook project", "hook user"],
+    "the user switches one hook off": ["hook one", "hook user"],
+    "the user switches skills off by name and by path": [
+      "skill s-back with description",
+      "skill s-dir with description"
+    ],
+    "a skill switched off by path and on by name": [
+      "skill s-one with description",
+      "skill s-two with description"
+    ],
+    "root markers of the user: [\".marker\"]": [
+      "I-app",
+      "I-web",
+      "hook app",
+      "hook web",
+      "skill s-web with description"
+    ],
+    "root markers of the user: []": ["I-app", "hook app"],
+    "root markers of the user: [\".nowhere\"]": ["I-app", "hook app"],
+    "trust: {\"\":\"trusted\",\"web\":\"untrusted\"}": [
+      "I-root",
+      "agent: About a-root",
+      "hook app",
+      "hook root",
+      "hook user",
+      "server db no-such-root",
+      "skill s-root with description"
+    ],
+    "trust: {\"\":\"untrusted\",\"web\":\"trusted\"}": [
+      "agent: About a-web",
+      "hook user",
+      "hook web",
+      "server db no-such-web",
+      "skill s-root with description"
+    ],
+    "trust: {\"web\":\"trusted\"}": [
+      "I-root",
+      "agent: About a-web",
+      "hook user",
+      "hook web",
+      "server db no-such-web",
+      "skill s-root with description"
+    ],
+    "trust: {\"\":\"untrusted\"}": ["hook user", "skill s-root with description"],
+    "instructions with trust: {\"\":\"trusted\",\"web\":\"untrusted\"}": [
+      "I-user",
+      "hook root",
+      "skill s-root with description",
+      "skill s-web with description"
+    ],
+    "instructions with trust: {\"\":\"untrusted\",\"web\":\"trusted\"}": [
+      "I-root",
+      "I-user",
+      "I-web",
+      "hook web",
+      "skill s-root with description",
+      "skill s-web with description"
+    ],
+    "instructions with trust: {\"web\":\"untrusted\"}": [
+      "I-user",
+      "skill s-root with description",
+      "skill s-web with description"
+    ]
   },
   "0.180.0": {
     "instructions from the root to the launch directory": ["I-app", "I-override", "I-root"],
@@ -111,6 +196,81 @@
     ],
     "an agent of a table wins over a file in its directory": ["agent: About a-table"],
     "a file of a closer directory wins over a table": ["agent: About a-file"],
-    "tables with files": ["agent: About a-onefile", "agent: About a-twofile"]
+    "tables with files": ["agent: About a-onefile", "agent: About a-twofile"],
+    "the user's files come with those of the project": [
+      "I-root",
+      "I-user",
+      "agent: About a-tab",
+      "agent: About a-xproject",
+      "agent: About a-y",
+      "hook project-json",
+      "hook user-json",
+      "hook user-toml",
+      "server db no-such-db p",
+      "server own no-such-own",
+      "skill s-agents",
+      "skill s-deep",
+      "skill s-one",
+      "skill s-one"
+    ],
+    "a blank override of the user does not hide AGENTS.md": ["I-user"],
+    "an override of the user": ["I-over"],
+    "the user's settings: fallback names, a budget that leaves out the user's file": [
+      "I-alt",
+      "I-user"
+    ],
+    "the project switches hooks on again": ["hook project", "hook user"],
+    "the user switches one hook off": ["hook one", "hook user"],
+    "the user switches skills off by name and by path": ["skill s-back", "skill s-dir"],
+    "a skill switched off by path and on by name": ["skill s-one", "skill s-two"],
+    "root markers of the user: [\".marker\"]": [
+      "I-app",
+      "I-web",
+      "hook app",
+      "hook web",
+      "skill s-web"
+    ],
+    "root markers of the user: []": ["I-app", "hook app"],
+    "root markers of the user: [\".nowhere\"]": ["I-app", "hook app"],
+    "trust: {\"\":\"trusted\",\"web\":\"untrusted\"}": [
+      "I-root",
+      "agent: About a-root",
+      "hook app",
+      "hook root",
+      "hook user",
+      "server db no-such-root",
+      "skill s-root"
+    ],
+    "trust: {\"\":\"untrusted\",\"web\":\"trusted\"}": [
+      "agent: About a-web",
+      "hook user",
+      "hook web",
+      "server db no-such-web",
+      "skill s-root"
+    ],
+    "trust: {\"web\":\"trusted\"}": [
+      "I-root",
+      "agent: About a-web",
+      "hook user",
+      "hook web",
+      "server db no-such-web",
+      "skill s-root"
+    ],
+    "trust: {\"\":\"untrusted\"}": ["hook user", "skill s-root"],
+    "instructions with trust: {\"\":\"trusted\",\"web\":\"untrusted\"}": [
+      "I-user",
+      "hook root",
+      "skill s-root",
+      "skill s-web"
+    ],
+    "instructions with trust: {\"\":\"untrusted\",\"web\":\"trusted\"}": [
+      "I-root",
+      "I-user",
+      "I-web",
+      "hook web",
+      "skill s-root",
+      "skill s-web"
+    ],
+    "instructions with trust: {\"web\":\"untrusted\"}": ["I-user", "skill s-root", "skill s-web"]
   }
 }

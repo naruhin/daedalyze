@@ -18,7 +18,9 @@ function instructions(ir: HarnessIR): LoadedItem[] {
         reason:
           typeof cut === "number"
             ? `AGENTS.md chain, cut at ${cut} bytes by project_doc_max_bytes`
-            : "AGENTS.md chain from the project root to the launch directory",
+            : node.layer === "user"
+              ? "the user's own AGENTS.md, before those of the project"
+              : "AGENTS.md chain from the project root to the launch directory",
         origin: "computed",
       },
     ];
@@ -70,7 +72,7 @@ function listings(ir: HarnessIR, withAgents: boolean): LoadedItem[] {
  * Codex context semantics (December 2026 docs and source, compared with the prompt
  * of Codex 0.166 and 0.180, see `test/reality`):
  *
- * - Main agent at start: the AGENTS.md chain (root to launch directory) under
+ * - Main agent at start: `~/.codex/AGENTS.md`, then the AGENTS.md chain (root to launch directory) under
  *   the shared `project_doc_max_bytes` budget computed at parse time; skills
  *   by name and path; custom agents by description; MCP servers by name, as
  *   their tools are deferred to tool search.
@@ -80,8 +82,7 @@ function listings(ir: HarnessIR, withAgents: boolean): LoadedItem[] {
  *
  * Before 0.176 the listing of skills had their descriptions.
  *
- * Not modelled: the global `~/.codex/AGENTS.md`, `skills.config` and
- * `project_root_markers` of the user, the listing budget of 2% of the context
+ * Not modelled: the listing budget of 2% of the context
  * window, `enabled_tools` / `disabled_tools`, the `instructions` an MCP server
  * sends (part of the prompt since 0.180, but only the running server knows them).
  */

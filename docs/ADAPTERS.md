@@ -15,7 +15,7 @@ adapter: see [Custom harness](custom-harness.md).
 | Hooks         | `.claude/settings.json`, `.claude/settings.local.json` of the launch directory                  | `.codex/hooks.json`, `[hooks]` in `.codex/config.toml`                                             |
 | MCP servers   | `.mcp.json` of the launch directory; with `--user`, `~/.claude.json` (redacted)                 | `[mcp_servers]` in `.codex/config.toml`                                                            |
 | Plugins       | `enabledPlugins`; with `--user`, contents of enabled installed plugins                          | with `--user`, `[plugins]` in `config.toml` and contents of installed plugins                      |
-| User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex/config.toml`: plugins only                                                               |
+| User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex`: AGENTS.md, skills, agents, hooks, MCP servers (redacted); `~/.agents/skills`           |
 | Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | not read                                                                                           |
 | Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory                                                 |
 
@@ -37,19 +37,21 @@ is no `CLAUDE.md`. Links to skills and rules are followed inside the repository;
 are not read are reported by `dz lint`.
 
 Known gaps: managed settings of Claude Code that are not files (the claude.ai console, a macOS
-profile, the Windows registry) and `CLAUDE_CONFIG_DIR`; the rest of the Codex user layer, admin
-skills and managed requirements. Nodes defined in TOML
+profile, the Windows registry), `CLAUDE_CONFIG_DIR` and `CODEX_HOME`; admin skills and managed requirements of
+Codex, and whether the user has reviewed a hook, without which Codex does not run it. Nodes defined in TOML
 point at the whole file (`ext.rangePrecision: "file"`).
 
 Codex reads `.codex/` of every directory from the root to the launch directory. Hooks of all of them run. An MCP
 server defined in several is merged key by key: the node at the closest file has the values in force and lists the
 files in `ext.mergedFrom`. Of agents with one name the closest wins. A `hooks.json` that Codex drops as a whole (not
-plain JSON, or a key besides `hooks` and `description`) is reported by `dz lint`. A project that is not trusted in
-Codex has none of this, and the files do not show it.
+plain JSON, or a key besides `hooks` and `description`) is reported by `dz lint`. With
+`--user`, `~/.codex/` comes before them as the weakest directory, and the trust set in its `config.toml` counts: what
+Codex leaves out of a project that is not trusted is kept as not loaded (`untrusted`). A project without an entry is
+taken as trusted, since Codex asks at the first start.
 
 The Codex column is compared with a real Codex, its prompt and the hooks and MCP servers it reports: `packages/adapter-codex/test/reality` holds example
 repositories and what Codex 0.166 and 0.180 made of them. Record a new version with
-`pnpm tsx scripts/codex-context.ts <path to codex.js>`; it calls no model.
+`scripts/codex-context.ts`, best in a container (see its head); it calls no model.
 
 ## Writing an adapter
 

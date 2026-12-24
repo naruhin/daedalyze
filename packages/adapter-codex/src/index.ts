@@ -4,6 +4,7 @@ import {
   type Detection,
   type HarnessAdapter,
   HOME_PREFIX,
+  homeDirOf,
   type LayerSet,
   launchDirOf,
   listDir,
@@ -13,7 +14,6 @@ import {
   placeOf,
   type RepoRef,
   readConfig,
-  readHomeText,
   readText,
   rulesOf,
   type SourceDiagnostic,
@@ -32,18 +32,17 @@ import { resolveContext } from "./context.ts";
 import { headless } from "./headless.ts";
 import {
   agentsOf,
-  type ConfigDir,
   fallbackNames,
   hooksOf,
-  projectDir,
-  safeToml,
   serversOf,
+  sessionOf,
   setting,
   unreadHooks,
+  untrusted,
 } from "./layers.ts";
 import { type CodexConfig, unrestrictedShell } from "./permissions.ts";
 import { addPlugins, pluginOverrides } from "./plugins.ts";
-import { projectSkills, SKILL_DIRS, skillFiles } from "./skills.ts";
+import { projectSkills, SKILL_DIRS, skillFiles, switchSkillsOff, userSkills } from "./skills.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
 import { write } from "./write.ts";
 
@@ -68,7 +67,8 @@ export const CODEX_LIMITS = {
 const DEFAULT_LAYERS: LayerSet = ["project"];
 
 /**
- * Codex CLI adapter: the project layer, and plugins with the user layer.
+ * Codex CLI adapter: the project layer, and with `user` also `~/.codex/`,
+ * `~/.agents/skills` and plugins.
  *
  * Codex loads nothing below the launch directory: AGENTS.md files and
  * `.agents/skills` come from the project root down to the launch directory.
@@ -76,11 +76,10 @@ const DEFAULT_LAYERS: LayerSet = ["project"];
  * in `ext.notLoaded`.
  *
  * With the user layer, enabled plugins are opened from their installed copy
- * under `~/.codex/plugins/cache/` (see `plugins.ts`). Of `~/.codex/config.toml`
- * only the `plugins` table is used.
+ * under `~/.codex/plugins/cache/` (see `plugins.ts`). Values of the user's
+ * MCP servers that may be secrets are redacted.
  *
- * Not read yet: the rest of the user layer (~/.codex, ~/.agents/skills),
- * admin skills, project trust. File locations
+ * Not read yet: admin skills and managed requirements. File locations
  * follow the Codex docs as of December 2026 and must be re-checked against
  * `upstream` before a release. Field names inside `.codex/agents/*.toml` are
  * kept in `raw` untouched; only `name`, `description` and `model` are lifted.
@@ -157,18 +156,19 @@ async function diagnose(
       );
     }
   }
+  if (layers.includes("user")) {
+    for (const place of SKILL_DIRS)
+      await skillFiles(homeDirOf(repo), place, (path, target) =>
+        found.push(unreadLink(VENDOR, `${HOME_PREFIX}${path}`, target)),
+      );
+  }
   // Hooks run in the working directory of the session.
   const launch = launchDirOf(repo);
   const { nodes } = await parse(repo);
   found.push(...(await missingHookScripts(repo, nodes, { from: () => [launch, ""] })));
 
-  const configs: CodexConfig[] = [];
-  const user = ".codex/config.toml";
-  const text = layers.includes("user") ? await readHomeText(repo, user) : null;
-  if (text !== null) configs.push({ file: `${HOME_PREFIX}${user}`, text, data: safeToml(text) });
-  const dirs: ConfigDir[] = [];
-  for (const dir of launchPathOf(launch)) dirs.push(await projectDir(repo.root, dir));
-  configs.push(...dirs.flatMap(({ config }) => config ?? []));
+  const { dirs } = await sessionOf(repo, launchPathOf(launch), layers.includes("user"));
+  const configs: CodexConfig[] = dirs.flatMap(({ config }) => config ?? []);
   found.push(...(await unreadHooks(dirs)));
   found.push(...unrestrictedShell(VENDOR, configs));
   return found;
@@ -184,11 +184,10 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
   const ruleOptions = (await readConfig(repo.root)).rules;
 
   const launch = launchDirOf(repo);
-  const launchPath = launchPathOf(launch);
 
-  // `.codex/` of every directory from the root to the launch directory.
-  const dirs: ConfigDir[] = [];
-  for (const dir of launchPath) dirs.push(await projectDir(repo.root, dir));
+  const withUser = layers.includes("user");
+  const session = await sessionOf(repo, launchPathOf(launch), withUser);
+  const { path: launchPath, dirs, user } = session;
   const limit = setting(dirs, "project_doc_max_bytes");
   const maxBytes = typeof limit === "number" ? limit : CODEX_LIMITS.projectDocMaxBytes;
   const fallbacks = fallbackNames(dirs);
@@ -232,6 +231,42 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
     remaining -= size;
   }
 
+  const add = (instruction: InstructionNode, body: string, bodyStartLine: number) => {
+    const rules = rulesOf(instruction, body, bodyStartLine, ruleOptions);
+    nodes.push(instruction, ...rules.nodes);
+    edges.push(...rules.edges);
+  };
+
+  // The user's guidance comes first and is not part of the budget. Here a
+  // blank override does not hide AGENTS.md, and fallback names do not count.
+  if (user) {
+    let winner: string | undefined;
+    for (const name of ["AGENTS.override.md", "AGENTS.md"]) {
+      const file = `${user.dir}/${name}`;
+      const text = await user.read(file);
+      if (text === null) continue;
+      const { data, body, bodyStartLine } = parseFrontmatter(text);
+      const why = winner
+        ? { notLoaded: "shadowed", shadowedBy: winner }
+        : text.trim() === ""
+          ? { notLoaded: "empty" }
+          : undefined;
+      if (!why) winner = file;
+      const instruction: InstructionNode = {
+        id: nodeId(VENDOR, "instruction", "user", file),
+        kind: "instruction",
+        name: file,
+        vendor: VENDOR,
+        layer: "user",
+        source: { file, range: [1, countLines(text)] },
+        load: why ? "never" : "always",
+        raw: data,
+        ...(why ? { ext: why } : {}),
+      };
+      add(instruction, body, bodyStartLine);
+    }
+  }
+
   for (const file of guidance) {
     const text = texts.get(file) ?? "";
     const { data, body, bodyStartLine } = parseFrontmatter(text);
@@ -241,18 +276,25 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
     const shadowed = place === "on-path" && winner !== undefined && winner !== file;
     const limited = budget.get(file);
     const dropped = limited !== undefined && "notLoaded" in limited;
-    const loaded = place === "on-path" && !shadowed && text.trim() !== "" && !dropped;
-    const why = limited
-      ? { ...limited, maxBytes }
-      : shadowed
-        ? { notLoaded: "shadowed", shadowedBy: winner }
-        : place === "below"
-          ? { notLoaded: "below-launch-dir" }
-          : place === "aside"
-            ? { notLoaded: "outside-launch-path" }
-            : text.trim() === ""
-              ? { notLoaded: "empty" }
-              : undefined;
+    const above = place === "on-path" && !launchPath.includes(dir);
+    const banned = place === "on-path" && !session.guidance;
+    const loaded =
+      place === "on-path" && !above && !banned && !shadowed && text.trim() !== "" && !dropped;
+    const why = banned
+      ? { notLoaded: "untrusted" }
+      : limited
+        ? { ...limited, maxBytes }
+        : shadowed
+          ? { notLoaded: "shadowed", shadowedBy: winner }
+          : above
+            ? { notLoaded: "above-project-root" }
+            : place === "below"
+              ? { notLoaded: "below-launch-dir" }
+              : place === "aside"
+                ? { notLoaded: "outside-launch-path" }
+                : text.trim() === ""
+                  ? { notLoaded: "empty" }
+                  : undefined;
     const instruction: InstructionNode = {
       id: nodeId(VENDOR, "instruction", "project", file),
       kind: "instruction",
@@ -264,15 +306,19 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
       raw: data,
       ...(why ? { ext: why } : {}),
     };
-    const rules = rulesOf(instruction, body, bodyStartLine, ruleOptions);
-    nodes.push(instruction, ...rules.nodes);
-    edges.push(...rules.edges);
+    add(instruction, body, bodyStartLine);
   }
 
   // The merged config: how skills are listed is the same for all of them.
   const hidden = setting(dirs, "skills", "include_instructions") === false;
   const described = setting(dirs, "features", "omit_skill_descriptions") === false;
-  for (const skill of await projectSkills(repo.root, launchPath)) {
+  const bundled = setting(dirs, "skills", "bundled", "enabled") !== false;
+  const skills = [
+    ...(await projectSkills(repo.root, launchPath)),
+    ...(user ? await userSkills(repo, bundled) : []),
+  ];
+  if (user) switchSkillsOff(skills, setting([user], "skills", "config"), repo);
+  for (const skill of skills) {
     if (hidden || described) skill.ext = { ...skill.ext, listing: hidden ? "none" : "description" };
     nodes.push(skill);
   }
@@ -283,24 +329,21 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
     edges.push(...found.edges);
   }
 
-  const userConfig = layers.includes("user")
-    ? await readHomeText(repo, ".codex/config.toml")
-    : null;
+  for (const dir of session.untrusted) {
+    const found = [
+      ...(await hooksOf([dir])),
+      ...(await agentsOf([dir])).nodes,
+      ...serversOf([dir]).nodes,
+    ];
+    for (const node of found) {
+      if (nodes.some(({ id }) => id === node.id)) node.id = `${node.id}@${node.source.file}`;
+      nodes.push(untrusted(node));
+    }
+  }
+
   await addPlugins(repo, nodes, edges, {
-    withContents: layers.includes("user"),
-    configs: [
-      ...(userConfig === null
-        ? []
-        : [
-            {
-              layer: "user" as const,
-              file: `${HOME_PREFIX}.codex/config.toml`,
-              text: userConfig,
-              data: safeToml(userConfig),
-            },
-          ]),
-      ...dirs.flatMap(({ config }) => (config ? [{ ...config, layer: "project" as const }] : [])),
-    ],
+    withContents: withUser,
+    configs: dirs.flatMap(({ config, layer }) => (config ? [{ ...config, layer }] : [])),
   });
   edges.push(...pluginOverrides(nodes));
 

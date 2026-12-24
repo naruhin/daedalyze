@@ -182,6 +182,32 @@
       "command": "docs-server"
     },
     {
+      "id": "codex:mcpServer:user:private",
+      "kind": "mcpServer",
+      "name": "private",
+      "vendor": "codex",
+      "layer": "user",
+      "source": {
+        "file": "~/.codex/config.toml",
+        "range": [
+          1,
+          15
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "private-server",
+        "env": {
+          "TOKEN": "<redacted>"
+        }
+      },
+      "ext": {
+        "rangePrecision": "file"
+      },
+      "transport": "stdio",
+      "command": "private-server"
+    },
+    {
       "id": "codex:plugin:project:formatter@acme",
       "kind": "plugin",
       "name": "formatter@acme",

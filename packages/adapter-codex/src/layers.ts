@@ -1,18 +1,27 @@
-import { posix } from "node:path";
+import { join, posix } from "node:path";
 import {
   asString,
   asStringList,
   countLines,
   groupNodes,
+  HOME_PREFIX,
+  homeDirOf,
   hooksFromEventMap,
+  isSensitiveHomePath,
   leavesRepo,
   lineAt,
+  listDir,
   markNotLoaded,
   nodeId,
   overrideChain,
+  type RepoRef,
+  readHomeText,
   readText,
+  redactServer,
   type SourceDiagnostic,
+  samePath,
   walk,
+  walkHome,
 } from "@daedalyze/adapter-kit";
 import type { AgentNode, Edge, HookNode, IRNode, Layer, McpServerNode } from "@daedalyze/ir";
 import { findNodeAtLocation, parseTree } from "jsonc-parser";
@@ -29,7 +38,12 @@ import { parse as parseToml } from "smol-toml";
  * - Agents: the closest directory wins, and in one directory `[agents.<name>]`
  *   of `config.toml` wins over a file of `agents/`. `config_file` is relative
  *   to the `.codex/` directory; when it is missing the agent does not load.
- * A project that is not trusted has none of this, which the files do not show.
+ *
+ * With the user layer `~/.codex/` comes first, as the weakest directory, and
+ * `[projects."<path>"]` of its config says which directories are trusted: by
+ * the directory's own path, else by that of the root. One that is not has
+ * none of the above. Its skills load all the same, and so do its instructions
+ * unless the launch directory is marked as untrusted.
  */
 const VENDOR = "codex";
 
@@ -40,6 +54,8 @@ const isRecord = (v: unknown): v is Json =>
 /** One `.codex/` directory. */
 export interface ConfigDir {
   layer: Layer;
+  /** False: Codex leaves out the config, hooks and agents of the directory. */
+  trusted: boolean;
   /** Directory that holds it, "" for the root: part of the ids. */
   owner: string;
   /** The directory as source files name it. */
@@ -50,6 +66,8 @@ export interface ConfigDir {
   walk(dir: string, match: (path: string, name: string) => boolean): Promise<string[]>;
   /** Whether a path is out of reach, so nothing can be said about the file. */
   outside(path: string): Promise<boolean>;
+  /** The absolute path of a source file. */
+  absolute(path: string): string;
 }
 
 export function safeToml(text: string): Json {
@@ -60,20 +78,115 @@ export function safeToml(text: string): Json {
   }
 }
 
-export async function projectDir(root: string, owner: string): Promise<ConfigDir> {
+async function projectDir(root: string, owner: string, trusted: boolean): Promise<ConfigDir> {
   const dir = `${owner === "" ? "" : `${owner}/`}.codex`;
   const file = `${dir}/config.toml`;
   const text = await readText(root, file);
   return {
     layer: "project",
+    trusted,
     owner,
     dir,
     config: text === null ? null : { file, text, data: safeToml(text) },
     read: (path) => readText(root, path),
     walk: (path, match) => walk(root, path, match),
     outside: (path) => leavesRepo(root, path),
+    absolute: (path) => join(root, path),
   };
 }
+
+/** `~/.codex/`. Files the kit calls sensitive, such as `auth.json`, stay closed. */
+async function userDir(repo: RepoRef): Promise<ConfigDir> {
+  const dir = `${HOME_PREFIX}.codex`;
+  const file = `${dir}/config.toml`;
+  const inHome = (path: string) => path.slice(HOME_PREFIX.length);
+  const closed = (path: string) =>
+    !path.startsWith(HOME_PREFIX) || isSensitiveHomePath(inHome(path));
+  const read = async (path: string) => (closed(path) ? null : readHomeText(repo, inHome(path)));
+  const text = await read(file);
+  return {
+    layer: "user",
+    trusted: true,
+    owner: "",
+    dir,
+    config: text === null ? null : { file, text, data: safeToml(text) },
+    read,
+    walk: async (path, match) =>
+      (await walkHome(repo, inHome(path), match)).map((found) => `${HOME_PREFIX}${found}`),
+    outside: async (path) => closed(path) || leavesRepo(homeDirOf(repo), inHome(path)),
+    absolute: (path) => join(homeDirOf(repo), inHome(path)),
+  };
+}
+
+/** What Codex reads for a session, weakest first. */
+export interface Session {
+  /** Directories whose AGENTS.md and skills count: from the project root to the launch directory. */
+  path: string[];
+  /** `~/.codex/` with the user layer, then the trusted directories of `path`. */
+  dirs: ConfigDir[];
+  untrusted: ConfigDir[];
+  /** False when the launch directory is marked as untrusted: then no AGENTS.md of the project loads. */
+  guidance: boolean;
+  /** The user's config alone: a few keys count nowhere else. */
+  user: ConfigDir | null;
+}
+
+export async function sessionOf(
+  repo: RepoRef,
+  launchPath: readonly string[],
+  withUser: boolean,
+): Promise<Session> {
+  const user = withUser ? await userDir(repo) : null;
+  const path = await fromRoot(repo.root, launchPath, user);
+  const levels = trustLevels(user);
+  const levelAt = (dir: string) =>
+    levels.find(([place]) => samePath(place, join(repo.root, dir)))?.[1];
+  const inherited = levelAt(path[0] ?? "") ?? levelAt("");
+  // Without any entry Codex asks at the first start, so nothing is left out.
+  const decided = path.some((dir) => levelAt(dir)) || inherited !== undefined;
+  const all: ConfigDir[] = [];
+  for (const dir of path) {
+    const trusted = !decided || (levelAt(dir) ?? inherited) === "trusted";
+    all.push(await projectDir(repo.root, dir, trusted));
+  }
+  return {
+    path,
+    dirs: [...(user ? [user] : []), ...all.filter((dir) => dir.trusted)],
+    untrusted: all.filter((dir) => !dir.trusted),
+    guidance: (levelAt(path.at(-1) ?? "") ?? inherited) !== "untrusted",
+    user,
+  };
+}
+
+function trustLevels(user: ConfigDir | null): [path: string, level: string][] {
+  const projects = user?.config?.data.projects;
+  if (!isRecord(projects)) return [];
+  return Object.entries(projects).flatMap(([path, project]) => {
+    const level = isRecord(project) ? asString(project.trust_level) : undefined;
+    return level ? [[path, level] as [string, string]] : [];
+  });
+}
+
+/** `project_root_markers` of the user moves the root: the closest directory with one of them. */
+async function fromRoot(
+  root: string,
+  launchPath: readonly string[],
+  user: ConfigDir | null,
+): Promise<string[]> {
+  const markers = asStringList(user?.config?.data.project_root_markers);
+  if (!Array.isArray(user?.config?.data.project_root_markers)) return [...launchPath];
+  for (let i = launchPath.length - 1; i >= 0; i--) {
+    if (markers?.length && (await listDir(root, launchPath[i] ?? "", markers)).length > 0)
+      return launchPath.slice(i);
+  }
+  return launchPath.slice(-1);
+}
+
+/** Marks what Codex leaves out because its directory is not trusted. */
+export const untrusted = <N extends IRNode>(node: N): N => {
+  markNotLoaded(node, "untrusted");
+  return node;
+};
 
 /** The value of a key of the merged config: the closest directory that sets it. */
 export function setting(dirs: readonly ConfigDir[], ...path: string[]): unknown {
@@ -107,7 +220,8 @@ function eventMap(text: string): { events: unknown } | { problem: string } {
 export async function hooksOf(dirs: readonly ConfigDir[]): Promise<HookNode[]> {
   const nodes: HookNode[] = [];
   const off = setting(dirs, "features", "hooks") === false;
-  for (const { layer, owner, dir, config, read } of dirs) {
+  const switchedOff = hooksSwitchedOff(dirs);
+  for (const { layer, owner, dir, config, read, absolute } of dirs) {
     const file = `${dir}/hooks.json`;
     const text = await read(file);
     const map = text === null ? null : eventMap(text);
@@ -147,11 +261,30 @@ export async function hooksOf(dirs: readonly ConfigDir[]): Promise<HookNode[]> {
     for (const hook of found) {
       const name = qualified(owner, hook.name);
       const node = { ...hook, name, id: nodeId(VENDOR, "hook", layer, name) };
-      if (off) markNotLoaded(node, "disabled");
+      const [, group, index] = /:(\d+)\.(\d+)(?:@config\.toml)?$/.exec(hook.name) ?? [];
+      const event = hook.rawEvent.replace(/(?<=[a-z])(?=[A-Z])/g, "_").toLowerCase();
+      const isThis = (key: HookKey) =>
+        key.at === `${event}:${group}:${index}` && samePath(key.file, absolute(hook.source.file));
+      if (off || switchedOff.some(isThis)) markNotLoaded(node, "disabled");
       nodes.push(node);
     }
   }
   return nodes;
+}
+
+interface HookKey {
+  file: string;
+  at: string;
+}
+
+/** `[hooks.state."<file>:<event>:<group>:<index>"]` with `enabled = false`, in the user's config. */
+function hooksSwitchedOff(dirs: readonly ConfigDir[]): HookKey[] {
+  const hooks = dirs.find((dir) => dir.layer === "user")?.config?.data.hooks;
+  const state = isRecord(hooks) && isRecord(hooks.state) ? hooks.state : {};
+  return Object.entries(state).flatMap(([key, value]) => {
+    const [, file, at] = /^(.*):([a-z_]+:\d+:\d+)$/.exec(key) ?? [];
+    return file && at && isRecord(value) && value.enabled === false ? [{ file, at }] : [];
+  });
 }
 
 /** `hooks.json` files Codex drops as a whole. */
@@ -188,6 +321,18 @@ const merge = (weak: Json, strong: Json): Json => {
   return merged;
 };
 
+/** A server of the user's config: its shape, and the switches that hold no secrets. */
+function withoutSecrets(server: Json): Json {
+  const rest = Object.entries(server).filter(
+    ([key, value]) =>
+      typeof value === "boolean" ||
+      typeof value === "number" ||
+      key === "enabled_tools" ||
+      key === "disabled_tools",
+  );
+  return { ...redactServer(server), ...Object.fromEntries(rest) };
+}
+
 /**
  * One node per server with the values in force, at the closest file that
  * defines it; the other definitions follow it as overridden.
@@ -200,8 +345,9 @@ export function serversOf(dirs: readonly ConfigDir[]): { nodes: McpServerNode[];
     const servers = dir.config?.data.mcp_servers;
     if (!isRecord(servers)) continue;
     for (const name of Object.keys(servers).sort()) {
-      const raw = servers[name];
-      defined.set(name, [...(defined.get(name) ?? []), { dir, raw: isRecord(raw) ? raw : {} }]);
+      const own = isRecord(servers[name]) ? servers[name] : {};
+      const raw = dir.layer === "user" ? withoutSecrets(own) : own;
+      defined.set(name, [...(defined.get(name) ?? []), { dir, raw }]);
     }
   }
   for (const [name, places] of defined) {
@@ -209,7 +355,9 @@ export function serversOf(dirs: readonly ConfigDir[]): { nodes: McpServerNode[];
     const chain = places.toReversed().map(({ dir, raw }, i) => {
       const values = i === 0 ? places.reduce<Json>((all, place) => merge(all, place.raw), {}) : raw;
       const node = serverNode(name, values, dir);
-      if (i > 0) node.id = `${node.id}@${dir.config?.file}`;
+      // The id has the layer, so only files of one layer need telling apart.
+      if (i > 0 && dir.layer === places.at(-1)?.dir.layer)
+        node.id = `${node.id}@${dir.config?.file}`;
       if (places.length > 1) node.ext = { ...node.ext, mergedFrom };
       return node;
     });
@@ -281,6 +429,18 @@ export async function agentsOf(
   return { nodes, edges: groupNodes(rivals, (node) => node.name).flatMap((g) => overrideChain(g)) };
 }
 
+/** Keys of a user's agent that go into the IR; others may hold tokens. */
+const AGENT_KEYS = new Set([
+  "name",
+  "description",
+  "developer_instructions",
+  "model",
+  "model_reasoning_effort",
+  "sandbox_mode",
+  "nickname_candidates",
+  "config_file",
+]);
+
 function agentNode(
   { layer, owner }: ConfigDir,
   name: string,
@@ -289,6 +449,11 @@ function agentNode(
 ): AgentNode {
   const description = asString(raw.description);
   const model = asString(raw.model);
+  // An agent may bring its own MCP servers.
+  const kept =
+    layer === "user"
+      ? Object.fromEntries(Object.entries(raw).filter(([key]) => AGENT_KEYS.has(key)))
+      : raw;
   return {
     id: nodeId(VENDOR, "agent", layer, qualified(owner, name)),
     kind: "agent",
@@ -297,7 +462,7 @@ function agentNode(
     layer,
     source,
     load: "on-invoke",
-    raw,
+    raw: kept,
     ...(description ? { description } : {}),
     ...(model ? { model } : {}),
   };

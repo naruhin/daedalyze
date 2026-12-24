@@ -159,7 +159,7 @@ permissions:
 | Instructions, rules, skills, agents, hooks | ✅          | ✅                               |
 | MCP servers and plugins                    | ✅          | ✅                               |
 | Import of past sessions                    | ✅          | ✅                               |
-| User layer (`--user`)                      | ✅          | plugins only                     |
+| User layer (`--user`)                      | ✅          | ✅                               |
 | Watching a running session                 | ✅          | not yet                          |
 | Scenario runs in Docker                    | ✅          | built, not verified on real runs |
 

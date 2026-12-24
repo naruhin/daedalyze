@@ -10,7 +10,7 @@ Phase 0 is closed. Phase 1 is closed. Phase 2: steps 1–4 are done; steps 5 and
 step 7 is done and checked with real calls on Claude Code; steps 8 and 9 are done and checked; step 10
 is done. The phase criterion is met on Claude Code (repeatability, cost cap); runs on Codex are
 missing. Of the [backlog](BACKLOG.md), M1 to M6, I4, I5, I6 and I9 are done, and so is Live up to step 4a. `pnpm check`:
-1384 tests, 28 Biome warnings. The code is in a public GitHub repository, branch `main`; the newest
+1409 tests, 28 Biome warnings. The code is in a public GitHub repository, branch `main`; the newest
 release is 0.1.3: npm, the VS Code Marketplace, Open VSX, the JetBrains Marketplace.
 
 ### Open checks
@@ -20,13 +20,13 @@ These items cannot be closed by tests in the repository: they need real data, mo
 or a manual check. `[maint.]` means the maintainer does it, `[together]` means the maintainer's
 decision is needed and the work then continues here.
 
-| #   | Check                                                                                                                                                        | Who      | From               |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------------------ |
-| C1  | First real run: Claude Code passed on 2026-12-22 (score 1.00, $0.09, the MCP mock is bound to the harness). Left: Codex, needs an OpenAI key with quota      | together | Phase 2, steps 5–6 |
-| C2  | `dataset grade` on a real session: a scenario in `.daedalyze/scenarios/` of the maintainer's own repository                                                  | maint.   | Phase 2, step 2    |
-| C3  | `dataset mine` on real logs: quality of the proposals, secret redaction                                                                                      | maint.   | Phase 2, step 3    |
-| C4  | Re-import of Codex 0.166 sessions after the prompt fix: session `01a1a6fb…` should have 3 prompts                                                            | maint.   | Phase 1            |
-| C7  | Codex layers and project trust compared with an installed Codex. Done for the repository: context, hooks, MCP servers (`test/reality`); left: the user layer | together | Phase 0            |
+| #   | Check                                                                                                                                                    | Who      | From               |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------ |
+| C1  | First real run: Claude Code passed on 2026-12-22 (score 1.00, $0.09, the MCP mock is bound to the harness). Left: Codex, needs an OpenAI key with quota  | together | Phase 2, steps 5–6 |
+| C2  | `dataset grade` on a real session: a scenario in `.daedalyze/scenarios/` of the maintainer's own repository                                              | maint.   | Phase 2, step 2    |
+| C3  | `dataset mine` on real logs: quality of the proposals, secret redaction                                                                                  | maint.   | Phase 2, step 3    |
+| C4  | Re-import of Codex 0.166 sessions after the prompt fix: session `01a1a6fb…` should have 3 prompts                                                        | maint.   | Phase 1            |
+| C7  | Codex layers and project trust compared with an installed Codex. Done for the repository and the user layer (`test/reality`); left: managed requirements | together | Phase 0            |
 
 ### Publishing (needs the maintainer's accounts)
 
@@ -36,7 +36,7 @@ Nothing is open: 0.1.2 went to npm, the VS Code Marketplace, Open VSX and the Je
 ### Technical debt (can be done without the maintainer)
 
 - Claude Code: managed settings that are not files, `allowedMcpServers`/`deniedMcpServers`.
-- Codex: the user layer except plugins, managed requirements, `.codex/` of intermediate directories.
+- Codex: managed requirements and admin skills, `CODEX_HOME`, whether the user has reviewed a hook.
 
 ## Phase 2. Order of work
 

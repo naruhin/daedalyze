@@ -5,6 +5,14 @@ import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 
 const IGNORED_DIRS = new Set(["node_modules", ".git", "dist", "build", "coverage"]);
 
+/** Whether two absolute paths are the same as text; Windows ignores case. */
+export const samePath = (a: string, b: string) => {
+  const norm = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
+  return process.platform === "win32"
+    ? norm(a).toLowerCase() === norm(b).toLowerCase()
+    : norm(a) === norm(b);
+};
+
 export function toPosix(path: string): string {
   return sep === "/" ? path : path.split(sep).join("/");
 }
