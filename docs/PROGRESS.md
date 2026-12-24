@@ -9,8 +9,8 @@ Phase 0 is closed. Phase 1 is closed. Phase 2: steps 1–4 are done; steps 5 and
 6 are done in code and checked with a real run on Claude Code (Codex is waiting for a key with quota);
 step 7 is done and checked with real calls on Claude Code; steps 8 and 9 are done and checked; step 10
 is done. The phase criterion is met on Claude Code (repeatability, cost cap); runs on Codex are
-missing. The technical debt listed so far is closed. `pnpm check`: 832 tests,
-26 Biome warnings. The code is in a public GitHub repository, branch `main`; releases 0.1.0
+missing. Of the [backlog](BACKLOG.md), M1, M2, M4 and M6 are done, and so is Live up to step 4a. `pnpm check`:
+1076 tests, 26 Biome warnings. The code is in a public GitHub repository, branch `main`; releases 0.1.0
 and 0.1.1 are published to npm, extension 0.1.1 to the VS Code Marketplace
 and Open VSX, plugin 0.1.1 to the JetBrains Marketplace.
 
@@ -30,9 +30,11 @@ decision is needed and the work then continues here.
 | C5  | `Ctrl+K` in the VS Code panel reaches the palette and is not intercepted by an editor chord                                                             | maint.   | Phase 1, step 7    |
 | C7  | Codex semantics (layers, project trust) compared with an installed Codex, not only with the documentation                                               | together | Phase 0            |
 | C8  | The Fix window inside VS Code and a JetBrains IDE: `F`, `Ctrl+Enter`, `Esc`, the queue after writing                                                    | maint.   | M2, step 3         |
+| C9  | The Live screen inside VS Code and a JetBrains IDE, before 0.1.2                                                                                        | maint.   | Live               |
 
 ### Publishing (needs the maintainer's accounts)
 
+- 0.1.2 is next. `release.yml` was split into jobs and has not run since: release 0.1.2-rc.0 first.
 - Open VSX: 0.1.1 is public in the verified namespace `daedalyze`, trusted publishing is set up. Left:
   the first release through it.
 - JetBrains Marketplace: 0.1.1 is approved and public, with screenshots; the `JETBRAINS_TOKEN` secret is

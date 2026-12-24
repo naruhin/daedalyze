@@ -43,7 +43,7 @@
 Requires Node.js 22.13 or later. In the repository you want to look at:
 
 ```sh
-npx @daedalyze/cli scan           # what the harness contains, without installing anything
+npx @daedalyze/cli                # the harness at a glance and what matters now; nothing is installed
 ```
 
 To keep it:
@@ -53,6 +53,7 @@ npm install -g @daedalyze/cli     # commands: daedalyze, or dz for short
 dz                                # the harness at a glance, what matters now, the next command
 dz trace import                   # bring in your past Claude Code and Codex sessions
 dz ui                             # open the web UI in the browser
+dz                                # the start screen again, now with what was used
 ```
 
 Without imported sessions you see the configuration; with them, also what was used.
@@ -62,9 +63,10 @@ Without imported sessions you see the configuration; with them, also what was us
 ### Know what every session costs before the first prompt
 
 **Context** shows what each agent loads at session start, in tokens, and marks the _dead weight_:
-items loaded every time that no session ever used. The fix queue ranks what to clean up first.
+items loaded every time that no session ever used. **What matters now** names the few things to look at
+first, and the fix queue ranks the rest.
 
-<img src="docs/assets/screens/context.png" alt="The Context screen: a bar of the items the main agent loads, a skill marked as dead weight, budget limits and the fix queue" width="900">
+<img src="docs/assets/screens/context.png" alt="The Context screen: what matters now, a bar of the items the main agent loads with a skill marked as dead weight, budget limits and the fix queue" width="900">
 
 In the terminal: `dz budget`, `dz lint`, `dz coverage`. **Fix** next to a finding, or `dz lint --fix`, shows the
 change of the files and writes it once you confirm.
@@ -83,10 +85,6 @@ denial, and the tokens each one added. Past sessions can be replayed with pause,
 It only reads the log and stores nothing.
 
 In the terminal: `dz live`.
-
-> [!NOTE]
-> Live is not in 0.1.1. It comes with the next release; until then,
-> [run it from the sources](#development).
 
 <details>
 <summary><b>More screens</b>: usage map, one session, vendors side by side</summary>
@@ -150,7 +148,7 @@ The action takes one step in a workflow; its [README](action/README.md) has the 
 permissions:
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7
 - uses: naruhin/daedalyze/action@v0
 ```
 
@@ -205,9 +203,11 @@ before 1.0.
 - [x] Inventory, budget, lint and drift
 - [x] Past sessions, coverage, web UI, VS Code extension, GitHub Action
 - [x] Scenarios and rule checks on Claude Code
-- [x] JetBrains plugin on the Marketplace
+- [x] JetBrains plugin, Open VSX
+- [x] Live: running Claude Code sessions, replay of past ones
+- [x] Changing the harness: fixes of findings, `dz edit`
 - [ ] Scenario runs verified on Codex
-- [ ] Editing the harness and a component library
+- [ ] Component library
 - [ ] Harness builder
 
 Changes are in the [changelog](CHANGELOG.md), proposed features in the [backlog](docs/BACKLOG.md).

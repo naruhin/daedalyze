@@ -5,64 +5,88 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 ## Unreleased
 
-- `dz` without arguments in a terminal shows a start screen: the harness at a glance, what matters now and the next command. In a pipe it prints the help, as before.
-- `scan`, `lint`, `budget`, `drift` and `coverage` have colours, tables and bars in a terminal. Output to a file or a pipe, and JSON, are the same as before; `NO_COLOR` switches the colours off.
-- "What matters now" at the top of the Context screen: up to five statements about the whole harness, the most important first, each with one button to the place to act.
-- Fixed: findings dismissed in the Fix queue came back after the next import of sessions.
-- New option `dz lint --fix`: shows the fixes that leave nothing to decide as one change and writes it once
-  you confirm, or with `--confirm <id>` in a script.
-- Web UI: **Fix** in the Fix queue and on the page of a component (key `F`). It shows the change of the
-  files and what follows from it, and writes it once you confirm. For components never used in 20 or
-  more sessions, rules written twice, missing descriptions and misspelt references of custom sources; other
-  findings keep their recommendation.
-- A plugin for JetBrains IDEs, 2025.3.1 and later: the UI in a tool window, findings in the editor.
-  It is on the JetBrains Marketplace. Its `.zip` and the `.vsix` are attached to the GitHub release.
-- The VS Code extension is on Open VSX, for Cursor, Windsurf and VSCodium; releases publish it there.
-- New command `dz live`: lists the Claude Code sessions running in the repository and follows one,
-  with tools, skills, agents, hooks and tokens as they are logged. Nothing is stored.
-- Web UI: a new **Live** screen (Alt+8). It lists the sessions running in the repository, follows
-  one or waits for the next, and shows it on the graph of its harness: calls fly to their tool,
-  skill, MCP server or subagent and back, nodes grow with the tokens they added, failures, denials
-  and compactions have effects of their own. Next to it: what the context is made of, a feed with
-  the tokens of every call, and the components by tokens.
-- Live gives every group of subagents a node and a colour of its own, with the name of each run
-  around it; the phases of a workflow are groups.
-- Live can show the command, search pattern or URL of each call: **Show commands**, off by default.
-  Known kinds of secrets and home paths are cut out, and the text is never stored.
-- Sessions can be replayed on the Live graph: **Replay** on the page of a session, or one of the recent
-  sessions on the Live screen. Pause, drag to any moment, step between prompts, failures and
-  compactions, and choose the speed. A running session can be paused, wound back and brought to the
-  present again.
-- Live gives hints: files read again without a change, calls that keep failing or being denied, hooks
-  that block, results that fill the context. Each one leads to its moment in the session.
-- Live and `dz live` show how much room the context has before a compaction, learned from earlier
-  compactions of the same model in the imported sessions.
-- Live and `dz live` tell when a Claude Code session is stopped until you give a permission or answer
-  a question.
-- Live can notify you while you look elsewhere: a session waits for you, needs a permission or an
-  answer, ended in the middle of its work, or, if it is open on the screen, keeps failing.
-  **Notify me**, off by default; in the browser and in VS Code.
-- Fixed: agents started by a Claude Code workflow were missing from imported sessions, with all their
-  calls and tokens. Sessions already imported are read again on the next import.
-- Server: new methods `live/list`, `live/events` and `live/limits`.
-- Custom sources: `root` and `index.file` may no longer lead outside the repository. Links inside it are
-  followed. A skill in `<name>/SKILL.md` without a `name` is called after its directory, which changes its
-  id. Edge lists accept relative paths and objects.
-- Custom sources read YAML, JSON and TOML, several components from one file (`entries`), nested fields, hooks
-  and MCP servers. See `docs/custom-harness.md`.
+**New: change the harness**
+
+- **Fix** in the Fix queue and on the page of a component (key `F`): shows the change of the files and what
+  follows from it, and writes it once you confirm. For components never used in 20 or more sessions, rules
+  written twice, missing descriptions and misspelt references of custom sources; other findings keep their
+  recommendation.
+- `dz lint --fix`: shows the fixes that leave nothing to decide as one change and writes it once you
+  confirm, or with `--confirm <id>` in a script.
+- `dz edit`: changes the text, description, model, tools or paths of a component, removes it, or creates new
+  ones from a patch file, for Claude Code and Codex. It shows the diff and what changes in findings and
+  tokens, and writes only the change you confirm. Comments and formatting stay.
+
+**New: watch a running Claude Code session**
+
+- Web UI: the **Live** screen (Alt+8) lists the sessions running in the repository, follows one or waits for
+  the next, and shows it on the graph of its harness: calls fly to their tool, skill, MCP server or subagent
+  and back, nodes grow with the tokens they added, failures, denials and compactions have effects of their
+  own. Next to it: what the context is made of, a feed with the tokens of every call, and the components by
+  tokens. Every group of subagents has a node and a colour of its own; the phases of a workflow are groups.
+- **Replay**: an ended session on the same graph, from its page or from the Live screen. Pause, drag to any
+  moment, step between prompts, failures and compactions, and choose the speed. A running session can be
+  paused, wound back and brought to the present again.
+- Hints: files read again without a change, calls that keep failing or being denied, hooks that block,
+  results that fill the context. Each one leads to its moment in the session.
+- **Notify me**, off by default, in the browser and in VS Code: a session waits for you, needs a permission or
+  an answer, ended in the middle of its work, or, if it is open on the screen, keeps failing.
+- **Show commands**, off by default: the command, search pattern or URL of each call. Known kinds of secrets
+  and home paths are cut out, and the text is never stored.
+- `dz live`: the same in the terminal, with tools, skills, agents, hooks and tokens as they are logged.
+  Nothing is stored.
+- Both show how much room the context has before a compaction, learned from earlier compactions of the
+  same model in the imported sessions, and tell when a session is stopped until you give a permission or
+  answer a question.
+
+**New: what matters first**
+
+- "What matters now" at the top of the Context screen: up to five statements about the whole harness, the most
+  important first, each with one button to the place to act.
+- `dz` without arguments is a start screen: the harness at a glance, what matters now, the next command.
+- `scan`, `lint`, `budget`, `drift` and `coverage` have a layout with colours in a terminal. In files and pipes
+  their text is unchanged; `NO_COLOR` is respected.
+
+**New: where it runs**
+
+- A plugin for JetBrains IDEs, 2025.3.1 and later, on the JetBrains Marketplace: the UI in a tool window,
+  findings in the editor.
+- The VS Code extension is on Open VSX, for Cursor, Windsurf and VSCodium.
+- The `.vsix` and the `.zip` of the plugin are attached to the GitHub release.
+
+**More of the harness is read**
+
 - Claude Code: files imported with `@path` count towards the context, and links to skills and rules are
   followed. Budgets of repositories that use them grow. Codex: links to skill folders are followed.
 - Claude Code: `AGENTS.md` is read when there is no `CLAUDE.md`, as the CLI does since 2.1.277. Repositories
   with `AGENTS.md` only now show a Claude Code context; `dz drift` and `dz run` do not add the vendor.
+- With `--user`: the managed layer of Claude Code (instructions, skills, agents, settings and MCP servers set by
+  an organisation), and the plugins of Codex with their skills, hooks and MCP servers.
+- A component replaced by another of the same name is marked as overridden and no longer counts towards the
+  context.
+- Custom sources read YAML, JSON and TOML, several components from one file (`entries`), nested fields, hooks
+  and MCP servers. See `docs/custom-harness.md`.
+- Custom sources: `root` and `index.file` may no longer lead outside the repository. Links inside it are
+  followed. A skill in `<name>/SKILL.md` without a `name` is called after its directory, which changes its
+  id. Edge lists accept relative paths and objects.
 - New lint rules `sources/*`: globs that match nothing, metadata that is not valid YAML, links that are not
   followed, and directories such as `.ai/` that no source describes.
-- New command `dz edit`: changes the text, description, model, tools or paths of a component, removes it, or
-  creates new ones from a patch file, for Claude Code and Codex. It shows the diff and what changes in
-  findings and tokens, and writes only the change you confirm. Comments and formatting stay.
-- The local server has the methods `edit/preview` and `edit/apply`.
-- Fixed: in the copy of the repository made for a run, absolute links led to the original files. They lead
-  into the copy now. Repositories with junctions can be copied on Windows.
-- Fixed: ablation of a skill whose directory is a link removes the link, not the files it leads to.
+
+**Also changed**
+
+- The search on the page of a session covers the whole session, not only its first 5,000 events.
+- In the browser, Settings → "Open files in" makes a click on a file open it in the editor you choose.
+- Server: new methods `live/list`, `live/events`, `live/limits`, `edit/preview` and `edit/apply`.
+
+**Fixed**
+
+- Findings dismissed in the Fix queue came back after the next import of sessions.
+- Agents started by a Claude Code workflow were missing from imported sessions, with all their calls and
+  tokens. Sessions already imported are read again on the next import.
+- In the copy of the repository made for a run, absolute links led to the original files. They lead into the
+  copy now. Repositories with junctions can be copied on Windows.
+- Ablation of a skill whose directory is a link removes the link, not the files it leads to.
+- VS Code: the Components view could show components again after the analysis server had failed.
 
 ## 0.1.1 (2026-12-23)
 

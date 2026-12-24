@@ -123,7 +123,8 @@ layer and of plugins.
 
 The same UI opens with `dz ui`, in the VS Code extension and in the JetBrains plugin.
 
-- **Context**: what each agent carries at session start and what of it is used.
+- **Context**: what matters now, what each agent carries at session start and what of it is used, and the
+  Fix queue. **Fix** shows the change of the files and writes it once you confirm.
 - **Structure**: the whole harness as a graph folded into groups: vendor, kind, folders. Open a
   group to see what is inside. It draws what each agent loads, may invoke and may delegate to,
   plugins and file references. Orange links were used in the sessions, blue ones are set by the
@@ -135,7 +136,8 @@ The same UI opens with `dz ui`, in the VS Code extension and in the JetBrains pl
 - **Tests** and **Rules**: scenarios, runs and the status of each rule, with the commands to copy.
 - **Live**: a session running now on the graph of its harness: every call as it is logged, nodes
   that grow with the tokens they add, failures and denials, a feed and what the context is made of.
-  It only reads the log and stores nothing. An ended session can be replayed with pause, rewind and
+  It only reads the log and stores nothing. **Notify me** (browser and VS Code) tells when a session waits for
+  you. An ended session can be replayed with pause, rewind and
   speed.
 
 In the browser a click on a file copies its path. To open files instead, choose an editor under

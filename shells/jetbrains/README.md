@@ -18,6 +18,8 @@ session logs of Claude Code and Codex on your machine.
 - **Tools → Daedalyze → Open Daedalyze**, or the Daedalyze icon on the right.
 - **Import Session Logs** brings in local Claude Code and Codex sessions: with them you also see what
   was used.
+- **Fix** in the Fix queue (key `F`) shows the change of the files and writes it once you confirm.
+- **Live** follows a running Claude Code session on the graph of its harness, and replays past ones.
 - `Ctrl+K` (`⌘K`) in the tool window opens its command palette.
 - **Settings → Tools → Daedalyze**: theme, user layer (`~/.claude`), path of Node.js.
 - **Settings → Editor → Inspections → Daedalyze** turns the findings in the editor off.
@@ -27,8 +29,9 @@ returning to the IDE window for edits made elsewhere. **Reload Harness** reads t
 
 ## Privacy
 
-Everything runs locally, in a Node.js process the plugin starts; there is no telemetry. Daedalyze only
-reads files and never runs the hooks, plugins or MCP servers of the project. Of session logs it stores
+Everything runs locally, in a Node.js process the plugin starts; there is no telemetry. Files of
+the harness change only through **Fix**, exactly as you saw and confirmed. The hooks, plugins and MCP servers
+of the project are never run. Of session logs it stores
 sizes, digests, names and paths, not the text of prompts or results. The only download is Node.js,
 after you agree to it.
 

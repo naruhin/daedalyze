@@ -29,8 +29,8 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | M5  | Session names people can tell apart   | Must have    | M    | New                  | —          | Not started |
 | M6  | Summary from `dz` without arguments   | Must have    | S    | Specified            | M4         | Done        |
 | I1  | Transfer between vendors              | Important    | L    | Partly (phase 3)     | M1         | Not started |
-| I2  | Compaction forecast                   | Important    | M    | New                  | —          | Not started |
-| I3  | Session notifications                 | Important    | M    | New                  | I2 in part | Not started |
+| I2  | Compaction forecast                   | Important    | M    | New                  | —          | In progress |
+| I3  | Session notifications                 | Important    | M    | New                  | I2 in part | In progress |
 | I4  | Hints outside the Live screen         | Important    | M    | Partly (Live)        | —          | Not started |
 | I5  | Automatic refresh in the browser      | Important    | M    | New                  | —          | Not started |
 | I6  | More security lint rules              | Important    | M    | Partly (Static lint) | —          | Not started |
@@ -46,12 +46,10 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N4  | Token counts with a sense of scale    | Nice to have | S    | New                  | —          | Not started |
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Not started |
 
-**Suggested order:** M1 → M2 → M4 → M5 → M6 → M3, then I4, I5 and I9 as smaller tasks between the
-large ones. M4–M6 do not need M1 and can go first if a quick visible result matters more.
+**Suggested order:** M5 → M3, then I4, I5 and I9 as smaller tasks between the large ones.
 
 **Order of vendors:** I7 (Codex) → I10 (custom harnesses) → I11 (Copilot CLI) → I12 (Cursor) → N5
-(OpenCode). New adapters start after M1, because M1 changes the adapter contract. The defects listed in
-I10 need nothing else and can be fixed at any time.
+(OpenCode). M1, which changed the adapter contract, is done, so new adapters can start.
 
 ---
 
@@ -235,6 +233,8 @@ same. Prompt text is not stored on purpose, so it cannot be the title.
 
 **Problem.** Live shows the size of the context, but not how close it is to a compaction.
 
+**State.** The Live screen and `dz live` show the room before a compaction. Left: measuring the error.
+
 **Scope**
 
 - An estimate of the tokens left for the main agent, on the Live screen and in `dz live`.
@@ -253,6 +253,9 @@ feature is on by default.
 ### I3. Session notifications
 
 **Problem.** The user has to keep the Live screen open to notice that a session needs them.
+
+**State.** **Notify me** works in the browser and in VS Code, with one switch for all events. Left: JetBrains, a
+switch per event, "close to a compaction".
 
 **Scope**
 
@@ -536,5 +539,4 @@ Planned in `SPEC.md`, but not before the must-have tier is finished and users as
 ## Not tracked here
 
 Releasing the finished work, publishing to the marketplaces and open manual checks are in the "State"
-section of [`PROGRESS.md`](PROGRESS.md). Before the next release, Live still has to be checked by hand
-in the VS Code and JetBrains panels.
+section of [`PROGRESS.md`](PROGRESS.md).

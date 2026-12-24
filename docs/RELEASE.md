@@ -64,6 +64,13 @@ Before a release, check the newest IDE: `./gradlew verifyPlugin -PverifyAlso=<ve
 
 ## Every release
 
+Before the version changes: the changelogs name every change since the last tag
+(`git log --no-merges vA.B.C..main`), the READMEs of the root, the CLI, the action and both shells are true for
+the new version, and the images in `docs/assets/screens/` show the current UI. The npm packages, the `.vsix`
+and the plugin carry their README with them, so it cannot be corrected after the tag.
+
+After a change of the workflow, release an `X.Y.Z-rc.N` first: it goes through everything except the shells.
+
 1. `pnpm release:version X.Y.Z` sets the version in every `package.json`, in `VERSION` of the
    CLI and in `gradle.properties` of the JetBrains plugin (a test fails if they ever differ). Add `## X.Y.Z (date)` to `CHANGELOG.md`; in
    `shells/vscode/CHANGELOG.md` and `shells/jetbrains/CHANGELOG.md` move `## X.Y.Z (unreleased)` to
@@ -128,9 +135,3 @@ Users reference `naruhin/daedalyze/action@v0` (the major tag) or an exact `@vX.Y
 Marketplace lists only actions whose `action.yml` is at the root of a repository of its own, so
 a listing there would need a separate repository fed with `action/` on release; using the action
 does not.
-
-## Checked locally (0.1.0)
-
-`pnpm release:publish --dry-run` packed all ten packages: `dist/`, `README.md` and `LICENSE` in
-each, no `src/`, `ui/` in the CLI, `workspace:*` replaced with `0.1.0`. The tarballs installed with
-npm into an empty project; `dz --version` printed `0.1.0` and `daedalyze scan` read a fixture.
