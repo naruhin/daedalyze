@@ -1,4 +1,5 @@
 import { ConfigError, type IRPatchOp } from "@daedalyze/adapter-kit";
+import { MAX_SESSION_NAME } from "@daedalyze/store";
 import { z } from "zod";
 import { UsageError } from "./host.ts";
 import { MAX_WAIT_MS } from "./live.ts";
@@ -114,6 +115,7 @@ const PARAMS: Record<Method, z.ZodType> = {
       vendor: vendor.optional(),
       outcome: z.enum(["all", "issues", "compacted"]).optional(),
       sort: z.enum(["newest", "peak"]).optional(),
+      pinnedFirst: z.boolean().optional(),
       from: time.optional(),
       to: time.optional(),
       limit: count(Number.MAX_SAFE_INTEGER).optional(),
@@ -122,6 +124,13 @@ const PARAMS: Record<Method, z.ZodType> = {
     .strict()
     .optional(),
   "sessions/get": z.object(sessionRef).strict(),
+  "sessions/label": z
+    .strictObject({
+      ...sessionRef,
+      name: z.string().max(MAX_SESSION_NAME).nullable().optional(),
+      pinned: z.boolean().optional(),
+    })
+    .refine((p) => p.name !== undefined || p.pinned !== undefined, "neither name nor pinned"),
   "sessions/events": z
     .object({
       ...sessionRef,
@@ -182,6 +191,7 @@ const HANDLERS: Record<Method, Handler> = {
   "drift/get": (s) => s.drift(),
   "sessions/list": (s, p) => s.sessionList(p),
   "sessions/get": (s, p) => s.session(p),
+  "sessions/label": (s, p) => s.label(p),
   "sessions/events": (s, p) => s.events(p),
   "sessions/marks": (s, p) => s.marks(p),
   "component/get": (s, p) => s.component(p),

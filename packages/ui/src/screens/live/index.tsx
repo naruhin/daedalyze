@@ -12,8 +12,16 @@ import { useQuery } from "@tanstack/react-query";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useRpc, useTransport } from "../../api.ts";
 import { formatNumber, plural, shortId, shortTokens } from "../../format.ts";
-import { kindLabel, sessionTitle, shortDateTime, vendorLabel } from "../../labels.ts";
+import {
+  automaticName,
+  kindLabel,
+  sessionFacts,
+  sessionName,
+  shortDateTime,
+  vendorLabel,
+} from "../../labels.ts";
 import { useStuckNotice } from "../../shell/notices.ts";
+import { SessionLabelButtons } from "../../shell/SessionName.tsx";
 import { useUi } from "../../store.ts";
 import {
   Button,
@@ -137,8 +145,11 @@ const STATUS_TEXT: Record<Exclude<LiveSessionInfo["status"], "waiting">, string>
   unknown: "running",
 };
 
-const titleOf = (s: LiveSessionInfo): string =>
+/** The vendor's title, which may retell the prompt, else vendor and id. */
+const plainTitle = (s: LiveSessionInfo): string =>
   s.name || `${vendorLabel(s.vendor)} ${shortId(s.sessionId)}`;
+
+const titleOf = (s: LiveSessionInfo): string => s.label?.name || plainTitle(s);
 
 function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
   const showLive = useUi((u) => u.showLive);
@@ -146,7 +157,7 @@ function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
   const where = repoPath(s.cwd, root);
   const facts = [
     vendorLabel(s.vendor),
-    s.name ? shortId(s.sessionId) : undefined,
+    s.name || s.label?.name ? shortId(s.sessionId) : undefined,
     s.entrypoint,
     where !== root?.replaceAll("\\", "/") && where !== s.cwd ? where : undefined,
   ].filter(Boolean);
@@ -275,9 +286,9 @@ function Recent({ running }: { running: readonly LiveSessionInfo[] }) {
             >
               <i className="lv-dot" aria-hidden="true" />
               <span className="lv-session-main">
-                <b>{sessionTitle(s)}</b>
+                <b>{sessionName(s)}</b>
                 <small>
-                  {vendorLabel(s.vendor)} · {shortId(s.sessionId)}
+                  {sessionFacts(s)} · {shortId(s.sessionId)}
                 </small>
               </span>
               <span className="lv-session-side">
@@ -377,6 +388,8 @@ function Session({
   const player = usePlayer(feed);
   const { model, session, phase } = player;
   const { past } = feed;
+  // A session that has ended may be imported: then it has a name of its own there.
+  const imported = useRpc("sessions/get", target, { enabled: feed.phase === "ended" }).data;
   // The seconds of a wait; while it is played the player renders.
   useNow(player.edge && (phase === "following" || phase === "loading"));
   const now = player.clock();
@@ -416,12 +429,18 @@ function Session({
     else if (n?.main) ui().showContext({ vendor: target.vendor, agent: null });
   };
   const start = session?.startedAt ?? model.startedAt;
+  const running = feed.phase === "following";
+  const label = running ? session?.label : (imported?.label ?? undefined);
+  const automatic =
+    session?.name ||
+    (imported?.summary && automaticName({ ...imported.session, summary: imported.summary })) ||
+    (session ? plainTitle(session) : `Session ${shortId(target.sessionId)}`);
   const until = player.edge && phase === "ended" && model.lastAt ? Date.parse(model.lastAt) : now;
   return (
     <Page>
       <Hero
         replay={past}
-        title={session ? titleOf(session) : `Session ${shortId(target.sessionId)}`}
+        title={label?.name || automatic}
         meta={
           <>
             <StateLine feed={player} now={now} />
@@ -439,6 +458,13 @@ function Session({
         }
         actions={
           <>
+            {(running || imported) && (
+              <SessionLabelButtons
+                size="md"
+                session={{ ...target, own: label?.name, automatic }}
+                pinned={label?.pinned ?? false}
+              />
+            )}
             {past && (
               <Button kind="secondary" onClick={() => ui().showSession(target)}>
                 Session page

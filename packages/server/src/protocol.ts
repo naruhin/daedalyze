@@ -26,7 +26,7 @@ import type {
   TraceEventType,
 } from "@daedalyze/ir";
 import type { ArmComparison, RuleStatusRow, RunCoverageReport } from "@daedalyze/runner";
-import type { SessionSummary } from "@daedalyze/store";
+import type { LabelChange, SessionLabel, SessionSummary } from "@daedalyze/store";
 
 export const PROTOCOL_VERSION = 1;
 
@@ -83,9 +83,9 @@ export interface IrParams {
   rules?: boolean;
 }
 
-/** `workspace/changed` notification: the server reloaded the harness or imported sessions. */
+/** `workspace/changed` notification: the server reloaded the harness, imported or labelled sessions. */
 export interface ChangedNotification {
-  reason: "reload" | "import";
+  reason: "reload" | "import" | "label";
 }
 
 // ---------- findings ----------
@@ -281,6 +281,8 @@ export interface SessionsParams {
   outcome?: SessionOutcomeFilter;
   /** Default `newest`. */
   sort?: SessionOrder;
+  /** Pinned sessions before the others, each part in the order of `sort`. Default off. */
+  pinnedFirst?: boolean;
   /** Sessions started at or after this time (ISO 8601); sessions without a start are left out. */
   from?: string;
   /** Sessions started before this time (ISO 8601). */
@@ -292,9 +294,16 @@ export interface SessionsParams {
 
 /**
  * Totals of one session from its events (logs). The store keeps no prompt or
- * tool-result text, so a session has no title: name it by vendor, start, branch and model.
+ * tool-result text, so `name` is made of paths, counts and times.
  */
 export interface SessionStats {
+  /**
+   * Name from the files, tools and times of the session, never from its texts:
+   * `Edits in packages/ui · 3 subagents · 42 min`.
+   */
+  name: string;
+  /** Time with work in it: pauses of more than 10 minutes are left out. */
+  activeMs?: number;
   /** From the first to the last event. */
   durationMs?: number;
   prompts: number;
@@ -341,7 +350,10 @@ export interface LiveLimitsResult {
   limits: CompactionLimit[];
 }
 
-export type SessionListItem = SessionSummary & { summary?: SessionStats };
+export type { SessionLabel };
+
+/** `label`: the own name and pin of the user; absent when there are none. */
+export type SessionListItem = SessionSummary & { summary?: SessionStats; label?: SessionLabel };
 
 export interface SessionsResult {
   total: number;
@@ -352,6 +364,9 @@ export interface SessionRef {
   vendor: string;
   sessionId: string;
 }
+
+/** An own name or a pin for a session, imported or running. The answer is the label as it is then. */
+export interface LabelParams extends SessionRef, LabelChange {}
 
 /** One agent of a session: the root, or a subagent run. */
 export interface AgentRun {
@@ -390,6 +405,9 @@ export interface ContextSample {
 
 export interface SessionDetail {
   session: SessionSummary;
+  /** Totals as in `sessions/list`; absent from older servers. */
+  summary?: SessionStats;
+  label?: SessionLabel;
   agents: AgentRun;
   context: ContextSample[];
   counts: Partial<Record<TraceEventType, number>>;
@@ -688,6 +706,8 @@ export interface LiveSessionInfo extends SessionRef {
   waitingFor?: "permission" | "answer" | "other";
   /** Title given by the vendor. May quote the prompt; never stored. */
   name?: string;
+  /** Own name and pin of the user, as in `sessions/list`. */
+  label?: SessionLabel;
   startedAt?: string;
   vendorVersion?: string;
   /** Where it runs, in the vendor's words: `cli`, `claude-vscode`. */
@@ -857,6 +877,7 @@ export interface Methods {
   "drift/get": [Record<string, never> | undefined, DriftResult];
   "sessions/list": [SessionsParams | undefined, SessionsResult];
   "sessions/get": [SessionRef, SessionDetail];
+  "sessions/label": [LabelParams, SessionLabel];
   "sessions/events": [EventsParams, EventsResult];
   "sessions/marks": [MarksParams, MarksResult];
   "component/get": [ComponentParams, ComponentResult];

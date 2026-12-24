@@ -107,8 +107,11 @@ describe("sessions history", () => {
       expect(within(s1).getByText(badge)).toBeTruthy();
     }
     expect(s1.getAttribute("aria-label")).toContain("9 model calls, 8 tool calls, 1 subagent");
-    // No prompt text is stored: the title is vendor, start, branch and model.
-    expect(s1.getAttribute("aria-label")).toMatch(/^Claude Code · .* · main · claude-opus-5-5,/);
+    // No prompt text is stored: the name comes from files and counts, the facts follow.
+    expect(within(s1).getByText("Reads in src/api/users.ts · 1 subagent · 1 min")).toBeTruthy();
+    expect(s1.getAttribute("aria-label")).toMatch(
+      /^Reads in src\/api\/users\.ts · 1 subagent · 1 min, Claude Code · .* · main · claude-opus-5-5,/,
+    );
     expect(s1.querySelector("svg.dz-spark")).toBeTruthy();
     // The peak is the main agent's, and says so.
     expect(within(s1).getByText("main peak")).toBeTruthy();
@@ -134,7 +137,7 @@ describe("sessions history", () => {
     expect(within(s1).getByTitle("Skill invoked most")).toBeTruthy();
 
     const list = transport.requests.find((r) => r.method === "sessions/list");
-    expect(list?.params).toEqual({ limit: 100, offset: 0 });
+    expect(list?.params).toEqual({ limit: 100, offset: 0, pinnedFirst: true });
 
     fireEvent.click(s1);
     expect(useUi.getState()).toMatchObject({ route: "session", session: S1 });

@@ -100,3 +100,6 @@ export function migrateDatabase(from: string, to: string): string {
  */
 export const defaultRunStoreFile = (): string =>
   migrateDatabase(join(cacheDir(), "runs.sqlite"), join(dataDir(), "runs.sqlite"));
+
+/** Own names and pins of sessions: made by the user, so not in the cache. */
+export const defaultLabelStoreFile = (): string => join(dataDir(), "labels.sqlite");

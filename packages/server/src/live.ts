@@ -10,6 +10,7 @@ import type {
 } from "@daedalyze/adapter-kit";
 import { bindEvents } from "@daedalyze/engine";
 import type { TraceEvent } from "@daedalyze/ir";
+import type { SessionLabel } from "@daedalyze/store";
 import { callText } from "./call-text.ts";
 import { ADAPTERS, builtinsByVendor, type Harness, homeOf } from "./host.ts";
 import type {
@@ -89,11 +90,21 @@ export class LiveSessions {
     private readonly home?: string,
     /** Imported events of a session, bound to the harness; `undefined`: not imported. */
     private readonly imported?: (ref: SessionRef) => Promise<readonly TraceEvent[] | undefined>,
+    /** Own names and pins, read anew each time: another window may change them. */
+    private readonly labels?: () => Promise<(ref: SessionRef) => { label?: SessionLabel }>,
   ) {}
 
   /** The harness changed: events have to be bound to it again. */
   clear(): void {
     this.followed.clear();
+  }
+
+  /** The own name or pin of a session changed: who waits for its events is told at once. */
+  relabelled(ref: SessionRef): void {
+    for (const entry of this.followed.values()) {
+      if (entry.info.vendor === ref.vendor && entry.info.sessionId === ref.sessionId)
+        entry.infoRev = ++entry.rev;
+    }
   }
 
   private async repo(): Promise<RepoRef> {
@@ -117,8 +128,10 @@ export class LiveSessions {
     const lists = await Promise.all(
       adapters.map(async (a) => ((await a.liveSessions?.(repo)) ?? []).map((s) => infoOf(a.id, s))),
     );
+    const labelled = await this.labels?.();
     const sessions = lists
       .flat()
+      .map((s) => ({ ...s, ...labelled?.(s) }))
       .sort((a, b) => (b.startedAt ?? "").localeCompare(a.startedAt ?? ""));
     return {
       cursor: createHash("sha256").update(JSON.stringify(sessions)).digest("hex").slice(0, 16),
@@ -139,7 +152,11 @@ export class LiveSessions {
       if (!entry) return undefined;
       await this.read(entry);
       const result = this.since(entry, params.cursor);
-      if (result.news || Date.now() >= deadline) return result.reply;
+      if (result.news || Date.now() >= deadline) {
+        const { reply } = result;
+        const labelled = await this.labels?.();
+        return { ...reply, session: { ...reply.session, ...labelled?.(reply.session) } };
+      }
       await sleep(Math.min(POLL_MS, Math.max(1, deadline - Date.now())), undefined, { signal });
     }
   }

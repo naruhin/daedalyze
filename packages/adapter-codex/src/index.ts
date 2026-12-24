@@ -110,6 +110,10 @@ export const adapter: HarnessAdapter = {
       { name: "view_image", about: "looks at an image" },
       { name: "web_search", about: "searches the web" },
     ],
+    toolUse: {
+      edits: ["apply_patch"],
+      commands: ["exec_command", "shell_command", "shell", "local_shell"],
+    },
   },
   // Bump when a fix changes the events of unchanged logs.
   traceVersion: 2,

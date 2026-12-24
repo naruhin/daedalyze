@@ -481,8 +481,8 @@
 :root:root .sx-row,
 :root:root .sx-head {
   grid-template-columns:
-    82px minmax(170px, 1.2fr) 128px 196px 144px minmax(110px, 0.7fr)
-    minmax(190px, 1fr);
+    82px minmax(230px, 2.4fr) 124px 196px 138px minmax(110px, 0.7fr)
+    minmax(150px, 0.9fr);
   gap: 16px;
   padding: 9px 8px;
 }
@@ -528,12 +528,6 @@
 }
 :root:root .sx-when b {
   font-size: 13px;
-}
-:root:root .sx-branch {
-  padding: 0;
-  border: 0;
-  color: var(--dz-muted);
-  background: none;
 }
 :root:root .sx-kda {
   display: grid;
@@ -755,7 +749,7 @@
 @media (max-width: 1240px) {
   :root:root .sx-row,
   :root:root .sx-head {
-    grid-template-columns: 82px minmax(150px, 1.2fr) 124px 190px 132px minmax(120px, 1fr);
+    grid-template-columns: 82px minmax(200px, 2fr) 120px 190px 128px minmax(110px, 0.8fr);
   }
   .sx-head > :nth-child(6) {
     display: none;
@@ -764,7 +758,7 @@
 @media (max-width: 1040px) {
   :root:root .sx-row,
   :root:root .sx-head {
-    grid-template-columns: 82px minmax(130px, 1fr) 124px 190px minmax(110px, 1fr);
+    grid-template-columns: 82px minmax(180px, 2fr) 120px 190px minmax(100px, 0.8fr);
   }
   :root:root :is(.sx-row, .sx-head) .sx-kda {
     display: none;
@@ -780,8 +774,9 @@
   :root:root .sx-row {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
-      "who when"
-      "outcome ctx"
+      "who who"
+      "outcome when"
+      "ctx ctx"
       "flags flags";
     gap: 6px 12px;
   }

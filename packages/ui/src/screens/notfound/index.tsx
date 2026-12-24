@@ -13,7 +13,8 @@ import {
   kindLabel,
   type NamedNode,
   nodeDisplayName,
-  sessionTitle,
+  sessionFacts,
+  sessionName,
   vendorLabel,
 } from "../../labels.ts";
 import { matchEntries, type PaletteEntry } from "../../shell/Palette.tsx";
@@ -73,8 +74,8 @@ function useTargets(): PaletteEntry[] {
       out.push({
         id: `session:${s.vendor}/${s.sessionId}`,
         group: "Sessions",
-        title: sessionTitle(s),
-        sub: `${s.sessionId} · ${shortId(s.sessionId)}`,
+        title: sessionName(s),
+        sub: `${sessionFacts(s)} · ${s.sessionId} · ${shortId(s.sessionId)}`,
         icon: "session",
         color: "var(--dz-fg-2)",
         run: () => ui().showSession({ vendor: s.vendor, sessionId: s.sessionId }),

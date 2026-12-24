@@ -86,6 +86,10 @@ describe("daedalyze trace and coverage", () => {
       model: "claude-opus-5-5",
       vendorVersion: "2.1.200",
     });
+    // The names scripts and pipes get too; the newest stays first there.
+    expect(sessions[0].summary.name).toBe("Reads in src/api/users.ts · 1 subagent · 1 min");
+    const text = (await daedalyze("trace", "list", repo, "--store", store)).stdout.split("\n");
+    expect(text[0]).toMatch(/ events {2}\.? *Reads in src\/api\/users\.ts · 1 subagent · 1 min$/);
     const elsewhere = await daedalyze("trace", "list", join(tmp, "home"), "--store", store);
     expect(elsewhere.stdout).toContain("no imported sessions");
   });

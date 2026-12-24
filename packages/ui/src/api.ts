@@ -1,4 +1,5 @@
 import type {
+  ChangedNotification,
   ImportProgressNotification,
   Method,
   ParamsOf,
@@ -57,6 +58,14 @@ export function useRpc<M extends Method>(
   });
 }
 
+/** Refetches what shows own names and pins of sessions. */
+export const refreshLabels = (client: QueryClient): Promise<unknown> =>
+  Promise.all(
+    ["sessions/list", "sessions/get", "live/list"].map((method) =>
+      client.invalidateQueries({ queryKey: [method] }),
+    ),
+  );
+
 /**
  * Refetches every query when the server reports a change of config or logs,
  * and keeps the progress of an import (`trace/progress`) in the store.
@@ -67,7 +76,10 @@ export function useWorkspaceChanges(): void {
   useEffect(
     () =>
       transport.onNotification((method, params) => {
-        if (method === "workspace/changed") void client.invalidateQueries();
+        if (method === "workspace/changed") {
+          const { reason } = (params ?? {}) as Partial<ChangedNotification>;
+          void (reason === "label" ? refreshLabels(client) : client.invalidateQueries());
+        }
         if (method === "trace/progress") {
           useUi.setState({ importProgress: params as ImportProgressNotification });
         }

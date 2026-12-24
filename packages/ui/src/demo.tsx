@@ -95,6 +95,8 @@ const live = demoLive();
 /** The demo is also published on GitHub Pages: say what to do instead. */
 const DEMO_ONLY = "This demo shows sample data. For your own: npx @daedalyze/cli ui";
 
+const WRITES = new Set(["trace/import", "workspace/reload", "edit/apply", "sessions/label"]);
+
 const transport: Transport = {
   host: "test",
   async request(method, params, signal) {
@@ -109,8 +111,7 @@ const transport: Transport = {
       return demoAnswer(mode, method, params, page, lookup) as never;
     }
     const answer = lookup(method, params);
-    if (method === "trace/import" || method === "workspace/reload" || method === "edit/apply")
-      throw new RpcError(-32002, DEMO_ONLY);
+    if (WRITES.has(method)) throw new RpcError(-32002, DEMO_ONLY);
     if (answer === undefined) throw new RpcError(-32002, `demo has no answer for ${method}`);
     return demoAnswer(mode, method, params, answer, lookup) as never;
   },

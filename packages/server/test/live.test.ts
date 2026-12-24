@@ -29,7 +29,12 @@ function setup() {
       JSON.stringify({ sessionId: "s1", cwd: repo, startedAt: Date.now(), status: value }),
     );
   status("busy");
-  const service = new HarnessService({ path: repo, store: ":memory:", logsHome: home });
+  const service = new HarnessService({
+    path: repo,
+    store: ":memory:",
+    logsHome: home,
+    labels: join(base, "data", "labels.sqlite"),
+  });
   let n = 0;
   const line = (type: string, fields: object) =>
     `${JSON.stringify({
@@ -173,6 +178,22 @@ describe("live sessions", () => {
     const { cursor } = await t.service.liveEvents(ref);
     await t.service.reload();
     expect(await t.service.liveEvents({ ...ref, cursor })).toMatchObject({ reset: true });
+    await t.service.close();
+  });
+
+  it("takes an own name before the session is imported and tells a waiting list", async () => {
+    const t = setup();
+    const { cursor } = await t.service.liveList();
+    const waiting = t.service.liveList({ cursor, waitMs: 5000 });
+    await t.service.label({ ...ref, name: "Login bug", pinned: true });
+    const label = { name: "Login bug", pinned: true };
+    expect((await waiting).sessions).toMatchObject([{ ...ref, label }]);
+    const { cursor: at, session } = await t.service.liveEvents(ref);
+    expect(session.label).toEqual(label);
+    // Who follows the session hears of a new name without a new event.
+    const news = t.service.liveEvents({ ...ref, cursor: at, waitMs: 5000 });
+    await t.service.label({ ...ref, name: null });
+    expect((await news).session.label).toEqual({ pinned: true });
     await t.service.close();
   });
 

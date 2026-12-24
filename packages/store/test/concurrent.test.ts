@@ -8,12 +8,13 @@ import { expect, it } from "vitest";
 const here = fileURLToPath(new URL("..", import.meta.url));
 const index = pathToFileURL(join(here, "src", "index.ts")).href;
 
-/** Opens both stores in a process of its own, at the given time; resolves to its stderr on failure. */
+/** Opens every store in a process of its own, at the given time; resolves to its stderr on failure. */
 function openStores(dir: string, at: number): Promise<string> {
   const code = `
-    const { RunStore, TraceStore } = await import(${JSON.stringify(index)});
+    const { LabelStore, RunStore, TraceStore } = await import(${JSON.stringify(index)});
     await new Promise((r) => setTimeout(r, ${at} - Date.now()));
     (await RunStore.open(${JSON.stringify(join(dir, "runs.sqlite"))})).close();
+    (await LabelStore.open(${JSON.stringify(join(dir, "labels.sqlite"))})).close();
     (await TraceStore.open(${JSON.stringify(join(dir, "store.sqlite"))})).close();
   `;
   return new Promise((resolve, reject) => {

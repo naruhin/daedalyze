@@ -4,7 +4,7 @@
  */
 import type { CoverageResult, SessionListItem } from "@daedalyze/server/protocol";
 import { formatNumber, plural, shortTokens } from "../../format.ts";
-import { kindLabel, nodeDisplayName, sessionTitle } from "../../labels.ts";
+import { kindLabel, nodeDisplayName, sessionFacts, sessionName } from "../../labels.ts";
 import { useUi } from "../../store.ts";
 import { Button, OriginTag, SectionHeader, Sparkline } from "../../ui/index.ts";
 import { day, loadText } from "./model.ts";
@@ -59,9 +59,11 @@ export function GrowthTable({
                       className="dz-link dz-textbtn"
                       onClick={() => showSession({ vendor: s.vendor, sessionId: s.sessionId })}
                     >
-                      {sessionTitle(s)}
+                      {sessionName(s)}
                     </button>
-                    {sum?.topSkill && <span className="ld-dim"> · {sum.topSkill}</span>}
+                    {sessionName(s) !== sessionFacts(s) && (
+                      <span className="ld-dim"> · {sessionFacts(s)}</span>
+                    )}
                   </td>
                   <td>{day(s.startedAt)}</td>
                   <td className="ld-r dz-num">

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { bindEvents, type CoverageReport, relativeToRepo } from "@daedalyze/engine";
 import type { IRNode, TraceEvent } from "@daedalyze/ir";
@@ -8,11 +9,17 @@ import {
   type ImportResult,
   importTraces,
   repositorySessions,
+  type SessionListItem,
+  storedSessionStats,
 } from "@daedalyze/server";
 import {
+  defaultLabelStoreFile,
   defaultRunStoreFile,
   defaultStoreFile,
+  LabelStore,
+  labelKey,
   RunStore,
+  type SessionLabel,
   type SessionSummary,
   TraceStore,
 } from "@daedalyze/store";
@@ -30,7 +37,8 @@ import {
 } from "./common.ts";
 import { loadHarness, UsageError } from "./harness.ts";
 import { runCoverageReport, runCoverageText } from "./run-coverage.ts";
-import { coverageView } from "./views.ts";
+import { plainText } from "./style.ts";
+import { coverageView, sessionsView } from "./views.ts";
 
 interface StoreOptions {
   store?: string;
@@ -39,6 +47,23 @@ interface StoreOptions {
 const storeOption = () =>
   new Option("--store <file>", "trace store database (default: in the user cache)");
 const openStore = (options: StoreOptions) => TraceStore.open(options.store ?? defaultStoreFile());
+
+/** Own names and pins, by `labelKey`; sessions are listed without them when they cannot be read. */
+async function readLabels(io: IO): Promise<Map<string, SessionLabel>> {
+  const file = defaultLabelStoreFile();
+  if (!existsSync(file)) return new Map();
+  try {
+    const labels = await LabelStore.open(file);
+    try {
+      return labels.all();
+    } finally {
+      labels.close();
+    }
+  } catch (error) {
+    io.stderr(`daedalyze: own session names left out: ${(error as Error).message}\n`);
+    return new Map();
+  }
+}
 
 export const shortId = (id: string) => (id.length > 12 ? id.slice(0, 8) : id);
 const day = (ts: string | null | undefined) => (ts ? ts.replace("T", " ").slice(0, 16) : "-");
@@ -216,7 +241,7 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
 
   trace
     .command("list")
-    .description("imported sessions of the repository, newest first")
+    .description("imported sessions of the repository by name, newest first")
     .argument("[path]", "repository", ".")
     .option("--limit <n>", "show at most n sessions", "20")
     .addOption(storeOption())
@@ -226,16 +251,35 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
     .action(async (path: string, options: StoreOptions & { limit: string; format: string }) => {
       const repoRoot = resolve(path);
       const store = await openStore(options);
-      const sessions = store.sessions({ under: repoRoot, limit: Number(options.limit) || 20 });
-      store.close();
+      const styled = options.format === "text" ? io.terminal : undefined;
+      let total = 0;
+      let sessions: SessionListItem[];
+      try {
+        const labels = await readLabels(io);
+        const all = store.sessions({ under: repoRoot }).map((s) => {
+          const label = labels.get(labelKey(s.vendor, s.sessionId));
+          return label ? { ...s, label } : s;
+        });
+        total = all.length;
+        const pinned = (s: SessionListItem) => s.label?.pinned === true;
+        // For a person the pinned ones come first; scripts rely on the newest being first.
+        const ordered = styled ? [...all.filter(pinned), ...all.filter((s) => !pinned(s))] : all;
+        sessions = ordered
+          .slice(0, Number(options.limit) || 20)
+          .map((s) => ({ ...s, summary: storedSessionStats(store, s, repoRoot) }));
+      } finally {
+        store.close();
+      }
       if (options.format === "json") io.stdout(json({ sessions }));
       else if (sessions.length === 0)
         io.stdout("no imported sessions for this repository: run daedalyze trace import\n");
+      else if (styled) io.stdout(sessionsView(sessions, total, repoRoot, styled));
       else {
         for (const s of sessions) {
+          const name = plainText(s.label?.name ?? s.summary?.name ?? "");
           const where = s.cwd ? relativeToRepo(s.cwd, { root: repoRoot }) : "";
           io.stdout(
-            `${day(s.startedAt)}  ${pad(s.vendor, 12)} ${pad(shortId(s.sessionId), 10)} ${pad(s.model ?? "?", 20)} ${padStart(s.events, 6)} events  ${where === s.cwd ? "" : where || "."}\n`,
+            `${day(s.startedAt)}  ${pad(s.vendor, 12)} ${pad(shortId(s.sessionId), 10)} ${pad(s.model ?? "?", 20)} ${padStart(s.events, 6)} events  ${[where === s.cwd ? "" : where || ".", name, s.label?.pinned ? "(pinned)" : ""].filter(Boolean).join("  ")}\n`,
           );
         }
       }

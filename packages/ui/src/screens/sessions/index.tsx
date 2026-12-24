@@ -1,23 +1,31 @@
 /**
  * Sessions (`route: "sessions"`): the imported sessions as a history, newest
- * first, as in the Loadout concept. One row per session: outcome, vendor and
- * branch, start and duration, a sparkline of the main agent's context with
+ * first and pinned ones before them. One row per session: outcome, name with
+ * vendor, branch and models under it, start and duration, a sparkline of the main agent's context with
  * its peak, calls, tools and subagents, the most used skill and badges for
  * errors, failures, denials and compactions. Filters by vendor (server side)
  * and outcome; sorted by start or by peak context. Paged by `sessions/list`
- * and virtualized; the arrow keys move between rows.
+ * and virtualized; the arrow keys move between rows, F2 renames, P pins.
  */
 import type { SessionListItem } from "@daedalyze/server/protocol";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useImport, useImporting, useRpc } from "../../api.ts";
 import { formatNumber, plural, shortId, shortTokens } from "../../format.ts";
-import { sessionTitle, shortDateTime, vendorLabel } from "../../labels.ts";
+import {
+  automaticName,
+  sessionName,
+  sessionTitle,
+  shortDateTime,
+  vendorLabel,
+} from "../../labels.ts";
+import { LabelError, labelKey, useLabel, useNaming } from "../../shell/SessionName.tsx";
 import { useUi } from "../../store.ts";
 import {
   Button,
   EmptyState,
   ErrorView,
+  Icon,
   KindIcon,
   Loading,
   OriginTag,
@@ -96,6 +104,7 @@ function Row({
   const badges = badgesOf(stats);
   const label = [
     sessionTitle(s),
+    s.label?.pinned && "pinned",
     OUTCOME_LABEL[outcome],
     took && `took ${took}`,
     stats && plural(stats.prompts, "prompt"),
@@ -116,7 +125,8 @@ function Row({
       data-row={index}
       data-outcome={outcome}
       aria-label={label}
-      title={`${vendorLabel(s.vendor)} session ${s.sessionId}${s.vendorVersion ? ` · v${s.vendorVersion}` : ""}${s.cwd ? ` · ${s.cwd}` : ""}`}
+      aria-keyshortcuts="F2 P"
+      title={`${sessionName(s)}\n${vendorLabel(s.vendor)} session ${s.sessionId}${s.vendorVersion ? ` · v${s.vendorVersion}` : ""}${s.cwd ? ` · ${s.cwd}` : ""}`}
       onClick={() => {
         useSessionsList.getState().set({ opened: sessionKey(s) });
         useUi.getState().showSession({ vendor: s.vendor, sessionId: s.sessionId });
@@ -131,17 +141,31 @@ function Row({
       </span>
       <span className="sx-who sx-cell">
         <b>
-          {vendorLabel(s.vendor)}
-          {stats?.branch && <span className="sx-branch">{stats.branch}</span>}
+          {s.label?.pinned && <Icon name="pin" size={13} />}
+          <span className="sx-name">{sessionName(s)}</span>
         </b>
         <span>
+          {vendorLabel(s.vendor)}
+          {stats?.branch && (
+            <>
+              {" · "}
+              <span className="sx-branch">{stats.branch}</span>
+            </>
+          )}
+          {" · "}
           {models ?? "model unknown"}
           <span className="sx-id"> · {shortId(s.sessionId)}</span>
         </span>
       </span>
       <span className="sx-when sx-cell">
         <b>{shortDateTime(s.startedAt)}</b>
-        <span>
+        <span
+          title={
+            stats?.activeMs !== undefined
+              ? "Pauses of more than 10 minutes are left out"
+              : undefined
+          }
+        >
           {[took, stats && plural(stats.prompts, "prompt")].filter(Boolean).join(" · ") || "—"}
         </span>
       </span>
@@ -217,7 +241,7 @@ function ImportAction() {
 
 export function SessionsScreen() {
   const { vendor, outcome, sort, set } = useSessionsList();
-  const pages = useSessionPages({ vendor, outcome, sort });
+  const pages = useSessionPages({ vendor, outcome, sort, pinnedFirst: true });
   const loaded = useMemo(() => pages.data?.pages.flatMap((p) => p.sessions) ?? [], [pages.data]);
   const total = pages.data?.pages[0]?.total ?? 0;
   const vendors = useVendors(loaded, vendor);
@@ -296,7 +320,43 @@ export function SessionsScreen() {
     rows.scrollToIndex(target, { align: "auto" });
     focusPending();
   };
+  // A pinned session moves to the top, an unpinned one to its time: the focus goes along.
+  const moving = useRef<{ key: string; pinned: boolean } | undefined>(undefined);
+  useEffect(() => {
+    const at = moving.current;
+    if (!at) return;
+    const index = shown.findIndex(
+      (s) => sessionKey(s) === at.key && (s.label?.pinned ?? false) === at.pinned,
+    );
+    if (index < 0) return;
+    moving.current = undefined;
+    focusRow(index);
+  });
+  const label = useLabel();
   const onRowKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const s = shown[index];
+    const act = labelKey(event);
+    if (s && act) {
+      event.preventDefault();
+      const { vendor, sessionId } = s;
+      if (act === "name") {
+        useNaming
+          .getState()
+          .open({ vendor, sessionId, own: s.label?.name, automatic: automaticName(s) });
+      } else if (!event.repeat && !label.isPending) {
+        const pinned = !s.label?.pinned;
+        moving.current = { key: sessionKey(s), pinned };
+        label.mutate(
+          { vendor, sessionId, pinned },
+          {
+            onError: () => {
+              moving.current = undefined;
+            },
+          },
+        );
+      }
+      return;
+    }
     const page = Math.max(1, Math.floor((scrollRef.current?.clientHeight ?? 600) / ROW_HEIGHT));
     const moves: Record<string, number> = {
       ArrowDown: index + 1,
@@ -383,7 +443,7 @@ export function SessionsScreen() {
         {/* Column names for the eye: each row already says its values in its label. */}
         <div className="sx-head" aria-hidden="true">
           <span>Outcome</span>
-          <span>Agent</span>
+          <span>Session</span>
           <span>Started</span>
           <span>Main agent context</span>
           <span className="sx-kda">
@@ -397,7 +457,7 @@ export function SessionsScreen() {
         <ul
           ref={listRef}
           className="sx-list"
-          aria-label={`Sessions, ${sort === "newest" ? "newest first" : "biggest context first"}; ${formatNumber(shown.length)} shown`}
+          aria-label={`Sessions, ${sort === "newest" ? "newest first" : "biggest context first"}, pinned ones on top; ${formatNumber(shown.length)} shown`}
           style={{ height: rows.getTotalSize() }}
         >
           {items.map((item) => {
@@ -491,8 +551,9 @@ export function SessionsScreen() {
               {filtered ? `${formatNumber(total)} match` : `${formatNumber(total)} in total`}
             </span>
           )}
-          <span className="sx-hint">↑ ↓ move · Enter opens</span>
+          <span className="sx-hint">↑ ↓ move · Enter opens · F2 renames · P pins</span>
         </div>
+        <LabelError error={label.error} />
         {body}
         {isFetchingNextPage && <Loading what="more sessions" />}
       </div>

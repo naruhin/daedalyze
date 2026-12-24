@@ -2367,6 +2367,12 @@ button.dz-stat:hover {
   outline: 2px solid var(--dz-accent);
   outline-offset: 1px;
 }
+.dz-namebox {
+  width: min(560px, 94vw);
+}
+.dz-nameform {
+  margin-top: 0;
+}
 .dz-fixnote {
   margin-top: 10px;
   font-size: 12.5px;

@@ -20,6 +20,7 @@ export const METHODS = [
   "drift/get",
   "sessions/list",
   "sessions/get",
+  "sessions/label",
   "sessions/events",
   "sessions/marks",
   "component/get",

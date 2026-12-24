@@ -1,7 +1,7 @@
 /**
  * Pure helpers of the Sessions history: outcome of a session, its badges,
  * filters and sort. Everything comes from `sessions/list` (`SessionStats`);
- * the store keeps no prompt text, so nothing here names what a session was about.
+ * the store keeps no prompt text, so names come from files, tools and times.
  */
 import type {
   SessionListItem,
@@ -101,14 +101,17 @@ export function filterSessions(
  * paged as the server does it: for the demo and the tests.
  */
 export function listPage(
-  rows: readonly SessionListItem[],
+  sessions: readonly SessionListItem[],
   params: SessionsParams | undefined,
 ): SessionsResult {
   const p = params ?? {};
-  const byVendor = rows.filter((s) => !p.vendor || s.vendor === p.vendor);
+  const byVendor = sessions.filter((s) => !p.vendor || s.vendor === p.vendor);
   const all = sortSessions(filterSessions(byVendor, p.outcome ?? "all"), p.sort ?? "newest");
+  const rows = p.pinnedFirst
+    ? [...all.filter((s) => s.label?.pinned), ...all.filter((s) => !s.label?.pinned)]
+    : all;
   const offset = p.offset ?? 0;
-  return { total: all.length, sessions: all.slice(offset, offset + (p.limit ?? 50)) };
+  return { total: all.length, sessions: rows.slice(offset, offset + (p.limit ?? 50)) };
 }
 
 /** Newest first (the server's order), or the biggest main-agent context first. */
@@ -134,8 +137,9 @@ export function formatDuration(ms: number | undefined): string | undefined {
   return `${Math.floor(h / 24)}d ${String(h % 24).padStart(2, "0")}h`;
 }
 
-/** Duration of a listed session: the server's, else end minus start. */
+/** Time with work in a listed session, as in its name; else from its start to its end. */
 export function durationOf(s: SessionListItem): number | undefined {
+  if (s.summary?.activeMs !== undefined) return s.summary.activeMs;
   if (s.summary?.durationMs !== undefined) return s.summary.durationMs;
   if (!s.startedAt || !s.endedAt) return undefined;
   const ms = Date.parse(s.endedAt) - Date.parse(s.startedAt);
