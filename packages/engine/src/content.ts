@@ -70,8 +70,8 @@ export async function nodeText(
   }
   const text = await reader.read(node.source.file);
   if (text === null) return null;
-  // Prose held in a JSON string: the adapter says where, line ranges cannot.
-  if (node.kind === "rule" && node.source.file.endsWith(".json")) return node.text;
+  // Prose held in a JSON or TOML string: the adapter says where, line ranges cannot.
+  if (node.kind === "rule" && /\.(?:json|toml)$/.test(node.source.file)) return node.text;
   if (Array.isArray(node.ext?.textAt)) return textAt(text, node.ext.textAt);
   const lines = text.split("\n");
   const [start, end] = node.source.range;

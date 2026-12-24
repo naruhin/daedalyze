@@ -12,13 +12,18 @@ export interface Case {
   files: Record<string, string>;
   /** Files of the home directory. `{root}` and `{home}` in a text stand for the directories. */
   home?: Record<string, string>;
+  /** Files of the system directory, `/etc/codex`. */
+  etc?: Record<string, string>;
   /** Trust per directory of the repository; the root is trusted by default. */
   trust?: Record<string, "trusted" | "untrusted">;
   launch?: string;
 }
 
 /** The files of an example that lies in `root`, with the user's in `home`. */
-export function filesOf({ files, home: own = {}, trust = { "": "trusted" } }: Case, at: Places) {
+export function filesOf(
+  { files, home: own = {}, etc = {}, trust = { "": "trusted" } }: Case,
+  at: Places,
+) {
   const fill = (map: Record<string, string>) =>
     Object.fromEntries(
       Object.entries(map).map(([file, text]) => [
@@ -30,7 +35,7 @@ export function filesOf({ files, home: own = {}, trust = { "": "trusted" } }: Ca
     ([dir, level]) => `[projects.'${join(at.root, dir)}']\ntrust_level = "${level}"\n`,
   );
   const home = { ...own, [CONFIG]: [own[CONFIG] ?? "", ...projects].join("\n") };
-  return { repo: fill(files), home: fill(home) };
+  return { repo: fill(files), home: fill(home), etc: fill(etc) };
 }
 
 interface Places {
@@ -52,6 +57,19 @@ const hooks = (...commands: string[]): string =>
 const hookTable = (command: string): string =>
   `[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ntype = "command"\ncommand = "${command}"\n`;
 const CONFIG = ".codex/config.toml";
+
+const server = (name: string, command: string, more = ""): string =>
+  `[mcp_servers.${name}]\ncommand = "${command}"\n${more}\n`;
+const PLUGIN = ".codex/plugins/cache/market/pl/1.0.0";
+/** A user with a plugin: two MCP servers and a hook. */
+const withPlugin = (config = ""): Record<string, string> => ({
+  [`${PLUGIN}/.codex-plugin/plugin.json`]: '{"name": "pl"}',
+  [`${PLUGIN}/.mcp.json`]:
+    '{"mcpServers": {"p-one": {"command": "no-one"}, "p-two": {"command": "no-two"}}}',
+  [`${PLUGIN}/hooks/hooks.json`]: hooks("plugin"),
+  [CONFIG]: `${config}\n[plugins."pl@market"]\nenabled = true\n`,
+});
+const THREE = `${server("run", "npx", 'args = ["-y", "pkg@1"]')}${server("other", "other")}[mcp_servers.web]\nurl = "https://x.example/mcp"\n`;
 
 export const CASES: readonly Case[] = [
   {
@@ -444,6 +462,118 @@ export const CASES: readonly Case[] = [
     },
     home: { ".codex/AGENTS.md": "I-user" },
   })),
+  {
+    name: "the system directory is the weakest layer",
+    files: {},
+    etc: {
+      "AGENTS.md": "I-etc",
+      "config.toml": `${server("db", "no-sys", 'args = ["s"]')}[agents.a-tab]\ndescription = "About a-tab"\n${hookTable("sys-toml")}`,
+      "hooks.json": hooks("sys-json"),
+      "agents/x.toml": agent("a-sys"),
+      ...skills({ "skills/adm": "s-adm", "skills/nested/deep": "s-nested", "skills/off": "s-off" }),
+    },
+    home: {
+      [CONFIG]:
+        '[mcp_servers.db]\nargs = ["u"]\n[[skills.config]]\nname = "s-off"\nenabled = false\n',
+    },
+  },
+  {
+    name: "managed_config.toml is stronger than the project",
+    files: {
+      "AGENTS.md": "I-root\nI-cut",
+      [CONFIG]: `project_doc_max_bytes = 100\n${server("db", "no-project", 'args = ["p"]')}`,
+    },
+    etc: {
+      "managed_config.toml": `project_doc_max_bytes = 6\n${server("db", "no-managed")}${hookTable("managed")}`,
+    },
+  },
+  {
+    name: "only managed hooks",
+    files: { ".codex/hooks.json": hooks("project") },
+    home: { ...withPlugin(), ".codex/hooks.json": hooks("user") },
+    etc: {
+      "requirements.toml": `allow_managed_hooks_only = true\n[hooks]\nmanaged_dir = "/opt"\n${hookTable("required")}`,
+      "config.toml": hookTable("system"),
+      "managed_config.toml": hookTable("managed"),
+    },
+  },
+  {
+    name: "hooks of the requirements come on top",
+    files: { ".codex/hooks.json": hooks("project") },
+    home: { ...withPlugin("[features]\nhooks = false\n"), ".codex/hooks.json": hooks("user") },
+    etc: { "requirements.toml": `[features]\nhooks = true\n${hookTable("required")}` },
+  },
+  {
+    name: "the requirements switch hooks off",
+    files: { ".codex/hooks.json": hooks("project") },
+    etc: { "requirements.toml": `[features]\nhooks = false\n${hookTable("required")}` },
+  },
+  ...Object.entries({
+    "an empty list": "[mcp_servers]\n",
+    "an empty list, but one for the plugin":
+      '[mcp_servers]\n[plugins."pl@market".mcp_servers.p-one]\nidentity = { command = "no-one" }\n',
+    "a list for the plugin only":
+      '[plugins."pl@market".mcp_servers.p-one]\nidentity = { command = "no-one" }\n',
+    "by command and URL":
+      '[mcp_servers.run]\nidentity = { command = "npx" }\n[mcp_servers.other]\nidentity = { command = "wrong" }\n[mcp_servers.web]\nidentity = { url = "https://x.example/mcp" }\n',
+    "by exact arguments and prefixes":
+      '[mcp_servers.run.identity]\ncommand = { executable = "npx", args = [{ match = "exact", value = "-y" }, { match = "prefix", value = "pkg@" }] }\n[mcp_servers.other.identity]\ncommand = { executable = "other", args = [{ match = "exact", value = "z" }] }\n[mcp_servers.web.identity]\nurl = { match = "prefix", value = "https://x.example/" }\n',
+    "by patterns, which must fit as a whole":
+      '[mcp_servers.run.identity]\ncommand = { executable = "npx", args = [{ match = "regex", expression = "-." }, { match = "regex", expression = "pkg.*" }] }\n[mcp_servers.other.identity]\ncommand = { executable = "other", args = [] }\n[mcp_servers.web.identity]\nurl = { match = "regex", expression = "https://" }\n',
+  }).map(([name, requirements]) => ({
+    name: `MCP servers that may run: ${name}`,
+    files: { [CONFIG]: THREE },
+    home: withPlugin(),
+    etc: { "requirements.toml": requirements },
+  })),
+  {
+    name: "arguments that are redacted are still compared",
+    files: {},
+    home: { [CONFIG]: server("db", "no-db", 'args = ["--api-key", "k"]') },
+    etc: {
+      "requirements.toml":
+        '[mcp_servers.db.identity]\ncommand = { executable = "no-db", args = [{ match = "exact", value = "--api-key" }, { match = "exact", value = "k" }] }\n',
+    },
+  },
+  {
+    name: "plugins switched off",
+    files: {},
+    home: withPlugin(),
+    etc: { "requirements.toml": "[features]\nplugins = false\n" },
+  },
+  ...Object.entries({
+    "no source": "",
+    "the repository":
+      '[marketplaces.allowed_sources.a]\nsource = "git"\nurl = "https://git.example.com/team/plugins.git"\n',
+    "the repository without .git":
+      '[marketplaces.allowed_sources.a]\nsource = "git"\nurl = "https://git.example.com/team/plugins"\n',
+    "another ref":
+      '[marketplaces.allowed_sources.a]\nsource = "git"\nurl = "https://git.example.com/team/plugins.git"\nref = "v2"\n',
+    "a host":
+      "[marketplaces.allowed_sources.a]\nsource = \"host_pattern\"\nhost_pattern = '^git\\.example\\.com$'\n",
+    "another host":
+      "[marketplaces.allowed_sources.a]\nsource = \"host_pattern\"\nhost_pattern = '^example\\.com$'\n",
+  }).map(([name, sources]) => ({
+    name: `plugins of allowed marketplaces: ${name}`,
+    files: {},
+    home: withPlugin(
+      '[marketplaces.market]\nsource_type = "git"\nsource = "https://git.example.com/team/plugins.git"\n',
+    ),
+    etc: {
+      "requirements.toml": `[marketplaces]\nrestrict_to_allowed_sources = true\n${sources}`,
+    },
+  })),
+  {
+    name: "instructions of the organization",
+    files: { "AGENTS.md": "I-root" },
+    etc: { "requirements.toml": 'additional_developer_instructions = "I-company"\n' },
+  },
+  {
+    name: "the system directory says what is trusted",
+    files: { "AGENTS.md": "I-root", ".codex/hooks.json": hooks("project") },
+    trust: {},
+    etc: { "config.toml": "[projects.'{root}']\ntrust_level = \"untrusted\"\n" },
+  },
 ];
 
 /** Marks of instructions in a text. */

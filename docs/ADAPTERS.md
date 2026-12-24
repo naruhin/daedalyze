@@ -5,19 +5,19 @@ adapter: see [Custom harness](custom-harness.md).
 
 ## What the adapters read today
 
-|               | Claude Code                                                                                     | Codex                                                                                              |
-| ------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Instructions  | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/**/*.md` (`paths` frontmatter)                   | `AGENTS.override.md`, `AGENTS.md` or a name of `project_doc_fallback_filenames`, one per directory |
-| Rules         | requirement-like top-level list items (see "Rule selection" in the spec)                        | same                                                                                               |
-| Agents        | `.claude/agents/**/*.md`                                                                        | `.codex/agents/**/*.toml`, `[agents.<name>]` in `.codex/config.toml`                               |
-| Skills        | `.claude/skills/*/SKILL.md`                                                                     | `SKILL.md` below `.agents/skills` and `.codex/skills`, six directories deep                        |
-| Commands      | `.claude/commands/**/*.md`                                                                      | not read                                                                                           |
-| Hooks         | `.claude/settings.json`, `.claude/settings.local.json` of the launch directory                  | `.codex/hooks.json`, `[hooks]` in `.codex/config.toml`                                             |
-| MCP servers   | `.mcp.json` of the launch directory; with `--user`, `~/.claude.json` (redacted)                 | `[mcp_servers]` in `.codex/config.toml`                                                            |
-| Plugins       | `enabledPlugins`; with `--user`, contents of enabled installed plugins                          | with `--user`, `[plugins]` in `config.toml` and contents of installed plugins                      |
-| User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex`: AGENTS.md, skills, agents, hooks, MCP servers (redacted); `~/.agents/skills`           |
-| Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | not read                                                                                           |
-| Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory                                                 |
+|               | Claude Code                                                                                     | Codex                                                                                                   |
+| ------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Instructions  | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/**/*.md` (`paths` frontmatter)                   | `AGENTS.override.md`, `AGENTS.md` or a name of `project_doc_fallback_filenames`, one per directory      |
+| Rules         | requirement-like top-level list items (see "Rule selection" in the spec)                        | same                                                                                                    |
+| Agents        | `.claude/agents/**/*.md`                                                                        | `.codex/agents/**/*.toml`, `[agents.<name>]` in `.codex/config.toml`                                    |
+| Skills        | `.claude/skills/*/SKILL.md`                                                                     | `SKILL.md` below `.agents/skills` and `.codex/skills`, six directories deep                             |
+| Commands      | `.claude/commands/**/*.md`                                                                      | not read                                                                                                |
+| Hooks         | `.claude/settings.json`, `.claude/settings.local.json` of the launch directory                  | `.codex/hooks.json`, `[hooks]` in `.codex/config.toml`                                                  |
+| MCP servers   | `.mcp.json` of the launch directory; with `--user`, `~/.claude.json` (redacted)                 | `[mcp_servers]` in `.codex/config.toml`                                                                 |
+| Plugins       | `enabledPlugins`; with `--user`, contents of enabled installed plugins                          | with `--user`, `[plugins]` in `config.toml` and contents of installed plugins                           |
+| User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex`: AGENTS.md, skills, agents, hooks, MCP servers (redacted); `~/.agents/skills`                |
+| Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | with `--user`: `/etc/codex` (config, hooks, agents, skills), `managed_config.toml`, `requirements.toml` |
+| Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory                                                      |
 
 `--launch` decides what loads at start and what on demand. Claude Code loads the configuration of
 the launch directory and its ancestors at start, and `CLAUDE.md`, rules and skills of
@@ -37,15 +37,16 @@ is no `CLAUDE.md`. Links to skills and rules are followed inside the repository;
 are not read are reported by `dz lint`.
 
 Known gaps: managed settings of Claude Code that are not files (the claude.ai console, a macOS
-profile, the Windows registry), `CLAUDE_CONFIG_DIR` and `CODEX_HOME`; admin skills and managed requirements of
-Codex, and whether the user has reviewed a hook, without which Codex does not run it. Nodes defined in TOML
+profile, the Windows registry), `CLAUDE_CONFIG_DIR` and `CODEX_HOME`; requirements of Codex that are not
+files (the cloud, a macOS profile), and whether the user has reviewed a hook, without which Codex does not run it. Nodes defined in TOML
 point at the whole file (`ext.rangePrecision: "file"`).
 
 Codex reads `.codex/` of every directory from the root to the launch directory. Hooks of all of them run. An MCP
 server defined in several is merged key by key: the node at the closest file has the values in force and lists the
 files in `ext.mergedFrom`. Of agents with one name the closest wins. A `hooks.json` that Codex drops as a whole (not
 plain JSON, or a key besides `hooks` and `description`) is reported by `dz lint`. With
-`--user`, `~/.codex/` comes before them as the weakest directory, and the trust set in its `config.toml` counts: what
+`--user`, `~/.codex/` comes before them, the system directory before that, and `managed_config.toml` after all; what
+`requirements.toml` forbids is kept as not loaded (`managed-mcp`, `managed-hooks-only`), and the trust set in the configs outside the project counts: what
 Codex leaves out of a project that is not trusted is kept as not loaded (`untrusted`). A project without an entry is
 taken as trusted, since Codex asks at the first start.
 

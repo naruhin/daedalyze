@@ -15,7 +15,7 @@
  *     node scripts/codex-context.ts /cx/node_modules/@openai/codex/bin/codex.js
  */
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -55,6 +55,10 @@ async function record(example: Case, index: number): Promise<string[]> {
   const files = filesOf(example, { root, home });
   put(root, files.repo);
   put(home, files.home);
+  if (existsSync("/.dockerenv")) {
+    rmSync("/etc/codex", { recursive: true, force: true });
+    put("/etc/codex", files.etc);
+  } else if (example.etc) throw new Error("examples with /etc/codex need a container");
   execFileSync("git", ["init", "-q", root]);
   const { OPENAI_API_KEY: _, CODEX_API_KEY: __, ...env } = process.env;
   const place = {
@@ -92,9 +96,8 @@ async function inForce({ cwd, env }: Place): Promise<string[]> {
     if (id === 0) {
       send({ method: "initialized" });
       send({ id: 1, method: "hooks/list", params: { cwds: [cwd] } });
-      send({ id: 2, method: "config/read", params: { cwd } });
     }
-    if (answers.size === 3) break;
+    if (answers.size === 2) break;
   }
   // It ends with its input; killing the launcher would leave the real process behind.
   const closed = new Promise((done) => server.on("close", done));
@@ -102,16 +105,18 @@ async function inForce({ cwd, env }: Place): Promise<string[]> {
   server.stdout.resume();
   await closed;
   const hooks = answers.get(1) as { data: { hooks: { command?: string; enabled: boolean }[] }[] };
-  const { config } = answers.get(2) as {
-    config: {
-      mcp_servers?: Record<string, { command?: string; args?: string[]; enabled?: boolean }>;
-    };
-  };
+  const servers = JSON.parse(
+    execFileSync(process.execPath, [codex, "mcp", "list", "--json"], {
+      cwd,
+      env,
+      stdio: ["ignore", "pipe", "ignore"],
+    }).toString(),
+  ) as { name: string; enabled: boolean; transport: { command?: string; args?: string[] } }[];
   return [
     ...hooks.data.flatMap((d) => d.hooks.filter((h) => h.enabled).map((h) => `hook ${h.command}`)),
-    ...Object.entries(config.mcp_servers ?? {})
-      .filter(([, s]) => s.enabled !== false)
-      .map(([name, s]) => ["server", name, s.command, ...(s.args ?? [])].join(" ")),
+    ...servers
+      .filter((s) => s.enabled)
+      .map(({ name, transport: t }) => ["server", name, t.command, ...(t.args ?? [])].join(" ")),
   ];
 }
 
@@ -141,7 +146,8 @@ try {
   const found: Record<string, string[]> = {};
   const queue = [...CASES.entries()];
   await Promise.all(
-    Array.from({ length: 4 }, async () => {
+    // One at a time: the system directory is the same for all.
+    Array.from({ length: 1 }, async () => {
       for (let next = queue.shift(); next; next = queue.shift())
         found[next[1].name] = await record(next[1], next[0]);
     }),

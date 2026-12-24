@@ -18,9 +18,11 @@ function instructions(ir: HarnessIR): LoadedItem[] {
         reason:
           typeof cut === "number"
             ? `AGENTS.md chain, cut at ${cut} bytes by project_doc_max_bytes`
-            : node.layer === "user"
-              ? "the user's own AGENTS.md, before those of the project"
-              : "AGENTS.md chain from the project root to the launch directory",
+            : node.layer === "managed"
+              ? "added by the organization (requirements.toml)"
+              : node.layer === "user"
+                ? "the user's own AGENTS.md, before those of the project"
+                : "AGENTS.md chain from the project root to the launch directory",
         origin: "computed",
       },
     ];

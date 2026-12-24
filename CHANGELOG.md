@@ -60,6 +60,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   `~/.agents/skills` and those that come with Codex), agents, hooks and MCP servers. Secret values of MCP servers are
   redacted and `auth.json` is never opened. What Codex leaves out of a project marked as untrusted is shown as not
   loaded.
+- What an organization deploys for Codex is read with `--user` too: `/etc/codex`, `managed_config.toml` and
+  `requirements.toml`. MCP servers, hooks and plugins it forbids are shown as not loaded, its instructions count, and
+  `security/unrestricted-shell` stays silent where it rules out full access.
 
 ## 0.1.3 (2026-12-24)
 

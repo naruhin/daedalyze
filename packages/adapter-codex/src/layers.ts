@@ -8,6 +8,7 @@ import {
   homeDirOf,
   hooksFromEventMap,
   isSensitiveHomePath,
+  type LayerSet,
   leavesRepo,
   lineAt,
   listDir,
@@ -26,6 +27,7 @@ import {
 import type { AgentNode, Edge, HookNode, IRNode, Layer, McpServerNode } from "@daedalyze/ir";
 import { findNodeAtLocation, parseTree } from "jsonc-parser";
 import { parse as parseToml } from "smol-toml";
+import { type AllowsServer, type Requirements, readManaged } from "./managed.ts";
 
 /**
  * The `.codex/` directories of one session and what they add up to (compared
@@ -47,8 +49,8 @@ import { parse as parseToml } from "smol-toml";
  */
 const VENDOR = "codex";
 
-type Json = Record<string, unknown>;
-const isRecord = (v: unknown): v is Json =>
+export type Json = Record<string, unknown>;
+export const isRecord = (v: unknown): v is Json =>
   typeof v === "object" && v !== null && !Array.isArray(v) && !(v instanceof Date);
 
 /** One `.codex/` directory. */
@@ -122,23 +124,32 @@ async function userDir(repo: RepoRef): Promise<ConfigDir> {
 export interface Session {
   /** Directories whose AGENTS.md and skills count: from the project root to the launch directory. */
   path: string[];
-  /** `~/.codex/` with the user layer, then the trusted directories of `path`. */
+  /**
+   * The system directory, `~/.codex/`, the trusted directories of `path`, and
+   * what the organization puts above them; as far as the layers are read.
+   */
   dirs: ConfigDir[];
   untrusted: ConfigDir[];
   /** False when the launch directory is marked as untrusted: then no AGENTS.md of the project loads. */
   guidance: boolean;
   /** The user's config alone: a few keys count nowhere else. */
   user: ConfigDir | null;
+  requirements: Requirements | null;
 }
 
 export async function sessionOf(
   repo: RepoRef,
   launchPath: readonly string[],
-  withUser: boolean,
+  layers: LayerSet,
 ): Promise<Session> {
-  const user = withUser ? await userDir(repo) : null;
-  const path = await fromRoot(repo.root, launchPath, user);
-  const levels = trustLevels(user);
+  const user = layers.includes("user") ? await userDir(repo) : null;
+  const managed = layers.includes("managed") ? await readManaged(repo) : null;
+  const below = [...(managed ? [managed.system] : []), ...(user ? [user] : [])];
+  const top = managed?.top ?? [];
+  // The project cannot decide about its own trust or root.
+  const outside = [...below, ...top];
+  const path = await fromRoot(repo.root, launchPath, setting(outside, "project_root_markers"));
+  const levels = outside.toReversed().flatMap(trustLevels);
   const levelAt = (dir: string) =>
     levels.find(([place]) => samePath(place, join(repo.root, dir)))?.[1];
   const inherited = levelAt(path[0] ?? "") ?? levelAt("");
@@ -151,15 +162,16 @@ export async function sessionOf(
   }
   return {
     path,
-    dirs: [...(user ? [user] : []), ...all.filter((dir) => dir.trusted)],
+    dirs: [...below, ...all.filter((dir) => dir.trusted), ...top],
     untrusted: all.filter((dir) => !dir.trusted),
     guidance: (levelAt(path.at(-1) ?? "") ?? inherited) !== "untrusted",
     user,
+    requirements: managed?.requirements ?? null,
   };
 }
 
-function trustLevels(user: ConfigDir | null): [path: string, level: string][] {
-  const projects = user?.config?.data.projects;
+function trustLevels({ config }: ConfigDir): [path: string, level: string][] {
+  const projects = config?.data.projects;
   if (!isRecord(projects)) return [];
   return Object.entries(projects).flatMap(([path, project]) => {
     const level = isRecord(project) ? asString(project.trust_level) : undefined;
@@ -167,14 +179,14 @@ function trustLevels(user: ConfigDir | null): [path: string, level: string][] {
   });
 }
 
-/** `project_root_markers` of the user moves the root: the closest directory with one of them. */
+/** `project_root_markers` moves the root: the closest directory with one of them. */
 async function fromRoot(
   root: string,
   launchPath: readonly string[],
-  user: ConfigDir | null,
+  value: unknown,
 ): Promise<string[]> {
-  const markers = asStringList(user?.config?.data.project_root_markers);
-  if (!Array.isArray(user?.config?.data.project_root_markers)) return [...launchPath];
+  if (!Array.isArray(value)) return [...launchPath];
+  const markers = asStringList(value);
   for (let i = launchPath.length - 1; i >= 0; i--) {
     if (markers?.length && (await listDir(root, launchPath[i] ?? "", markers)).length > 0)
       return launchPath.slice(i);
@@ -253,7 +265,7 @@ export async function hooksOf(dirs: readonly ConfigDir[]): Promise<HookNode[]> {
         }).map((hook) => ({
           ...hook,
           // hooks.json and config.toml may both define hooks; Codex loads both.
-          name: `${hook.name}@config.toml`,
+          name: `${hook.name}@${posix.basename(config.file)}`,
           ext: IMPRECISE,
         })),
       );
@@ -261,7 +273,7 @@ export async function hooksOf(dirs: readonly ConfigDir[]): Promise<HookNode[]> {
     for (const hook of found) {
       const name = qualified(owner, hook.name);
       const node = { ...hook, name, id: nodeId(VENDOR, "hook", layer, name) };
-      const [, group, index] = /:(\d+)\.(\d+)(?:@config\.toml)?$/.exec(hook.name) ?? [];
+      const [, group, index] = /:(\d+)\.(\d+)(?:@[\w.]+)?$/.exec(hook.name) ?? [];
       const event = hook.rawEvent.replace(/(?<=[a-z])(?=[A-Z])/g, "_").toLowerCase();
       const isThis = (key: HookKey) =>
         key.at === `${event}:${group}:${index}` && samePath(key.file, absolute(hook.source.file));
@@ -321,7 +333,7 @@ const merge = (weak: Json, strong: Json): Json => {
   return merged;
 };
 
-/** A server of the user's config: its shape, and the switches that hold no secrets. */
+/** A server of a config outside the repository: its shape, and the switches that hold no secrets. */
 function withoutSecrets(server: Json): Json {
   const rest = Object.entries(server).filter(
     ([key, value]) =>
@@ -337,17 +349,21 @@ function withoutSecrets(server: Json): Json {
  * One node per server with the values in force, at the closest file that
  * defines it; the other definitions follow it as overridden.
  */
-export function serversOf(dirs: readonly ConfigDir[]): { nodes: McpServerNode[]; edges: Edge[] } {
+export function serversOf(
+  dirs: readonly ConfigDir[],
+  allows: AllowsServer = () => true,
+): { nodes: McpServerNode[]; edges: Edge[] } {
   const nodes: McpServerNode[] = [];
   const edges: Edge[] = [];
-  const defined = new Map<string, { dir: ConfigDir; raw: Json }[]>();
+  /** `raw` goes into the IR, `real` only to the check against the requirements. */
+  const defined = new Map<string, { dir: ConfigDir; raw: Json; real: Json }[]>();
   for (const dir of dirs) {
     const servers = dir.config?.data.mcp_servers;
     if (!isRecord(servers)) continue;
     for (const name of Object.keys(servers).sort()) {
       const own = isRecord(servers[name]) ? servers[name] : {};
-      const raw = dir.layer === "user" ? withoutSecrets(own) : own;
-      defined.set(name, [...(defined.get(name) ?? []), { dir, raw }]);
+      const raw = dir.layer === "project" ? own : withoutSecrets(own);
+      defined.set(name, [...(defined.get(name) ?? []), { dir, raw, real: own }]);
     }
   }
   for (const [name, places] of defined) {
@@ -356,7 +372,7 @@ export function serversOf(dirs: readonly ConfigDir[]): { nodes: McpServerNode[];
       const values = i === 0 ? places.reduce<Json>((all, place) => merge(all, place.raw), {}) : raw;
       const node = serverNode(name, values, dir);
       // The id has the layer, so only files of one layer need telling apart.
-      if (i > 0 && dir.layer === places.at(-1)?.dir.layer)
+      if (places.slice(places.length - i).some((place) => place.dir.layer === dir.layer))
         node.id = `${node.id}@${dir.config?.file}`;
       if (places.length > 1) node.ext = { ...node.ext, mergedFrom };
       return node;
@@ -365,6 +381,14 @@ export function serversOf(dirs: readonly ConfigDir[]): { nodes: McpServerNode[];
     const [winner] = chain;
     if (winner?.kind === "mcpServer" && (winner.raw as Json).enabled === false)
       markNotLoaded(winner, "disabled");
+    else if (
+      winner &&
+      !allows(
+        name,
+        places.reduce<Json>((all, { real }) => merge(all, real), {}),
+      )
+    )
+      markNotLoaded(winner, "managed-mcp");
     nodes.push(...chain);
   }
   return { nodes, edges };
@@ -429,7 +453,7 @@ export async function agentsOf(
   return { nodes, edges: groupNodes(rivals, (node) => node.name).flatMap((g) => overrideChain(g)) };
 }
 
-/** Keys of a user's agent that go into the IR; others may hold tokens. */
+/** Keys of an agent outside the repository that go into the IR; others may hold tokens. */
 const AGENT_KEYS = new Set([
   "name",
   "description",
@@ -451,9 +475,9 @@ function agentNode(
   const model = asString(raw.model);
   // An agent may bring its own MCP servers.
   const kept =
-    layer === "user"
-      ? Object.fromEntries(Object.entries(raw).filter(([key]) => AGENT_KEYS.has(key)))
-      : raw;
+    layer === "project"
+      ? raw
+      : Object.fromEntries(Object.entries(raw).filter(([key]) => AGENT_KEYS.has(key)));
   return {
     id: nodeId(VENDOR, "agent", layer, qualified(owner, name)),
     kind: "agent",

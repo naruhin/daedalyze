@@ -141,7 +141,85 @@
       "I-user",
       "skill s-root with description",
       "skill s-web with description"
-    ]
+    ],
+    "the system directory is the weakest layer": [
+      "agent: About a-sys",
+      "agent: About a-tab",
+      "hook sys-json",
+      "hook sys-toml",
+      "server db no-sys u",
+      "skill s-adm with description",
+      "skill s-nested with description"
+    ],
+    "managed_config.toml is stronger than the project": [
+      "I-root",
+      "hook managed",
+      "server db no-managed p"
+    ],
+    "only managed hooks": [
+      "hook managed",
+      "hook required",
+      "hook system",
+      "server p-one no-one",
+      "server p-two no-two"
+    ],
+    "hooks of the requirements come on top": [
+      "hook plugin",
+      "hook project",
+      "hook required",
+      "hook user",
+      "server p-one no-one",
+      "server p-two no-two"
+    ],
+    "the requirements switch hooks off": [],
+    "MCP servers that may run: an empty list": ["hook plugin"],
+    "MCP servers that may run: an empty list, but one for the plugin": ["hook plugin"],
+    "MCP servers that may run: a list for the plugin only": [
+      "hook plugin",
+      "server other other",
+      "server p-one no-one",
+      "server run npx -y pkg@1",
+      "server web "
+    ],
+    "MCP servers that may run: by command and URL": [
+      "hook plugin",
+      "server p-one no-one",
+      "server p-two no-two",
+      "server run npx -y pkg@1",
+      "server web "
+    ],
+    "MCP servers that may run: by exact arguments and prefixes": [
+      "hook plugin",
+      "server p-one no-one",
+      "server p-two no-two",
+      "server run npx -y pkg@1",
+      "server web "
+    ],
+    "MCP servers that may run: by patterns, which must fit as a whole": [
+      "hook plugin",
+      "server other other",
+      "server p-one no-one",
+      "server p-two no-two",
+      "server run npx -y pkg@1"
+    ],
+    "arguments that are redacted are still compared": ["server db no-db --api-key k"],
+    "plugins switched off": [],
+    "plugins of allowed marketplaces: no source": [],
+    "plugins of allowed marketplaces: the repository": [
+      "hook plugin",
+      "server p-one no-one",
+      "server p-two no-two"
+    ],
+    "plugins of allowed marketplaces: the repository without .git": [],
+    "plugins of allowed marketplaces: another ref": [],
+    "plugins of allowed marketplaces: a host": [
+      "hook plugin",
+      "server p-one no-one",
+      "server p-two no-two"
+    ],
+    "plugins of allowed marketplaces: another host": [],
+    "instructions of the organization": ["I-company", "I-root"],
+    "the system directory says what is trusted": []
   },
   "0.180.0": {
     "instructions from the root to the launch directory": ["I-app", "I-override", "I-root"],
@@ -271,6 +349,84 @@
       "skill s-root",
       "skill s-web"
     ],
-    "instructions with trust: {\"web\":\"untrusted\"}": ["I-user", "skill s-root", "skill s-web"]
+    "instructions with trust: {\"web\":\"untrusted\"}": ["I-user", "skill s-root", "skill s-web"],
+    "the system directory is the weakest layer": [
+      "agent: About a-sys",
+      "agent: About a-tab",
+      "hook sys-json",
+      "hook sys-toml",
+      "server db no-sys u",
+      "skill s-adm",
+      "skill s-nested"
+    ],
+    "managed_config.toml is stronger than the project": [
+      "I-root",
+      "hook managed",
+      "server db no-managed p"
+    ],
+    "only managed hooks": [
+      "hook managed",
+      "hook required",
+      "hook system",
+      "server p-one no-one",
+      "server p-two no-two"
+    ],
+    "hooks of the requirements come on top": [
+      "hook plugin",
+      "hook project",
+      "hook required",
+      "hook user",
+      "server p-one no-one",
+      "server p-two no-two"
+    ],
+    "the requirements switch hooks off": [],
+    "MCP servers that may run: an empty list": ["hook plugin"],
+    "MCP servers that may run: an empty list, but one for the plugin": ["hook plugin"],
+    "MCP servers that may run: a list for the plugin only": [
+      "hook plugin",
+      "server other other",
+      "server p-one no-one",
+      "server run npx -y pkg@1",
+      "server web "
+    ],
+    "MCP servers that may run: by command and URL": [
+      "hook plugin",
+      "server p-one no-one",
+      "server p-two no-two",
+      "server run npx -y pkg@1",
+      "server web "
+    ],
+    "MCP servers that may run: by exact arguments and prefixes": [
+      "hook plugin",
+      "server p-one no-one",
+      "server p-two no-two",
+      "server run npx -y pkg@1",
+      "server web "
+    ],
+    "MCP servers that may run: by patterns, which must fit as a whole": [
+      "hook plugin",
+      "server other other",
+      "server p-one no-one",
+      "server p-two no-two",
+      "server run npx -y pkg@1"
+    ],
+    "arguments that are redacted are still compared": ["server db no-db --api-key k"],
+    "plugins switched off": [],
+    "plugins of allowed marketplaces: no source": [],
+    "plugins of allowed marketplaces: the repository": [
+      "hook plugin",
+      "server p-one no-one",
+      "server p-two no-two"
+    ],
+    "plugins of allowed marketplaces: the repository without .git": [],
+    "plugins of allowed marketplaces: another ref": [],
+    "plugins of allowed marketplaces: a host": [
+      "hook plugin",
+      "server p-one no-one",
+      "server p-two no-two"
+    ],
+    "plugins of allowed marketplaces: another host": [],
+    "instructions of the organization": ["I-company", "I-root"],
+    "the system directory says what is trusted": []
   }
 }

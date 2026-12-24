@@ -1,5 +1,6 @@
 import { posix } from "node:path";
 import {
+  asString,
   countLines,
   type Detection,
   type HarnessAdapter,
@@ -7,7 +8,9 @@ import {
   homeDirOf,
   type LayerSet,
   launchDirOf,
+  lineAt,
   listDir,
+  markNotLoaded,
   missingHookScripts,
   nodeId,
   parseFrontmatter,
@@ -40,9 +43,18 @@ import {
   unreadHooks,
   untrusted,
 } from "./layers.ts";
+import { managedDir, marketplaceRule, serverRule, shellLimits } from "./managed.ts";
 import { type CodexConfig, unrestrictedShell } from "./permissions.ts";
 import { addPlugins, pluginOverrides } from "./plugins.ts";
-import { projectSkills, SKILL_DIRS, skillFiles, switchSkillsOff, userSkills } from "./skills.ts";
+import {
+  managedSkills,
+  projectSkills,
+  SKILL_DIRS,
+  skillFiles,
+  switchSkillsOff,
+  userSkills,
+} from "./skills.ts";
+import { tomlStatements } from "./toml.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
 import { write } from "./write.ts";
 
@@ -64,6 +76,8 @@ export const CODEX_LIMITS = {
   /** Default `project_doc_max_bytes`: shared budget of the AGENTS.md chain. */
   projectDocMaxBytes: 32 * 1024,
 } as const;
+/** Key of `requirements.toml` whose text Codex adds to the context. */
+const EXTRA = "additional_developer_instructions";
 const DEFAULT_LAYERS: LayerSet = ["project"];
 
 /**
@@ -79,7 +93,8 @@ const DEFAULT_LAYERS: LayerSet = ["project"];
  * under `~/.codex/plugins/cache/` (see `plugins.ts`). Values of the user's
  * MCP servers that may be secrets are redacted.
  *
- * Not read yet: admin skills and managed requirements. File locations
+ * With the managed layer also the system directory, `managed_config.toml` and
+ * `requirements.toml` (see `managed.ts`). File locations
  * follow the Codex docs as of December 2026 and must be re-checked against
  * `upstream` before a release. Field names inside `.codex/agents/*.toml` are
  * kept in `raw` untouched; only `name`, `description` and `model` are lifted.
@@ -99,6 +114,7 @@ export const adapter: HarnessAdapter = {
   detect,
   parse,
   diagnose,
+  managedDir,
   resolveContext,
   traceSources,
   importTrace,
@@ -167,10 +183,10 @@ async function diagnose(
   const { nodes } = await parse(repo);
   found.push(...(await missingHookScripts(repo, nodes, { from: () => [launch, ""] })));
 
-  const { dirs } = await sessionOf(repo, launchPathOf(launch), layers.includes("user"));
+  const { dirs, requirements } = await sessionOf(repo, launchPathOf(launch), layers);
   const configs: CodexConfig[] = dirs.flatMap(({ config }) => config ?? []);
   found.push(...(await unreadHooks(dirs)));
-  found.push(...unrestrictedShell(VENDOR, configs));
+  found.push(...unrestrictedShell(VENDOR, configs, shellLimits(requirements)));
   return found;
 }
 
@@ -186,8 +202,8 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
   const launch = launchDirOf(repo);
 
   const withUser = layers.includes("user");
-  const session = await sessionOf(repo, launchPathOf(launch), withUser);
-  const { path: launchPath, dirs, user } = session;
+  const session = await sessionOf(repo, launchPathOf(launch), layers);
+  const { path: launchPath, dirs, user, requirements } = session;
   const limit = setting(dirs, "project_doc_max_bytes");
   const maxBytes = typeof limit === "number" ? limit : CODEX_LIMITS.projectDocMaxBytes;
   const fallbacks = fallbackNames(dirs);
@@ -267,6 +283,29 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
     }
   }
 
+  const extra = asString(requirements?.data[EXTRA]);
+  if (requirements && extra?.trim()) {
+    const { file, text } = requirements;
+    const at = tomlStatements(text)?.find(({ path }) => path.join() === EXTRA);
+    const instruction: InstructionNode = {
+      id: nodeId(VENDOR, "instruction", "managed", `${file}#${EXTRA}`),
+      kind: "instruction",
+      name: `${file}#${EXTRA}`,
+      vendor: VENDOR,
+      layer: "managed",
+      source: {
+        file,
+        range: at ? [lineAt(text, at.start), lineAt(text, at.end)] : [1, countLines(text)],
+      },
+      load: "always",
+      raw: {},
+    };
+    add(instruction, extra, 1);
+    // Line numbers inside the string say nothing about the file.
+    for (const node of nodes)
+      if (node.kind === "rule" && node.source.file === file) node.source = instruction.source;
+  }
+
   for (const file of guidance) {
     const text = texts.get(file) ?? "";
     const { data, body, bodyStartLine } = parseFrontmatter(text);
@@ -316,6 +355,7 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
   const skills = [
     ...(await projectSkills(repo.root, launchPath)),
     ...(user ? await userSkills(repo, bundled) : []),
+    ...(layers.includes("managed") ? await managedSkills(repo) : []),
   ];
   if (user) switchSkillsOff(skills, setting([user], "skills", "config"), repo);
   for (const skill of skills) {
@@ -324,7 +364,8 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
   }
 
   nodes.push(...(await hooksOf(dirs)));
-  for (const found of [await agentsOf(dirs), serversOf(dirs)]) {
+  const allowsServer = serverRule(requirements);
+  for (const found of [await agentsOf(dirs), serversOf(dirs, allowsServer)]) {
     nodes.push(...found.nodes);
     edges.push(...found.edges);
   }
@@ -341,10 +382,22 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
     }
   }
 
+  const marketplaces = marketplaceRule(requirements, (name) => setting(dirs, "marketplaces", name));
   await addPlugins(repo, nodes, edges, {
     withContents: withUser,
     configs: dirs.flatMap(({ config, layer }) => (config ? [{ ...config, layer }] : [])),
+    blocked: (marketplace) =>
+      setting(dirs, "features", "plugins") === false
+        ? "features.plugins"
+        : marketplaces(marketplace)
+          ? undefined
+          : "marketplaces",
+    allowsServer,
   });
+  if (requirements?.data.allow_managed_hooks_only === true)
+    for (const node of nodes)
+      if (node.kind === "hook" && node.layer !== "managed")
+        markNotLoaded(node, "managed-hooks-only");
   edges.push(...pluginOverrides(nodes));
 
   return sortIR({ schemaVersion: IR_SCHEMA_VERSION, vendors: [VENDOR], nodes, edges });

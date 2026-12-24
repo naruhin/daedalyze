@@ -11,18 +11,21 @@ export interface CodexConfig {
  * Whether commands run without the sandbox (documentation of December 2026).
  * `sandbox_mode` in any file takes the place of `default_permissions`. Without
  * approvals but in a sandbox (`approval_policy = "never"`) a command that needs
- * more is refused, so that alone is no finding. Agent files cannot change either.
+ * more is refused, so that alone is no finding. `limits` is what managed
+ * requirements still allow. Agent files cannot change either.
  */
 export function unrestrictedShell(
   vendor: string,
   configs: readonly CodexConfig[],
+  limits = { fullAccess: true, neverAsk: true },
 ): SourceDiagnostic[] {
+  if (!limits.fullAccess) return [];
   const last = (key: string) => configs.findLast((config) => config.data[key] !== undefined);
   const key = last("sandbox_mode") ? "sandbox_mode" : "default_permissions";
   const config = last(key);
   const value = config?.data[key];
   if (!config || (value !== "danger-full-access" && value !== ":danger-full-access")) return [];
-  const unasked = last("approval_policy")?.data.approval_policy === "never";
+  const unasked = limits.neverAsk && last("approval_policy")?.data.approval_policy === "never";
   const line = lineOfKey(config.text, key);
   return [
     {

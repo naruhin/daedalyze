@@ -8,10 +8,13 @@ import {
   type LinkTarget,
   linkTarget,
   listDir,
+  managedDiskPath,
+  managedFile,
   markNotLoaded,
   nodeId,
   parseFrontmatter,
   type RepoRef,
+  readable,
   readText,
   realFile,
   samePath,
@@ -107,12 +110,23 @@ export const userSkills = (repo: RepoRef, bundled: boolean): Promise<SkillNode[]
     USER_PLACES.filter((place) => bundled || !place.bundled),
   );
 
+/** Skills an organization puts into the system directory. */
+export async function managedSkills(repo: RepoRef): Promise<SkillNode[]> {
+  const dir = repo.managedDirs?.[VENDOR];
+  return dir ? readable(skillsIn(dir, "managed", [{ base: "skills", owner: "" }]), []) : [];
+}
+
+const PREFIX: Partial<Record<Layer, string>> = {
+  user: HOME_PREFIX,
+  managed: managedFile(VENDOR, ""),
+};
+
 async function skillsIn(
   root: string,
   layer: Layer,
   places: readonly SkillPlace[],
 ): Promise<SkillNode[]> {
-  const prefix = layer === "user" ? HOME_PREFIX : "";
+  const prefix = PREFIX[layer] ?? "";
   const nodes: SkillNode[] = [];
   const taken = new Map<string, number>();
   for (const { base, owner, bundled } of places) {
@@ -163,7 +177,7 @@ export function switchSkillsOff(skills: readonly SkillNode[], config: unknown, r
     const { file } = skill.source;
     const path = file.startsWith(HOME_PREFIX)
       ? joinPath(homeDirOf(repo), file.slice(HOME_PREFIX.length))
-      : joinPath(repo.root, file);
+      : (managedDiskPath(repo, file) ?? joinPath(repo.root, file));
     const plain = plainName(skill);
     const entry = (config as { name?: unknown; path?: unknown; enabled?: unknown }[]).findLast(
       (e) =>
