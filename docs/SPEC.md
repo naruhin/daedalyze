@@ -737,6 +737,12 @@ A plan of what to change so that sessions start with fewer tokens (`optimizePlan
 - **Total**: one more budget with all patches applied together, not a sum, since proposals overlap. Of several copies of a rule one always stays.
 - **Evidence** is `observed` when it comes from imported sessions and `computed` when it comes from the files.
 - **Undecided**: components without a logged use that are not proposed, each with the reason: `few-sessions`, `log-gaps` (the logs leave out runs of the hook), `not-logged` (an instruction loaded at every start leaves no trace of its use), `kind` (a silent hook may guard a rare case), `relied-on`, `shared`, `not-editable`, `refused`, `no-saving`.
+- **Optional proposals** change when the model sees a text, so they are no part of the total and the patch until they are chosen. Their risk is `high`.
+  - `limit-to-paths`: a project instruction of its own file, loaded at every start, of whose rules at least half name existing paths of the repository (five at most), is limited to these paths. The adapter decides whether the vendor can: today only `.claude/rules` of Claude Code. Not offered when more than half of 20 or more sessions worked in these paths.
+  - `move-to-skill`: a section of 100 tokens or more of a project instruction becomes a skill, for every vendor that reads the file. The sections are those of the highest heading level that has several. A section with a rule stays, because a rule has to be in context before it is broken, unless all its rules name paths and at most a quarter of 20 or more sessions worked there. Sections with imports or relative links stay as well: they mean something else in another directory.
+  - The description of the new skill is taken from the heading and the first line, without a model; `--describe <proposal>=<text>` replaces it.
+  - Which files a session worked on comes from its tool calls; files touched only by shell commands are not in the logs.
+- Chosen proposals that cannot be written together, or that would take the kept copy of a removed duplicate out of the session start, are refused.
 - **`dz optimize`** prints the plan as text or JSON (the fields of `OptimizePlan`). `--only` and `--skip` pick proposals; the total is then counted for those. `--apply` goes through [the preview](#editing) and its confirmation; without it nothing is written. The exit code is 0 whatever the plan says.
 - What only a removed component relied on is proposed by the next plan, not by the same one.
 

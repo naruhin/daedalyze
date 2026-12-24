@@ -5,6 +5,7 @@ import {
   fixer,
   lint,
   lintConfig,
+  normalize,
   REMOVAL_SESSIONS,
   type RemovalObstacle,
   removalObstacle,
@@ -23,6 +24,8 @@ import {
   UsageError,
   type VendorReport,
 } from "./host.ts";
+
+import { bodyOf, rewritesOf, withoutLines } from "./rewrites.ts";
 
 /**
  * What to change so that sessions start with fewer tokens. Every saving is the
@@ -52,19 +55,32 @@ export interface Saving {
   contexts: SavingContext[];
 }
 
-export type ProposalAction = "remove-unused" | "remove-duplicate";
+export type ProposalAction =
+  | "remove-unused"
+  | "remove-duplicate"
+  /** Load an instruction only for work on some paths, where the vendor can. */
+  | "limit-to-paths"
+  /** Move a section of an instruction into a skill. */
+  | "move-to-skill";
 
 export interface Proposal {
-  /** Stable as long as the component is the same: `<action>:<node id>`. */
+  /** Stable as long as the component is the same: `<action>:<node id>`, for a section with its heading. */
   id: string;
   action: ProposalAction;
   title: string;
+  /**
+   * It changes when the model sees a text, not only what nobody used: it is no
+   * part of `total` and `patch` until it is chosen.
+   */
+  optional?: true;
   component: OptimizeComponent;
+  /** The section of the component that moves: its heading and its lines in the body. */
+  section?: { heading: string; lines: [number, number] };
   /** Of this proposal alone. Savings overlap; `OptimizePlan.total` is for all of them together. */
   saving: Saving;
   /** `observed`: from imported sessions. `computed`: from the files. */
   evidence: { origin: Extract<Origin, "observed" | "computed">; text: string; sessions?: number };
-  risk: { level: "low" | "medium"; text: string };
+  risk: { level: "low" | "medium" | "high"; text: string };
   patch: IRPatch;
 }
 
@@ -103,9 +119,9 @@ export interface OptimizePlan {
   counter: VendorReport["report"]["counter"] | null;
   /** Imported sessions by vendor. */
   sessions: Record<string, number>;
-  /** Largest saving first; those that cannot be counted last. */
+  /** Largest saving first, those that cannot be counted last; then the optional ones, likewise. */
   proposals: Proposal[];
-  /** All proposals applied together. */
+  /** All proposals applied together, except the optional ones. */
   total: Saving;
   patch: IRPatch;
   undecided: Undecided[];
@@ -188,6 +204,9 @@ interface Candidate {
   proposal: Omit<Proposal, "saving">;
   finding: FixableFinding;
 }
+
+const bySaving = (a: Proposal, b: Proposal): number =>
+  (b.saving.tokens ?? -1) - (a.saving.tokens ?? -1) || a.id.localeCompare(b.id, "en");
 
 interface Measured {
   proposal: Proposal;
@@ -325,11 +344,7 @@ export async function optimizePlan(
       return [{ finding, proposal: { ...proposal, saving: result.saving }, gone: result.gone }];
     })
   ).flat();
-  measured.sort(
-    (a, b) =>
-      (b.proposal.saving.tokens ?? -1) - (a.proposal.saving.tokens ?? -1) ||
-      a.proposal.id.localeCompare(b.proposal.id, "en"),
-  );
+  measured.sort((a, b) => bySaving(a.proposal, b.proposal));
 
   // ---------- what goes together ----------
   const combine = async (oneByOne: boolean) => {
@@ -369,12 +384,38 @@ export async function optimizePlan(
     const [fix] = fixer(without(ir, others), { realFile })(c.finding);
     if (fix) c.proposal.title = fix.title;
   }
+  // ---------- what the user may choose besides ----------
+  const rewrites = await rewritesOf(harness, sessions, counter, realFile);
+  const optional = (
+    await inParallel(rewrites, async (rewrite): Promise<Proposal[]> => {
+      const { action, node, part, title, evidence, risk, cut } = rewrite;
+      const result = await measure(rewrite.patch);
+      if (!result?.saving.contexts.some((c) => c.delta < 0)) return [];
+      return [
+        {
+          id: `${action}:${node.id}${part ? `#${part}` : ""}`,
+          action,
+          title,
+          optional: true,
+          component: componentOf(node),
+          ...(cut && part ? { section: { heading: part, lines: cut } } : {}),
+          saving: result.saving,
+          evidence,
+          risk: { level: "high", text: risk },
+          patch: rewrite.patch,
+        },
+      ];
+    })
+  )
+    .flat()
+    .sort(bySaving);
+
   const together = chosen.length > 0 ? await measure(patch) : undefined;
 
   return {
     counter: before[0]?.report.counter ?? null,
     sessions: perVendor,
-    proposals: chosen.map((c) => c.proposal),
+    proposals: [...chosen.map((c) => c.proposal), ...optional],
     total: together?.saving ?? savingOf([], []),
     patch,
     undecided: [...undecided.values()].sort(
@@ -384,7 +425,45 @@ export async function optimizePlan(
   };
 }
 
-/** The plan with only some of its proposals; the total is that of those together. */
+/** One patch of several proposals: sections that leave one file are cut from it together. */
+async function patchOf(harness: Harness, proposals: readonly Proposal[]): Promise<IRPatch> {
+  const cuts = new Map<string, [number, number][]>();
+  for (const { component, section } of proposals)
+    if (section) cuts.set(component.id, [...(cuts.get(component.id) ?? []), section.lines]);
+  const ops: IRPatch["ops"] = [];
+  const cut = new Set<string>();
+  for (const op of proposals.flatMap((p) => p.patch.ops)) {
+    const lines = op.op === "setText" ? cuts.get(op.id) : undefined;
+    if (op.op !== "setText" || !lines || lines.length < 2) ops.push(op);
+    else if (!cut.has(op.id)) {
+      cut.add(op.id);
+      const node = harness.ir.nodes.find((n) => n.id === op.id);
+      if (node) ops.push({ ...op, text: withoutLines(await bodyOf(harness, node), lines) });
+    }
+  }
+  return { ops };
+}
+
+/** Rules of removed duplicates that are in context at every start no more. */
+function lostRules(before: HarnessIR, after: HarnessIR, proposals: readonly Proposal[]): string[] {
+  return proposals.flatMap(({ action, component }) => {
+    const gone = before.nodes.find((n) => n.id === component.id);
+    if (action !== "remove-duplicate" || gone?.kind !== "rule") return [];
+    const kept = after.nodes.some(
+      (n) =>
+        n.kind === "rule" &&
+        n.vendor === gone.vendor &&
+        (n.load === "always" || n.load === gone.load) &&
+        normalize(n.text) === normalize(gone.text),
+    );
+    return kept ? [] : [gone.text];
+  });
+}
+
+/**
+ * The plan with only some of its proposals, optional ones included; the total
+ * is that of those together. Throws a `UsageError` when they do not go together.
+ */
 export async function selectProposals(
   options: HarnessOptions,
   plan: OptimizePlan,
@@ -392,16 +471,26 @@ export async function selectProposals(
   counter: TokenCounter,
   loaded?: Harness,
 ): Promise<OptimizePlan> {
-  const proposals = plan.proposals.filter((p) => ids.has(p.id));
-  if (proposals.length === plan.proposals.length) return plan;
-  const patch: IRPatch = { ops: proposals.flatMap((p) => p.patch.ops) };
-  if (proposals.length === 0) return { ...plan, proposals, patch, total: savingOf([], []) };
+  // What is chosen is part of the plan like the rest.
+  const proposals = plan.proposals.flatMap(({ optional: _, ...p }) => (ids.has(p.id) ? [p] : []));
+  if (proposals.length === 0)
+    return { ...plan, proposals, patch: { ops: [] }, total: savingOf([], []) };
   const harness = loaded ?? (await loadHarness(options));
+  const patch = await patchOf(harness, proposals);
   const before = await budgetReports(harness, {}, counter, true);
-  const after = await withPatch(harness, options, patch, (h) =>
-    budgetReports(h, {}, counter, true),
-  );
-  // Each part of a patch that can be written can be written without the others.
-  if ("refused" in after) throw new UsageError(after.refused.map((r) => r.reason).join("\n"));
-  return { ...plan, proposals, patch, total: savingOf(before, after.result) };
+  const after = await withPatch(harness, options, patch, async (h) => ({
+    budget: await budgetReports(h, {}, counter, true),
+    lost: lostRules(harness.ir, h.ir, proposals),
+  }));
+  const apart = "apply some of them first, then make a new plan";
+  if ("refused" in after)
+    throw new UsageError(
+      `these proposals do not go together; ${apart}:\n${after.refused.map((r) => `  ${r.reason}`).join("\n")}`,
+    );
+  const [lost] = after.result.lost;
+  if (lost !== undefined)
+    throw new UsageError(
+      `these proposals do not go together: the copy of "${lost}" that is to stay would not be loaded at every start; ${apart}`,
+    );
+  return { ...plan, proposals, patch, total: savingOf(before, after.result.budget) };
 }

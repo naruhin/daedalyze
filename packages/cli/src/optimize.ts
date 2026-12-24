@@ -35,6 +35,7 @@ interface OptimizeOptions extends CommonOptions {
   confirm?: string;
   all?: boolean;
   store?: string;
+  describe: string[];
 }
 
 const REASONS: Record<UndecidedReason, string> = {
@@ -62,9 +63,18 @@ function savingText({ tokens, uncounted }: Saving): string {
   ];
   return parts.join(", and ");
 }
-/** A duplicate is known by its place, anything else by its name. */
+/** Removals are known by the component; a duplicate and what moves need their place too. */
 const whyText = (p: Proposal): string =>
   p.action === "remove-duplicate" ? p.title : p.evidence.text;
+const isRewrite = (p: Proposal): boolean =>
+  p.action === "limit-to-paths" || p.action === "move-to-skill";
+/** The description a new skill would get. */
+const described = (p: Proposal): string | undefined =>
+  p.patch.ops.flatMap((op) =>
+    op.op === "create" && op.kind !== "rule" && typeof op.fields?.description === "string"
+      ? [op.fields.description]
+      : [],
+  )[0];
 const nameOf = (u: Undecided, nodes: Nodes): string =>
   u.component.kind === "hook"
     ? hookLabel(nodes.get(u.component.id), u.component.name)
@@ -74,14 +84,19 @@ const contextName = (c: { vendor: string; agent: string | null }) =>
 
 function planText(plan: OptimizePlan, nodes: Nodes): string {
   const out: string[] = [];
-  const n = plan.proposals.length;
+  const n = plan.proposals.filter((p) => !p.optional).length;
   out.push(n === 0 ? "nothing to propose" : `${plural(n, "proposal")}: ${savingText(plan.total)}`);
   for (const c of plan.total.contexts)
     out.push(`  ${contextName(c)}: ${c.base} -> ${c.head} tokens (${c.delta})`);
   plan.proposals.forEach((p, i) => {
     const { kind, name } = p.component;
-    out.push(`${i + 1}. ${fewer(p.saving.tokens)} tokens  ${kind} ${name}`);
+    const what = isRewrite(p) ? p.title : `${kind} ${name}`;
+    if (p.optional && !plan.proposals[i - 1]?.optional)
+      out.push("changes when the model sees a text; only with --only:");
+    out.push(`${i + 1}. ${fewer(p.saving.tokens)} tokens  ${what}`);
     out.push(`   ${whyText(p)}  [${p.evidence.origin}]`);
+    const description = described(p);
+    if (description) out.push(`   description: ${description}`);
     out.push(`   risk ${p.risk.level}: ${p.risk.text}`);
   });
   if (plan.undecided.length > 0) out.push("not proposed:");
@@ -98,7 +113,18 @@ export function planView(
   terminal: Terminal,
 ): string {
   const page = new Page(terminal, 108);
-  const { proposals, undecided, total } = plan;
+  const { undecided, total } = plan;
+  const proposals = plan.proposals.filter((p) => !p.optional);
+  const optional = plan.proposals.filter((p) => p.optional);
+  const number = (p: Proposal) => String(plan.proposals.indexOf(p) + 1);
+  const rewrite = (p: Proposal) => {
+    const label = `${number(p).padStart(2)}  ${fewer(p.saving.tokens).padStart(6)}  `;
+    page.beside(page.paint("ok", label), label.length, p.title);
+    const indent = " ".repeat(label.length);
+    page.beside(indent, label.length, p.evidence.text, "dim");
+    const description = described(p);
+    if (description) page.beside(indent, label.length, `Description: ${description}`, "dim");
+  };
   const sessions = Object.values(plan.sessions).reduce((sum, n) => sum + n, 0);
   page.heading(`Optimize ${basename(about.root) || about.root} · ${plural(sessions, "session")}`);
   if (proposals.length === 0) page.level("ok", "Nothing to propose.");
@@ -122,37 +148,52 @@ export function planView(
     if (main.length > 0 && agents > 0)
       page.beside("", 0, `${plural(agents, "subagent")} too; --format json has each.`, "dim");
     page.line();
-    page.table([
-      [
-        dim("#", { right: true }),
-        dim("tokens", { right: true }),
-        dim("kind"),
-        dim("component", { flex: true }),
-        dim("risk"),
-        dim("why"),
-      ],
-      ...proposals.map((p, i): Cell[] => [
-        dim(String(i + 1), { right: true }),
-        {
-          text: fewer(p.saving.tokens),
-          right: true,
-          tone: p.saving.tokens === null ? "dim" : "ok",
-        },
-        { text: kindName(p.component.kind), tone: p.component.kind },
-        { text: p.component.name, flex: true },
-        { text: p.risk.level, tone: p.risk.level === "low" ? "dim" : "warn" },
-        dim(p.action === "remove-duplicate" ? "written twice" : p.evidence.text),
-      ]),
-    ]);
+    const removals = proposals.filter((p) => !isRewrite(p));
+    const table = (rows: readonly Proposal[]) =>
+      page.table([
+        [
+          dim("#", { right: true }),
+          dim("tokens", { right: true }),
+          dim("kind"),
+          dim("component", { flex: true }),
+          dim("risk"),
+          dim("why"),
+        ],
+        ...rows.map((p): Cell[] => [
+          dim(number(p), { right: true }),
+          {
+            text: fewer(p.saving.tokens),
+            right: true,
+            tone: p.saving.tokens === null ? "dim" : "ok",
+          },
+          { text: kindName(p.component.kind), tone: p.component.kind },
+          { text: p.component.name, flex: true },
+          { text: p.risk.level, tone: p.risk.level === "low" ? "dim" : "warn" },
+          dim(p.action === "remove-duplicate" ? "written twice" : p.evidence.text),
+        ]),
+      ]);
+    if (removals.length > 0) table(removals);
+    proposals.filter(isRewrite).forEach((p, i) => {
+      if (i > 0 || removals.length > 0) page.line();
+      rewrite(p);
+    });
     const twice = proposals.filter((p) => p.action === "remove-duplicate");
     if (twice.length > 0) page.line();
     for (const p of twice)
-      page.beside(
-        page.paint("dim", `#${proposals.indexOf(p) + 1}`.padEnd(5)),
-        5,
-        `${p.title}.`,
-        "dim",
-      );
+      page.beside(page.paint("dim", `#${number(p)}`.padEnd(5)), 5, `${p.title}.`, "dim");
+  }
+  if (optional.length > 0) {
+    page.heading("Only if you choose it");
+    page.beside(
+      "",
+      0,
+      "These change when the model sees a text, so --apply leaves them out unless --only names them.",
+      "dim",
+    );
+    for (const p of optional) {
+      page.line();
+      rewrite(p);
+    }
   }
   if (undecided.length > 0) {
     page.heading("Not proposed");
@@ -172,17 +213,19 @@ export function planView(
       page.beside("", 0, `${undecided.length - shown.length} more; --all lists them.`, "dim");
   }
   const notes: string[] = [];
-  const risks = new Map(proposals.map((p) => [p.risk.level, p.risk.text]));
-  for (const [level, text] of risks) notes.push(`Risk ${level}: ${text}.`);
+  const risks = new Map(plan.proposals.map((p) => [p.risk.text, p.risk.level]));
+  for (const [text, level] of risks) notes.push(`Risk ${level}: ${text}.`);
   if (proposals.some((p) => p.saving.tokens === null))
     notes.push("?: the size of MCP tool schemas is known only to the running server.");
   notes.push("Token counts are a local estimate.");
   if (sessions === 0)
     notes.push(`No session is imported, so nothing is known of use: ${program()} trace import`);
-  if (proposals.length > 0)
+  if (plan.proposals.length > 0)
     notes.push(
       `Nothing was changed. ${program()} optimize --apply shows the change and asks; --only 1 or --skip 1 picks, by number or name.`,
     );
+  if (plan.proposals.some(described))
+    notes.push('--describe "<number>=<text>" gives a new skill your own description.');
   page.note(...notes);
   return page.text();
 }
@@ -191,8 +234,8 @@ export function planView(
 function pick(plan: OptimizePlan, texts: readonly string[], option: string): Set<string> {
   const found = new Set<string>();
   for (const text of texts) {
-    const names = ({ id, component: c }: Proposal) =>
-      [id, c.id, c.name, `${c.kind}:${c.name}`].includes(text);
+    const names = ({ id, component: c, section }: Proposal) =>
+      [id, ...(section ? [section.heading] : [c.id, c.name, `${c.kind}:${c.name}`])].includes(text);
     const byName = plan.proposals.filter(names);
     const byNumber = /^\d+$/.test(text) ? plan.proposals[Number(text) - 1] : undefined;
     const matches = byName.length > 0 ? byName : byNumber ? [byNumber] : [];
@@ -201,12 +244,38 @@ function pick(plan: OptimizePlan, texts: readonly string[], option: string): Set
     if (others.length > 0)
       throw new UsageError(
         `${option} ${text} fits several proposals; give a number or an id:\n${matches
-          .map((p) => `  ${plan.proposals.indexOf(p) + 1}  ${p.component.id}`)
+          .map((p) => `  ${plan.proposals.indexOf(p) + 1}  ${p.id}`)
           .join("\n")}`,
       );
     found.add(match.id);
   }
   return found;
+}
+
+/** `--describe 4=text`: the description of the skill that proposal 4 creates. */
+function describe(plan: OptimizePlan, texts: readonly string[]): OptimizePlan {
+  const given = new Map<string, string>();
+  for (const text of texts) {
+    const at = text.indexOf("=");
+    const description = text.slice(at + 1).trim();
+    if (at < 1 || !description)
+      throw new UsageError(`--describe takes <proposal>=<text>, not "${text}"`);
+    const [id = ""] = pick(plan, [text.slice(0, at).trim()], "--describe");
+    if (!plan.proposals.some((p) => p.id === id && described(p) !== undefined))
+      throw new UsageError(`--describe ${text}: this proposal creates no skill`);
+    given.set(id, description);
+  }
+  const proposals = plan.proposals.map((p): Proposal => {
+    const description = given.get(p.id);
+    if (description === undefined) return p;
+    const ops = p.patch.ops.map((op) =>
+      op.op === "create" && op.kind !== "rule"
+        ? { ...op, fields: { ...op.fields, description } }
+        : op,
+    );
+    return { ...p, patch: { ops } };
+  });
+  return { ...plan, proposals };
 }
 
 const collect = (value: string, all: string[]): string[] => [...all, value];
@@ -224,6 +293,12 @@ export function registerOptimizeCommand(
   )
     .option("--only <proposal>", "only this proposal: number, name or id; repeatable", collect, [])
     .option("--skip <proposal>", "without this proposal; repeatable", collect, [])
+    .option(
+      "--describe <proposal=text>",
+      "description of the skill that a proposal creates; repeatable",
+      collect,
+      [],
+    )
     .option("--apply", "show the change of the files, and write it once you confirm")
     .option("--confirm <id>", "with --apply: write the change with this preview id, without asking")
     .option("--all", "list everything that is not proposed")
@@ -242,13 +317,26 @@ export function registerOptimizeCommand(
       } finally {
         store.close();
       }
+      plan = describe(plan, options.describe);
       if (options.only.length + options.skip.length > 0) {
         const only = pick(plan, options.only, "--only");
         const skip = pick(plan, options.skip, "--skip");
-        const ids = plan.proposals.map((p) => p.id);
-        const chosen = ids.filter((id) => (only.size === 0 || only.has(id)) && !skip.has(id));
+        const chosen = plan.proposals
+          .filter((p) => (only.size === 0 ? !p.optional : only.has(p.id)) && !skip.has(p.id))
+          .map((p) => p.id);
+        const left = plan.proposals.filter((p) => !chosen.includes(p.id));
+        const idle = pick(
+          plan,
+          options.describe.map((t) => t.slice(0, t.indexOf("=")).trim()),
+          "--describe",
+        );
+        if (left.some((p) => idle.has(p.id)))
+          throw new UsageError(
+            "--describe names a proposal that is not chosen; add it with --only",
+          );
         plan = await selectProposals(target, plan, new Set(chosen), counter, harness);
-      }
+      } else if (options.apply && options.describe.length > 0)
+        throw new UsageError("--describe names a proposal that is not chosen; add it with --only");
       if (options.apply) {
         await previewAndWrite(plan.patch, path, options, io, onExit);
         return;

@@ -113,6 +113,9 @@ It needs no model and no network; run `dz trace import` first.
 - The saving is the difference `dz budget` reports afterwards. The total is counted for all proposals together,
   so it can differ from their sum. Sizes that are not known, such as those of MCP servers, are not guessed.
 - **Not proposed** lists what no session used but should not go on that ground alone, with the reason.
+- **Only if you choose it** lists changes of when the model sees a text: a file of `.claude/rules` loaded only for work
+  in the directories its rules name, and a long section without rules moved from an instruction to a new skill.
+  `--apply` leaves them out unless `--only` names them. `--describe 6="..."` sets the description of the new skill.
 - `--only` and `--skip` pick proposals by number, name, `kind:name` or id, and can be repeated.
 - `--apply` shows the change and asks, or takes `--confirm <id>`, as `dz edit` does.
 

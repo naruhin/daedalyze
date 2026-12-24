@@ -105,6 +105,47 @@ describe("daedalyze optimize", () => {
     expect((await optimize("--confirm", "x")).code).toBe(EXIT.config);
   }, 30_000);
 
+  it("offers rewrites apart, applies them only by choice, and takes a description", async () => {
+    const steps = Array.from(
+      { length: 12 },
+      (_, i) => `${i + 1}. Step ${i + 1} of the release, with all it takes.`,
+    );
+    const file = join(repo, "CLAUDE.md");
+    const text = readFileSync(file, "utf8");
+    writeFileSync(
+      file,
+      `${text}\n## Layout\n\nSmall.\n\n## Release steps\n\n${steps.join("\n")}\n`,
+    );
+    const { proposals, total } = await plan();
+    expect(proposals.map((p) => p.optional ?? false)).toEqual([...Array(5).fill(false), true]);
+    const text6 = (await optimize()).stdout;
+    expect(text6).toContain(`5 proposals: ${total.tokens} tokens less`);
+    expect(text6).toContain("only with --only:\n6. -");
+    expect((await optimize("--apply")).stdout).not.toContain("release-steps");
+
+    const describe = ["--describe", "Release steps=How to publish the shop = the API"];
+    expect((await optimize("--apply", ...describe)).code).toBe(EXIT.config);
+    expect((await optimize("--describe", "1=x")).stderr).toContain("creates no skill");
+    const args = ["--only", "6", ...describe, "--apply"];
+    const shown = (await optimize(...args)).stdout;
+    expect(shown).toContain("+description: How to publish the shop = the API");
+    const id = /--confirm ([0-9a-f]{64})/.exec(shown)?.[1] ?? "";
+    const before = await mainTotal();
+    const chosen = await plan(...args.slice(0, -1));
+    expect((await optimize(...args, "--confirm", id)).code).toBe(EXIT.ok);
+    expect(before - (await mainTotal())).toBe(chosen.total.tokens);
+
+    for (const columns of [120, 50]) {
+      writeFileSync(
+        file,
+        `${text}\n## Layout\n\nSmall.\n\n## Release steps\n\n${steps.join("\n")}\n`,
+      );
+      const { stdout } = await dz(["optimize", repo, "--store", store], { columns, color: false });
+      expect(stdout).toContain("Only if you choose it");
+      expect(Math.max(...stdout.split("\n").map((l) => l.length))).toBeLessThanOrEqual(columns);
+    }
+  }, 40_000);
+
   it("is laid out in a terminal, within its width", async () => {
     for (const columns of [120, 80, 50]) {
       const { stdout } = await dz(["optimize", repo, "--store", store], { columns, color: false });
