@@ -10,7 +10,11 @@
     />
     <script>
       // The demo used to be at this address. Links to one of its screens go on to its new place.
-      if (/[?&](route|tab)=/.test(location.search) || location.hash.startsWith("#/")) {
+      // "#/context" is no such link: the demo added it for everyone who opened it, and browsers
+      // remember it. It is taken off.
+      if (/^#\/(context)?$/.test(location.hash) && !location.search) {
+        history.replaceState(null, "", location.pathname);
+      } else if (/[?&](route|tab)=/.test(location.search) || location.hash.startsWith("#/")) {
         location.replace(`demo/${location.search}${location.hash}`);
       }
     </script>
