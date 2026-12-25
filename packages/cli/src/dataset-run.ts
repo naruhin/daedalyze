@@ -250,9 +250,14 @@ export const alwaysText = ({ always }: ArmScenario): string =>
   always ? `, ${always} in every run` : "";
 
 /** What is missing for a verdict: "1 of 3 scenarios, 3 of 5 runs of each". */
-export function missingText({ cases, runs }: ArmVerdict): string {
+export function missingText({ cases, runs, failed = 0 }: ArmVerdict): string {
+  const telling = cases - failed;
   const parts = [
-    ...(cases < VERDICT.cases ? [`${cases} of ${VERDICT.cases} scenarios`] : []),
+    ...(cases < VERDICT.cases
+      ? [`${cases} of ${VERDICT.cases} scenarios`]
+      : telling < VERDICT.cases
+        ? [`${telling} of ${VERDICT.cases} scenarios that do not always fail`]
+        : []),
     ...(runs < VERDICT.runs ? [`${runs} of ${VERDICT.runs} runs of each`] : []),
   ];
   return parts.join(", ");

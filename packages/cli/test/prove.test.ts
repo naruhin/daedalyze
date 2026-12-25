@@ -266,6 +266,17 @@ describe("daedalyze prove", () => {
     expect(always).toEqual({ hard: "failed", easy: "passed" });
   }, 120_000);
 
+  it("does not say that nothing differs when the cases always fail", async () => {
+    for (const n of [1, 2, 3])
+      scenario(`useless-${n}`, `Do useless work ${n} that is too hard`, [
+        "regex: good",
+        "skill_invoked: useless",
+      ]);
+    const { stdout } = await prove("useless", "--yes");
+    expect(stdout).toContain("useless on claude-code: not enough data");
+    expect(stdout).toContain("no verdict yet: 0 of 3 scenarios that do not always fail.");
+  }, 60_000);
+
   it("runs a case again when its connection was lost", async () => {
     offline = 1;
     const { stdout, stderr } = await prove("helpful", "--yes", "--parallel", "1");

@@ -49,6 +49,18 @@ describe("verdictOf", () => {
     expect(verdictOf([])).toEqual({ kind: "not-enough-data", p: null, cases: 0, runs: 0 });
   });
 
+  it("does not say that nothing differs on cases that always fail", () => {
+    expect(verdictOf(cases(3, 0, 0))).toMatchObject({ kind: "not-enough-data", failed: 3 });
+    expect(verdictOf([...cases(2, 4, 4), ...cases(4, 0, 0)]).kind).toBe("not-enough-data");
+    const v = verdictOf([...cases(3, 4, 4), ...cases(3, 0, 0)]);
+    expect(v).toMatchObject({ kind: "no-difference", cases: 6, failed: 3 });
+    // One that always passes tells something: the agent does it without the component.
+    expect(verdictOf(cases(3, 5, 5)).kind).toBe("no-difference");
+    expect(verdictOf(cases(3, 5, 5))).not.toHaveProperty("failed");
+    // They do not stand in the way of a difference the others show.
+    expect(verdictOf([...cases(2, 5, 0), ...cases(1, 0, 0)]).kind).toBe("helps");
+  });
+
   it("takes a very small difference as none, however sure it is", () => {
     const small = Array.from({ length: 3 }, () => ({
       with: Array.from({ length: 10 }, () => 0.95),

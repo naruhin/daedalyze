@@ -37,6 +37,8 @@ export interface ArmVerdict {
   cases: number;
   /** Runs per side of the case that has the fewest; 0 without cases. */
   runs: number;
+  /** Cases among them that failed in every run on both sides; absent when none did. */
+  failed?: number;
 }
 
 const DEALS = 20_000;
@@ -95,6 +97,9 @@ export function permutationP(cases: readonly CaseScores[]): number {
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
+/** Too hard to show anything: "no difference" must not rest on such a case. */
+const alwaysFails = (c: CaseScores) => [...c.with, ...c.without].every((score) => score < 1e-9);
+
 /**
  * `unused`: runs with the component asked for it, and it was used in none of
  * them. Then a difference cannot come from it.
@@ -102,10 +107,12 @@ const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.lengt
 export function verdictOf(all: readonly CaseScores[], unused = false): ArmVerdict {
   const cases = all.filter((c) => c.with.length > 0 && c.without.length > 0);
   const perSide = (c: CaseScores) => Math.min(c.with.length, c.without.length);
+  const failed = cases.filter(alwaysFails).length;
   const base = {
     p: cases.length > 0 ? permutationP(cases) : null,
     cases: cases.length,
     runs: cases.length > 0 ? Math.min(...cases.map(perSide)) : 0,
+    ...(failed > 0 ? { failed } : {}),
   };
   if (unused) return { kind: "not-used", ...base };
   if (base.p === null || cases.length < VERDICT.cases) return { kind: "not-enough-data", ...base };
@@ -113,6 +120,7 @@ export function verdictOf(all: readonly CaseScores[], unused = false): ArmVerdic
   // 1e-9: 0.7 - 0.6 is a little less than 0.1.
   if (base.p <= VERDICT.alpha && Math.abs(delta) >= VERDICT.minDelta - 1e-9)
     return { kind: delta < 0 ? "helps" : "harms", ...base };
-  const enough = cases.filter((c) => perSide(c) >= VERDICT.runs).length >= VERDICT.cases;
+  const telling = cases.filter((c) => perSide(c) >= VERDICT.runs && !alwaysFails(c));
+  const enough = telling.length >= VERDICT.cases;
   return { kind: enough ? "no-difference" : "not-enough-data", ...base };
 }

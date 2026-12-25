@@ -411,7 +411,7 @@ type Verdict = NonNullable<Tests["ablation"]>["arms"][number]["verdict"];
 const VERDICT_TONE: Partial<Record<Verdict["kind"], string>> = { helps: "ok", harms: "bad" };
 
 /** The numbers are those of `VERDICT` in the runner, which the page does not load. */
-function verdictTitle({ kind, p, cases, runs }: Verdict): string {
+function verdictTitle({ kind, p, cases, runs, failed }: Verdict): string {
   const chance =
     p === null
       ? ""
@@ -426,7 +426,9 @@ function verdictTitle({ kind, p, cases, runs }: Verdict): string {
     case "not-used":
       return "The agent used it in none of the runs that asked for it: its description may not say when to use it";
     case "not-enough-data":
-      return `${plural(cases, "scenario")} with ${plural(runs, "run")} of each: it takes 3 scenarios, and 5 runs of each to say that there is no difference`;
+      return `${plural(cases, "scenario")} with ${plural(runs, "run")} of each${
+        failed ? `, ${failed} of them failed in every run` : ""
+      }: it takes 3 scenarios, and to say that there is no difference 5 runs of each and 3 that do not always fail`;
   }
 }
 

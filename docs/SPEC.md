@@ -1132,15 +1132,17 @@ Implementation (`runner/src/coverage.ts`, `daedalyze coverage --source runs`):
 `verdictOf` in `packages/runner` turns the scores of both sides into one of five verdicts. It is a pure function: the same
 scores give the same verdict, in whatever order the runs ended.
 
-| Verdict         | When                                                                                               |
-| --------------- | -------------------------------------------------------------------------------------------------- |
-| Not used        | Runs with the component asked for its use, and it was used in none of them                         |
-| Not enough data | Fewer than 3 scenarios scored on both sides, or no difference shown with fewer than 5 runs of each |
-| Helps, harms    | p is at most 0.05, and the mean scores differ by at least 0.1                                      |
-| No difference   | Neither of these, with at least 3 scenarios of 5 runs on each side                                 |
+| Verdict         | When                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| Not used        | Runs with the component asked for its use, and it was used in none of them                              |
+| Not enough data | Fewer than 3 scenarios scored on both sides, or no difference shown and too little to say there is none |
+| Helps, harms    | p is at most 0.05, and the mean scores differ by at least 0.1                                           |
+| No difference   | Neither of these, with at least 3 scenarios of 5 runs on each side that do not always fail              |
 
 - p comes from a two-sided permutation test: the runs of a scenario are dealt out to the two sides at random, 20,000 times with
   a fixed seed, and p is the share of deals with a difference at least as large as the real one.
+- A scenario that failed in every run on both sides (`failed` counts them) may be too hard to show anything, so "no difference"
+  does not rest on it. One that always passed does count: the agent does the work without the component.
 - In a simulation with a component that does nothing, 3 scenarios of 5 runs gave a wrong "helps" or "harms" in about 2 % of cases.
 - "No difference" means "none shown". In the same setting a fall of the success rate from 80 % to 40 % is found in about half of
   the cases, one from 80 % to 60 % in a tenth; with 10 runs in 84 % and 27 %. So the output says how to see smaller ones.
@@ -1168,7 +1170,7 @@ picked or written for it.
   side, p next to its threshold, how often the component was used (apart for cases that want it and those that do not), the
   runs, the models, the version of the vendor CLI and the cost. It also says in how many cases the score differs at all, and
   marks those that failed in every run on both sides, or passed in every one (`always` in the JSON): a mean hides that one case
-  made all the difference. This does not change the verdict. The exit code is 0 with any verdict and 2 when the batch was
+  made all the difference. The exit code is 0 with any verdict and 2 when the batch was
   cut short.
 - `--format markdown` prints the result for a pull request or a README; plan and questions go to stderr. `--card result.svg`
   also writes it as a picture: one SVG without scripts, fonts or links, on a ground of its own, in the light or dark scheme of

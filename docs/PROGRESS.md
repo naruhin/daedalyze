@@ -10,7 +10,7 @@ Phase 0 is closed. Phase 1 is closed. Phase 2: steps 1–4 are done; steps 5 and
 step 7 is done and checked with real calls on Claude Code; steps 8 and 9 are done and checked; step 10
 is done. The phase criterion is met on Claude Code (repeatability, cost cap); runs on Codex are
 missing. Of the [backlog](BACKLOG.md), M1 to M8, I2 to I6, I9 and I10 are done, and so is Live up to step 4b. I7 waits for real runs on Codex; of I11 (Copilot CLI) the files of a repository, of the user, plugins, policies, past and running sessions are read, and runs and editing work; what is left needs a token. `pnpm check`:
-1985 tests, 35 Biome warnings. The code is in a public GitHub repository, branch `main`; the newest
+1987 tests, 35 Biome warnings. The code is in a public GitHub repository, branch `main`; the newest
 release is 0.2.0: npm, the VS Code Marketplace, Open VSX, the JetBrains Marketplace.
 
 ### Open checks
