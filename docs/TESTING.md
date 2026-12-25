@@ -53,7 +53,8 @@ needs more runs than that.
 `prove <component>` does all of this for one component. It takes the scenarios that name it and have a grader for the
 result; with fewer than three, a model writes the missing cases for a skill, agent or rule once you agree. It shows the cases and
 the cost, asks, runs 6 cases 5 times with the component and 5 times without it (`--cases`, `--runs`), and explains the
-verdict. Written cases do not enter the dataset: the command prints the `dataset accept` that keeps them.
+verdict. Written cases do not enter the dataset: the command prints the `dataset accept` that keeps them. `--card result.svg` and `--format markdown` give the result in a
+form to share, without prompts, replies or file paths, and with the command that repeats the test.
 
 `coverage --source runs` reads the newest batch of baseline runs per scenario and vendor. A
 component is expected when a grader names it (`skill_invoked`, `agent_spawned`, `hook_fired`,

@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { ModelCall } from "@daedalyze/adapter-kit";
@@ -18,6 +26,7 @@ let repo = "";
 let runStore = "";
 let started: string[] = [];
 let broken = false;
+let seen = new Map<string, number>();
 
 const write = (rel: string, text: string) => {
   const file = join(repo, rel);
@@ -35,6 +44,7 @@ beforeEach(() => {
   runStore = join(repo, "..", `${Date.now()}-${Math.random()}.sqlite`);
   started = [];
   broken = false;
+  seen = new Map();
   write("CLAUDE.md", "# Shop\n\n- Always answer in one sentence.\n");
   for (const name of ["helpful", "useless", "harmful", "ignored", "unproven"]) {
     write(
@@ -50,14 +60,18 @@ beforeEach(() => {
 });
 
 /** Results as a real agent has them: not the same in every run. */
-const agent = fakeDriver("claude-code", ({ workdir, prompt }, call) => {
+const agent = fakeDriver("claude-code", ({ workdir, prompt }) => {
   if (broken) throw new Error("the CLI did not start");
   const dir = join(workdir, ".claude/skills");
   const skills = existsSync(dir) ? readdirSync(dir) : [];
   started.push(prompt);
   const skill = /helpful|useless|harmful|ignored/.exec(prompt)?.[0] ?? "unproven";
   const there = skills.includes(skill);
-  const mostly = call % 5 !== 0;
+  // Counted by case and side: the order in which parallel runs start does not matter.
+  const key = `${prompt} ${there}`;
+  const nth = (seen.get(key) ?? 0) + 1;
+  seen.set(key, nth);
+  const mostly = nth % 5 !== 0;
   const good =
     skill === "helpful" || skill === "unproven"
       ? there || !mostly
@@ -102,7 +116,7 @@ async function prove(...argv: string[]) {
   const [component = "", ...rest] = argv;
   calls = [];
   const code = await run(
-    ["prove", component, repo, "--run-store", runStore, ...rest],
+    ["prove", component, repo, "--run-store", runStore, "--parallel", "8", ...rest],
     { stdout: (t) => (stdout += t), stderr: (t) => (stderr += t) },
     { drivers: { "claude-code": agent }, model },
   );
@@ -114,7 +128,7 @@ describe("daedalyze prove", () => {
     const verdicts = async () => {
       const out: Record<string, string> = {};
       for (const name of ["helpful", "useless", "harmful", "ignored"]) {
-        const { code, stdout } = await prove(name, "--yes", "--format", "json", "--parallel", "8");
+        const { code, stdout } = await prove(name, "--yes", "--format", "json");
         expect(code).toBe(EXIT.ok);
         const shown = JSON.parse(stdout);
         out[name] = shown.verdict.kind;
@@ -147,7 +161,7 @@ describe("daedalyze prove", () => {
     expect(stdout).toMatch(/spread {2}single runs: 1\.00 to 1\.00 with it, 0\.00 to 1\.00 without/);
     expect(stdout).toMatch(/chance {2}p .*a difference counts at 0\.05 or less and from 0\.1 up/);
     expect(stdout).toContain("used    in 15 of 15 runs that should use it");
-    expect(stdout).toContain("at least 5 of each per side; 30 runs in all");
+    expect(stdout).toContain("runs    30: 3 cases scored on both sides, at least 5 runs of each");
     expect(stdout).toContain("cost    $3.00");
     expect(calls).toEqual([]);
 
@@ -163,6 +177,63 @@ describe("daedalyze prove", () => {
     expect(few.stderr).toContain('note: "no difference" needs at least 5 runs');
     expect(few.stdout).toContain("There is no verdict yet: 1 of 5 runs of each.");
   }, 120_000);
+
+  it("writes the result as a card and as Markdown, with nothing of the prompts in them", async () => {
+    // What a repository may call things.
+    const name = "a&b-<script>";
+    write(".claude/skills/odd/SKILL.md", `---\nname: "${name}"\ndescription: Odd.\n---\n\nx\n`);
+    const card = join(repo, "card.svg");
+    const made = await prove(name, "--yes", "--card", card, "--format", "markdown");
+    expect(made.code).toBe(EXIT.ok);
+    const odd = readFileSync(card, "utf8");
+    expect(odd).toContain("skill a&amp;b-&lt;script&gt;");
+    expect(odd).not.toContain("<script");
+
+    const { stdout, stderr } = await prove(
+      "helpful",
+      ...["--yes", "--runs", "6", "--card", card, "--format", "markdown"],
+    );
+    const svg = readFileSync(card, "utf8");
+    expect(stderr).toContain("36 runs: 3 scenarios");
+    expect(stderr).toContain("card written to");
+    for (const text of [
+      ">Helps<",
+      "36, 6+ per case and side",
+      "runs 1.00 to 1.00",
+      "in 18 of 18 runs that should",
+      "$3.60",
+      ">fake<",
+      "@anthropic-ai/claude-code@",
+      "prefers-color-scheme:dark",
+      "npx @daedalyze/cli prove helpful --vendor claude-code --runs 6<",
+    ]) {
+      expect(svg).toContain(text);
+    }
+    expect(stdout).toContain("### skill helpful: helps");
+    expect(stdout).toMatch(/\| mean score \| \*\*1\.00\*\* \| \*\*0\.\d\d\*\* \|/);
+    expect(stdout).toContain("| single runs | 1.00 to 1.00 | 0.00 to 1.00 |");
+    expect(stdout).toContain("- Runs: 36 (3 cases scored on both sides, at least 6 runs of each");
+    expect(stdout).toContain("prove helpful --vendor claude-code --runs 6\n```");
+    for (const text of [svg, stdout]) {
+      expect(text).not.toContain("Do helpful work");
+      expect(text).not.toContain("a good result");
+      expect(text).not.toContain(".claude/");
+      expect(text).not.toContain("SKILL.md");
+    }
+    // The command on the card starts the same test.
+    const args = /prove (.*)\n/.exec(stdout)?.[1]?.split(" ") as string[];
+    expect((await prove(...args, "--dry-run")).stderr).toContain("36 runs: 3 scenarios");
+  }, 120_000);
+
+  it("checks where the card goes before anything runs", async () => {
+    const at = async (file: string) => (await prove("helpful", "--yes", "--card", file)).stderr;
+    expect(await at(join(repo, "card.png"))).toContain("a file name ending in .svg");
+    expect(await at(join(repo, "no/card.svg"))).toContain("its directory does not exist");
+    write("logo.svg", "<svg/>");
+    expect(await at(join(repo, "logo.svg"))).toContain("exists and is not a card");
+    expect(readFileSync(join(repo, "logo.svg"), "utf8")).toBe("<svg/>");
+    expect(started).toEqual([]);
+  });
 
   it("gives no verdict when the runs break", async () => {
     broken = true;
@@ -185,7 +256,7 @@ describe("daedalyze prove", () => {
     expect(calls).toEqual([]);
     expect(existsSync(join(repo, ".daedalyze/proposals"))).toBe(false);
 
-    const { code, stdout, stderr } = await prove("unproven", "--yes", "--parallel", "8");
+    const { code, stdout, stderr } = await prove("unproven", "--yes");
     expect(code).toBe(EXIT.ok);
     expect(calls.filter((c) => c.prompt.includes("<component"))).toHaveLength(1);
     // One of the five positive cases is more than was asked for.

@@ -87,7 +87,7 @@ At the end it compares the mean score with the component and without it.
 
 `dz prove security-checklist` does it in one step. It takes the scenarios for the skill, or has a model write them if you
 agree, runs each five times with the skill and five times without it, and says: helps, harms, no difference, not used, or not
-enough data.
+enough data. `--card result.svg` writes the answer as a picture for your README.
 
 - **Grade the result, not only the call.** Without a skill its call is always missing, so `skill_invoked` alone makes
   every skill look useful.
