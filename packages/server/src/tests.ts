@@ -8,7 +8,6 @@ import {
   type RunRecord,
   ruleStatuses,
   runCoverage,
-  summarize,
   validateDataset,
 } from "@daedalyze/runner";
 import type { RunStore } from "@daedalyze/store";
@@ -53,7 +52,7 @@ export async function testsResult(
     ablation = {
       batchId: armed.batchId,
       startedAt: armed.startedAt,
-      arms: compareArms(summarize(records)).map((a) => {
+      arms: compareArms(records).map((a) => {
         const node = nodes.get(a.component);
         return { ...a, label: node ? componentLabel(node) : a.component };
       }),

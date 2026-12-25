@@ -32,6 +32,7 @@ import {
   ruleNodes,
   type ScenarioSummary,
   summarize,
+  type UseCount,
   validateDataset,
 } from "@daedalyze/runner";
 import { ADAPTERS, builtinsByVendor } from "@daedalyze/server";
@@ -208,6 +209,10 @@ function planText(
   return `${out.join("\n")}\n`;
 }
 
+/** Whether a skill or agent ran is no part of the scores: without it the answer is known. */
+const useText = ({ used, runs }: UseCount) =>
+  `used in ${used} of ${runs} run${runs === 1 ? "" : "s"}`;
+
 function armText(arms: readonly ArmComparison[], labels: ReadonlyMap<string, string>): string[] {
   if (arms.length === 0) return [];
   const score = (n: number | null) => (n === null ? "-" : n.toFixed(2));
@@ -217,7 +222,9 @@ function armText(arms: readonly ArmComparison[], labels: ReadonlyMap<string, str
     const delta = a.delta === null ? null : Math.round(a.delta * 100) / 100;
     const verdict =
       delta === null
-        ? "not comparable: no scenario scored both ways"
+        ? a.scenarios.some((s) => s.useOnly)
+          ? "not comparable: the scenarios only ask whether it was used; add a grader for the result"
+          : "not comparable: no scenario scored both ways"
         : delta < 0
           ? "worse without it"
           : delta > 0
@@ -228,8 +235,15 @@ function armText(arms: readonly ArmComparison[], labels: ReadonlyMap<string, str
         delta === null ? "" : ` (${delta > 0 ? "+" : ""}${delta.toFixed(2)})`
       }  ${verdict}`,
     );
-    for (const s of a.scenarios)
-      out.push(`      ${s.dataset}/${s.scenario}: ${score(s.with)} -> ${score(s.without)}`);
+    if (a.use) out.push(`      ${useText(a.use)}`);
+    for (const s of a.scenarios) {
+      const compared = s.useOnly
+        ? "no result to compare"
+        : `${score(s.with)} -> ${score(s.without)}`;
+      out.push(
+        `      ${s.dataset}/${s.scenario}: ${compared}${s.use ? `, ${useText(s.use)}` : ""}`,
+      );
+    }
   }
   out.push("  few runs per arm make small differences noise; raise --runs to trust them");
   return out;
@@ -257,7 +271,7 @@ function resultText(
       out.push(`           ${g.label}: ${parts.join(", ")}`);
     }
   }
-  out.push(...armText(compareArms(all), labels));
+  out.push(...armText(compareArms(batch.records), labels));
   const blocked = new Map<string, number>();
   for (const r of batch.records)
     for (const target of r.blocked ?? []) blocked.set(target, (blocked.get(target) ?? 0) + 1);
@@ -688,7 +702,7 @@ export function registerRunCommand(
           json({
             ...outcomeJson(ran),
             scenarios: summaries,
-            ...(ran.arms ? { arms: compareArms(summaries) } : {}),
+            ...(ran.arms ? { arms: compareArms(batch.records) } : {}),
             runs: batch.records.map(({ events, ...r }) => ({ ...r, events: events.length })),
           }),
         );

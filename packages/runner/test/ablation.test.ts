@@ -19,13 +19,14 @@ import {
   estimateCost,
   executePlan,
   fakeDriver,
+  gradeRun,
   loadDataset,
   planRuns,
   prepareAblation,
   prepareWorkspace,
+  type RunRecord,
   resolveComponents,
   ruleStatuses,
-  summarize,
 } from "../src/index.ts";
 
 const roots: string[] = [];
@@ -282,7 +283,7 @@ describe("ablation runs", () => {
       checks: [{ verdict: "pass" }],
     });
 
-    const arms = compareArms(summarize(batch.records));
+    const arms = compareArms(batch.records);
     expect(arms.map((a) => [a.component, a.with, a.without, a.delta])).toEqual([
       ["cc:rule:tests", 1, 1, 0],
       ["cc:skill:deploy", 1, 0, -1],
@@ -304,6 +305,128 @@ describe("ablation runs", () => {
       pass: 2,
       without: { runs: 2, pass: 2, fail: 0 },
     });
+  });
+});
+
+describe("compareArms", () => {
+  const SKILL = "cc:skill:deploy";
+  type Result = RunRecord["results"][number];
+  const called = (used: boolean, wanted = true, ids = [SKILL]): Result => ({
+    label: `${wanted ? "" : "not "}skill_invoked deploy`,
+    type: wanted ? "skill_invoked" : "not",
+    weight: 1,
+    verdict: used === wanted ? "pass" : "fail",
+    detail: "",
+    use: { ids, used },
+  });
+  const judged = (verdict: Result["verdict"]): Result => ({
+    label: "llm good",
+    type: "llm",
+    weight: 1,
+    verdict,
+    detail: "",
+  });
+  const ran = (results: Result[], more: Partial<RunRecord> = {}): RunRecord => {
+    const count = (v: Result["verdict"]) => results.filter((r) => r.verdict === v).length;
+    const decided = count("pass") + count("fail");
+    return {
+      runId: "r",
+      scenario: "ship",
+      dataset: "default",
+      file: "f",
+      vendor: "claude-code",
+      index: 1,
+      status: "completed",
+      startedAt: "",
+      durationMs: 1,
+      score: decided > 0 ? count("pass") / decided : null,
+      passed: count("pass"),
+      failed: count("fail"),
+      unknown: count("unknown"),
+      results,
+      events: [],
+      ...more,
+    } as RunRecord;
+  };
+  const without = { ablated: SKILL };
+
+  it("compares the result only, and counts the use of the component apart", () => {
+    const [arm] = compareArms([
+      ran([called(true), judged("pass")]),
+      ran([called(false), judged("pass")]),
+      ran([called(false), judged("pass")], without),
+      ran([called(false), judged("pass")], without),
+      // A negative case: the skill was used where it should not be.
+      ran([called(true, false), judged("pass")], { scenario: "typo" }),
+      ran([called(false, false), judged("fail")], { scenario: "typo", ...without }),
+    ]);
+    expect(arm).toEqual({
+      component: SKILL,
+      vendor: "claude-code",
+      scenarios: [
+        { dataset: "default", scenario: "ship", with: 1, without: 1, use: { used: 1, runs: 2 } },
+        { dataset: "default", scenario: "typo", with: 1, without: 0, use: { used: 1, runs: 1 } },
+      ],
+      with: 1,
+      without: 0.5,
+      delta: -0.5,
+      use: { used: 2, runs: 3 },
+    });
+  });
+
+  it("does not compare a scenario that only asks whether the component was used", () => {
+    const [arm] = compareArms([
+      ran([called(true)]),
+      ran([called(false)], without),
+      ran([called(false)], { ...without, status: "error", score: 0 }),
+    ]);
+    expect(arm).toMatchObject({ with: null, without: null, delta: null });
+    expect(arm?.scenarios[0]).toMatchObject({ useOnly: true, use: { used: 1, runs: 1 } });
+  });
+
+  it("keeps the use of other components, and a run that ended on an error at 0", () => {
+    const other = (used: boolean) => called(used, true, ["cc:skill:other"]);
+    const [arm] = compareArms([
+      ran([other(true), judged("pass")]),
+      ran([other(false), judged("pass")], without),
+      ran([called(true), judged("pass")], { scenario: "ends" }),
+      ran([called(false), judged("pass")], {
+        scenario: "ends",
+        ...without,
+        status: "error",
+        score: 0,
+      }),
+    ]);
+    expect(arm?.scenarios.map((s) => [s.with, s.without])).toEqual([
+      [1, 0.5],
+      [1, 0],
+    ]);
+    // Only the second scenario asks for the component itself.
+    expect(arm?.use).toEqual({ used: 1, runs: 1 });
+  });
+
+  it("knows the component behind not, and leaves the score of the scenario as it was", () => {
+    const evidence = {
+      ir: IR,
+      events: [
+        {
+          type: "skill.invoked",
+          skill: "deploy",
+          ts: "2026-01-01T00:00:00Z",
+          refs: [],
+          agentPath: ["main"],
+        },
+      ] as never,
+    };
+    const run = gradeRun(
+      [
+        { type: "not", weight: 1, grader: { type: "skill_invoked", skill: "deploy", weight: 1 } },
+        { type: "skill_invoked", skill: "nowhere", weight: 1 },
+      ] as never,
+      evidence,
+    );
+    expect(run.results.map((r) => r.use)).toEqual([{ ids: [SKILL], used: true }, undefined]);
+    expect(run.score).toBe(0);
   });
 });
 

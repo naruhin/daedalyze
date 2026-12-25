@@ -539,54 +539,120 @@ export function summarize(records: readonly RunRecord[], threshold = 1): Scenari
   });
 }
 
+/** In how many of the runs that asked for it a skill or agent was used. */
+export interface UseCount {
+  used: number;
+  runs: number;
+}
+
+export interface ArmScenario {
+  dataset: string;
+  scenario: string;
+  with: number | null;
+  without: number | null;
+  /** The scenario only asks whether the component was used: no result to compare. */
+  useOnly?: true;
+  /** With the component there; only where a grader asks for it. */
+  use?: UseCount;
+}
+
 export interface ArmComparison {
   /** Id of the component taken out. */
   component: string;
   vendor: string;
-  scenarios: { dataset: string; scenario: string; with: number | null; without: number | null }[];
+  scenarios: ArmScenario[];
   /** Mean scores over the scenarios scored both with and without it; null when none were. */
   with: number | null;
   without: number | null;
   /** `without - with`: negative when the harness does worse without the component. */
   delta: number | null;
+  /** Over all its scenarios; only where a grader asks for it. */
+  use?: UseCount;
 }
 
-/** Per ablation arm: each scenario's mean score with the component and without it. */
-export function compareArms(summaries: readonly ScenarioSummary[]): ArmComparison[] {
-  const base = new Map<string, ScenarioSummary>();
-  for (const s of summaries)
-    if (!s.ablated) base.set(`${s.dataset}\0${s.scenario}\0${s.vendor}`, s);
-  const arms = new Map<string, ArmComparison>();
-  for (const s of summaries) {
-    if (!s.ablated) continue;
-    const key = `${s.vendor}\0${s.ablated}`;
-    const arm = arms.get(key) ?? {
-      component: s.ablated,
-      vendor: s.vendor,
-      scenarios: [],
-      with: null,
-      without: null,
-      delta: null,
-    };
-    arms.set(key, arm);
-    const baseline = base.get(`${s.dataset}\0${s.scenario}\0${s.vendor}`);
-    arm.scenarios.push({
-      dataset: s.dataset,
-      scenario: s.scenario,
-      with: baseline?.score ?? null,
-      without: s.score,
+const mean = (xs: readonly number[]): number | null =>
+  xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+
+const asksForUse = (r: GraderResult, component: string): boolean =>
+  r.use?.ids.includes(component) ?? false;
+
+/** The score of a run over the graders that do not just ask whether the component was used. */
+function resultScore(r: RunRecord, component: string): number | null {
+  const rest = r.results.filter((g) => !asksForUse(g, component));
+  // Nothing left out; or the run ended on an error or a limit, which says it all.
+  if (rest.length === r.results.length || r.status === "error" || r.score === null) return r.score;
+  const weight = (v: Verdict) =>
+    rest.filter((g) => g.verdict === v).reduce((n, g) => n + g.weight, 0);
+  const passed = weight("pass");
+  const decided = passed + weight("fail");
+  return decided > 0 ? passed / decided : null;
+}
+
+function useCount(runs: readonly RunRecord[], component: string): UseCount | undefined {
+  const asked = runs.flatMap((r) => r.results.find((g) => asksForUse(g, component))?.use ?? []);
+  if (asked.length === 0) return undefined;
+  return { used: asked.filter((u) => u.used).length, runs: asked.length };
+}
+
+/**
+ * Per ablation arm: each scenario's mean score with the component and without
+ * it. Graders that ask whether that component was used are left out on both
+ * sides: without it they are decided beforehand.
+ */
+export function compareArms(records: readonly RunRecord[]): ArmComparison[] {
+  const keyOf = (r: RunRecord) => `${r.dataset}\0${r.scenario}\0${r.vendor}`;
+  const add = (map: Map<string, RunRecord[]>, key: string, r: RunRecord) =>
+    map.set(key, [...(map.get(key) ?? []), r]);
+  const base = new Map<string, RunRecord[]>();
+  const arms = new Map<string, Map<string, RunRecord[]>>();
+  for (const r of records) {
+    if (r.ablated === undefined) {
+      add(base, keyOf(r), r);
+      continue;
+    }
+    const key = `${r.vendor}\0${r.ablated}`;
+    const scenarios = arms.get(key) ?? new Map<string, RunRecord[]>();
+    arms.set(key, scenarios);
+    add(scenarios, keyOf(r), r);
+  }
+  return [...arms.values()].map((byScenario): ArmComparison => {
+    const first = [...byScenario.values()][0]?.[0] as RunRecord;
+    const component = first.ablated as string;
+    const before: RunRecord[] = [];
+    const scenarios = [...byScenario].map(([key, without]): ArmScenario => {
+      const own = (base.get(key) ?? []).filter((r) => r.status !== "skipped");
+      const other = without.filter((r) => r.status !== "skipped");
+      before.push(...own);
+      const { dataset, scenario } = without[0] as RunRecord;
+      const graded = [...own, ...other].filter((r) => r.results.length > 0);
+      const useOnly =
+        graded.length > 0 && graded.every((r) => r.results.every((g) => asksForUse(g, component)));
+      const score = (runs: readonly RunRecord[]) =>
+        useOnly ? null : mean(runs.map((r) => resultScore(r, component)).filter((s) => s !== null));
+      const use = useCount(own, component);
+      return {
+        dataset,
+        scenario,
+        with: score(own),
+        without: score(other),
+        ...(useOnly ? { useOnly } : {}),
+        ...(use ? { use } : {}),
+      };
     });
-  }
-  for (const arm of arms.values()) {
-    const both = arm.scenarios.filter(
-      (s): s is typeof s & { with: number; without: number } =>
-        s.with !== null && s.without !== null,
+    const both = scenarios.flatMap((s) =>
+      s.with !== null && s.without !== null ? [{ with: s.with, without: s.without }] : [],
     );
-    if (both.length === 0) continue;
-    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-    arm.with = mean(both.map((s) => s.with));
-    arm.without = mean(both.map((s) => s.without));
-    arm.delta = arm.without - arm.with;
-  }
-  return [...arms.values()];
+    const withIt = mean(both.map((s) => s.with));
+    const withoutIt = mean(both.map((s) => s.without));
+    const use = useCount(before, component);
+    return {
+      component,
+      vendor: first.vendor,
+      scenarios,
+      with: withIt,
+      without: withoutIt,
+      delta: withIt !== null && withoutIt !== null ? withoutIt - withIt : null,
+      ...(use ? { use } : {}),
+    };
+  });
 }
