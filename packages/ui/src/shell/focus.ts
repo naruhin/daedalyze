@@ -90,6 +90,8 @@ const RESCUE_MS = 100;
  */
 export function rescueFocus(): void {
   setTimeout(() => {
+    // The page may be gone by then: a test that ended took its document along.
+    if (typeof document === "undefined") return;
     const active = document.activeElement;
     if (!active || active === document.body) focusScreen();
   }, RESCUE_MS);
