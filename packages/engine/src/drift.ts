@@ -149,6 +149,8 @@ function instructionKey(node: IRNode): string {
   const dir = file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : ".";
   // `.claude/rules/x.md` without paths and `~/.claude/CLAUDE.md` apply like the root file.
   if (dir === ".claude/rules" || dir.startsWith(".claude/rules/")) return ".";
+  // What has to be read first applies nowhere by itself: it is no counterpart of `~/.claude/CLAUDE.md`.
+  if (node.load === "instructed") return dir;
   return node.layer === "user" ? "~" : node.layer === "managed" ? "managed" : dir;
 }
 

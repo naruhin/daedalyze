@@ -179,6 +179,19 @@ describe("Context screen", () => {
     expect(screen.queryByText(/none: every item/)).toBeNull();
   });
 
+  it("shows files that are read only when a link is followed, apart from the total", async () => {
+    const report = recorded<ContextResult>("context/get", MAIN);
+    const [line] = report.report.lines;
+    if (!line) throw new Error("no line");
+    report.report.linked = [
+      { ...line, nodeId: "team:x", name: "style", tokens: 1200, reason: "linked from CLAUDE.md" },
+    ];
+    renderWith(<ContextScreen />, fakeTransport({ "context/get": () => report }));
+    const shelf = await screen.findByRole("region", { name: /Read when a link is followed/ });
+    expect(shelf.textContent).toContain("linked from CLAUDE.md");
+    expect(shelf.textContent).toContain("not counted at start");
+  });
+
   it("says that personal settings are not counted, and counts them on request", async () => {
     const init = recorded<InitializeResult>("initialize");
     let user = false;

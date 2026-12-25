@@ -1,0 +1,9 @@
+sources:
+  - adapter: custom
+    id: team
+    root: . # every .ai/ of the repository, names are told apart by path
+    entities:
+      agent:
+        files: ["**/.ai/agents/*.md"]
+      instruction:
+        files: ["**/.ai/policies/*.md"]

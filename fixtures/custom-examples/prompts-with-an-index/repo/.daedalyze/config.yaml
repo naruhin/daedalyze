@@ -1,0 +1,12 @@
+sources:
+  - adapter: custom
+    id: prompts
+    root: prompts
+    index: { file: index.yaml, entries: prompts } # short names for the paths
+    entities:
+      command:
+        files: ["tasks/*.md"]
+        edges: { references: uses }
+      document:
+        files: ["shared/*.md"]
+        docKind: reference

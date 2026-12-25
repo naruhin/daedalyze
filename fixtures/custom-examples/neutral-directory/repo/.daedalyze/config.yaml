@@ -1,0 +1,12 @@
+sources:
+  - adapter: custom
+    id: team
+    root: .ai
+    entities:
+      agent:
+        files: ["agents/*.md"]
+        edges: { canInvoke: skills, references: reads }
+      skill:
+        files: ["skills/*/SKILL.md"]
+      instruction:
+        files: ["policies/*.md"]

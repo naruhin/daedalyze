@@ -80,6 +80,8 @@ export interface BudgetReport {
   /** Threshold configured for this point (main agent or `per_agent`), crossed or not. */
   threshold?: Threshold;
   findings: BudgetFinding[];
+  /** Files the agent reads only if it follows a link; not part of `total`. Absent when there are none. */
+  linked?: BudgetLine[];
 }
 
 export type ResolveContext = (ir: HarnessIR, at: ContextPoint) => LoadedItem[];
@@ -89,6 +91,8 @@ export interface BudgetOptions {
   counter: TokenCounter;
   budgets?: BudgetConfig;
   reader?: SourceReader;
+  /** What the loaded items lead to, for `linked`. */
+  linked?: (items: readonly LoadedItem[]) => readonly { nodeId: string; reason: string }[];
 }
 
 function check(
@@ -117,7 +121,16 @@ export async function computeBudget(
 ): Promise<BudgetReport> {
   const reader = options.reader ?? new SourceReader(options.repo);
   const byId = new Map<string, IRNode>(ir.nodes.map((node) => [node.id, node]));
-  const items = resolve(ir, at);
+  const loaded = resolve(ir, at);
+  const items: LoadedItem[] = [
+    ...loaded,
+    ...(options.linked?.(loaded) ?? []).map(({ nodeId, reason }) => ({
+      nodeId,
+      part: "full" as const,
+      reason,
+      origin: "computed" as const,
+    })),
+  ];
 
   const texts: (string | null)[] = [];
   for (const item of items) {
@@ -129,7 +142,7 @@ export async function computeBudget(
   const counts = await options.counter.count(known.map(([, text]) => text));
   const tokensAt = new Map(known.map(([i], k) => [i, counts[k] ?? 0]));
 
-  const lines: BudgetLine[] = items.map((item, i) => {
+  const all: BudgetLine[] = items.map((item, i) => {
     const node = byId.get(item.nodeId);
     return {
       nodeId: item.nodeId,
@@ -143,6 +156,9 @@ export async function computeBudget(
       tokens: tokensAt.get(i) ?? null,
     };
   });
+
+  const lines = all.slice(0, loaded.length);
+  const linked = all.slice(loaded.length);
 
   const byKind: Partial<Record<NodeKind, number>> = {};
   let total = 0;
@@ -194,6 +210,7 @@ export async function computeBudget(
     unknown: lines.filter((line) => line.tokens === null).map((line) => line.nodeId),
     ...(threshold ? { threshold } : {}),
     findings,
+    ...(linked.length > 0 ? { linked } : {}),
   };
 }
 

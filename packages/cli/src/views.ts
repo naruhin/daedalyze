@@ -114,9 +114,14 @@ export function lintView(findings: readonly LintFinding[], terminal: Terminal): 
   return page.text();
 }
 
+/** Tokens of the files that are read when a link is followed. */
+export const linkedTokens = (lines: NonNullable<BudgetReport["linked"]>): number =>
+  lines.reduce((sum, line) => sum + (line.tokens ?? 0), 0);
+
 export function budgetView(
   reports: readonly { vendor: string; report: BudgetReport }[],
   terminal: Terminal,
+  nothing = "No agent found.",
 ): string {
   const page = new Page(terminal, TABLE_WIDTH);
   for (const { vendor, report } of reports) {
@@ -134,10 +139,28 @@ export function budgetView(
           { text: kindName(line.kind), tone: line.kind },
           { text: line.name, flex: true },
           dim(
-            `${line.part}${line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}`,
+            `${line.part}${line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}${line.reason.startsWith("printed by") ? `, ${line.reason}` : ""}`,
           ),
         ]),
     );
+    const { linked = [] } = report;
+    if (linked.length > 0) {
+      page.line();
+      page.line(
+        page.paint(
+          "dim",
+          `Read only when a link is followed: ${count(linkedTokens(linked))} tokens`,
+        ),
+      );
+      page.table(
+        linked.map((line) => [
+          tokens(line.tokens),
+          { text: kindName(line.kind), tone: line.kind },
+          { text: line.name, flex: true },
+          dim(line.reason),
+        ]),
+      );
+    }
     if (report.findings.length > 0) page.line();
     for (const f of report.findings) page.level(f.level, f.message);
   }
@@ -146,7 +169,7 @@ export function budgetView(
   if (reports.some((r) => r.report.unknown.length > 0))
     notes.push("?: the size of MCP tool schemas is known only to the running server.");
   if (counter) notes.push(counter.method === "local" ? ESTIMATE : `Counts from ${counter.id}.`);
-  page.note(...(notes.length > 0 ? notes : ["No agent found."]));
+  page.note(...(notes.length > 0 ? notes : [nothing]));
   return page.text();
 }
 

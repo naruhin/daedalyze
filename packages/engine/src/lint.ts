@@ -2,6 +2,8 @@ import {
   CONFIG_FILE,
   ConfigError,
   type DaedalyzeConfig,
+  hookOutput,
+  isOutsideRepo,
   type SourceDiagnostic,
 } from "@daedalyze/adapter-kit";
 import type { HarnessIR, IRNode, SourceRef } from "@daedalyze/ir";
@@ -117,7 +119,7 @@ const REMOTE_EXEC = [
  * directory), a skill or agent of the same name (a generated or linked copy), or
  * an instruction with the same rules. Whether copies still agree is what `drift` says.
  */
-function carriedByVendor(ir: HarnessIR): (node: IRNode) => boolean {
+export function carriedByVendor(ir: HarnessIR): (node: IRNode) => boolean {
   const nameKey = (node: IRNode) =>
     `${node.kind === "command" ? "skill" : node.kind}\u0000${node.name
       .slice(node.name.lastIndexOf(":") + 1)
@@ -432,21 +434,50 @@ export const LINT_RULES: readonly LintRule[] = [
       const referenced = new Set(
         ir.edges.filter((edge) => edge.type !== "contains").map((edge) => edge.to),
       );
-      return ir.nodes.flatMap((node) =>
-        node.load === "instructed" &&
-        node.kind !== "rule" &&
-        !referenced.has(node.id) &&
-        !carried(node)
-          ? [
-              {
+      // What a script prints is not known without running it, so nothing is sure to be dead.
+      const unclear = ir.nodes.find(
+        (node) => !isOutsideRepo(node.source.file) && hookOutput(node)?.known === false,
+      );
+      return ir.nodes.flatMap((node) => {
+        if (
+          node.load !== "instructed" ||
+          node.kind === "rule" ||
+          referenced.has(node.id) ||
+          // A tool that is not read here may load it by itself.
+          node.ext?.loadedElsewhere !== undefined ||
+          carried(node)
+        )
+          return [];
+        // Shared by all repositories of the user: this one need not use all of it.
+        if (isOutsideRepo(node.source.file))
+          return [
+            {
+              ...at(node),
+              level: "info" as const,
+              message: `no file read here points at ${node.kind} ${node.name} of the home directory`,
+              recommendation:
+                "If it is for other repositories, there is nothing to do. Otherwise link it from an instruction or from the agents that need it.",
+            },
+          ];
+        const { file, range } = unclear?.source ?? {};
+        return [
+          unclear
+            ? {
+                ...at(node),
+                level: "info" as const,
+                related: [unclear.id],
+                message: `no file points at ${node.kind} ${node.name}; whether hook ${unclear.name} (${file}:${range?.[0]}) prints it is not known`,
+                recommendation:
+                  "If the hook gives it to the model, there is nothing to do. Otherwise link it from an instruction or from the agents that need it.",
+              }
+            : {
                 ...at(node),
                 message: `${node.kind} ${node.name} is never pointed at, so the model has no reason to read it`,
                 recommendation:
                   "Link it from an instruction (CLAUDE.md, AGENTS.md) or from the agents that need it, or delete it.",
               },
-            ]
-          : [],
-      );
+        ];
+      });
     },
   },
   {
@@ -501,6 +532,12 @@ export const LINT_RULES: readonly LintRule[] = [
   sourceRule("invalid-metadata", "warn", "The metadata of a file cannot be parsed."),
   sourceRule("unread-link", "warn", "A link leads outside the repository or to nothing."),
   sourceRule("undeclared-directory", "info", "A directory looks like a harness, but is not read."),
+  sourceRule(
+    "home-not-read",
+    "info",
+    "A source is in the home directory, which is read only when asked.",
+  ),
+  sourceRule("shared-files", "info", "A source describes files that a vendor reads itself."),
 ];
 
 const RuleSetting = z.union([

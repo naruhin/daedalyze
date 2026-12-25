@@ -4,11 +4,14 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { adapter as claudeCode } from "@daedalyze/adapter-claude-code";
 import { adapter as codex } from "@daedalyze/adapter-codex";
-import { adapter as custom } from "@daedalyze/adapter-custom";
+import { adapter as custom, usedByPlaces } from "@daedalyze/adapter-custom";
 import {
+  CONFIG_FILE,
   type ContextPoint,
   type DaedalyzeConfig,
   discoverRoots,
+  type FoldedIR,
+  foldShared,
   type HarnessAdapter,
   HOME_PREFIX,
   homeDirOf,
@@ -48,6 +51,7 @@ import {
 } from "@daedalyze/ir";
 import { validateDataset } from "@daedalyze/runner";
 import type { SessionSummary, SourceFile, TraceStore } from "@daedalyze/store";
+import { customReach, usedBySource } from "./custom-budget.ts";
 import type { ChangedFile } from "./protocol.ts";
 
 /**
@@ -119,7 +123,7 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
   const diagnostics: SourceDiagnostic[] = [];
   for (const adapter of ADAPTERS) {
     if (adapter.diagnose) diagnostics.push(...(await adapter.diagnose(repo, layers)));
-    const detection = await adapter.detect(repo);
+    const detection = await adapter.detect(repo, layers);
     if (!detection) continue;
     parts.push({
       adapter,
@@ -129,6 +133,9 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
     });
   }
   const merged = parts.length > 0 ? mergeIR(parts.map((part) => part.ir)) : emptyIR();
+  const { ir: once, folded } = foldShared(merged, describedVendors(parts));
+  const ir = markLoadedElsewhere(once, config);
+  diagnostics.push(...sharedFiles(merged, folded), ...(await strangeUsers(repo, config, parts)));
   return {
     repo,
     layers,
@@ -136,8 +143,96 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
     roots: await discoverRoots(repo),
     parts,
     diagnostics,
-    ir: await linkReferences(merged, repo),
+    ir: await linkReferences(ir, repo),
   };
+}
+
+/** Vendors that are sources of the config, not products with files of their own. */
+const describedVendors = (parts: readonly LoadedPart[]): ReadonlySet<string> =>
+  new Set(parts.filter((p) => p.adapter.id === custom.id).flatMap((p) => p.ir.vendors));
+
+/** Adapters of products, as `usedBy` may name them. */
+const knownVendors = (): string[] => ADAPTERS.map((a) => a.id).filter((id) => id !== custom.id);
+
+/**
+ * Notes in `ext.loadedElsewhere` which tools use a source when none of them has
+ * an adapter: such a tool may load the files by itself, and nothing here can tell.
+ */
+function markLoadedElsewhere(ir: HarnessIR, config: DaedalyzeConfig): HarnessIR {
+  const known = knownVendors();
+  const elsewhere = new Map(
+    Object.entries(usedBySource({ config })).filter(
+      ([, usedBy]) => !usedBy.some((vendor) => known.includes(vendor)),
+    ),
+  );
+  if (elsewhere.size === 0) return ir;
+  return {
+    ...ir,
+    nodes: ir.nodes.map((node) => {
+      const tools = elsewhere.get(node.vendor);
+      return tools && node.load === "instructed"
+        ? { ...node, ext: { ...node.ext, loadedElsewhere: [...tools] } }
+        : node;
+    }),
+  };
+}
+
+/** Names under `usedBy` that nothing here can answer to. */
+async function strangeUsers(
+  repo: RepoRef,
+  config: DaedalyzeConfig,
+  parts: readonly LoadedPart[],
+): Promise<SourceDiagnostic[]> {
+  const sources = Object.entries(usedBySource({ config }));
+  if (sources.length === 0) return [];
+  const known = knownVendors();
+  const places = await usedByPlaces(repo);
+  return sources.flatMap(([id, usedBy]) =>
+    usedBy.flatMap((vendor): SourceDiagnostic[] => {
+      if (known.includes(vendor) && parts.some((p) => p.adapter.id === vendor)) return [];
+      return [
+        {
+          code: "nothing-matched",
+          level: "info",
+          message: known.includes(vendor)
+            ? `custom source ${id}: usedBy names ${vendor}, which has no files here, so nothing tells it to read these`
+            : `custom source ${id}: usedBy names ${vendor}, which is not one of ${known.join(", ")}`,
+          recommendation: known.includes(vendor)
+            ? "Point at the source from an instruction of that tool, or leave the name out."
+            : "If it is a typo, fix it. A tool without an adapter can stay; nothing is counted for it.",
+          source: places.get(id) ?? { file: CONFIG_FILE, range: [1, 1] },
+          vendor: id,
+        },
+      ];
+    }),
+  );
+}
+
+/** Tells why files of a source are not listed under it. */
+function sharedFiles(ir: HarnessIR, folded: FoldedIR["folded"]): SourceDiagnostic[] {
+  const files = new Map<string, Set<string>>();
+  const owners = new Map<string, Set<string>>();
+  for (const node of ir.nodes) {
+    const same = folded.get(node.id);
+    if (!same) continue;
+    files.set(node.vendor, (files.get(node.vendor) ?? new Set()).add(node.source.file));
+    const of = owners.get(node.vendor) ?? new Set();
+    for (const { vendor } of same) of.add(vendor);
+    owners.set(node.vendor, of);
+  }
+  return [...files].map(([vendor, shared]) => {
+    const readBy = [...(owners.get(vendor) ?? [])].sort().join(" and ");
+    const [first] = shared;
+    const which = shared.size === 1 ? `${first} is` : `${shared.size} files (${first}, ...) are`;
+    return {
+      code: "shared-files",
+      message: `custom source ${vendor}: ${which} read by ${readBy} already and counted there only`,
+      recommendation:
+        "Nothing is lost. To say it in the config, leave these files out of the source.",
+      source: { file: CONFIG_FILE, range: [1, 1] },
+      vendor,
+    };
+  });
 }
 
 /** What a reading of the harness found, for a comparison with the next one. */
@@ -260,6 +355,11 @@ export async function budgetReports(
     (part) =>
       part.adapter.id !== "custom" && (!options.vendor || part.adapter.id === options.vendor),
   );
+  if (options.vendor && describedVendors(harness.parts).has(options.vendor) && !lenient) {
+    throw new UsageError(
+      `${options.vendor} is a custom source and has no sessions of its own; its files are in the budget of the tools that use it`,
+    );
+  }
   // The base may predate a vendor or an agent: then it simply has no report.
   if (options.vendor && parts.length === 0 && !lenient) {
     throw new UsageError(`vendor ${options.vendor} is not detected in ${harness.repo.root}`);
@@ -276,7 +376,15 @@ export async function budgetReports(
       ...agents.map((a) => ({ phase: "session-start" as const, agent: a.name })),
     ];
     for (const at of points) {
-      const report = await computeBudget(part.ir, part.adapter.resolveContext, at, {
+      const reach = customReach(
+        harness,
+        part.adapter.id,
+        at.phase === "session-start" ? at.agent : undefined,
+      );
+      const ir = { ...part.ir, nodes: [...part.ir.nodes, ...reach.nodes] };
+      const resolveContext = () => [...part.adapter.resolveContext(part.ir, at), ...reach.atStart];
+      const report = await computeBudget(ir, resolveContext, at, {
+        linked: reach.linked,
         repo: harness.repo,
         counter,
         budgets,
@@ -288,16 +396,41 @@ export async function budgetReports(
   return reports;
 }
 
+/** Why there is no budget although there is a harness; undefined when there is one, or none of either. */
+export function noBudgetReason(harness: Harness): string | undefined {
+  const sources = [...describedVendors(harness.parts)];
+  if (sources.length === 0 || harness.parts.some((p) => p.adapter.id !== custom.id))
+    return undefined;
+  return `No tool loads ${sources.join(", ")} by itself, and no file of a tool that leads there is found (CLAUDE.md, AGENTS.md), so nothing is in the context at start.`;
+}
+
 // ---------- drift ----------
 
-export function driftReport(harness: Harness): Promise<DriftReport> {
+export async function driftReport(harness: Harness): Promise<DriftReport> {
   // A vendor that only borrows another one's files has nothing to keep in line.
   const borrowed = new Set(harness.parts.filter((p) => p.borrowed).flatMap((p) => p.ir.vendors));
-  const ir = { ...harness.ir, nodes: harness.ir.nodes.filter((n) => !borrowed.has(n.vendor)) };
-  return drift(ir, new SourceReader(harness.repo), {
+  // A file counted once is still in both harnesses: without it the source would seem to lack it.
+  const merged = harness.parts.length > 0 ? mergeIR(harness.parts.map((p) => p.ir)) : emptyIR();
+  const { folded } = foldShared(merged, describedVendors(harness.parts));
+  const ir = {
+    ...merged,
+    nodes: merged.nodes.filter((n) => !borrowed.has(n.vendor)),
+  };
+  const report = await drift(ir, new SourceReader(harness.repo), {
     config: driftConfig(harness.config),
     kinds: kindsByVendor(),
   });
+  if (folded.size === 0) return report;
+  // What is true of a file is told once, about the vendor it belongs to.
+  const known = new Set(harness.ir.nodes.map((n) => n.id));
+  return {
+    ...report,
+    items: report.items.filter(({ sides }) => sides.every((side) => known.has(side.nodeId))),
+    findings: report.findings.filter(
+      ({ nodeId, related }) =>
+        (!nodeId || known.has(nodeId)) && (related ?? []).every((id) => known.has(id)),
+    ),
+  };
 }
 
 // ---------- sessions and coverage ----------
@@ -346,6 +479,7 @@ export function coverageReport(
     budgets: budgetConfig(harness.config),
     minSessions: options.minSessions ?? 5,
     userLayer: harness.layers.includes("user"),
+    usedBy: usedBySource(harness),
   });
 }
 

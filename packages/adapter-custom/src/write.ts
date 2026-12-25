@@ -6,6 +6,7 @@ import {
   type FileEdit,
   type HarnessAdapter,
   type IRPatchOp,
+  isOutsideRepo,
   parseFrontmatter,
   readText,
   type WriteRefusal,
@@ -117,6 +118,7 @@ export function relinkFrontmatter(
 
 /** Why a reference cannot be changed, from the harness alone. */
 function refusal(ir: HarnessIR, node: IRNode, op: Relink): string | null {
+  if (isOutsideRepo(node.source.file)) return `${node.source.file} is outside the repository`;
   if (!/\.(?:md|markdown)$/i.test(node.source.file))
     return "only the metadata of Markdown files can be edited";
   const kinds = (node.ext?.unresolvedKinds as Record<string, string[]> | undefined)?.[op.field];

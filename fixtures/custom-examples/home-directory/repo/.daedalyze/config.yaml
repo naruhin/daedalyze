@@ -1,0 +1,9 @@
+sources:
+  - adapter: custom
+    id: mine
+    root: ~/.ai # read only together with your personal files (--user)
+    entities:
+      agent:
+        files: ["agents/*.md"]
+      instruction:
+        files: ["policies/*.md"]

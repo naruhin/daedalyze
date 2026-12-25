@@ -238,7 +238,7 @@ export const adapter: HarnessAdapter = {
   model,
   write,
   // Bump when a fix changes the events of unchanged logs.
-  traceVersion: 5,
+  traceVersion: 6,
   // Checked against the bundled code of the npm releases (see SPEC, "Claude Code session logs").
   traceGaps: {
     hooks: [

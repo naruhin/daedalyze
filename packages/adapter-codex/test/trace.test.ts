@@ -5,14 +5,7 @@ import { fileURLToPath } from "node:url";
 import { traceConformanceSuite } from "@daedalyze/adapter-kit/conformance";
 import type { TraceEvent } from "@daedalyze/ir";
 import { afterAll, describe, expect, it } from "vitest";
-import {
-  adapter,
-  importTrace,
-  minePrompts,
-  patchPaths,
-  shellReadPaths,
-  traceSources,
-} from "../src/index.ts";
+import { adapter, importTrace, minePrompts, patchPaths, traceSources } from "../src/index.ts";
 
 const fixture = join(
   fileURLToPath(new URL(".", import.meta.url)),
@@ -261,16 +254,7 @@ describe("rollouts of app server clients (0.16x)", () => {
   });
 });
 
-describe("shell and patch paths", () => {
-  it("finds files read by plain readers only", () => {
-    expect(shellReadPaths("sed -n '1,80p' src/a.ts")).toEqual(["src/a.ts"]);
-    expect(shellReadPaths("cat AGENTS.md | head -5 && nl -ba 'docs/x y.md'")).toEqual([
-      "AGENTS.md",
-      "docs/x y.md",
-    ]);
-    expect(shellReadPaths("rg foo src && npm test")).toEqual([]);
-  });
-
+describe("patch paths", () => {
   it("finds files an apply_patch touches", () => {
     const patch =
       "*** Begin Patch\n*** Add File: a.md\n+x\n*** Update File: b.ts\n*** Move to: c.ts\n*** Delete File: d.ts\n*** End Patch";

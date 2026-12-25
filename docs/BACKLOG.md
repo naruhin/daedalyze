@@ -37,7 +37,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I7  | Codex on a par with Claude Code       | Important    | L    | Partly               | —          | In progress |
 | I8  | Test runs from the UI                 | Important    | L    | Partly (Screens)     | I9         | Not started |
 | I9  | `dz doctor`                           | Important    | S    | Specified            | —          | Done        |
-| I10 | Custom harnesses in any layout        | Important    | L    | Partly (`custom`)    | —          | In progress |
+| I10 | Custom harnesses in any layout        | Important    | L    | Partly (`custom`)    | —          | Done        |
 | I11 | Copilot CLI adapter                   | Important    | L    | Yes                  | M1         | Not started |
 | I12 | Cursor adapter                        | Important    | L    | Partly (vendors)     | M1         | Not started |
 | N1  | Trends over time                      | Nice to have | M    | New                  | —          | Not started |
@@ -408,7 +408,15 @@ wrong or empty result without saying so.
 | `root: ../shared`                                              | Files outside the repository are read                             | Fixed    |
 | An edge as a path relative to the file (`../docs/d.md`)        | Unresolved                                                        | Fixed    |
 | An edge list of objects (`[{ name: s }]`)                      | Dropped, not even listed as unresolved                            | Fixed    |
-| `root: .claude`, the same files as a vendor adapter            | Two nodes for one file, one per vendor                            | Open     |
+| `root: .claude`, the same files as a vendor adapter            | Two nodes for one file, one per vendor                            | Fixed    |
+| A hook prints a neutral file (`cat .ai/policies/style.md`)     | Called unused, with the advice to delete it                       | Fixed    |
+| An instruction names a file in plain text, or its directory    | The same wrong advice                                             | Fixed    |
+| The agent reads a neutral file with `cat` in Claude Code       | The read is not counted                                           | Fixed    |
+| A second `.ai/` in a package of a monorepo, not in the config  | No hint                                                           | Reported |
+| A component of the source that no session opened               | Missing from coverage                                             | Fixed    |
+| Budget of a custom source                                      | Not counted, and nothing says so                                  | Fixed    |
+| A shared harness in `~/.ai`                                    | Cannot be described                                               | Fixed    |
+| Files of a tool without an adapter (`.cursor/rules`)           | Called unused, with the advice to delete them                     | Fixed    |
 | Several `.ai/` directories in a monorepo, one source with `**` | Works, names are told apart by path                               | —        |
 
 **Steps**
@@ -424,15 +432,20 @@ wrong or empty result without saying so.
      A source next to its vendor copies stays a vendor of its own: `dz drift` compares them, and `dz lint` no
      longer calls the original unused. Left: content brought in by a hook, the user layer, a launch from a
      nested directory, coverage on real logs. Ablation of custom components is refused with a reason.
+     State on 2026-12-25. Also done: content brought in by a hook, launch from a nested directory, files shared with
+     a vendor, coverage of components no session opened, a harness in the home directory.
 2. Done on 2026-12-23. Fix the defects: names from the directory for `SKILL.md`, BOM, linked directories,
    relative paths and objects in edge lists, a `root` that leaves the repository.
    Also done: what is lost silently is a finding (`sources/*`): empty globs, broken YAML, links that are
    not followed, undeclared directories.
 3. Done on 2026-12-23. Extend the format: YAML, TOML and JSON entities, several entities per file, nested fields, hooks and
    MCP servers.
-4. Say which vendors use a source and how its files reach them. Today every node is `instructed`, and
-   `dz budget` has no report for custom sources.
+4. Done on 2026-12-25. Say which vendors use a source (`usedBy`) and how its files reach them: by a link, or printed by a
+   hook. `dz budget` shows both for every vendor.
 5. Done on 2026-12-24. `dz doctor` (I9) proposes a `custom` entry when it sees a likely directory without one.
+6. Done on 2026-12-25. A harness in the home directory (`root: ~/.ai`), only when the config names it and the user
+   layer is read.
+7. Done on 2026-12-25. An example config for each supported layout, in `custom-harness-examples.md`, checked by tests.
 
 **Requirements**
 

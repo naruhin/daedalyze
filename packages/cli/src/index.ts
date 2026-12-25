@@ -18,7 +18,7 @@ import {
 } from "@daedalyze/engine";
 import type { HarnessIR } from "@daedalyze/ir";
 import type { Driver, ModelFn } from "@daedalyze/runner";
-import { type BudgetDelta, budgetDelta, budgetReports } from "@daedalyze/server";
+import { type BudgetDelta, budgetDelta, budgetReports, noBudgetReason } from "@daedalyze/server";
 import { cacheDir } from "@daedalyze/store";
 import { Command, CommanderError, Option } from "commander";
 import {
@@ -49,7 +49,7 @@ import { registerRunsCommands } from "./runs.ts";
 import { registerServeCommand, type ServeHooks, signals } from "./serve.ts";
 import { printSummary } from "./summary.ts";
 import { registerTraceCommands } from "./trace.ts";
-import { budgetDeltaView, budgetView, lintView, scanView } from "./views.ts";
+import { budgetDeltaView, budgetView, linkedTokens, lintView, scanView } from "./views.ts";
 
 export { loadHarness, UsageError } from "./harness.ts";
 export { REPORT_MARKER } from "./report.ts";
@@ -142,8 +142,8 @@ function lintText(findings: LintFinding[]): string {
 
 // ---------- budget ----------
 
-function budgetText(reports: { vendor: string; report: BudgetReport }[]): string {
-  const out: string[] = [];
+function budgetText(reports: { vendor: string; report: BudgetReport }[], nothing?: string): string {
+  const out: string[] = reports.length === 0 && nothing ? [nothing] : [];
   for (const { vendor, report } of reports) {
     const who =
       report.at.phase === "session-start" && report.at.agent
@@ -152,7 +152,7 @@ function budgetText(reports: { vendor: string; report: BudgetReport }[]): string
     out.push(`${vendor}, ${who}, session start: ${report.total} tokens`);
     for (const line of report.lines) {
       const tokens = line.tokens === null ? "?" : String(line.tokens);
-      const flags = `${line.part}${line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}`;
+      const flags = `${line.part}${line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}${line.reason.startsWith("printed by") ? `, ${line.reason}` : ""}`;
       out.push(`  ${padStart(tokens, 6)}  ${pad(line.kind, 11)} ${pad(line.name, 40)} ${flags}`);
     }
     const kinds = Object.entries(report.byKind)
@@ -161,6 +161,14 @@ function budgetText(reports: { vendor: string; report: BudgetReport }[]): string
     out.push(`  by kind: ${kinds || "none"}`);
     if (report.unknown.length > 0) {
       out.push(`  unknown size: ${report.unknown.length} (MCP tool schemas need tools/list)`);
+    }
+    const { linked = [] } = report;
+    if (linked.length > 0) {
+      out.push(`  read only when a link is followed: ${linkedTokens(linked)} tokens`);
+      for (const line of linked)
+        out.push(
+          `  ${padStart(line.tokens === null ? "?" : String(line.tokens), 6)}  ${pad(line.kind, 11)} ${pad(line.name, 40)} ${line.reason}`,
+        );
     }
     for (const finding of report.findings) out.push(`  ${finding.level}: ${finding.message}`);
     out.push("");
@@ -358,8 +366,13 @@ export function program(
         await saveCounter(counter);
         if (options.format === "json") io.stdout(json(delta ? { reports, delta } : { reports }));
         else if (io.terminal)
-          io.stdout(delta ? budgetDeltaView(delta, io.terminal) : budgetView(reports, io.terminal));
-        else io.stdout(delta ? budgetDeltaText(delta) : budgetText(reports));
+          io.stdout(
+            delta
+              ? budgetDeltaView(delta, io.terminal)
+              : budgetView(reports, io.terminal, noBudgetReason(harness)),
+          );
+        else
+          io.stdout(delta ? budgetDeltaText(delta) : budgetText(reports, noBudgetReason(harness)));
         const failed = reports.some((r) => r.report.findings.some((f) => f.level === "error"));
         onExit(failed ? EXIT.findings : EXIT.ok);
       },

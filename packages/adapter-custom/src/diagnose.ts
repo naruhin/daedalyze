@@ -1,9 +1,8 @@
 import { posix } from "node:path";
 import {
   CONFIG_FILE,
-  leavesRepo,
+  type LayerSet,
   lineAt,
-  listDir,
   type RepoRef,
   readConfig,
   readText,
@@ -15,16 +14,38 @@ import { type Document, isNode, parseDocument } from "yaml";
 import { type CustomSource, customSources, ENTITY_KINDS } from "./config.ts";
 import { dataOf, fieldAt, yamlData } from "./data.ts";
 import { readEntities } from "./entities.ts";
-import { type Claimed, claimFiles, isTemplate, rootOf, sourceFiles } from "./files.ts";
+import {
+  type Claimed,
+  claimFiles,
+  inHome,
+  isClosed,
+  isRead,
+  isTemplate,
+  readSource,
+  rootOf,
+  sourceFiles,
+} from "./files.ts";
 
 /** What the sources of the config silently leave out. */
-export async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
+export async function diagnose(repo: RepoRef, layers: LayerSet): Promise<SourceDiagnostic[]> {
   const sources = customSources(await readConfig(repo.root));
   const config = new ConfigLines((await readText(repo.root, CONFIG_FILE)) ?? "");
   const found: SourceDiagnostic[] = [];
   const read = new Set<string>();
   for (const [index, source] of sources.entries()) {
     const at = config.sourcePath(index);
+    if (!isRead(source, layers)) {
+      if (inHome(source))
+        found.push({
+          code: "home-not-read",
+          vendor: source.id,
+          message: `custom source ${source.id}: ${rootOf(source)} is in the home directory and is not read now`,
+          recommendation:
+            "Read it too with --user, or with the setting for personal files in the UI or the IDE.",
+          source: config.at([...at, "root"]),
+        });
+      continue;
+    }
     const unread: { path: string; reason: "outside" | "missing" }[] = [];
     const all = await sourceFiles(repo, source, (path, reason) => unread.push({ path, reason }));
     const claimed = claimFiles(all, source);
@@ -37,7 +58,7 @@ export async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
     );
     for (const entry of claimed) {
       const { file } = entry;
-      const { problems } = readEntities(entry, (await readText(repo.root, file)) ?? "");
+      const { problems } = readEntities(entry, (await readSource(repo, file)) ?? "");
       for (const { code, reason, line } of problems) {
         const report =
           code === "invalid-metadata"
@@ -90,6 +111,19 @@ class ConfigLines {
   }
 }
 
+/** Where the config says who uses each source, by the id of the source. */
+export async function usedByPlaces(
+  repo: RepoRef,
+): Promise<ReadonlyMap<string, SourceDiagnostic["source"]>> {
+  const config = new ConfigLines((await readText(repo.root, CONFIG_FILE)) ?? "");
+  return new Map(
+    customSources(await readConfig(repo.root)).map((source, index) => [
+      source.id,
+      config.at([...config.sourcePath(index), "usedBy"]),
+    ]),
+  );
+}
+
 /** Globs without files, and entries whose files all went elsewhere. */
 function unmatched(
   source: CustomSource,
@@ -99,6 +133,18 @@ function unmatched(
   at: YamlPath,
 ): SourceDiagnostic[] {
   const base = { code: "nothing-matched" as const, vendor: source.id };
+  if (all.length === 0 && inHome(source)) {
+    return [
+      {
+        ...base,
+        level: "info",
+        message: `custom source ${source.id}: ${rootOf(source)} has no files that can be read on this machine`,
+        recommendation:
+          "If this machine is not meant to have them, there is nothing to do. Otherwise fix the root.",
+        source: config.at([...at, "root"]),
+      },
+    ];
+  }
   if (all.length === 0) {
     return [
       {
@@ -151,6 +197,7 @@ function unreadLink(
   reason: "outside" | "missing",
 ): SourceDiagnostic[] {
   const root = rootOf(source);
+  const place = inHome(source) ? "home directory" : "repository";
   const rel = root === "" ? path : path.slice(root.length + 1);
   const within = (dir: string, inner: string) => inner === dir || inner.startsWith(`${dir}/`);
   const reachable = Object.values(source.entities)
@@ -167,18 +214,18 @@ function unreadLink(
         return base === "" || within(base, rel) || within(rel, base);
       });
     });
-  if (!reachable || isTemplate(rel)) return [];
+  if (path !== root && (!reachable || isTemplate(rel))) return [];
   return [
     {
       code: "unread-link",
       vendor: source.id,
       message:
         reason === "outside"
-          ? `link ${path} leads outside the repository and is not read`
+          ? `link ${path} leads outside the ${place} and is not read`
           : `link ${path} leads to nothing`,
       recommendation:
         reason === "outside"
-          ? "Keep the files in the repository, or exclude the link from the source."
+          ? `Keep the files in the ${place}, or exclude the link from the source.`
           : "Restore the target, or remove the link.",
       source: at1(path),
     },
@@ -195,18 +242,18 @@ async function indexGaps(
   if (!source.index) return [];
   const file = posix.normalize(posix.join(rootOf(source), source.index.file));
   const base = { vendor: source.id };
-  if (await leavesRepo(repo.root, file)) {
+  if (await isClosed(repo, file)) {
     return [
       {
         ...base,
         code: "unread-link",
-        message: `index ${file} is a link that leads outside the repository and is not read`,
-        recommendation: "Keep the index in the repository.",
+        message: `index ${file} is a link to a place that is not read`,
+        recommendation: `Keep the index in the ${inHome(source) ? "home directory" : "repository"}.`,
         source: config.at([...at, "index", "file"]),
       },
     ];
   }
-  const text = await readText(repo.root, file);
+  const text = await readSource(repo, file);
   if (text === null) {
     return [
       {
@@ -261,32 +308,56 @@ const KNOWN_DIRS = new Set([
 ]);
 const HARNESS_DIRS = new Set(["agents", "commands", "policies", "prompts", "rules", "skills"]);
 
-/** Top-level directories such as `.ai/` with agents or skills that no source reads. */
+/** Files of tests and examples describe no harness of the repository. */
+const SAMPLES = /^(?:fixtures?|testdata|tests?|__tests__|__fixtures__|examples?|samples?)$/i;
+/** How deep a directory of its own harness is looked for: `apps/team/web/.ai`. */
+const MAX_DEPTH = 3;
+
+/**
+ * Directories such as `.ai/` with agents or skills that no source reads, in the
+ * root and in the packages of a monorepo. A plain `ai/` counts in the root only:
+ * deeper it is more likely the code of an application.
+ */
 async function undeclared(
   repo: RepoRef,
   sources: readonly CustomSource[],
   read: ReadonlySet<string>,
 ): Promise<SourceDiagnostic[]> {
-  const found: SourceDiagnostic[] = [];
-  for (const { name, isDirectory } of await listDir(repo.root, "")) {
-    if (!isDirectory || KNOWN_DIRS.has(name) || !(name.startsWith(".") || name === "ai")) continue;
-    const inside = (path: string) => path === name || path.startsWith(`${name}/`);
-    if (sources.some((source) => inside(rootOf(source))) || [...read].some(inside)) continue;
-    const kinds = (await listDir(repo.root, name))
-      .filter((entry) => entry.isDirectory && HARNESS_DIRS.has(entry.name))
-      .map((entry) => entry.name);
-    const files: string[] = [];
-    for (const kind of kinds) {
-      files.push(...(await walk(repo.root, `${name}/${kind}`, (path) => /\.mdc?$/i.test(path))));
-    }
-    const first = files[0];
-    if (!first) continue;
-    found.push({
-      code: "undeclared-directory",
-      message: `${name}/ looks like a harness (${kinds.join(", ")}), but nothing describes it, so it is not analysed`,
-      recommendation: `Add an entry with \`adapter: custom\` and \`root: ${name}\` to \`sources\` in ${CONFIG_FILE}.`,
-      source: at1(first),
-    });
+  /** The likely harness directory a path is in, with the part of the path below it. */
+  const place = (path: string): { dir: string; below: string[] } | undefined => {
+    const parts = path.split("/");
+    const i = parts.findIndex((name, n) => name.startsWith(".") || (n === 0 && name === "ai"));
+    return i < 0 ? undefined : { dir: parts.slice(0, i + 1).join("/"), below: parts.slice(i + 1) };
+  };
+  const enter = (path: string): boolean => {
+    const parts = path.split("/");
+    const at = place(path);
+    if (!at) return parts.length <= MAX_DEPTH && !SAMPLES.test(parts.at(-1) ?? "");
+    if (KNOWN_DIRS.has(posix.basename(at.dir))) return false;
+    return at.below[0] === undefined || HARNESS_DIRS.has(at.below[0]);
+  };
+  const found = new Map<string, string[]>();
+  const files = await walk(
+    repo.root,
+    "",
+    (path) => /\.mdc?$/i.test(path) && (place(path)?.below.length ?? 0) > 1,
+    enter,
+  );
+  for (const file of files) {
+    const dir = place(file)?.dir;
+    if (dir) found.set(dir, [...(found.get(dir) ?? []), file]);
   }
-  return found;
+  return [...found].flatMap(([dir, inDir]): SourceDiagnostic[] => {
+    const inside = (path: string) => path === dir || path.startsWith(`${dir}/`);
+    if (sources.some((source) => inside(rootOf(source))) || [...read].some(inside)) return [];
+    const kinds = [...new Set(inDir.map((file) => place(file)?.below[0]))];
+    return [
+      {
+        code: "undeclared-directory",
+        message: `${dir}/ looks like a harness (${kinds.join(", ")}), but nothing describes it, so it is not analysed`,
+        recommendation: `Add an entry with \`adapter: custom\` and \`root: ${dir}\` to \`sources\` in ${CONFIG_FILE}.`,
+        source: at1(inDir[0] as string),
+      },
+    ];
+  });
 }

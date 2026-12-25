@@ -1,0 +1,7 @@
+---
+description: Style of the code
+globs: src/**
+alwaysApply: false
+---
+
+- Always use named exports.
