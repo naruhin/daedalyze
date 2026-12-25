@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type {
@@ -12,6 +12,7 @@ import type {
 } from "@daedalyze/adapter-kit";
 import { MCP_MOCK_SCRIPT } from "./mocks.ts";
 import type { Driver } from "./run.ts";
+import { removeTemp } from "./temp.ts";
 
 /**
  * Headless runs in Docker. One image holds every vendor CLI; each run gets:
@@ -200,7 +201,7 @@ export async function ensureImage(
     }
     return true;
   } finally {
-    await rm(context, { recursive: true, force: true });
+    await removeTemp(context);
   }
 }
 
@@ -400,7 +401,7 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
     } finally {
       if (proxyUp) await exec(["rm", "-f", proxy]).catch(() => undefined);
       if (networkUp) await exec(["network", "rm", network]).catch(() => undefined);
-      await rm(base, { recursive: true, force: true });
+      await removeTemp(base);
     }
   };
 }

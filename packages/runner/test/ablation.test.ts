@@ -414,7 +414,7 @@ describe("compareArms", () => {
     expect(verdict(4, 4, false, false)).toBe("no-difference");
   });
 
-  it("keeps the use of other components, and a run that ended on an error at 0", () => {
+  it("keeps the use of other components, and leaves out a run that ended on an error", () => {
     const other = (used: boolean) => called(used, true, ["cc:skill:other"]);
     const [arm] = compareArms([
       ran([other(true), judged("pass")]),
@@ -429,7 +429,7 @@ describe("compareArms", () => {
     ]);
     expect(arm?.scenarios.map((s) => [s.with, s.without])).toEqual([
       [1, 0.5],
-      [1, 0],
+      [1, null],
     ]);
     // Only the second scenario asks for the component itself.
     expect(arm?.use).toEqual({ used: 1, runs: 1 });

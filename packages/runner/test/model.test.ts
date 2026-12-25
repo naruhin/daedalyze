@@ -1,6 +1,9 @@
+import { type ChildProcess, spawn as nodeSpawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, readdirSync } from "node:fs";
+import type { Readable } from "node:stream";
 import type { HeadlessModel } from "@daedalyze/adapter-kit";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { type HostSpawn, hostModel, hostSpawn, jsonReply } from "../src/index.ts";
 
@@ -59,6 +62,32 @@ describe("hostModel", () => {
     expect(seen?.env).toMatchObject({ SECRET: "k", PATH: "/bin", EXTRA: "1" });
     expect(existsSync(seen?.cwd ?? "")).toBe(false);
   });
+
+  it("keeps the reply when a process still holds the directory", async () => {
+    let dir = "";
+    let held: ChildProcess | undefined;
+    const spawn: HostSpawn = async (_command, options) => {
+      dir = options.cwd;
+      // Like a helper process the CLI leaves behind; Windows does not remove its directory.
+      held = nodeSpawn(process.execPath, ["-e", "console.log(1); setTimeout(() => {}, 30_000)"], {
+        cwd: dir,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      await once(held.stdout as Readable, "data");
+      return { code: 0, stdout: "paid for", stderr: "" };
+    };
+    try {
+      const reply = await hostModel(echo, { spawn, hostEnv: {} })({
+        system: "",
+        prompt: "",
+        model: "m",
+      });
+      expect(reply.text).toContain("paid for");
+    } finally {
+      held?.kill();
+    }
+    await vi.waitFor(() => expect(existsSync(dir)).toBe(false), { timeout: 15_000, interval: 100 });
+  }, 20_000);
 
   it("passes the parse error on", async () => {
     const spawn: HostSpawn = async () => ({ code: 1, stdout: "", stderr: "no login" });

@@ -26,6 +26,7 @@ let repo = "";
 let runStore = "";
 let started: string[] = [];
 let broken = false;
+let noJudge = false;
 let seen = new Map<string, number>();
 
 const write = (rel: string, text: string) => {
@@ -44,6 +45,7 @@ beforeEach(() => {
   runStore = join(repo, "..", `${Date.now()}-${Math.random()}.sqlite`);
   started = [];
   broken = false;
+  noJudge = false;
   seen = new Map();
   write("CLAUDE.md", "# Shop\n\n- Always answer in one sentence.\n");
   for (const name of ["helpful", "useless", "harmful", "ignored", "unproven"]) {
@@ -106,6 +108,7 @@ let calls: ModelCall[] = [];
 const model: ModelFn = async (call) => {
   calls.push(call);
   if (call.prompt.includes("<component")) return { text: CASES, costUsd: 0.02 };
+  if (noJudge) throw new Error("Credit balance is too low");
   const good = call.prompt.includes("a good result");
   return { text: JSON.stringify({ verdict: good ? "PASS" : "FAIL", reason: "r" }), costUsd: 0 };
 };
@@ -239,7 +242,16 @@ describe("daedalyze prove", () => {
     broken = true;
     const { stdout } = await prove("helpful", "--yes");
     expect(stdout).toContain("skill helpful on claude-code: not enough data");
-    expect(stdout).toContain("30 runs ended in an error and scored 0: the CLI did not start");
+    expect(stdout).toContain("30 runs ended in an error and did not count: the CLI did not start");
+  }, 60_000);
+
+  it("stops the runs when the judge does not answer, and says why", async () => {
+    noJudge = true;
+    const { code, stdout } = await prove("unproven", "--yes", "--parallel", "1");
+    expect(code).toBe(EXIT.partial);
+    // Three votes each: two runs without a verdict are enough.
+    expect(started).toHaveLength(2);
+    expect(stdout).toContain("partial: the judge does not answer: Credit balance is too low");
   }, 60_000);
 
   it("has missing cases written, asks for each cost, and leaves the dataset alone", async () => {

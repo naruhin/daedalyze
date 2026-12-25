@@ -40,7 +40,7 @@ export function resultMarkdown(r: ProofResult): string {
       : []),
     `- Used: ${useText(r)}`,
     `- Runs: ${r.runs} (${casesText(r)})${r.stopped ? "; cut short before all were done" : ""}`,
-    ...(r.broken ? [`- ${plural(r.broken.runs, "run")} ended in an error and scored 0`] : []),
+    ...(r.broken ? [`- ${plural(r.broken.runs, "run")} ended in an error and did not count`] : []),
     `- Agent: ${text(vendorName(arm.vendor))}${r.cli ? ` (${code(r.cli)})` : ""}, model ${
       r.models.map(code).join(", ") || "not reported"
     }`,

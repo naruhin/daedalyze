@@ -969,7 +969,7 @@ Generated and mined scenarios enter the dataset only after a human confirms them
 - The mock server is a Node script without dependencies in the sandbox image, stdio, line-by-line JSON-RPC: `initialize`, `ping`, `tools/list`, `tools/call`. In the container the mocks are in a read-only directory.
 - Responses from a recording of a past real call are not supported yet: the trace store does not keep tool results, and recording requires starting the real server.
 - By default there are three runs per scenario; parallelism is configurable.
-- Before the start a cost estimate is shown: scenarios × runs × ablation arms × average spend from history. The `--max-cost` cap stops the run and gives a partial result.
+- Before the start a cost estimate is shown: scenarios × runs × ablation arms × average spend from history. The `--max-cost` cap stops the run and gives a partial result. So does a judge that fails six calls in a row: runs without a score would be paid for in vain.
 - The average spend is taken from past runs of the same scenario on the same vendor, otherwise from the vendor's average. If there is no history, the estimate is "unknown", and the upper bound is calculated from the scenarios' `max_cost_usd`.
 - Starting requires confirmation: the answer `y` in the terminal or the `--yes` flag.
 - Limits are checked before the start of each run: `--max-cost` for the whole launch and `max_cost_usd` per scenario. Runs over the limit are recorded as skipped, and the launch is marked partial (exit code 2). Runs already in progress finish, so with `--parallel N` an overspend of N − 1 runs is possible. Ctrl+C aborts the runs in progress and starts no new ones.
@@ -1116,8 +1116,8 @@ Implementation (`runner/src/coverage.ts`, `daedalyze coverage --source runs`):
   (`skill_invoked`, `agent_spawned`, `hook_fired`, `instruction_loaded`, `tool_used` of its MCP server, also through `not`
   or a rule check) are left out of this comparison on both sides, unless another component could satisfy them too:
   without the component their answer is known beforehand. How often it was used with the component there is shown apart. A
-  scenario with no other grader is "not comparable". A run that ended in an error scores 0; a scenario whose runs all did,
-  on both sides, has no score, because then the setup is broken. The score of the scenario itself keeps these graders, and so does
+  scenario with no other grader is "not comparable". A run that ended in an error is left out of the comparison:
+  a lost connection on one side would look like the work of the component. The score of the scenario itself counts it as 0. The score of the scenario itself keeps these graders, and so does
   `dz optimize --verify`, whose arm is a plan and not a component. The exit code depends only on the baseline runs. In the store a run of an arm
   has the `ablated` column (version 3).
 
