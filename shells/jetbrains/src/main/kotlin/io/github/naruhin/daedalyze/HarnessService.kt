@@ -22,6 +22,7 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -345,15 +346,25 @@ class HarnessService(private val project: Project) : Disposable {
     @Volatile
     var panel: HarnessPanel? = null
 
-    fun showPanel(route: String? = null) = onEdt {
-        ToolWindowManager.getInstance(project).getToolWindow(TOOL_WINDOW)?.activate {
-            if (route != null) {
-                panel?.send(JsonObject().apply {
-                    addProperty("type", "focus")
-                    addProperty("route", route)
-                })
-            }
+    fun showPanel(route: String? = null) = showPanelWith(route?.let {
+        JsonObject().apply {
+            addProperty("type", "focus")
+            addProperty("route", it)
         }
+    })
+
+    private fun showPanelWith(message: JsonObject?) = onEdt {
+        ToolWindowManager.getInstance(project).getToolWindow(TOOL_WINDOW)?.activate {
+            if (message != null) panel?.send(message)
+        }
+    }
+
+    /** Tells the user of a running session; the page has checked that this is wanted. */
+    fun tell(notice: LiveNotice) {
+        // The content of a notification is HTML.
+        notification(StringUtil.escapeXmlEntities(notice.text), NotificationType.INFORMATION)
+            .addAction(NotificationAction.createSimpleExpiring("Show session") { showPanelWith(notice.focus()) })
+            .notify(project)
     }
 
     /** Opens a file the UI named, at a 1-based line. */

@@ -439,13 +439,25 @@ function Ablation({ ablation }: { ablation: NonNullable<Tests["ablation"]> }) {
                 <tr key={`${a.vendor} ${a.component}`}>
                   <th scope="row">
                     <div className="tx-name">{a.label}</div>
-                    <div className="tx-sub">{vendorLabel(a.vendor)}</div>
+                    <div className="tx-sub">
+                      {vendorLabel(a.vendor)}
+                      {a.use && ` · used in ${a.use.used} of ${plural(a.use.runs, "run")}`}
+                    </div>
                   </th>
                   <td className="tx-num">{score(a.with)}</td>
                   <td className="tx-num">{score(a.without)}</td>
                   <td className="tx-num">
                     {delta === null ? (
-                      <span className="tx-muted">not comparable</span>
+                      <span
+                        className="tx-muted"
+                        title={
+                          a.scenarios.some((s) => s.useOnly)
+                            ? "The scenarios only ask whether it was used: add a grader for the result"
+                            : "No scenario was scored both ways"
+                        }
+                      >
+                        not comparable
+                      </span>
                     ) : (
                       <span
                         className="tx-sc"
@@ -467,7 +479,10 @@ function Ablation({ ablation }: { ablation: NonNullable<Tests["ablation"]> }) {
                   <td>
                     {a.scenarios.map((s) => (
                       <div key={`${s.dataset}/${s.scenario}`} className="tx-sub">
-                        {s.scenario}: {score(s.with)} → {score(s.without)}
+                        {s.scenario}:{" "}
+                        {s.useOnly
+                          ? "no grader for the result"
+                          : `${score(s.with)} → ${score(s.without)}`}
                       </div>
                     ))}
                   </td>
@@ -478,7 +493,9 @@ function Ablation({ ablation }: { ablation: NonNullable<Tests["ablation"]> }) {
         </table>
       </div>
       <p className="tx-note">
-        With few runs per arm a small change is noise; raise <code>--runs</code> to trust it.
+        Whether a skill or agent was used is counted apart: without it the answer is known
+        beforehand. With few runs per arm a small change is noise; raise <code>--runs</code> to
+        trust it.
       </p>
     </section>
   );

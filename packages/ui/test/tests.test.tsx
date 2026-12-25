@@ -47,6 +47,28 @@ describe("Tests screen", () => {
     });
   });
 
+  it("counts the use of a component apart, and compares no scenario that asks only for it", async () => {
+    const tests = recorded<TestsResult>("tests/get");
+    const first = tests.ablation?.arms[0];
+    if (!tests.ablation || !first) throw new Error("no ablation recorded");
+    const use = { used: 1, runs: 2 };
+    const scenarios = [
+      { dataset: "default", scenario: "calls", with: null, without: null, useOnly: true as const },
+    ];
+    const arm = { ...first, scenarios, with: null, without: null, delta: null, use };
+    renderWith(
+      <TestsScreen />,
+      fakeTransport({
+        "tests/get": () => ({ ...tests, ablation: { ...tests.ablation, arms: [arm] } }),
+      }),
+    );
+    const table = await screen.findByRole("table", { name: /with each component and without it/ });
+    const row = within(table).getByRole("row", { name: /agent code-reviewer/ });
+    expect(row.textContent).toContain("used in 1 of 2 runs");
+    expect(row.textContent).toContain("calls: no grader for the result");
+    expect(within(row).getByText("not comparable").title).toContain("add a grader for the result");
+  });
+
   it("says how to start when there are no scenarios", async () => {
     const empty = recorded<TestsResult>("tests/get");
     renderWith(

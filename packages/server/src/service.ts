@@ -189,6 +189,8 @@ const STATS_CACHE = 5000;
 /** Newest sessions searched for compactions, and compactions of one model that count. */
 const LIMIT_SESSIONS = 50;
 const LIMIT_POINTS = 20;
+/** Fewer compactions of a model give no limit: single ones come much earlier than usual. */
+const LIMIT_AFTER = 3;
 const LIMIT_TYPES: TraceEvent["type"][] = ["model.call", "context.compacted"];
 /** Points of a session's context sparkline. */
 const SPARKLINE_POINTS = 24;
@@ -1645,7 +1647,7 @@ export function compactionPoints(events: readonly TraceEvent[]): CompactionPoint
   return points;
 }
 
-/** Per model the median of the newest compactions; `points` newest first. */
+/** Per model with enough of them the median of the newest compactions; `points` newest first. */
 export function compactionLimits(points: readonly CompactionPoint[]): CompactionLimit[] {
   const byModel = new Map<string, number[]>();
   for (const { model, tokens } of points) {
@@ -1653,13 +1655,16 @@ export function compactionLimits(points: readonly CompactionPoint[]): Compaction
     if (list.length < LIMIT_POINTS) list.push(tokens);
     byModel.set(model, list);
   }
-  return [...byModel].map(([model, list]) => {
+  return [...byModel].flatMap(([model, list]) => {
+    if (list.length < LIMIT_AFTER) return [];
     const sorted = [...list].sort((a, b) => a - b);
-    return {
-      model,
-      tokens: sorted[Math.floor((sorted.length - 1) / 2)] as number,
-      compactions: list.length,
-    };
+    return [
+      {
+        model,
+        tokens: sorted[Math.floor((sorted.length - 1) / 2)] as number,
+        compactions: list.length,
+      },
+    ];
   });
 }
 

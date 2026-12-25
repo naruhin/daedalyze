@@ -337,6 +337,8 @@ describe("compaction limits", () => {
     expect(compactionLimits([...Array.from({ length: 20 }, () => big(368)), ...old])).toEqual([
       { model: "big", tokens: 368, compactions: 20 },
     ]);
+    // Two may both be stray ones.
+    expect(compactionLimits([370, 225].map(big))).toEqual([]);
     expect(compactionLimits([])).toEqual([]);
   });
 

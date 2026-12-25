@@ -349,8 +349,8 @@ interface Verification {
   scenarios: ScenarioCheck[];
 }
 
-function verification({ summaries }: RunOutcome, tolerance: number): Verification {
-  const scenarios = compareArms(summaries).flatMap((arm) =>
+function verification({ batch }: RunOutcome, tolerance: number): Verification {
+  const scenarios = compareArms(batch.records).flatMap((arm) =>
     arm.scenarios.map((s): ScenarioCheck => {
       const { with: before, without: after, dataset, scenario } = s;
       const verdict =

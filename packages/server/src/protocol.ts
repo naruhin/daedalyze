@@ -378,7 +378,7 @@ export interface CompactionLimit {
   model: string;
   /** Median context before a compaction the vendor started by itself. */
   tokens: number;
-  /** Compactions behind it: the newest ones. */
+  /** Compactions behind it: the newest ones, three at least. */
   compactions: number;
 }
 

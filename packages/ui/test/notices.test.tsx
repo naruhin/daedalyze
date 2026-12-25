@@ -7,8 +7,14 @@ import { App } from "../src/App.tsx";
 import type { Alert } from "../src/screens/live/alerts.ts";
 import { LiveFeed } from "../src/screens/live/feed.ts";
 import type { FeedEvent } from "../src/screens/live/model.ts";
-import { noticesBetween, useSlowNotice, watchStuck } from "../src/shell/notices.ts";
-import { useUi } from "../src/store.ts";
+import {
+  noticeOf,
+  noticesBetween,
+  useSlowNotice,
+  watchRoom,
+  watchStuck,
+} from "../src/shell/notices.ts";
+import { storedNotices, useUi } from "../src/store.ts";
 import { browserNotices, type Notice } from "../src/transport.ts";
 import { fakeTransport, recorded, renderWith, resetUi } from "./fake.tsx";
 
@@ -33,7 +39,7 @@ const session = (more: Partial<LiveSessionInfo> = {}): LiveSessionInfo => ({
 
 describe("noticesBetween", () => {
   const texts = (before: LiveSessionInfo[], after: LiveSessionInfo[]) =>
-    noticesBetween(before, after).map((n) => n.text);
+    noticesBetween(before, after).map((n) => noticeOf(n.session, n.what).text);
 
   it("tells of a finished turn and of an end in the middle of the work", () => {
     const other = session({ sessionId: "L2" });
@@ -121,10 +127,91 @@ describe("watchStuck", () => {
   });
 });
 
+describe("watchRoom", () => {
+  const step = (seq: number, more: Record<string, unknown>): FeedEvent => ({
+    seq,
+    event: {
+      ts: new Date(1_800_000_000_000 + seq * 1000).toISOString(),
+      sessionId: "L1",
+      agentPath: ["main"],
+      vendor: "claude-code",
+      origin: "observed",
+      refs: [],
+      ...more,
+    } as unknown as FeedEvent["event"],
+  });
+  const reply = (seq: number, context: number) =>
+    step(seq, { type: "model.call", model: "m", inputTokens: context, outputTokens: 5 });
+  const cut = (seq: number, tokensBefore: number) =>
+    step(seq, { type: "context.compacted", tokensBefore, trigger: "auto" });
+
+  function setup(limits = [{ model: "m", tokens: 100_000, compactions: 7 }]) {
+    const feed = new LiveFeed(
+      fakeTransport(),
+      { vendor: "claude-code", sessionId: "L1" },
+      recorded<StructureResult>("structure/get"),
+    );
+    const tell = vi.fn();
+    const stop = watchRoom(feed, limits, tell);
+    const take = (events: FeedEvent[], reset = false) =>
+      feed.take({ session: session(), cursor: "c", reset, events, more: false });
+    return { tell, take, stop };
+  }
+
+  it("tells once when the context comes close, and again after a compaction", () => {
+    const { tell, take, stop } = setup();
+    take([reply(1, 50_000)], true);
+    take([reply(2, 89_000)]);
+    expect(tell).not.toHaveBeenCalled();
+    take([reply(3, 90_000)]);
+    expect(tell).toHaveBeenCalledTimes(1);
+    // Fuller, or a little less full: the same news.
+    take([reply(4, 95_000)]);
+    take([reply(5, 85_000)]);
+    take([reply(6, 96_000)]);
+    expect(tell).toHaveBeenCalledTimes(1);
+    take([cut(7, 100_000)]);
+    take([reply(8, 20_000)]);
+    take([reply(9, 92_000)]);
+    expect(tell).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("is quiet about a context that was full before it was looked at", () => {
+    const { tell, take } = setup();
+    take([reply(1, 95_000)], true);
+    take([reply(2, 97_000)]);
+    expect(tell).not.toHaveBeenCalled();
+  });
+
+  it("is quiet when too few compactions of the model are known", () => {
+    const { tell, take } = setup([]);
+    take([reply(1, 50_000)], true);
+    take([reply(2, 900_000)]);
+    expect(tell).not.toHaveBeenCalled();
+  });
+});
+
+describe("The choice of notices", () => {
+  it("is remembered by event, and an old switch stands for the events it had", () => {
+    localStorage.setItem("daedalyze.live.notices", "on");
+    expect(storedNotices()).toEqual(["turn", "asks", "ended", "stuck"]);
+    localStorage.setItem("daedalyze.live.notices", "off");
+    expect(storedNotices()).toEqual([]);
+    useUi.getState().setLiveNotice("compaction", true);
+    useUi.getState().setLiveNotice("turn", true);
+    expect(localStorage.getItem("daedalyze.live.notices")).toBe("turn,compaction");
+    expect(storedNotices()).toEqual(["turn", "compaction"]);
+    useUi.getState().setLiveNotice("compaction", false);
+    useUi.getState().setLiveNotice("turn", false);
+    expect(localStorage.getItem("daedalyze.live.notices")).toBe("off");
+  });
+});
+
 describe("useSlowNotice", () => {
   it("tells of every slow call once, also while an earlier one is still open", () => {
     vi.spyOn(document, "hasFocus").mockReturnValue(false);
-    act(() => useUi.setState({ liveNotices: true }));
+    act(() => useUi.setState({ liveNotices: ["stuck"] }));
     const show = vi.fn();
     const slow = (id: string): Alert => ({ id, level: "stuck", key: "t:Bash", text: id });
     let alerts = [slow("a")];
@@ -195,8 +282,10 @@ describe("Notify me", () => {
     const button = await screen.findByRole("button", { name: "Notify me" });
     expect(waits()).toBe(0);
     fireEvent.click(button);
-    await screen.findByRole("button", { name: "Stop notices" });
-    expect(localStorage.getItem("daedalyze.live.notices")).toBe("on");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Finished its turn" }));
+    await screen.findByText("Notify me: 1 on");
+    expect(localStorage.getItem("daedalyze.live.notices")).toBe("turn");
     act(() => useUi.getState().showScreen("rules"));
     await waitFor(() => expect(waits()).toBe(1));
     change("idle");
@@ -213,8 +302,29 @@ describe("Notify me", () => {
     expect(shown).toHaveLength(1);
 
     act(() => useUi.getState().showLive());
-    fireEvent.click(await screen.findByRole("button", { name: "Stop notices" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Notify me: 1 on" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Finished its turn" }));
+    await waitFor(() => expect(useUi.getState().liveNotices).toEqual([]));
     expect(localStorage.getItem("daedalyze.live.notices")).toBe("off");
+  });
+
+  it("tells only of the events that are switched on", async () => {
+    const { fake, shown, change, waits } = setup(true);
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    act(() => useUi.setState({ liveNotices: ["ended"] }));
+    renderWith(<App />, fake);
+    await waitFor(() => expect(waits()).toBe(1));
+    change("idle");
+    await waitFor(() => expect(waits()).toBe(2));
+    expect(shown).toHaveLength(0);
+  });
+
+  it("does not watch the list for the events of the open session", async () => {
+    const { fake, waits } = setup(true);
+    act(() => useUi.setState({ liveNotices: ["stuck", "compaction"] }));
+    renderWith(<App />, fake);
+    await screen.findByRole("link", { name: "Sessions" });
+    expect(waits()).toBe(0);
   });
 
   it("says when the browser does not allow them", async () => {
@@ -222,8 +332,9 @@ describe("Notify me", () => {
     act(() => useUi.getState().showLive());
     renderWith(<App />, fake);
     fireEvent.click(await screen.findByRole("button", { name: "Notify me" }));
-    await screen.findByRole("button", { name: "Notices are blocked" });
-    expect(useUi.getState().liveNotices).toBe(false);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Finished its turn" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("does not let this page");
+    expect(useUi.getState().liveNotices).toEqual([]);
     expect(waits()).toBe(0);
   });
 

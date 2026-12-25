@@ -229,8 +229,8 @@ Reload reads the files at any time.
 - **Tests** and **Rules**: scenarios, runs and the status of each rule, with the commands to copy.
 - **Live**: a session running now on the graph of its harness: every call as it is logged, nodes
   that grow with the tokens they add, failures and denials, a feed and what the context is made of.
-  It only reads the log and stores nothing. **Notify me** (browser and VS Code) tells when a session waits for
-  you; Codex does not say when it needs a permission. An ended session can be replayed with pause, rewind and
+  It only reads the log and stores nothing. **Notify me** has a switch for each event: a session waits for
+  you, ended, may be stuck, is close to a compaction; Codex does not say when it needs a permission. An ended session can be replayed with pause, rewind and
   speed.
 
 In the browser a click on a file copies its path. To open files instead, choose an editor under

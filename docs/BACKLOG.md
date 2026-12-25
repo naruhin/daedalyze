@@ -29,11 +29,11 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | M4  | "What matters now" on the home screen | Must have    | M    | Specified            | —          | Done        |
 | M5  | Session names people can tell apart   | Must have    | M    | Specified            | —          | Done        |
 | M6  | Summary from `dz` without arguments   | Must have    | S    | Specified            | M4         | Done        |
-| M7  | `dz prove <component>`                | Must have    | L    | New                  | —          | Not started |
+| M7  | `dz prove <component>`                | Must have    | L    | New                  | —          | In progress |
 | M8  | Result card                           | Must have    | S    | New                  | M7         | Not started |
 | I1  | Transfer between vendors              | Important    | L    | Partly (phase 3)     | M1         | Not started |
-| I2  | Compaction forecast                   | Important    | M    | New                  | —          | In progress |
-| I3  | Session notifications                 | Important    | M    | New                  | I2 in part | In progress |
+| I2  | Compaction forecast                   | Important    | M    | Specified            | —          | Done        |
+| I3  | Session notifications                 | Important    | M    | Specified            | I2 in part | Done        |
 | I4  | Hints outside the Live screen         | Important    | M    | Specified            | —          | Done        |
 | I5  | Automatic refresh in the browser      | Important    | M    | Specified            | —          | Done        |
 | I6  | More security lint rules              | Important    | M    | Partly (Static lint) | —          | Done        |
@@ -227,6 +227,9 @@ same. Prompt text is not stored on purpose, so it cannot be the title.
 
 ### M7. `dz prove`
 
+**State.** Step 1 is done: generated cases have a criterion for the result, and the comparison leaves out whether the
+component was used. Next: the decisions before step 2.
+
 **Problem.** To learn whether a skill helps, the user has to write or generate cases, accept them and run
 `dz run --ablate`. The answer is weak even then (checked in the code on 2026-12-25):
 
@@ -329,7 +332,8 @@ same. Prompt text is not stored on purpose, so it cannot be the title.
 
 **Problem.** Live shows the size of the context, but not how close it is to a compaction.
 
-**State.** The Live screen and `dz live` show the room before a compaction. Left: measuring the error.
+**State.** Done. The Live screen and `dz live` show the room before a compaction; the error is measured on real
+sessions ([entry](progress/2026-12-25-compaction-error.md)).
 
 **Scope**
 
@@ -350,8 +354,8 @@ feature is on by default.
 
 **Problem.** The user has to keep the Live screen open to notice that a session needs them.
 
-**State.** **Notify me** works in the browser and in VS Code, with one switch for all events. Left: JetBrains, a
-switch per event, "close to a compaction".
+**State.** Done. **Notify me** works in the browser, in VS Code and in JetBrains, with a switch per event. Not yet seen in
+a running JetBrains IDE (check C8 in [`PROGRESS.md`](PROGRESS.md)).
 
 **Scope**
 
@@ -361,7 +365,8 @@ switch per event, "close to a compaction".
 **Requirements**
 
 - Off by default, switched on per event type.
-- The text has the session name and the event, no commands and no prompt text.
+- The text has the vendor, the short id of the session and the event. Not its name: names given by a vendor may retell
+  a prompt, and the notification centre of the system keeps what it showed.
 - At most one notification per event; none while that session is on screen.
 - "Waits for a permission" is not in this task. Claude Code writes it as a status of the session: Live
   step 4a.

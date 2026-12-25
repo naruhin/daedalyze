@@ -654,7 +654,7 @@ Rules of the screen:
 - Links of agents that do not work at the moment are paler. When node labels overlap after zooming out, the more important one stays: the main agent, then subagents, then the rest by tokens; under the pointer all related ones come first.
 - The canvas stops drawing frames when nothing moves and respects `prefers-reduced-motion`. Events of a running session from before attaching are not played by themselves: they are visible at once as a result. The event feed carries the same facts without the canvas.
 
-**Room before a compaction.** The log does not say how large a context may grow, so the limit is learned: the median size before the last 20 automatic compactions of the same model in the repository's 50 newest imported sessions. Once the session shown has two such compactions of its own, their median counts instead. The screen shows the tokens left and, after five requests that grew the context, for how many more it is enough at the pace of the last ten. Without a known compaction of the model it says that the room is unknown; it never assumes a window size.
+**Room before a compaction.** The log does not say how large a context may grow, so the limit is learned: the median size before the last 20 automatic compactions of the same model in the repository's 50 newest imported sessions. Once the session shown has two such compactions of its own, their median counts instead. The screen shows the tokens left and, after five requests that grew the context, for how many more it is enough at the pace of the last ten. With fewer than three known compactions of the model it says that the room is unknown; it never assumes a window size. The screen and `dz live` say how many compactions the value is based on and that some come earlier: in a check on real sessions the median error was 0.7 %, but 8 of 41 compactions came more than 5 % before the predicted size.
 
 **Hints.** The screen names what is worth a second look and what can be done about it. Hints come from counts, sizes and input digests, not from text; the vendor plays no part in them. They belong to the moment shown, are marked on the playback bar, and one click shows the session as it was then.
 
@@ -688,14 +688,15 @@ hints:
 - The store holds no commands, so a hint on a stored session names the tool and the file, not the command.
 - The model of a session, the rules and the words of the hints are in `packages/server` (`@daedalyze/server/live-model`), without DOM or Node.js, so that every place that shows hints counts them the same way.
 
-**Notices.** "Notify me" on the Live screen, off by default and remembered by the browser, tells the user about running sessions while the page does not have the focus:
+**Notices.** "Notify me" on the Live screen tells the user about running sessions while the page does not have the focus. Each event has a switch of its own, off by default and remembered by the browser:
 
 - a session waits for the next prompt (`busy` → `idle`);
 - a session needs a permission or an answer (any status → `waiting`); a dialog of another kind is not told, since the user has often opened it;
 - a session ended while it was working; after `/clear`, when a new session takes its place, nothing is said;
-- the session open on the Live screen may be stuck: a new hint "Stuck" or "Same failure", at most one notice a minute. Hints of the history before attaching do not count.
+- the session open on the Live screen may be stuck: a new hint "Stuck" or "Same failure", at most one notice a minute. Hints of the history before attaching do not count;
+- the session open on the Live screen is close to a compaction: the context of its main agent reached 90 % of the size at which its model is usually compacted (see "Room before a compaction"). Once until the context is emptied.
 
-All but the last cover every running session of the repository and work on every screen. In the browser they are system notifications, for which the browser asks permission, and need an open page; in VS Code they are messages of the editor and need the panel; the JetBrains plugin has none yet. A click opens the session on the Live screen. A notice names the vendor and the short id, not the title: titles may retell a prompt, and the notification centre of the system keeps what it showed.
+All but the last two cover every running session of the repository and work on every screen. In the browser they are system notifications, for which the browser asks permission, and need an open page; in VS Code and JetBrains they are messages of the editor and need the panel or the tool window to have been opened. A click opens the session on the Live screen. A notice names the vendor and the short id, not the title: titles may retell a prompt, and the notification centre of the system keeps what it showed.
 
 **Waiting for the user.** No hook is needed for it. Claude Code writes the status of every session to `~/.claude/sessions/<pid>.json`, which Live already reads: besides `busy` and `idle` there is `waiting`, with the reason in `waitingFor`. The [documentation](https://code.claude.com/docs/en/agent-view) describes the same fields in the output of `claude agents --json`.
 
@@ -924,16 +925,18 @@ Generated and mined scenarios enter the dataset only after a human confirms them
   layer is not loaded in the sandbox). A component shared by several vendors (the same name; for a
   rule, the same text) is one target: the cases go to each of them. One model call per component; the
   model gets the name and description of the component, the names and descriptions of neighboring
-  skills and agents of the same vendor, for a rule its text, and up to 200 paths of repository files:
-  those the agent will see in the copy, the shallowest ones (`--no-paths` does not send them). File
+  skills and agents of the same vendor, the text of the component (of a skill or agent without its
+  frontmatter, up to 8000 characters, with known kinds of secrets cut out), and up to 200 paths of repository files:
+  those the agent will see in the copy, the shallowest ones (`--no-paths` does not send them). Other file
   contents and logs are not sent. The system prompt says that the copy is clean (no diff, branch or
   PR) and forbids inventing paths.
 - Before the calls the command shows what will be sent and to which model, and asks for confirmation
   (`--yes`, `--dry-run`). The defaults are 20 components, 2 positive and 1 negative case for each,
   and a limit of $2 (`--limit`, `--positive`, `--negative`, `--max-cost`).
-- A positive case of a skill or agent gets `skill_invoked`/`agent_spawned`, a negative one gets their
-  `not`. A rule case gets a `judge` with a criterion that the model writes; a rule case without a
-  criterion is dropped. Proposals are written to `.daedalyze/proposals/generated-<time>.yaml` with
+- Every case gets a `judge` with a criterion for the result that the model writes; a case without one is
+  dropped. The criterion does not mention the component or its steps, because it also decides the runs
+  without the component. A positive case of a skill or agent also gets `skill_invoked`/`agent_spawned`, a negative one
+  their `not`. Proposals are written to `.daedalyze/proposals/generated-<time>.yaml` with
   `accept: false` and are accepted with the same `dataset accept`.
 
 ### Runner
@@ -1110,7 +1113,11 @@ Implementation (`runner/src/coverage.ts`, `daedalyze coverage --source runs`):
   removed rule are still evaluated and judged: they are what the arm was launched for.
 - The plan shows the number of runs and the edits for each arm. The outcome of `run` is the mean
   score of each scenario with and without the component, and the difference; with few runs the
-  difference is noise. The exit code depends only on the baseline runs. In the store a run of an arm
+  difference is noise. Graders that only ask whether the skill or agent of the arm was used
+  (`skill_invoked`, `agent_spawned`, also through `not` or a rule check) are left out of this comparison on both sides:
+  without the component their answer is known beforehand. How often it was used with the component there is shown apart. A
+  scenario with no other grader is "not comparable". The score of the scenario itself keeps these graders, and so does
+  `dz optimize --verify`, whose arm is a plan and not a component. The exit code depends only on the baseline runs. In the store a run of an arm
   has the `ablated` column (version 3).
 
 ## Editing, library, blueprints, workflow builder
