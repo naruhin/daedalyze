@@ -46,14 +46,22 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I13 | Grok adapter                          | Important    | L    | New                  | M1         | Deferred    |
 | I14 | Comparing models                      | Important    | M    | New                  | —          | Not started |
 | I15 | Scenarios in CI by a label            | Important    | M    | Partly (CI)          | —          | Not started |
+| I16 | Usage counted for the whole team      | Important    | M    | New                  | —          | Not started |
+| I17 | Team policy                           | Important    | L    | Partly (Static lint) | —          | Not started |
+| I18 | Comparing two machines                | Important    | M    | New                  | I9         | Not started |
 | N1  | Trends over time                      | Nice to have | M    | New                  | —          | Not started |
 | N2  | Automatic import of new logs          | Nice to have | S    | New                  | —          | Not started |
 | N3  | Explanations of terms in place        | Nice to have | S    | Specified            | —          | Done        |
 | N4  | Token counts with a sense of scale    | Nice to have | S    | New                  | —          | Not started |
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
+| N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order:** M7 with M8 → I14 → the real runs of I7 and I11 → I8 → I15 → I1 → I12. I14 moves to the front
-when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order:** M7 with M8 → I14 → the real runs of I7 and I11 → I8 → I15 → I16 → I17 → I18 → I1 → I12. I14
+moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
+
+**For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
+answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
+Not planned: rankings of developers and costs by person. A tool that watches people gets no data from them.
 
 **Not now:** the harness builder, the component library, I13 (Grok), N5 (OpenCode) and new looks of Live. They are much
 work and do not help to prove anything.
@@ -698,6 +706,135 @@ expensive loop, but no task covers it.
 **Done when.** In a test repository a pull request that breaks a skill gets a comment with the lower score, and one from a
 fork starts no scenario.
 
+### I16. Usage counted for the whole team
+
+**Problem.** Sessions lie on the machine of each developer, so "never used" means "never used by me". `dz optimize` may
+propose to remove a skill that a colleague uses every day, and the GitHub Action knows nothing about usage at all.
+
+**Scope**
+
+- `dz usage export [--since <date>] --out <file>` writes the counts of this machine: for each component its id, the
+  sessions and the uses, and for each vendor the sessions and the period.
+- `dz usage merge <files...> --out <file>` adds such files up.
+- `--usage <file>` in `dz coverage`, `dz optimize` and `dz report` judges by the merged counts. The comment on a pull
+  request then says of a removed or changed component in how many sessions it was used.
+
+**Requirements**
+
+- `SPEC.md` first: principle 2 says that traces never leave the machine. The amendment: counts may, in a file the user
+  writes and passes on. The tool itself sends nothing.
+- The file holds no prompts, commands, session ids, or names of people and machines, and no paths but those of components in
+  the repository, which are part of their ids. Components of the user and the local layer are left out, also by name; the
+  output says how many.
+- `export` shows what it writes before it writes. It also says that a single file describes the work of one person, and
+  that only the merged one belongs in a repository.
+- Merging the same machine twice must not count it twice. The file carries a random id made for this repository, not
+  derived from the machine or the user; of two files with one id the newer wins. The merged file has no ids.
+- What logs cannot show stays unknown after merging: `observable` and `partial` of coverage are carried along, and for hooks
+  the number of sessions that could show every run.
+- The output names its basis: how many exports, how many sessions, which period. An id that the harness no longer has is
+  listed apart.
+- The format has a version of its own. A file of a newer version is refused with a clear message.
+
+**Steps**
+
+1. The amendment of `SPEC.md` and `PRIVACY.md`, and the format of the file.
+2. `export` and `merge`; both are pure functions over the report of `coverage`.
+3. `--usage` in `coverage` and `optimize`.
+4. `--usage` in `report` and an input of the GitHub Action.
+
+**To decide before step 1** (proposals)
+
+- Merged numbers from fewer than three exports: show them with a warning, because one can guess who is behind them.
+- Where the merged file lives: `.daedalyze/usage.json`, committed by hand.
+
+**Done when.** With two exports, where only one uses a skill, `dz optimize --usage` does not propose to remove it, and
+merging one of them twice changes nothing. A test checks that the file has no absolute paths,
+session ids or personal components.
+
+### I17. Team policy
+
+**Problem.** `lint.rules` in the config can change the level of a built-in rule or switch it off. A team cannot say "only these
+MCP servers", cannot share its settings between repositories, and cannot accept one finding without switching off the whole
+rule.
+
+**Scope**
+
+- **Policy.** A `policy` section in `.daedalyze/config.yaml`: allowed MCP servers, forbidden permissions, required
+  components. A breach is a lint finding, so it reaches the UI, SARIF and pull requests without extra work.
+- **Exceptions.** Accept one finding with a reason and, if wanted, a date on which it comes back.
+- **Shared config.** `extends` takes over the config of another repository at a fixed commit.
+
+```yaml
+# .daedalyze/config.yaml, a proposal
+extends: https://github.com/acme/harness-policy#<commit>
+policy:
+  mcp_servers: { allow: ["npm:@acme/*", "https://mcp.acme.example/*"] }
+  permissions: { deny: ["Bash(curl *)"] }
+  require: [{ kind: hook, name: secret-scan }]
+lint:
+  exceptions:
+    - rule: security/unpinned-mcp-package
+      component: mcpServer:playwright
+      reason: Pinned by the image of the dev container
+      until: 2027-03-01
+```
+
+**Requirements**
+
+- It checks, it does not enforce: an agent on a developer's machine is not stopped by it. The documentation says so and
+  points to the managed settings of the vendors.
+- An MCP server is recognized by its package or URL, not only by its name: the name is free to choose.
+- Patterns of permissions differ by vendor. The engine compares only what the adapter gives it; what a vendor cannot express
+  is reported as not checked, never as passed.
+- A pull request cannot excuse itself: `dz report` judges by the policy and the exceptions of the base, and shows a change
+  of either as a line of its own.
+- An exception without a reason is a config error. An expired one and one that matches nothing are findings.
+- `extends` is loaded only by an explicit command, `dz policy update`, never while reading a repository. The copy is
+  committed next to the config, so CI needs no network. A branch or a tag instead of a commit is refused.
+- The shared config is only data: nothing in it is executed. The repository may make it stricter; where it is looser, the
+  output says so.
+
+**Steps**
+
+1. Exceptions. They are useful without the rest.
+2. The `policy` section and its lint rules.
+3. `dz report` judges by the base.
+4. `extends` with `dz policy update`.
+
+**To decide before step 4:** one shared config or a list of them. Proposal: one, until somebody needs more.
+
+**Done when.** In a fixture with a forbidden MCP server under an allowed name the check fails. A pull request that adds the
+server and an exception for it fails too, and passes once the exception is in the base.
+
+### I18. Comparing two machines
+
+**Problem.** "The agent follows the rule for me, but not for you." The repository is the same; the difference is in the
+personal settings, the managed layer, the version of the vendor CLI or a component that is overridden. Today two people compare
+that by hand.
+
+**Scope**
+
+- `dz snapshot --out <file>` writes what this machine loads in this repository: for each component its id, layer, load mode, size
+  and digest, what overrides it, the versions of Daedalyze and of the vendor CLIs, the operating system and the commit.
+- `dz doctor --against <file>` compares this machine with the file. The most likely causes come first: other commit, uncommitted
+  changes of the harness, overridden components, other version, missing components.
+
+**Requirements**
+
+- The user layer is read only with `--user`, as everywhere. Without it the output says that personal settings were not
+  compared.
+- The file holds no texts, no values of settings and environment variables, and no absolute paths. Names of personal components
+  are in it, because they are what one looks for; the command shows them before it writes, and `--hide-personal` replaces
+  them with numbers.
+- `dz doctor` never starts a vendor CLI, and that stays so. The version comes from the newest imported session, with its
+  date; without one it is "unknown".
+- Line endings do not count as a difference: the digest is taken of the text with `\n`.
+- A difference is stated as a fact, not as the cause of what the agent did.
+
+**Done when.** Two fixture homes, one with a personal skill that overrides the one of the project, give a comparison that names
+this skill first. The same repository on Windows and on Linux gives no differences.
+
 ---
 
 ## Nice to have
@@ -737,6 +874,15 @@ fork starts no scenario.
 - **Requirements:** a custom harness next to it works as in I10.
 - **Done when:** it passes the conformance suite without incompatible changes to the IR. A good entry
   point for outside contributors.
+
+### N6. Several repositories in one table
+
+- **Scope:** `dz overview <paths...>` shows a line for each repository: vendors, tokens at start, findings by level, crossed
+  budgets. Below it, components of the same kind and name whose content differs between the repositories.
+- **Requirements:** only local directories; nothing is cloned. Each repository is judged by its own config. The same name
+  is not proof of the same origin, so the output says "differs", not "outdated". One unreadable repository does not stop the
+  others. `--format json` for a dashboard of one's own.
+- **Done when:** three fixtures, two of them with different copies of one skill, give a table and name that skill.
 
 ---
 
