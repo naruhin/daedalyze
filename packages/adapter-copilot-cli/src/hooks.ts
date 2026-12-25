@@ -1,6 +1,7 @@
 import { posix } from "node:path";
 import {
   asString,
+  type HookRuns,
   isOutsideRepo,
   markNotLoaded,
   nodeId,
@@ -49,6 +50,49 @@ const EVENTS: Record<string, HookEvent> = {
   agentStop: "stop",
   preCompact: "pre-compact",
   notification: "notification",
+};
+
+/** Names Claude Code has for tools of Copilot. */
+const CLAUDE_TOOLS: Record<string, readonly string[]> = {
+  bash: ["Bash"],
+  powershell: ["Bash"],
+  view: ["Read"],
+  create: ["Write"],
+  edit: ["Edit"],
+  str_replace_editor: ["Edit"],
+  apply_patch: ["Edit"],
+  grep: ["Grep"],
+  rg: ["Grep"],
+  glob: ["Glob"],
+  web_fetch: ["WebFetch"],
+  web_search: ["WebSearch"],
+  ask_user: ["AskUserQuestion"],
+  update_todo: ["TodoWrite"],
+  task: ["Agent", "Task"],
+};
+
+/**
+ * The logs have a line per event, whatever hooks it has. They call it by its
+ * own name, a file of hooks may use that of Claude Code. Matchers may name the
+ * tools of Claude Code only in two events, and only under Claude Code's name.
+ */
+export const HOOK_RUNS: HookRuns = {
+  events: {
+    SessionStart: "sessionStart",
+    SessionEnd: "sessionEnd",
+    UserPromptSubmit: "userPromptSubmitted",
+    PreToolUse: "preToolUse",
+    PostToolUse: "postToolUse",
+    PostToolUseFailure: "postToolUseFailure",
+    PermissionRequest: "permissionRequest",
+    SubagentStart: "subagentStart",
+    SubagentStop: "subagentStop",
+    Stop: "agentStop",
+    PreCompact: "preCompact",
+    ErrorOccurred: "errorOccurred",
+    Notification: "notification",
+  },
+  tools: { PreToolUse: CLAUDE_TOOLS, PermissionRequest: CLAUDE_TOOLS },
 };
 
 export async function hooksOf(

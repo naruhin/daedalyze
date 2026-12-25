@@ -17,7 +17,7 @@ adapter: see [Custom harness](custom-harness.md).
 | Plugins       | `enabledPlugins`; with `--user`, contents of enabled installed plugins                          | with `--user`, `[plugins]` in `config.toml` and contents of installed plugins                           | `enabledPlugins` of all settings; contents from `~/.copilot/installed-plugins` with `--user`, and of a marketplace in a directory of the repository always                               |
 | User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex`: AGENTS.md, skills, agents, hooks, MCP servers (redacted); `~/.agents/skills`                | `~/.copilot`: `copilot-instructions.md`, `instructions/`, `skills/`, `agents/`, `hooks/`, `settings.json`, `mcp-config.json` (redacted); `~/.agents/skills`                              |
 | Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | with `--user`: `/etc/codex` (config, hooks, agents, skills), `managed_config.toml`, `requirements.toml` | with `--user`: `managed-settings.json` and `policy.d/*.json` of the system directory                                                                                                     |
-| Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory, with subagent logs                                  | not read yet                                                                                                                                                                             |
+| Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory, with subagent logs                                  | `~/.copilot/session-state/<id>/events.jsonl`, matched by working directory, subagents in the same file                                                                                   |
 | Running now   | `~/.claude/sessions/<pid>.json`                                                                 | held locks in `~/.codex/thread-writer-locks/`                                                           | not read yet                                                                                                                                                                             |
 
 `--launch` decides what loads at start and what on demand. Claude Code loads the configuration of
@@ -89,6 +89,18 @@ silent or contradicts itself, the recording decides:
 without a marketplace counts as on, also after `copilot plugin disable` (`ext.enabledOrigin: "unknown"`). Of two plugins with
 an MCP server of one name the one listed last in `enabledPlugins` counts, where Copilot takes the one installed last.
 
+The log of a session is no documented file format; the import is checked with logs that 1.0.129 wrote (`fixtures/traces/copilot-cli`):
+
+- Hooks are logged by event. One entry says that the hooks of `preToolUse` were due for a call of `bash`, not which hooks
+  those were, and it is there even when no `matcher` fits. Coverage takes it for a run of every hook that is switched on and
+  whose event and matcher fit. Which of several blocked a call is not known, so such a block counts for none of them.
+- `PreToolUse` and `PermissionRequest` in the spelling of Claude Code may name tools as Claude Code does (`Edit` for `edit`).
+  In other events only the names of Copilot match, so a `PostToolUse` hook for `Edit` never runs, and coverage shows that.
+- `/release` in `copilot -p` is plain text: no skill is loaded, and none is logged.
+- An agent chosen with `--agent` for the whole session is not counted as used.
+- When Copilot stands apart, its sessions are listed, and what they use of the files of other tools is not reported as
+  missing. Coverage has no lines for it.
+
 Not covered: servers and hooks in the header of an agent, instructions switched off with `/instructions`, and whether the
 folder is trusted, without which servers and hooks do not start.
 
@@ -103,7 +115,8 @@ minutes, and one without news for longer disappears until it goes on.
    `@daedalyze/ir`.
 2. Export a `HarnessAdapter`. `detect` and `parse` must only read files: no hooks, plugins or MCP
    servers are ever started. `traceSources`/`importTrace` add session logs, `liveSessions`/`followTrace`
-   running sessions, and `traceGaps` says what the vendor does not log; `headless` lets the
+   running sessions, and `traceGaps` says what the vendor does not log. A vendor that logs the event of its hooks
+   and not each hook sets `builtins.hookRuns`; `headless` lets the
    runner start the vendor CLI in its sandbox.
 3. Add the vendor's files to `fixtures/basic/repo` (or add a new fixture).
 4. Add a test that calls `conformanceSuite(adapter, { fixture })` (and `traceConformanceSuite` for

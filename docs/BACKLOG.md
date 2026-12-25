@@ -471,7 +471,8 @@ what is not supported; the documentation has an example config for each supporte
    files of a repository, compared with the real CLI 1.0.129.
 2. The user layer (`~/.copilot`), plugins and the policy of an organization. Done, compared with 1.0.129 in the same way.
 3. Import of sessions from `~/.copilot/session-state/<id>/events.jsonl`. The format is not an official
-   API, so the adapter names the checked versions.
+   API, so the adapter names the checked versions. Done with sessions of 1.0.129 and a stand-in for the model; sessions
+   with a real model are not checked.
 4. Headless runs and editing. The CLI has a non-interactive mode with JSON output.
 5. Live.
 

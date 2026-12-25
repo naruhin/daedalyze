@@ -38,6 +38,7 @@ import { hintConfig } from "./hint-config.ts";
 import {
   ADAPTERS,
   agentOf,
+  bindSession,
   budgetReports,
   builtinsByVendor,
   changedFiles,
@@ -1023,12 +1024,7 @@ export class HarnessService {
       );
     }
     const raw = store.events(ref.vendor, ref.sessionId);
-    const home = homeOf(harness);
-    const { events, unbound } = bindEvents(harness.ir, raw, {
-      root: harness.repo.root,
-      ...(home ? { home } : {}),
-      builtins: builtinsByVendor(),
-    });
+    const { events, unbound } = bindSession(harness, raw);
     const ordered = orderEvents(events).map((event, index) => ({ ...event, index }));
     const value: BoundSession = {
       summary,

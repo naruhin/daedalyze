@@ -1,7 +1,7 @@
 # @daedalyze/adapter-copilot-cli
 
 The GitHub Copilot CLI adapter: the instructions, skills, agents, hooks and MCP servers of a repository
-as Copilot CLI loads them.
+as Copilot CLI loads them, and its session logs.
 
 Part of [Daedalyze](https://github.com/naruhin/daedalyze), a tool that analyses the agent harness of a
 repository: instructions, rules, skills, agents, hooks and MCP servers.

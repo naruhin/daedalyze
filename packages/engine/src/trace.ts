@@ -84,7 +84,7 @@ function inUse<T extends IRNode>(nodes: T[]): T[] {
 }
 
 function matcherAccepts(matcher: string | undefined, tool: string | undefined): boolean {
-  if (!matcher || matcher === "*" || tool === undefined) return true;
+  if (!matcher || /^\*+$/.test(matcher) || tool === undefined) return true;
   try {
     return new RegExp(`^(?:${matcher})$`).test(tool);
   } catch {
@@ -171,9 +171,18 @@ export function bindEvents(
         const tool = event.hookName?.includes(":")
           ? event.hookName.slice(event.hookName.indexOf(":") + 1)
           : undefined;
+        const runs = builtins(event.vendor).hookRuns;
         let hooks: HookNode[] = index
           .kind(event.vendor, "hook")
-          .filter((n) => n.rawEvent === event.rawEvent);
+          .filter((n) => (runs?.events?.[n.rawEvent] ?? n.rawEvent) === event.rawEvent);
+        if (runs) {
+          // A hook that is switched off did not run, whatever its matcher says.
+          const live = hooks.filter((n) => n.ext?.notLoaded === undefined);
+          const names = (n: HookNode) => [tool, ...(runs.tools?.[n.rawEvent]?.[tool ?? ""] ?? [])];
+          refs = ids(live.filter((n) => names(n).some((name) => matcherAccepts(n.matcher, name))));
+          if (hooks.length === 0) miss("hook", event.rawEvent);
+          break;
+        }
         if (event.command) {
           const command = event.command.trim();
           hooks = hooks.filter(
@@ -378,7 +387,9 @@ export function coverage(
         if (event.type === "hook.fired") {
           const stat = hookStats.get(ref) ?? { fired: 0, blocked: 0, examples: new Examples() };
           stat.fired += 1;
-          if (event.decision === "block") {
+          // Of several hooks behind one logged event it is not known which one blocked.
+          const known = event.refs.length === 1 || !options.builtins?.[event.vendor]?.hookRuns;
+          if (event.decision === "block" && known) {
             stat.blocked += 1;
             stat.examples.add(session, logged);
           }

@@ -17,7 +17,7 @@ import { type Edge, type HarnessIR, IR_SCHEMA_VERSION, type IRNode } from "@daed
 import { AGENT_DIRS, agentsOf, serverReferences } from "./agents.ts";
 import { join, launchPathOf, VENDOR } from "./common.ts";
 import { resolveContext } from "./context.ts";
-import { hookDirs, hooksOf, hookWords } from "./hooks.ts";
+import { HOOK_RUNS, hookDirs, hooksOf, hookWords } from "./hooks.ts";
 import { instructionsOf } from "./instructions.ts";
 import {
   absolute,
@@ -34,8 +34,10 @@ import { managedDir, POLICIES, policyOf } from "./policy.ts";
 import { serversOf } from "./servers.ts";
 import { insideRepo, readSettings } from "./settings.ts";
 import { COMMAND_DIR, SKILL_DIRS, type SkillPlace, skillFiles, skillsOf } from "./skills.ts";
+import { importTrace, minePrompts, SHELLS, traceSources } from "./trace.ts";
 
 export { resolveContext } from "./context.ts";
+export { importTrace, minePrompts, traceSources } from "./trace.ts";
 
 const DEFAULT_LAYERS: LayerSet = ["project", "local"];
 const USER_SKILL_DIRS = [".copilot/skills", ".agents/skills"];
@@ -64,7 +66,7 @@ export const adapter: HarnessAdapter = {
   capabilities: {
     instructionLoad: "computed",
     hooks: "declarative",
-    traceImport: false,
+    traceImport: true,
     headlessRun: false,
     mcpMock: false,
     write: false,
@@ -74,6 +76,46 @@ export const adapter: HarnessAdapter = {
   diagnose,
   managedDir,
   resolveContext,
+  traceSources,
+  importTrace,
+  minePrompts,
+  // What 1.0.129 offers the model, and what the documentation of December 2026 lists.
+  builtins: {
+    tools: [
+      { name: "bash", shell: true, about: "runs a shell command (powershell on Windows)" },
+      { name: "view", about: "reads a file" },
+      { name: "edit", about: "edits a file" },
+      { name: "create", about: "creates a file" },
+      { name: "apply_patch", about: "edits, adds or deletes files" },
+      { name: "grep", about: "searches file contents" },
+      { name: "glob", about: "finds files by pattern" },
+      { name: "task", about: "starts a subagent" },
+      { name: "skill", about: "invokes a skill" },
+      { name: "web_fetch", about: "fetches a URL" },
+      { name: "web_search", about: "searches the web" },
+    ],
+    toolUse: { edits: ["edit", "create", "apply_patch", "str_replace_editor"], commands: SHELLS },
+    agents: [
+      "code-review",
+      "explore",
+      "general-purpose",
+      "research",
+      "rubber-duck",
+      "security-review",
+      "task",
+    ],
+    skills: ["customize-cloud-agent", "github-pr-media", "pr-stack"],
+    mcpServers: [
+      "browser-use",
+      "computer-use",
+      "github-copilot-browser",
+      "github-mcp-server",
+      "WorkIQ",
+    ],
+    hookRuns: HOOK_RUNS,
+  },
+  // Bump when a fix changes the events of unchanged logs.
+  traceVersion: 1,
 };
 
 const OWN = {

@@ -268,7 +268,7 @@ The event schema is versioned together with the IR (`IR_SCHEMA_VERSION`).
 
 The engine does the binding (`bindEvents`), with no knowledge of the vendor.
 
-- By name, only among nodes of the session's vendor: `skill.invoked` → skill or command; `agent.*` → agent; `mcp.call` → MCP server; `hook.fired` → a hook with the same raw event, a matching matcher and the same command. The name matches exactly or in qualified form (`owner:name`, `plugin:name`).
+- By name, only among nodes of the session's vendor: `skill.invoked` → skill or command; `agent.*` → agent; `mcp.call` → MCP server; `hook.fired` → a hook with the same raw event, a matching matcher and the same command. A vendor that logs only the event its hooks run at says so in `builtins.hookRuns`, with other names of events and tools that config files may use: the event then stands for every hook that fits, and one that fits none is no finding as long as the event has hooks at all. The name matches exactly or in qualified form (`owner:name`, `plugin:name`).
 - By path, for any vendor: `instruction.loaded.file` and `tool.call.paths` → the node whose file equals the whole path relative to the repository root (or `~/`). This makes reads of `instructed` files of the `custom` adapter from a Claude Code session visible. Files that a shell command prints with a plain reader count too (`shellReadPaths` in `adapter-kit`), except for path-scoped instructions: Claude Code applies those when a file tool opens a file.
 - An event with a name that is not in the config is a `trace/unknown-component` finding. The adapter lists the components the vendor ships itself in `builtins`; they give no finding. A name with `*` at the end sets a prefix: this is how Claude Code lists the connectors of a claude.ai account (`claude_ai_*`), which are not described in any config file. An entry `{name, since, until}` limits the name to vendor versions (`since` inclusive, `until` exclusive); the name is checked against the session's `vendorVersion`, and a session without a version matches any entry. The Claude Code lists were extracted from the bundles of npm releases 1.0.0 to 2.1.353 on a sample of versions; a range is extended to the neighboring checked releases, and a name behind a flag or a plan counts as built-in.
 
@@ -297,6 +297,7 @@ interface HarnessAdapter {
     agents?: BuiltinName[];
     skills?: BuiltinName[];
     mcpServers?: BuiltinName[];
+    hookRuns?: HookRuns; // the log names the event of hooks, not each hook
   }; // components of the vendor itself; `*` at the end is a prefix; BuiltinName = string | {name, since?, until?}
   traceSources?(repo: RepoRef, options?: { from?: string }): Promise<TraceSource[]>;
   importTrace?(source: TraceSource): AsyncIterable<TraceEvent>;
@@ -502,6 +503,23 @@ Limitations:
 - Not logged: hook runs, command approvals, which AGENTS.md files were loaded. `instructionLoad` stays `computed`.
 - A `spawn_agent` call is not linked to the child's file in the log. The child is placed under its parent by `parent_thread_id` and gets the parent's turn at the moment the child started; `agent.returned` is not produced.
 - Files before v0.33 (without the envelope and line timestamps) are skipped.
+
+### Copilot CLI session logs (`importTrace`)
+
+The file is no documented format. The description comes from logs that 1.0.129 wrote with a stand-in for the model; `fixtures/traces/copilot-cli` holds them, without the system prompt and telemetry.
+
+| What         | How it is recorded                                                                                                                                           | Event                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| Location     | `~/.copilot/session-state/<id>/events.jsonl`; a resumed session goes on in the same file                                                                     | —                                 |
+| Format       | `{type, data, id, timestamp, parentId, agentId?}`; the first line is `session.start` with `context.cwd`, the only one read of sessions of other directories  | `session.start`                   |
+| Prompt       | `user.message`; one with a `source` comes from another agent or from Copilot                                                                                 | `prompt.submitted`, a new turn    |
+| Usage        | `session.usage_record` per response, the input includes the cache; the call that writes the summary of a compaction is only in `session.compaction_complete` | `model.call`                      |
+| Tools        | `tool.execution_start`, `tool.execution_complete` with `error.code: "denied"` or the exit code of the command; `fileEdits` names the files of a patch        | `tool.call`, `tool.result`        |
+| Skill, MCP   | `skill.invoked`; `mcpConfigServerName` and `mcpToolName` of a call                                                                                           | `skill.invoked`, `mcp.call`       |
+| Subagent     | `subagent.started`, `subagent.completed`; its lines carry `agentId`, at any depth                                                                            | `agent.spawned`, `agent.returned` |
+| Instructions | `system.notification` of the kind `instruction_discovered`, for those that load by path only                                                                 | `instruction.loaded`              |
+| Hooks        | `hook.start` and `hook.end` by event, one pair for calls made at once                                                                                        | `hook.fired` for each call        |
+| Permission   | `permission.completed`; nothing is logged with `--allow-all`                                                                                                 | `permission.requested`            |
 
 ### The `custom` adapter
 
@@ -1560,7 +1578,7 @@ The main risk of the project is its size: seven groups of features, four vendors
 ### Open questions
 
 - [ ] The project name and the CLI name; `daedalyze` is a working name.
-- [ ] Where and in what format Codex, Copilot CLI, Cursor and OpenCode store session logs, and how stable the format is.
+- [ ] Where and in what format Cursor and OpenCode store session logs, and how stable the format is (Codex and Copilot CLI: see the sections on their logs).
 - [x] Whether Copilot CLI has a non-interactive mode with machine-readable output sufficient for `run`. Yes: `copilot -p … --output-format json` writes events as JSON lines (checked with 1.0.129).
 - [ ] Granularity of `Rule`: a list item, a paragraph or extraction by a model.
 - [ ] How to isolate custom `script` graders.

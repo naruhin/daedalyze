@@ -125,6 +125,18 @@ export interface AdapterCapabilities {
  */
 export type BuiltinName = string | { name: string; since?: string; until?: string };
 
+/**
+ * For a vendor that logs the event its hooks run at, not each hook. An event
+ * is then taken for a run of every hook whose event and matcher fit, and one
+ * that fits none is no sign of a missing hook.
+ */
+export interface HookRuns {
+  /** Names of events in config files that differ from those in the logs. */
+  events?: Readonly<Record<string, string>>;
+  /** By event as named in the config: the names a matcher may also use for a tool of the logs. */
+  tools?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
+}
+
 /** Names the vendor provides without any config file. */
 export interface VendorBuiltins {
   agents?: readonly BuiltinName[];
@@ -144,6 +156,7 @@ export interface VendorBuiltins {
     /** Tools that run a shell command. */
     commands?: readonly string[];
   };
+  hookRuns?: HookRuns;
 }
 
 /** Compares dotted numeric versions (`2.1.10` > `2.1.9`); a pre-release or build suffix is ignored. */

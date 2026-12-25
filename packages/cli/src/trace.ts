@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { bindEvents, type CoverageReport, relativeToRepo } from "@daedalyze/engine";
+import { type CoverageReport, relativeToRepo } from "@daedalyze/engine";
 import type { IRNode, TraceEvent } from "@daedalyze/ir";
 import {
-  builtinsByVendor,
+  bindSession,
   coverageReport,
   findSessions,
   type ImportResult,
@@ -318,10 +318,7 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
         store.close();
       }
       if (!session) throw new UsageError(`no session ${id}`);
-      const bound = bindEvents(harness.ir, events, {
-        root: harness.repo.root,
-        builtins: builtinsByVendor(),
-      });
+      const bound = bindSession(harness, events);
       const hints = sessionHints(harness, session.vendor, bound.events);
       if (options.format === "json") {
         io.stdout(

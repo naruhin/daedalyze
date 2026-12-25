@@ -32,6 +32,7 @@ import {
 } from "@daedalyze/adapter-kit";
 import {
   type BudgetReport,
+  bindEvents,
   budgetConfig,
   type CoverageReport,
   computeBudget,
@@ -480,13 +481,41 @@ export function repositorySessions(store: TraceStore, root: string): TraceSessio
 export const homeOf = (harness: Harness): string | undefined =>
   harness.repo.homeDir ?? (harness.layers.includes("user") ? homedir() : undefined);
 
+/** The harness with the vendors that stand apart: what their sessions name is not missing. */
+const withApart = ({ ir, apart }: Harness): HarnessIR =>
+  apart.length > 0 ? mergeIR([ir, ...apart.map((part) => part.ir)]) : ir;
+
+/** Events of one session with `refs` into the harness, and the names it does not have. */
+export function bindSession(
+  harness: Harness,
+  events: readonly TraceEvent[],
+): ReturnType<typeof bindEvents> {
+  const home = homeOf(harness);
+  const bound = bindEvents(withApart(harness), events, {
+    root: harness.repo.root,
+    ...(home ? { home } : {}),
+    builtins: builtinsByVendor(),
+  });
+  if (harness.apart.length === 0) return bound;
+  const known = new Set(harness.ir.nodes.map((node) => node.id));
+  const inHarness = (event: TraceEvent): TraceEvent => ({
+    ...event,
+    refs: event.refs.filter((id) => known.has(id)),
+  });
+  return { ...bound, events: bound.events.map(inHarness) };
+}
+
 export function coverageReport(
   harness: Harness,
   sessions: readonly TraceSession[],
   options: { minSessions?: number } = {},
 ): CoverageReport {
   const home = homeOf(harness);
-  return coverage(harness.ir, sessions, {
+  const aside = new Map(
+    harness.apart.flatMap(({ ir }) => ir.nodes.map((node) => [node.id, node.vendor])),
+  );
+  const vendors = new Set(aside.values());
+  const report = coverage(withApart(harness), sessions, {
     root: harness.repo.root,
     ...(home ? { home } : {}),
     builtins: builtinsByVendor(),
@@ -496,6 +525,16 @@ export function coverageReport(
     userLayer: harness.layers.includes("user"),
     usedBy: usedBySource(harness),
   });
+  return {
+    ...report,
+    rows: report.rows.filter((row) => !aside.has(row.nodeId)),
+    findings: report.findings.filter((f) => !f.nodeId || !aside.has(f.nodeId)),
+    vendorsWithoutSessions: report.vendorsWithoutSessions.filter((v) => !vendors.has(v)),
+    vendorsWithoutComponents: [
+      ...report.vendorsWithoutComponents,
+      ...[...vendors].filter((v) => sessions.some((s) => s.vendor === v)),
+    ].sort(),
+  };
 }
 
 // ---------- trace import ----------

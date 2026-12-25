@@ -1,0 +1,3817 @@
+{
+  "11111111-1111-4111-8111-111111111111/events.jsonl": [
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.198Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 1
+      },
+      "type": "session.start",
+      "from": "log",
+      "vendorVersion": "1.0.129",
+      "model": "local/m",
+      "cwd": "/work/shop",
+      "gitBranch": "master"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.289Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 6
+      },
+      "type": "hook.fired",
+      "rawEvent": "sessionStart",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.292Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 8
+      },
+      "type": "hook.fired",
+      "rawEvent": "userPromptSubmitted",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.293Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 10
+      },
+      "type": "prompt.submitted",
+      "bytes": 21
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.328Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 14
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 601,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 25
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.329Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 16
+      },
+      "type": "tool.call",
+      "callId": "call_1_0",
+      "tool": "view",
+      "inputDigest": "sha256:44b16a465e24f204e22dfd8e4b594717e5c34098189a7157b50384739060c83e",
+      "paths": [
+        "/work/shop/src/api/orders.ts"
+      ]
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.330Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 17
+      },
+      "type": "tool.call",
+      "callId": "call_1_1",
+      "tool": "bash",
+      "inputDigest": "sha256:30426fc7779c70c48ce52a6531b85899498982906e257ec4629400b790d643ea",
+      "paths": [
+        "/work/shop/docs/style.md"
+      ]
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.399Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 19
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:view",
+      "decision": "none",
+      "durationMs": 69,
+      "callId": "call_1_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.399Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 19
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:bash",
+      "decision": "none",
+      "durationMs": 69,
+      "callId": "call_1_1"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.401Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 20
+      },
+      "type": "instruction.loaded",
+      "reason": "lazy-path",
+      "file": "/work/shop/.github/instructions/api.instructions.md"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.402Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 22
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:view",
+      "decision": "none",
+      "exitCode": 1,
+      "durationMs": 1,
+      "callId": "call_1_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.402Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 23
+      },
+      "type": "tool.result",
+      "callId": "call_1_0",
+      "tool": "view",
+      "status": "ok",
+      "resultTokens": 6,
+      "resultBytes": 15
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.418Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 25
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:bash",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_1_1"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.419Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 26
+      },
+      "type": "tool.result",
+      "callId": "call_1_1",
+      "tool": "bash",
+      "status": "ok",
+      "resultTokens": 25,
+      "resultBytes": 70
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.427Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 29
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 602,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 5
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.428Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 31
+      },
+      "type": "tool.call",
+      "callId": "call_2_0",
+      "tool": "edit",
+      "inputDigest": "sha256:af0f75e42ae53d9c190d431adddc871d279f84b1086389236890c4b4b6e17fda",
+      "paths": [
+        "/work/shop/src/api/orders.ts"
+      ]
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.428Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 32
+      },
+      "type": "tool.call",
+      "callId": "call_2_1",
+      "tool": "create",
+      "inputDigest": "sha256:b5e05abccbc67741c5e62aa3a6c48090c424deeeabd06fcfa845dfd55f0d91c0",
+      "paths": [
+        "/work/shop/src/api/new.ts"
+      ]
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.430Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 34
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:edit",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_2_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.430Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 34
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:create",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_2_1"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.436Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 36
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:edit",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_2_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.437Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 37
+      },
+      "type": "tool.result",
+      "callId": "call_2_0",
+      "tool": "edit",
+      "status": "ok",
+      "resultTokens": 12,
+      "resultBytes": 55
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.438Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 39
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:create",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_2_1"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.438Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 40
+      },
+      "type": "tool.result",
+      "callId": "call_2_1",
+      "tool": "create",
+      "status": "ok",
+      "resultTokens": 13,
+      "resultBytes": 57
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.449Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 43
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 603,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 7
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.450Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 45
+      },
+      "type": "tool.call",
+      "callId": "call_3_0",
+      "tool": "grep",
+      "inputDigest": "sha256:c09e7e99839acda58cbb1b1553ea20b9cbfac0c6ccb74b0d3613c2b134ff29bd",
+      "paths": [
+        "/work/shop/src"
+      ]
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.450Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 46
+      },
+      "type": "tool.call",
+      "callId": "call_3_1",
+      "tool": "glob",
+      "inputDigest": "sha256:f7d75e9733e300716f369bc8792ec81152a9b1065d2b8e7ccdbed8b9aabb0354"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.452Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 48
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:grep",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_3_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.452Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 48
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:glob",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_3_1"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.470Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 50
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:glob",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_3_1"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.470Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 51
+      },
+      "type": "tool.result",
+      "callId": "call_3_1",
+      "tool": "glob",
+      "status": "ok",
+      "resultTokens": 17,
+      "resultBytes": 54
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.471Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 53
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:grep",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_3_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.471Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 54
+      },
+      "type": "tool.result",
+      "callId": "call_3_0",
+      "tool": "grep",
+      "status": "ok",
+      "resultTokens": 6,
+      "resultBytes": 28
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.478Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 57
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 604,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.479Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 59
+      },
+      "type": "tool.call",
+      "callId": "call_4_0",
+      "tool": "skill",
+      "inputDigest": "sha256:0c221380da138e29770c384badd0a1ff6c3c4b0bb5ba275f805f557f5990f776"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.480Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 61
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:skill",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_4_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.481Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 63
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:skill",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_4_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.481Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 64
+      },
+      "type": "tool.result",
+      "callId": "call_4_0",
+      "tool": "skill",
+      "status": "ok",
+      "resultTokens": 15,
+      "resultBytes": 82
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.482Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 65
+      },
+      "type": "skill.invoked",
+      "skill": "release",
+      "by": "model"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.488Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 69
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 605,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.489Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 71
+      },
+      "type": "tool.call",
+      "callId": "call_5_0",
+      "tool": "tracker-lookup",
+      "inputDigest": "sha256:3cb730d6e34e5eedffdb04c37c6790287ec9dec6d880aa0d25b0a1e1766e8dac"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.489Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 71
+      },
+      "type": "mcp.call",
+      "server": "tracker",
+      "tool": "lookup",
+      "callId": "call_5_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.491Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 73
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:tracker-lookup",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_5_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.492Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 75
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:tracker-lookup",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_5_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.492Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 76
+      },
+      "type": "tool.result",
+      "callId": "call_5_0",
+      "tool": "tracker-lookup",
+      "status": "ok",
+      "resultTokens": 5,
+      "resultBytes": 17
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.498Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 79
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 606,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.500Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 81
+      },
+      "type": "tool.call",
+      "callId": "call_6_0",
+      "tool": "task",
+      "inputDigest": "sha256:38ce2c1717d0c04feccdcefe91c22642b91cb49df06024dfd47c16e6302805c5"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.501Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 83
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:task",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_6_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.502Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 84
+      },
+      "type": "agent.spawned",
+      "agent": "Team Reviewer",
+      "agentId": "afbe830f-8494-4c2d-988b-01944d5ab68e",
+      "callId": "call_6_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.512Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 89
+      },
+      "type": "hook.fired",
+      "rawEvent": "subagentStart",
+      "hookName": "subagentStart:Team Reviewer",
+      "decision": "none",
+      "durationMs": 0
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.516Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 91
+      },
+      "type": "hook.fired",
+      "rawEvent": "userPromptSubmitted",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.523Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 95
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 607,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 2
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.524Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 97
+      },
+      "type": "tool.call",
+      "callId": "call_7_0",
+      "tool": "view",
+      "inputDigest": "sha256:0cb845d2f62315ffa30b0877d25cc550fa4a8d192b864733d658ab2d059821e0",
+      "paths": [
+        "/work/shop/src/web/page.ts"
+      ]
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.524Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 98
+      },
+      "type": "tool.call",
+      "callId": "call_7_1",
+      "tool": "tracker-lookup",
+      "inputDigest": "sha256:4f4afda0c2c108653f6bddbf200127db1c2f2766444c24b43bc6cd25318e551c"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.524Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 98
+      },
+      "type": "mcp.call",
+      "server": "tracker",
+      "tool": "lookup",
+      "callId": "call_7_1"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.525Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 100
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:view",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_7_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.525Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 100
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:tracker-lookup",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_7_1"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.527Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 101
+      },
+      "type": "instruction.loaded",
+      "reason": "lazy-path",
+      "file": "/work/shop/src/web/AGENTS.md"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.529Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 103
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:view",
+      "decision": "none",
+      "exitCode": 1,
+      "durationMs": 1,
+      "callId": "call_7_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.529Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 104
+      },
+      "type": "tool.result",
+      "callId": "call_7_0",
+      "tool": "view",
+      "status": "ok",
+      "resultTokens": 2,
+      "resultBytes": 2
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.529Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 106
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:tracker-lookup",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_7_1"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.529Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 107
+      },
+      "type": "tool.result",
+      "callId": "call_7_1",
+      "tool": "tracker-lookup",
+      "status": "ok",
+      "resultTokens": 5,
+      "resultBytes": 17
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.535Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 110
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 608,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.536Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 112
+      },
+      "type": "tool.call",
+      "callId": "call_8_0",
+      "tool": "task",
+      "inputDigest": "sha256:0abb38d637edb7c7daeeeb5b6382680ebee522b6da85d1006a3a300809b098d9"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.537Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 114
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:task",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_8_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.537Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 115
+      },
+      "type": "agent.spawned",
+      "agent": "explore",
+      "agentId": "97d72539-b66c-4517-8f4e-80053a58c714",
+      "callId": "call_8_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.547Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 120
+      },
+      "type": "hook.fired",
+      "rawEvent": "subagentStart",
+      "hookName": "subagentStart:explore",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.550Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e",
+        "explore#97d72539-b66c-4517-8f4e-80053a58c714"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 122
+      },
+      "type": "hook.fired",
+      "rawEvent": "userPromptSubmitted",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.556Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e",
+        "explore#97d72539-b66c-4517-8f4e-80053a58c714"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 126
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 609,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 2
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.556Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e",
+        "explore#97d72539-b66c-4517-8f4e-80053a58c714"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 128
+      },
+      "type": "tool.call",
+      "callId": "call_9_0",
+      "tool": "glob",
+      "inputDigest": "sha256:713c6644e185873006c31d8ff34bfe64893bf311f1c2810430e6431256bd17d3"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.557Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e",
+        "explore#97d72539-b66c-4517-8f4e-80053a58c714"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 130
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:glob",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_9_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.568Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e",
+        "explore#97d72539-b66c-4517-8f4e-80053a58c714"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 132
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:glob",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_9_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.568Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e",
+        "explore#97d72539-b66c-4517-8f4e-80053a58c714"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 133
+      },
+      "type": "tool.result",
+      "callId": "call_9_0",
+      "tool": "glob",
+      "status": "ok",
+      "resultTokens": 59,
+      "resultBytes": 191
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.573Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e",
+        "explore#97d72539-b66c-4517-8f4e-80053a58c714"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 136
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 610,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 2
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.574Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e",
+        "explore#97d72539-b66c-4517-8f4e-80053a58c714"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 140
+      },
+      "type": "hook.fired",
+      "rawEvent": "agentStop",
+      "decision": "none",
+      "durationMs": 0
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.575Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 141
+      },
+      "type": "agent.returned",
+      "agent": "explore",
+      "agentId": "97d72539-b66c-4517-8f4e-80053a58c714",
+      "callId": "call_8_0",
+      "totalTokens": 2033,
+      "durationMs": 38,
+      "returnedTokens": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.576Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 143
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:task",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_8_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.576Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 144
+      },
+      "type": "tool.result",
+      "callId": "call_8_0",
+      "tool": "task",
+      "status": "ok",
+      "resultTokens": 1,
+      "resultBytes": 4
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.583Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 147
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 611,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 5
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.586Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "Team Reviewer#afbe830f-8494-4c2d-988b-01944d5ab68e"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 151
+      },
+      "type": "hook.fired",
+      "rawEvent": "agentStop",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.586Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 152
+      },
+      "type": "agent.returned",
+      "agent": "Team Reviewer",
+      "agentId": "afbe830f-8494-4c2d-988b-01944d5ab68e",
+      "callId": "call_6_0",
+      "totalTokens": 3047,
+      "durationMs": 84,
+      "returnedTokens": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.587Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 154
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:task",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_6_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.587Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 155
+      },
+      "type": "tool.result",
+      "callId": "call_6_0",
+      "tool": "task",
+      "status": "ok",
+      "resultTokens": 1,
+      "resultBytes": 4
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.594Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 158
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 612,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 4
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.595Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 160
+      },
+      "type": "tool.call",
+      "callId": "call_12_0",
+      "tool": "task",
+      "inputDigest": "sha256:220926262501976c132d8a02c2eda4a936f2fd057e699779cdf0eb491b2bfb37"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.596Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 162
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:task",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_12_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.597Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 163
+      },
+      "type": "agent.spawned",
+      "agent": "general-purpose",
+      "agentId": "f9c9d7a4-d5d8-442d-980e-16c8267dfe6c",
+      "callId": "call_12_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.598Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 165
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:task",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_12_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.598Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 166
+      },
+      "type": "tool.result",
+      "callId": "call_12_0",
+      "tool": "task",
+      "status": "ok",
+      "resultTokens": 107,
+      "resultBytes": 468
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.604Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 169
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 613,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 2
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.605Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 171
+      },
+      "type": "tool.call",
+      "callId": "call_13_0",
+      "tool": "read_agent",
+      "inputDigest": "sha256:1d7c50d094314dacd8e487d06e7281327e084b578a5e89c6bbb9ffe204913d60"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.607Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 173
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:read_agent",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_13_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.607Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 176
+      },
+      "type": "tool.result",
+      "callId": "call_13_0",
+      "tool": "read_agent",
+      "status": "error",
+      "resultBytes": 89
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.609Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 180
+      },
+      "type": "hook.fired",
+      "rawEvent": "subagentStart",
+      "hookName": "subagentStart:general-purpose",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.612Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "general-purpose#f9c9d7a4-d5d8-442d-980e-16c8267dfe6c"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 182
+      },
+      "type": "hook.fired",
+      "rawEvent": "userPromptSubmitted",
+      "decision": "none",
+      "durationMs": 0
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.614Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 186
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 614,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 4
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.615Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 188
+      },
+      "type": "tool.call",
+      "callId": "call_14_0",
+      "tool": "bash",
+      "inputDigest": "sha256:62fa674d9148760f8ad9b3b7722093e4ad7c286b66d7c8b566e87db82c4f2bb7"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.618Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 190
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:bash",
+      "decision": "block",
+      "durationMs": 2,
+      "callId": "call_14_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.618Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 191
+      },
+      "type": "tool.result",
+      "callId": "call_14_0",
+      "tool": "bash",
+      "status": "denied",
+      "resultBytes": 40
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.620Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "general-purpose#f9c9d7a4-d5d8-442d-980e-16c8267dfe6c"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 194
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 615,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.621Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "general-purpose#f9c9d7a4-d5d8-442d-980e-16c8267dfe6c"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 196
+      },
+      "type": "tool.call",
+      "callId": "call_15_0",
+      "tool": "bash",
+      "inputDigest": "sha256:0f0750652427643103eb93f15cdcdaf9e140d8f3ec418b914bf6cad643c6bc80"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.623Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "general-purpose#f9c9d7a4-d5d8-442d-980e-16c8267dfe6c"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 198
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:bash",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_15_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.624Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 199
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 616,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.625Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 201
+      },
+      "type": "tool.call",
+      "callId": "call_16_0",
+      "tool": "bash",
+      "inputDigest": "sha256:75dae4ef9fb154227200db769dd25654cb70b34d82c239c294977c372dbed75c"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.625Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 202
+      },
+      "type": "tool.call",
+      "callId": "call_16_1",
+      "tool": "view",
+      "inputDigest": "sha256:8e56d3cd2693cca83c373a40e1de45bdb02a35ee0635489bdaa413477d8a485e",
+      "paths": [
+        "/work/shop/gone.ts"
+      ]
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.628Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 204
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:bash",
+      "decision": "none",
+      "durationMs": 2,
+      "callId": "call_16_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.628Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 204
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:view",
+      "decision": "none",
+      "durationMs": 2,
+      "callId": "call_16_1"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.629Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "general-purpose#f9c9d7a4-d5d8-442d-980e-16c8267dfe6c"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 206
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:bash",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_15_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.629Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "general-purpose#f9c9d7a4-d5d8-442d-980e-16c8267dfe6c"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 207
+      },
+      "type": "tool.result",
+      "callId": "call_15_0",
+      "tool": "bash",
+      "status": "ok",
+      "resultTokens": 16,
+      "resultBytes": 50
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.630Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 210
+      },
+      "type": "tool.result",
+      "callId": "call_16_1",
+      "tool": "view",
+      "status": "error",
+      "resultBytes": 68
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.633Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 212
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:bash",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_16_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.633Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 213
+      },
+      "type": "tool.result",
+      "callId": "call_16_0",
+      "tool": "bash",
+      "status": "error",
+      "resultTokens": 14,
+      "resultBytes": 40
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.634Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "general-purpose#f9c9d7a4-d5d8-442d-980e-16c8267dfe6c"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 214
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 617,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 2
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.636Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "general-purpose#f9c9d7a4-d5d8-442d-980e-16c8267dfe6c"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 220
+      },
+      "type": "hook.fired",
+      "rawEvent": "agentStop",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.638Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 221
+      },
+      "type": "agent.returned",
+      "agent": "general-purpose",
+      "agentId": "f9c9d7a4-d5d8-442d-980e-16c8267dfe6c",
+      "callId": "call_12_0",
+      "totalTokens": 2046,
+      "durationMs": 41
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.641Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 222
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 618,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.642Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 224
+      },
+      "type": "tool.call",
+      "callId": "call_18_0",
+      "tool": "tracker-lookup",
+      "inputDigest": "sha256:7447114d1358c472015a74c3cdc20b9b8b89725dbd8e662d5fbb720f3a6ec2a5"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.642Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 224
+      },
+      "type": "mcp.call",
+      "server": "tracker",
+      "tool": "lookup",
+      "callId": "call_18_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.642Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 225
+      },
+      "type": "tool.call",
+      "callId": "call_18_1",
+      "tool": "nothing_like_it",
+      "inputDigest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.644Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 227
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:tracker-lookup",
+      "decision": "none",
+      "durationMs": 2,
+      "callId": "call_18_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.644Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 227
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:nothing_like_it",
+      "decision": "none",
+      "durationMs": 2,
+      "callId": "call_18_1"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.644Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 228
+      },
+      "type": "tool.result",
+      "callId": "call_18_1",
+      "tool": "nothing_like_it",
+      "status": "error",
+      "resultBytes": 320
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.646Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 229
+      },
+      "type": "tool.result",
+      "callId": "call_18_0",
+      "tool": "tracker-lookup",
+      "status": "error",
+      "resultBytes": 35
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.648Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 234
+      },
+      "type": "tool.call",
+      "callId": "6bd4c2ef-417c-4e1a-904d-edda31e5621a",
+      "tool": "read_agent",
+      "inputDigest": "sha256:f1eae6a2c45a4602d5e3549708aec627fabea3bd8585702e5275142a9f28c2d0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.648Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 235
+      },
+      "type": "tool.result",
+      "callId": "6bd4c2ef-417c-4e1a-904d-edda31e5621a",
+      "tool": "read_agent",
+      "status": "ok",
+      "resultBytes": 190
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.653Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 236
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 619,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.656Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 240
+      },
+      "type": "hook.fired",
+      "rawEvent": "agentStop",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:08.658Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 242
+      },
+      "type": "hook.fired",
+      "rawEvent": "sessionEnd",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.291Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 248
+      },
+      "type": "hook.fired",
+      "rawEvent": "sessionStart",
+      "decision": "none",
+      "durationMs": 2
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.300Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 250
+      },
+      "type": "hook.fired",
+      "rawEvent": "userPromptSubmitted",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.301Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 251
+      },
+      "type": "prompt.submitted",
+      "bytes": 14
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.310Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 253
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 620,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 4
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.311Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 255
+      },
+      "type": "tool.call",
+      "callId": "call_20_0",
+      "tool": "skill",
+      "inputDigest": "sha256:dc3a67ac21ffc0183ba23e09653555434117801f2aa10d81fc2096a3ef792896"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.312Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 257
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:skill",
+      "decision": "none",
+      "durationMs": 1,
+      "callId": "call_20_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.313Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 259
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:skill",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_20_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.313Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 260
+      },
+      "type": "tool.result",
+      "callId": "call_20_0",
+      "tool": "skill",
+      "status": "ok",
+      "resultTokens": 15,
+      "resultBytes": 79
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.313Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 261
+      },
+      "type": "skill.invoked",
+      "skill": "ship",
+      "by": "model"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.319Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 265
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 621,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.320Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 267
+      },
+      "type": "tool.call",
+      "callId": "call_21_0",
+      "tool": "bash",
+      "inputDigest": "sha256:358733fa0f1cf3a7bbbbef01416d8b25fbfe6c165fda25f3fa500648af20235d"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.323Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 269
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:bash",
+      "decision": "none",
+      "durationMs": 2,
+      "callId": "call_21_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.335Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 271
+      },
+      "type": "hook.fired",
+      "rawEvent": "postToolUse",
+      "hookName": "postToolUse:bash",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_21_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.335Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 272
+      },
+      "type": "tool.result",
+      "callId": "call_21_0",
+      "tool": "bash",
+      "status": "ok",
+      "resultTokens": 112,
+      "resultBytes": 417
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.342Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 275
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 622,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.345Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 279
+      },
+      "type": "hook.fired",
+      "rawEvent": "agentStop",
+      "decision": "none",
+      "durationMs": 0
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:10.347Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 281
+      },
+      "type": "hook.fired",
+      "rawEvent": "sessionEnd",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:11.983Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 286
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 623,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 9
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:11.983Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111111/events.jsonl",
+        "line": 286
+      },
+      "type": "context.compacted",
+      "tokensBefore": 13506,
+      "tokensAfter": 12542,
+      "trigger": "manual"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:12.017Z",
+      "agentPath": [
+        "main"
+      ],
+      "type": "session.end"
+    }
+  ],
+  "11111111-1111-4111-8111-111111111112/events.jsonl": [
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.529Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 1
+      },
+      "type": "session.start",
+      "from": "log",
+      "vendorVersion": "1.0.129",
+      "model": "local/m",
+      "cwd": "/work/shop",
+      "gitBranch": "master"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.596Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 4
+      },
+      "type": "hook.fired",
+      "rawEvent": "sessionStart",
+      "decision": "none",
+      "durationMs": 0
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.600Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 6
+      },
+      "type": "hook.fired",
+      "rawEvent": "userPromptSubmitted",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.601Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 8
+      },
+      "type": "prompt.submitted",
+      "bytes": 13
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.616Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 12
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 624,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.617Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 14
+      },
+      "type": "tool.call",
+      "callId": "call_24_0",
+      "tool": "bash",
+      "inputDigest": "sha256:76db0c7ed98638eeffdf3342a6fae85b0d135f5482e3edd87b32015790465bf2"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.619Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 16
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:bash",
+      "decision": "none",
+      "durationMs": 2,
+      "callId": "call_24_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.631Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 18
+      },
+      "type": "permission.requested",
+      "tool": "bash",
+      "decision": "deny"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.632Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 19
+      },
+      "type": "tool.result",
+      "callId": "call_24_0",
+      "tool": "bash",
+      "status": "denied",
+      "resultBytes": 190
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.639Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 22
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 625,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.640Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 24
+      },
+      "type": "tool.call",
+      "callId": "call_25_0",
+      "tool": "create",
+      "inputDigest": "sha256:98e01b9275618baeb30068b6e6bfbb3da9f633bdfd15f08c8d99c2615f81f701",
+      "paths": [
+        "/work/shop/b.txt"
+      ]
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.641Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 26
+      },
+      "type": "hook.fired",
+      "rawEvent": "preToolUse",
+      "hookName": "preToolUse:create",
+      "decision": "none",
+      "durationMs": 0,
+      "callId": "call_25_0"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.655Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 28
+      },
+      "type": "permission.requested",
+      "tool": "create",
+      "decision": "deny"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.656Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 29
+      },
+      "type": "tool.result",
+      "callId": "call_25_0",
+      "tool": "create",
+      "status": "denied",
+      "resultBytes": 190
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.663Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 32
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 626,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.666Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 36
+      },
+      "type": "hook.fired",
+      "rawEvent": "agentStop",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.668Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111112/events.jsonl",
+        "line": 38
+      },
+      "type": "hook.fired",
+      "rawEvent": "sessionEnd",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111112",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:13.679Z",
+      "agentPath": [
+        "main"
+      ],
+      "type": "session.end"
+    }
+  ],
+  "11111111-1111-4111-8111-111111111113/events.jsonl": [
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111113",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:15.135Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111113/events.jsonl",
+        "line": 1
+      },
+      "type": "session.start",
+      "from": "log",
+      "vendorVersion": "1.0.129",
+      "model": "local/m",
+      "cwd": "/work/shop",
+      "gitBranch": "master"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111113",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:15.199Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111113/events.jsonl",
+        "line": 6
+      },
+      "type": "hook.fired",
+      "rawEvent": "sessionStart",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111113",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:15.202Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111113/events.jsonl",
+        "line": 8
+      },
+      "type": "hook.fired",
+      "rawEvent": "userPromptSubmitted",
+      "decision": "none",
+      "durationMs": 0
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111113",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:15.203Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111113/events.jsonl",
+        "line": 10
+      },
+      "type": "prompt.submitted",
+      "bytes": 13
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111113",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:15.217Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111113/events.jsonl",
+        "line": 15
+      },
+      "type": "error",
+      "errorType": "query",
+      "message": "400 the model is broken"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111113",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:15.219Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111113/events.jsonl",
+        "line": 17
+      },
+      "type": "hook.fired",
+      "rawEvent": "sessionEnd",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111113",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:15.238Z",
+      "agentPath": [
+        "main"
+      ],
+      "type": "session.end"
+    }
+  ],
+  "11111111-1111-4111-8111-111111111114/events.jsonl": [
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111114",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:16.677Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111114/events.jsonl",
+        "line": 1
+      },
+      "type": "session.start",
+      "from": "log",
+      "vendorVersion": "1.0.129",
+      "model": "local/m",
+      "cwd": "/work/shop",
+      "gitBranch": "master"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111114",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:16.734Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111114/events.jsonl",
+        "line": 6
+      },
+      "type": "hook.fired",
+      "rawEvent": "sessionStart",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111114",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:16.737Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111114/events.jsonl",
+        "line": 8
+      },
+      "type": "hook.fired",
+      "rawEvent": "userPromptSubmitted",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111114",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:16.738Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111114/events.jsonl",
+        "line": 10
+      },
+      "type": "prompt.submitted",
+      "bytes": 12
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111114",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:16.752Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111114/events.jsonl",
+        "line": 14
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 627,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 5
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111114",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:16.756Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111114/events.jsonl",
+        "line": 18
+      },
+      "type": "hook.fired",
+      "rawEvent": "agentStop",
+      "decision": "none",
+      "durationMs": 2
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111114",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:16.757Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111114/events.jsonl",
+        "line": 20
+      },
+      "type": "hook.fired",
+      "rawEvent": "sessionEnd",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111114",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:16.768Z",
+      "agentPath": [
+        "main"
+      ],
+      "type": "session.end"
+    }
+  ],
+  "11111111-1111-4111-8111-111111111115/events.jsonl": [
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111115",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:18.188Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111115/events.jsonl",
+        "line": 1
+      },
+      "type": "session.start",
+      "from": "log",
+      "vendorVersion": "1.0.129",
+      "model": "local/m",
+      "cwd": "/work/shop/src/web",
+      "gitBranch": "master"
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111115",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:18.280Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111115/events.jsonl",
+        "line": 7
+      },
+      "type": "hook.fired",
+      "rawEvent": "sessionStart",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111115",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:18.283Z",
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111115/events.jsonl",
+        "line": 9
+      },
+      "type": "hook.fired",
+      "rawEvent": "userPromptSubmitted",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111115",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:18.284Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111115/events.jsonl",
+        "line": 11
+      },
+      "type": "prompt.submitted",
+      "bytes": 8
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111115",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:18.299Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111115/events.jsonl",
+        "line": 15
+      },
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 628,
+      "outputTokens": 7,
+      "cachedTokens": 400,
+      "cacheWriteTokens": 0,
+      "durationMs": 4
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111115",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:18.302Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111115/events.jsonl",
+        "line": 19
+      },
+      "type": "hook.fired",
+      "rawEvent": "agentStop",
+      "decision": "none",
+      "durationMs": 1
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111115",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:18.303Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "source": {
+        "file": "11111111-1111-4111-8111-111111111115/events.jsonl",
+        "line": 21
+      },
+      "type": "hook.fired",
+      "rawEvent": "sessionEnd",
+      "decision": "none",
+      "durationMs": 0
+    },
+    {
+      "sessionId": "11111111-1111-4111-8111-111111111115",
+      "vendor": "copilot-cli",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-25T11:25:18.324Z",
+      "agentPath": [
+        "main"
+      ],
+      "type": "session.end"
+    }
+  ]
+}
