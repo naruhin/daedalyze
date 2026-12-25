@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-26)
 
 - The Tests screen says for a component that was taken out whether the difference is more than chance, how often it was used, and
   which cases carry the result.

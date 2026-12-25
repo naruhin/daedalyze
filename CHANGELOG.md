@@ -3,7 +3,7 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
-## Unreleased
+## 0.3.0 (2026-12-26)
 
 - `dz prove <component>`: does a skill, agent or rule help? It runs your scenarios with the component and without it, in the
   Docker sandbox, has the results graded and gives a verdict: helps, helps in one case, harms, no difference, not used, or not
