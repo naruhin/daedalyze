@@ -22,9 +22,9 @@ import {
   lintConfig,
   type TokenCounter,
 } from "@daedalyze/engine";
+import { unifiedDiff } from "@daedalyze/runner";
 import { compareFindings, type FindingChange } from "./compare.ts";
 import { budgetDelta } from "./delta.ts";
-import { unifiedDiff } from "./diff.ts";
 import { gitStates } from "./git.ts";
 import {
   ADAPTERS,

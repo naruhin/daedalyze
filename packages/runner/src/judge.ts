@@ -61,7 +61,7 @@ const focusName = (focus: Target): string =>
       : focus === "changed_files"
         ? "the files the agent created or changed, after the run"
         : focus === "result"
-          ? "the agent's final reply and the files it created or changed, after the run"
+          ? "the agent's final reply, the files it created, and what it changed in others"
           : focus === "trace"
             ? "the transcript of the run"
             : "the agent's final reply";
@@ -116,7 +116,7 @@ export async function judgeOne(
   judge: Judge,
   signal?: AbortSignal,
 ): Promise<{ outcome: GraderOutcome; costUsd: number; calls: number }> {
-  const { text, missing } = textOf(g.focus, ev);
+  const { text, missing } = textOf(g.focus, ev, true);
   if (text === undefined)
     return { outcome: { verdict: "unknown", detail: missing }, costUsd: 0, calls: 0 };
   const limit = g.focus === "result" ? JUDGE_MAX_RESULT_CHARS : JUDGE_MAX_CHARS;

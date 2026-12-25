@@ -3,7 +3,13 @@ import type { RunOutcome, RunRequest } from "@daedalyze/adapter-kit";
 import type { HarnessIR, TraceEvent } from "@daedalyze/ir";
 import { type Ablation, applyAblation } from "./ablation.ts";
 import { type LoadedScenario, mcpServersOf } from "./dataset.ts";
-import { type GraderResult, gradeRun, type RunEvidence, type Verdict } from "./grade.ts";
+import {
+  type ChangedFile,
+  type GraderResult,
+  gradeRun,
+  type RunEvidence,
+  type Verdict,
+} from "./grade.ts";
 import { type Judge, judgeRun, llmGraders } from "./judge.ts";
 import type { MockServer, MockSet } from "./mocks.ts";
 import {
@@ -253,8 +259,8 @@ function skippedRecord(run: PlannedRun, reason: string): RunRecord {
 const CHANGED_FILE_MAX = 100_000;
 const CHANGED_TOTAL_MAX = 1_000_000;
 
-async function changedText(ws: Workspace): Promise<{ path: string; text: string }[]> {
-  const out: { path: string; text: string }[] = [];
+async function changedText(ws: Workspace): Promise<ChangedFile[]> {
+  const out: ChangedFile[] = [];
   let total = 0;
   for (const path of await ws.changedFiles()) {
     const text = await ws.readFile(path);
@@ -269,7 +275,9 @@ async function changedText(ws: Workspace): Promise<{ path: string; text: string 
       continue;
     }
     total += body.length;
-    out.push({ path, text: body });
+    // Only of a text that is there in full: else the cut would look like the agent's work.
+    const before = body === text ? await ws.startText(path) : null;
+    out.push({ path, text: body, ...(before === null ? {} : { before }) });
   }
   return out;
 }

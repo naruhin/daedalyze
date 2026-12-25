@@ -80,6 +80,7 @@ describe("workspace", () => {
   it("copies the working tree without version control and dependencies, fixture on top", async () => {
     const root = repo({
       "src/a.ts": "a",
+      "src/b.ts": "b",
       "fixtures/bug/src/a.ts": "patched",
       ".git/HEAD": "ref",
       "node_modules/x/index.js": "x",
@@ -96,6 +97,16 @@ describe("workspace", () => {
     expect(await ws.changedFiles()).toEqual(["new.txt", "src/a.ts"]);
     expect(await ws.readFile("new.txt")).toBe("n");
     expect(await ws.readFile("../outside")).toBeNull();
+    // At the start of the run: with the fixture, and with what was edited before it.
+    expect(await ws.startText("src/a.ts")).toBe("patched");
+    expect(await ws.startText("new.txt")).toBeNull();
+    await ws.settle();
+    writeFileSync(join(ws.dir, "src/a.ts"), "edited by the agent");
+    expect(await ws.startText("src/a.ts")).toBe("edited");
+    // The user goes on working: then the original is no longer what was copied.
+    expect(await ws.startText("src/b.ts")).toBe("b");
+    writeFileSync(join(root, "src/b.ts"), "b, and more");
+    expect(await ws.startText("src/b.ts")).toBeNull();
     await ws.dispose();
     expect(existsSync(ws.dir)).toBe(false);
     expect(readFileSync(join(root, "src/a.ts"), "utf8")).toBe("a");

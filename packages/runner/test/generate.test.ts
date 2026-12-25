@@ -131,6 +131,10 @@ describe("generationTargets", () => {
     expect(rulePrompt).toContain('"criterion"');
     expect(GENERATE_SYSTEM).toMatch(/Do not name the component/);
     expect(GENERATE_SYSTEM).toMatch(/there is no diff, branch, pull request/);
+    expect(GENERATE_SYSTEM).toMatch(/does not ask for what the component would add/);
+    expect(GENERATE_SYSTEM).toMatch(
+      /There is no network, and installed dependencies are not copied/,
+    );
     expect(GENERATE_SYSTEM).toMatch(/Nobody answers questions during the run/);
     expect(GENERATE_SYSTEM).toMatch(/one to three things .* passes every sound way/);
     expect(prompt).not.toContain("<repository-files>");
