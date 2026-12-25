@@ -89,7 +89,7 @@ const agent = fakeDriver("claude-code", ({ workdir, prompt }) => {
         : skill === "harmful"
           ? !there || !mostly
           : mostly);
-  const uses = there && skill !== "ignored" && !prompt.includes("neighbour");
+  const uses = there && skill !== "ignored" && !/neighbour|unnoticed/.test(prompt);
   const actions: FakeAction[] = [
     ...(uses ? [{ skill }] : []),
     { reply: good ? "a good result" : "a poor result" },
@@ -265,6 +265,24 @@ describe("daedalyze prove", () => {
     );
     expect(always).toEqual({ hard: "failed", easy: "passed" });
   }, 120_000);
+
+  it("says that a skill was rarely used", async () => {
+    const card = join(repo, "card.svg");
+    const text = async (cases: number) => {
+      for (const n of [1, 2, 3])
+        scenario(`useless-${n}`, `Do useless work ${n}${n <= cases ? " unnoticed" : ""}`, [
+          "regex: good",
+          "skill_invoked: useless",
+        ]);
+      return (await prove("useless", "--yes", "--card", card)).stdout;
+    };
+    expect(await text(1)).not.toContain("It was used in only");
+    const rare = "It was used in only 5 of 15 runs that should use it, so the scores say little";
+    expect(await text(2)).toContain(`${rare} about it: its description may not say when`);
+    expect(readFileSync(card, "utf8")).toContain(rare);
+    // Never used is a verdict of its own.
+    expect(await text(3)).not.toContain("It was used in only");
+  }, 60_000);
 
   it("does not say that nothing differs when the cases always fail", async () => {
     for (const n of [1, 2, 3])
