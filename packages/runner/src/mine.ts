@@ -43,6 +43,7 @@ export interface ProposalBase {
   prompt: string;
   vendors: string[];
   tags?: string[];
+  max_turns?: number;
   expect: unknown[];
 }
 
@@ -324,6 +325,7 @@ export function acceptProposals(
       prompt: p.prompt,
       ...(Array.isArray(p.tags) && p.tags.length > 0 ? { tags: p.tags } : {}),
       ...(Array.isArray(p.vendors) && p.vendors.length > 0 ? { vendors: p.vendors } : {}),
+      ...(p.max_turns !== undefined ? { max_turns: p.max_turns } : {}),
       expect: p.expect ?? [],
     };
     const result = Scenario.safeParse(normalizeScenario(data, String(p.name)));

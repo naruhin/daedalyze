@@ -346,6 +346,8 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
 
       const proxyUrl = `http://${proxy}:${PROXY_PORT}`;
       const env: Record<string, string> = {
+        // No registry is open. Behind a proxy that refuses, `npm install` tries for ever, at full CPU.
+        npm_config_offline: "true",
         ...invocation.env,
         HOME: SANDBOX_HOME,
         HTTPS_PROXY: proxyUrl,

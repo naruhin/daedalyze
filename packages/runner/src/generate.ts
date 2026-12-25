@@ -118,6 +118,9 @@ export function pickPaths(files: readonly string[], limit = GENERATE_PATHS): str
 export const targetSlug = (t: GenerateTarget): string =>
   (t.kind === "rule" ? `rule-${slugOf(t.text ?? "", 4)}` : slugOf(t.name, 6)) || t.kind;
 
+/** Room for a component that asks for more steps, such as a test before the code. */
+const WRITTEN_MAX_TURNS = 30;
+
 export const GENERATE_SYSTEM = `You write test cases for the harness of an AI coding agent: its skills, subagents and rules.
 A case is a prompt a developer would type to the agent in this repository, as one self-contained request.
 A positive case is a request where the agent should use the component (or where the rule applies).
@@ -330,6 +333,7 @@ export function generatedProposals(
         prompt: c.prompt,
         vendors: [...target.vendors],
         tags: ["generated", target.kind, c.polarity],
+        max_turns: WRITTEN_MAX_TURNS,
         expect,
         generated: { model: options.model, component: target.id, polarity: c.polarity },
       });
