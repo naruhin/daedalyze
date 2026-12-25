@@ -25,7 +25,7 @@ hand later.
 The registry of Cursor, Windsurf, VSCodium and other forks. It takes the same `.vsix`.
 
 Set up on 2026-12-23: 0.1.1 was uploaded by hand, the namespace `daedalyze` is verified, the trusted
-publisher is added and `OVSX_PUBLISH` is `true`. The first release through it is still to come. The
+publisher is added and `OVSX_PUBLISH` is `true`. The
 steps, for the record:
 
 1. Register at eclipse.org with the GitHub user name used on open-vsx.org. Sign in to
@@ -44,8 +44,8 @@ steps, for the record:
 ### JetBrains Marketplace
 
 Set up on 2026-12-24: 0.1.1 was uploaded by hand, approved and is
-[public](https://plugins.jetbrains.com/plugin/37673-daedalyze); `JETBRAINS_TOKEN` is set. The first
-upload by the workflow is still to come. The steps, for the record:
+[public](https://plugins.jetbrains.com/plugin/37673-daedalyze); `JETBRAINS_TOKEN` is set.
+The steps, for the record:
 
 1. Sign in to [plugins.jetbrains.com](https://plugins.jetbrains.com) with a JetBrains account and
    create a vendor profile. The id `io.github.naruhin.daedalyze` cannot change after the first upload.

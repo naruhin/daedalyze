@@ -3,7 +3,7 @@
 The state of the work by phase of the specification: what is done, what is open. The log itself, what was
 done and why, is in [`progress/`](progress/README.md), one file per entry.
 
-## State as of 2026-12-24
+## State as of 2026-12-26
 
 Phase 0 is closed. Phase 1 is closed. Phase 2: steps 1–4 are done; steps 5 and
 6 are done in code and checked with a real run on Claude Code (Codex is waiting for a key with quota);
@@ -11,7 +11,7 @@ step 7 is done and checked with real calls on Claude Code; steps 8 and 9 are don
 is done. The phase criterion is met on Claude Code (repeatability, cost cap); runs on Codex are
 missing. Of the [backlog](BACKLOG.md), M1 to M8, I2 to I6, I9 and I10 are done, and so is Live up to step 4b. I7 waits for real runs on Codex; of I11 (Copilot CLI) the files of a repository, of the user, plugins, policies, past and running sessions are read, and runs and editing work; what is left needs a token. `pnpm check`:
 1991 tests, 46 Biome warnings. The code is in a public GitHub repository, branch `main`; the newest
-release is 0.2.0: npm, the VS Code Marketplace, Open VSX, the JetBrains Marketplace.
+release is 0.3.0: npm, the VS Code Marketplace, Open VSX, the JetBrains Marketplace.
 
 ### Open checks
 
@@ -32,7 +32,7 @@ decision is needed and the work then continues here.
 
 ### Publishing (needs the maintainer's accounts)
 
-Nothing is open: 0.1.2 went to npm, the VS Code Marketplace, Open VSX and the JetBrains Marketplace from
+Nothing is open: 0.3.0 went to npm, the VS Code Marketplace, Open VSX and the JetBrains Marketplace from
 `release.yml`.
 
 ### Technical debt (can be done without the maintainer)
