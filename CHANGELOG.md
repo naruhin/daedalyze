@@ -3,7 +3,10 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
-## Unreleased
+## 0.2.0 (2026-12-25)
+
+Not checked against a real model yet: runs on Codex, and Copilot CLI as a whole, which was compared with the real CLI
+1.0.129 and a stand-in for the model.
 
 - First steps: the first screen shows one fact about the repository and one button, and says what stands out once the
   sessions are in. After that a line on Context names the next step, until nothing is left or you hide it.

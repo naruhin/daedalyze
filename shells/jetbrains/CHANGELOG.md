@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-25)
 
 - The plugin introduces itself once, in the first project with a harness.
 - First steps: the first screen shows one fact about the repository and one button, and says what stands out once the

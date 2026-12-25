@@ -59,8 +59,8 @@ upload by the workflow is still to come. The steps, for the record:
    [Plugin Signing](https://plugins.jetbrains.com/docs/intellij/plugin-signing.html), in the secrets
    `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVATE_KEY` and `JETBRAINS_PRIVATE_KEY_PASSWORD`.
 
-Before a release, check the newest IDE: `./gradlew verifyPlugin -PverifyAlso=<version>` in
-`shells/jetbrains`. To move the pinned Node.js, change `VERSION` and `CHECKSUMS` in `NodeRuntime.kt`.
+Before a release, set the newest IDE in `verifyAlso` of `.github/workflows/ci.yml`: CI checks the plugin against it.
+Locally `./gradlew verifyPlugin -PverifyAlso=<version>` in `shells/jetbrains` does it and takes about 7 GB. To move the pinned Node.js, change `VERSION` and `CHECKSUMS` in `NodeRuntime.kt`.
 
 ## Every release
 
@@ -126,7 +126,9 @@ the GitHub release and the `v0` tag of the action; the npm step skips what is al
 
 A package that is not on npm yet, such as `@daedalyze/adapter-copilot-cli`, cannot be published by the workflow: a trusted
 publisher is set on a package that exists. Before the tag of the first release with it, publish it once by hand
-(`pnpm release:publish` skips the ones that are there), then set its trusted publisher.
+(`pnpm release:publish` skips the ones that are there), then set its trusted publisher. The first version of a
+new package may take some minutes to appear (the upload answers 202, the registry shows `0.0.0-stage` meanwhile): wait for it
+before the tag.
 
 ## What the scripts do
 

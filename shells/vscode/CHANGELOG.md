@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-25)
 
 - A walkthrough, **Get Started with Daedalyze**: also under **Daedalyze: Getting Started**.
 - The empty Components view says what to do without a folder, a harness or Node.js, with a button for it.

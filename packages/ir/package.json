@@ -1,6 +1,6 @@
 {
   "name": "@daedalyze/ir",
-  "version": "0.2.0-rc.0",
+  "version": "0.2.0",
   "description": "Harness IR and trace event schemas (Zod + JSON Schema)",
   "license": "Apache-2.0",
   "repository": {

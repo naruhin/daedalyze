@@ -100,9 +100,10 @@ jobs:
         env:
           DAEDALYZE_TEST_DOWNLOAD: 1
         run: sh ./gradlew test buildPlugin --console=plain
-      - name: Compatibility with the oldest supported IDE
+      # The second one is the newest IDE at the time of the last release: move it before the next.
+      - name: Compatibility with the oldest supported IDE and a new one
         working-directory: shells/jetbrains
-        run: sh ./gradlew verifyPlugin --console=plain
+        run: sh ./gradlew verifyPlugin -PverifyAlso=2026.3.2 --console=plain
 
   # The one check to require in the rules of main: it covers the others, whatever their names.
   ci-ok:

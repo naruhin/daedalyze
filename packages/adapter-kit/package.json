@@ -1,6 +1,6 @@
 {
   "name": "@daedalyze/adapter-kit",
-  "version": "0.2.0-rc.0",
+  "version": "0.2.0",
   "description": "Adapter contract, parsing helpers and conformance suite for harness adapters",
   "license": "Apache-2.0",
   "repository": {
