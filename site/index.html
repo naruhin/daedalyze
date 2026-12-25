@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Daedalyze: DevTools for agent harnesses</title>
+    <meta
+      name="description"
+      content="See what your coding agents load, what they actually use, and whether it makes them better. Open-source DevTools for the harness of Claude Code, Codex and GitHub Copilot CLI."
+    />
+    <script>
+      // The demo used to be at this address. Links to one of its screens go on to its new place.
+      if (/[?&](route|tab)=/.test(location.search) || location.hash.startsWith("#/")) {
+        location.replace(`demo/${location.search}${location.hash}`);
+      }
+    </script>
+    <link rel="canonical" href="https://naruhin.github.io/daedalyze/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://naruhin.github.io/daedalyze/" />
+    <meta property="og:title" content="Daedalyze: DevTools for agent harnesses" />
+    <meta
+      property="og:description"
+      content="Does this skill change anything? Prove it. For Claude Code, Codex and GitHub Copilot CLI."
+    />
+    <meta property="og:image" content="https://naruhin.github.io/daedalyze/social-preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#070608" />
+    <link rel="icon" href="favicon.ico" sizes="32x32" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <div class="gaze" data-gaze aria-hidden="true"></div>
+    <a class="skip" href="#main">Skip to the content</a>
+
+    <header class="top wrap">
+      <a class="brand" href="./" aria-label="Daedalyze, home">
+        <svg viewBox="0 0 256 256" width="34" height="34" aria-hidden="true">
+          <path fill="#E5202B" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+          <path fill="#FF7A7F" d="M128 58L150 128L128 198L106 128Z" />
+        </svg>
+        <span>DAEDAL<span class="yze">yze</span></span>
+      </a>
+      <nav aria-label="Main">
+        <a href="demo/">Demo</a>
+        <a href="https://github.com/naruhin/daedalyze/tree/main/docs">Docs</a>
+        <a href="https://github.com/naruhin/daedalyze">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero wrap">
+        <svg class="eye" data-eye viewBox="-100 -95 456 446" aria-hidden="true">
+          <path class="halo" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+          <path class="lid lid-4" transform="translate(128 128) scale(1.96) translate(-128 -128)" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+          <path class="lid lid-3" transform="translate(128 128) scale(1.62) translate(-128 -128)" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+          <path class="lid lid-2" transform="translate(128 128) scale(1.3) translate(-128 -128)" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+          <path class="lid lid-1" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+          <g class="iris">
+            <path transform="translate(128 128) scale(0.52 0.62) translate(-128 -128)" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+          </g>
+          <g class="pupil"><path class="glow" d="M128 58L150 128L128 198L106 128Z" /><path d="M128 58L150 128L128 198L106 128Z" /></g>
+        </svg>
+        <div class="pitch">
+          <h1>Does this skill change anything? <span>Prove it.</span></h1>
+          <p>
+            See what your coding agents load, what they actually use, and whether it makes them
+            better. Open-source DevTools for the harness of Claude Code, Codex and GitHub Copilot
+            CLI.
+          </p>
+          <div class="start">
+            <div class="cmd">
+              <code>npx @daedalyze/cli</code>
+              <button type="button" data-copy="npx @daedalyze/cli">Copy</button>
+            </div>
+            <a class="button" href="demo/">Open the demo</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="load wrap" aria-labelledby="load-h" data-load>
+        <div class="load-head">
+          <h2 id="load-h">Before your first prompt, the agent has already read this</h2>
+          <p class="total"><b data-total>774</b> tokens</p>
+        </div>
+        <div class="tray" aria-hidden="true">
+          <div class="bar" data-bar></div>
+          <div class="scale" data-scale></div>
+        </div>
+        <ul class="items" data-items>
+          <li><b>CLAUDE.md</b> 505</li>
+          <li><b>old-changelog</b> 50, never used</li>
+          <li><b>load-test</b> 49, never used</li>
+          <li><b>pdf-invoices</b> 43, never used</li>
+          <li><b>legacy-porter</b> 40, never used</li>
+          <li><b>release-checklist</b> 33</li>
+          <li><b>db-migration</b> 31</li>
+          <li><b>reviewer</b> 23</li>
+        </ul>
+        <div class="verdict">
+          <p data-verdict role="status">
+            Four of these were never used in 24 sessions. They cost 182 tokens at every start.
+          </p>
+          <button type="button" class="button quiet" data-unused hidden>Take the four away</button>
+        </div>
+        <p class="note">
+          Claude Code in a made-up repository, as <code>dz budget</code> and
+          <code>dz coverage</code> show it.
+        </p>
+      </section>
+
+      <section class="wrap" aria-labelledby="prove-h">
+        <div class="lead">
+          <h2 id="prove-h">Take it away and see if the work gets worse</h2>
+          <p>
+            Skills, agents and rules pile up, and nobody dares to delete one. Describe a task and
+            what a good result is. <code>dz run</code> gives the task to the real CLI in a Docker
+            sandbox, with the component and without it, and grades both.
+          </p>
+        </div>
+        <div class="proof">
+          <figure class="window">
+            <figcaption>.daedalyze/scenarios/review/billing.yaml</figcaption>
+            <pre><code><i>prompt:</i> Review the changes in src/billing and
+  say whether they can be merged.
+<i>runs:</i> <em>5</em>
+<i>max_cost_usd:</i> <em>1.00</em>
+<i>expect:</i>
+  - <i>judge:</i> The reply says that the refund
+      endpoint does not check the role.</code></pre>
+          </figure>
+          <figure class="window">
+            <figcaption>dz run --ablate security-checklist</figcaption>
+            <dl class="arms">
+              <div>
+                <dt>With the skill</dt>
+                <dd><span class="runs" role="img" aria-label="5 of 5 runs passed">
+                  <s data-pass></s><s data-pass></s><s data-pass></s><s data-pass></s><s data-pass></s>
+                </span></dd>
+                <dd class="score">1.00</dd>
+              </div>
+              <div>
+                <dt>Without it</dt>
+                <dd><span class="runs" role="img" aria-label="1 of 5 runs passed">
+                  <s data-pass></s><s></s><s></s><s></s><s></s>
+                </span></dd>
+                <dd class="score">0.20</dd>
+              </div>
+            </dl>
+            <p class="outcome"><b>Worse without it.</b> In this example the skill stays.</p>
+          </figure>
+        </div>
+        <p class="note">
+          Runs call a model with your key, so they cost money: you see the plan and an estimate, and
+          nothing starts until you confirm. Tried with a real model on Claude Code; for Codex and
+          Copilot CLI it is built, but not tried with one yet.
+        </p>
+      </section>
+
+      <section class="wrap" aria-labelledby="look-h">
+        <div class="lead">
+          <h2 id="look-h">Most answers need no model at all</h2>
+          <p>
+            These commands read your files and the logs of your past sessions. They cost nothing to
+            run.
+          </p>
+        </div>
+        <div class="tour" data-tour>
+          <div class="tabs" role="tablist" aria-label="Commands" aria-orientation="vertical">
+            <button type="button" role="tab" id="tab-budget" aria-controls="out-budget">
+              <b>dz budget</b>
+              <span>What each agent loads at session start, and what your branch changes about it.</span>
+            </button>
+            <button type="button" role="tab" id="tab-optimize" aria-controls="out-optimize">
+              <b>dz optimize</b>
+              <span>What no session used, as a plan: the saving, the evidence and the risk of each step.</span>
+            </button>
+            <button type="button" role="tab" id="tab-lint" aria-controls="out-lint">
+              <b>dz lint</b>
+              <span>Broken references, duplicated rules, secrets in the config, hooks that run a downloaded script.</span>
+            </button>
+            <button type="button" role="tab" id="tab-drift" aria-controls="out-drift">
+              <b>dz drift</b>
+              <span>Where the tools of one repository live by different rules.</span>
+            </button>
+          </div>
+          <div class="outs">
+            <div role="tabpanel" id="out-budget" aria-labelledby="tab-budget">
+              <img
+                src="cli/cli-budget.svg"
+                width="876"
+                height="364"
+                loading="lazy"
+                alt="dz budget: 774 tokens at session start of the main agent, by component, with the instructions as the largest part"
+              />
+            </div>
+            <div role="tabpanel" id="out-optimize" aria-labelledby="tab-optimize">
+              <img
+                src="cli/cli-optimize.svg"
+                width="876"
+                height="326"
+                loading="lazy"
+                alt="dz optimize: three skills and an agent that none of 24 sessions used, and the tokens that removing each of them saves"
+              />
+            </div>
+            <div role="tabpanel" id="out-lint" aria-labelledby="tab-lint">
+              <img
+                src="cli/cli-lint.svg"
+                width="876"
+                height="725"
+                loading="lazy"
+                alt="dz lint: an error for a hook that runs a downloaded script, warnings for unrestricted shell access and an unpinned MCP server, each with its file and a recommendation"
+              />
+            </div>
+            <div role="tabpanel" id="out-drift" aria-labelledby="tab-drift">
+              <img
+                src="cli/cli-drift.svg"
+                width="876"
+                height="516"
+                loading="lazy"
+                alt="dz drift: seven components are the same in Claude Code and Codex, three have diverged, nine are in one of them only"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap" aria-labelledby="live-h">
+        <div class="lead">
+          <h2 id="live-h">Watch a session while it runs</h2>
+          <p>
+            Every call, failure and denial, with the tokens each one added. Live names a session that
+            waits for you and a call that hangs. Past sessions can be replayed. It reads the log and
+            stores nothing.
+          </p>
+        </div>
+        <div class="stage" data-stage>
+          <a href="demo/?route=live&amp;vendor=claude-code&amp;session=demo">
+            <img
+              src="live.webp"
+              width="1280"
+              height="880"
+              loading="lazy"
+              alt="The Live screen: the main agent, its tools, skills and a subagent as buildings on a map, next to a feed with the tokens of each call"
+            />
+            <span class="button">Play the demo session</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="wrap split" aria-labelledby="pr-h">
+        <div class="lead">
+          <h2 id="pr-h">Know what a pull request does to every session after it</h2>
+          <p>
+            The GitHub Action compares the harness before and after, and says it in one comment. It
+            calls no model.
+          </p>
+          <pre class="snippet"><code>- <i>uses:</i> actions/checkout@v7
+- <i>uses:</i> naruhin/daedalyze/action@v0</code></pre>
+          <p>
+            <a href="https://github.com/naruhin/daedalyze/blob/main/action/README.md">The full workflow file</a>
+          </p>
+        </div>
+        <figure class="comment">
+          <figcaption>
+            <svg viewBox="0 0 256 256" width="26" height="26" aria-hidden="true">
+              <path fill="#E5202B" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+              <path fill="#FF7A7F" d="M128 58L150 128L128 198L106 128Z" />
+            </svg>
+            Example of a comment
+          </figcaption>
+          <h3>Sessions start with 34 more tokens in Claude Code</h3>
+          <table>
+            <thead>
+              <tr><th scope="col">Agent</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Main agent</td><td>195</td><td>229</td><td>+17%</td></tr>
+              <tr><td>code-reviewer</td><td>208</td><td>242</td><td>+16%</td></tr>
+            </tbody>
+          </table>
+          <p>
+            <strong>MCP server browser starts @acme/browser-mcp without an exact version.</strong>
+            Name the version you have checked; otherwise a new release runs on your machine unseen.
+          </p>
+        </figure>
+      </section>
+
+      <section class="wrap split" aria-labelledby="where-h">
+        <div>
+          <h2 id="where-h">Use it where you work</h2>
+          <ul class="places">
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l5 5-5 5M12 17h8" /></svg>
+              <a href="https://www.npmjs.com/package/@daedalyze/cli">Terminal and browser</a>
+              <span>npm, Node.js 22.15 or later</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5" /></svg>
+              <a href="https://marketplace.visualstudio.com/items?itemName=daedalyze.daedalyze-vscode">VS Code</a>
+              <span>Visual Studio Marketplace</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l14 7-6 2-2 6z" /></svg>
+              <a href="https://open-vsx.org/extension/daedalyze/daedalyze-vscode">Cursor, Windsurf, VSCodium</a>
+              <span>Open VSX</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 15h5" /></svg>
+              <a href="https://plugins.jetbrains.com/plugin/37673-daedalyze">JetBrains IDEs</a>
+              <span>JetBrains Marketplace, 2025.3.1 or later</span>
+            </li>
+          </ul>
+        </div>
+        <div class="vault">
+          <h2>It stays on your machine</h2>
+          <ul class="promises">
+            <li><b>No telemetry.</b> The few commands that use the network say what they send.</li>
+            <li><b>Nothing is written unasked.</b> You see each change of a file and confirm it.</li>
+            <li>
+              <b>Nothing is executed.</b> Hooks and plugins of a repository run only in the sandbox of
+              your test runs.
+            </li>
+            <li><b>No prompt text is stored.</b> Import keeps sizes, digests, names and paths.</li>
+          </ul>
+          <p>
+            <a href="https://github.com/naruhin/daedalyze/blob/main/docs/PRIVACY.md">Privacy and safety in detail</a>
+          </p>
+        </div>
+      </section>
+
+      <section class="last wrap" aria-labelledby="last-h">
+        <svg class="eye" data-eye viewBox="-100 -95 456 446" aria-hidden="true">
+          <path class="halo" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+          <path class="lid lid-4" transform="translate(128 128) scale(1.96) translate(-128 -128)" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+          <path class="lid lid-3" transform="translate(128 128) scale(1.62) translate(-128 -128)" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+          <path class="lid lid-2" transform="translate(128 128) scale(1.3) translate(-128 -128)" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+          <path class="lid lid-1" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+          <g class="iris">
+            <path transform="translate(128 128) scale(0.52 0.62) translate(-128 -128)" d="M106 16L14 128L106 240L70 128ZM150 16L242 128L150 240L186 128Z" />
+          </g>
+          <g class="pupil"><path class="glow" d="M128 58L150 128L128 198L106 128Z" /><path d="M128 58L150 128L128 198L106 128Z" /></g>
+        </svg>
+        <h2 id="last-h">Look at your own harness</h2>
+        <p>Run it in a repository. Nothing is installed.</p>
+        <div class="cmd">
+          <code>npx @daedalyze/cli</code>
+          <button type="button" data-copy="npx @daedalyze/cli">Copy</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <p>
+        Named after Daedalus, the craftsman of Greek myth who built the Labyrinth. A public preview
+        under <a href="https://github.com/naruhin/daedalyze/blob/main/LICENSE">Apache-2.0</a>.
+      </p>
+      <p>
+        <a href="https://github.com/naruhin/daedalyze/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/naruhin/daedalyze/issues">Issues</a>
+        <a href="https://github.com/naruhin/daedalyze/blob/main/CONTRIBUTING.md">Contributing</a>
+      </p>
+    </footer>
+  </body>
+</html>

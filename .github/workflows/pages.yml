@@ -1,11 +1,14 @@
-# The web UI on sample data, at https://naruhin.github.io/daedalyze/
-name: Demo
+# The page of the project at https://naruhin.github.io/daedalyze/ and the web UI on sample data at demo/
+name: Site
 
 on:
   push:
     branches: [main]
     paths:
+      - "site/**"
       - "packages/**"
+      - "scripts/build-site.ts"
+      - "docs/assets/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -29,11 +32,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @daedalyze/ui exec vite build --config vite.demo.config.ts
-      - run: cp packages/ui/dist-demo/demo.html packages/ui/dist-demo/index.html
+      - run: pnpm site
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: packages/ui/dist-demo
+          path: .build/site
 
   deploy:
     needs: build

@@ -18,6 +18,7 @@
     "check:action": "node action/scripts/build.mjs --check",
     "daedalyze": "tsx packages/cli/src/bin.ts",
     "dz": "tsx packages/cli/src/bin.ts",
+    "site": "tsx scripts/build-site.ts",
     "build:packages": "tsx scripts/build-packages.ts",
     "smoke:packages": "tsx scripts/smoke-packages.ts",
     "release:version": "tsx scripts/set-version.ts",
