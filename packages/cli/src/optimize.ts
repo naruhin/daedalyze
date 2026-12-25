@@ -381,13 +381,16 @@ function verification({ batch }: RunOutcome, tolerance: number): Verification {
   };
 }
 
+const oneScenario = ({ onlyIn }: ArmVerdict) =>
+  onlyIn ? `, but only in one scenario: ${onlyIn}` : "";
+
 /** The arm has the plan applied: what "helps" is what the plan takes away. */
 function planChance(v: ArmVerdict): string {
   switch (v.kind) {
     case "helps":
-      return `the plan lowers the score by more than chance, ${chanceText(v)}`;
+      return `the plan lowers the score by more than chance, ${chanceText(v)}${oneScenario(v)}`;
     case "harms":
-      return `the plan raises the score by more than chance, ${chanceText(v)}`;
+      return `the plan raises the score by more than chance, ${chanceText(v)}${oneScenario(v)}`;
     case "no-difference":
       return `no difference shown over all scenarios, ${chanceText(v)}`;
     default:

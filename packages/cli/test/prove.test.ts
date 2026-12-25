@@ -295,6 +295,26 @@ describe("daedalyze prove", () => {
     expect(stdout).toContain("no verdict yet: 0 of 3 scenarios that do not always fail.");
   }, 60_000);
 
+  it("says when one case makes the verdict", async () => {
+    for (const n of [2, 3])
+      scenario(`helpful-${n}`, `Do helpful work ${n} that is too easy`, [
+        "regex: good",
+        "skill_invoked: helpful",
+      ]);
+    const card = join(repo, "card.svg");
+    const args = ["--yes", "--card", card];
+    const { stdout } = await prove("helpful", ...args);
+    expect(stdout).toContain("skill helpful on claude-code: helps in one case");
+    expect(stdout).toContain("Only default/helpful-1 is worse without it by more than chance.");
+    const svg = readFileSync(card, "utf8");
+    expect(svg).toContain(">Helps in one case<");
+    expect(svg).toContain("Only default/helpful-1 is worse without it");
+    const page = await prove("helpful", ...args, "--format", "markdown");
+    expect(page.stdout).toContain("### skill helpful: helps in one case");
+    const { verdict } = JSON.parse((await prove("helpful", ...args, "--format", "json")).stdout);
+    expect(verdict).toMatchObject({ kind: "helps", onlyIn: "default/helpful-1" });
+  }, 60_000);
+
   it("runs a case again when its connection was lost", async () => {
     offline = 1;
     const { stdout, stderr } = await prove("helpful", "--yes", "--parallel", "1");
