@@ -1098,6 +1098,7 @@ describe("Live screen", () => {
       "Concert",
       "Cat",
       "OIIA",
+      "Frogs",
     ]);
     expect(within(looks).getByRole("radio", { checked: true }).textContent).toBe("Blocks");
     fireEvent.click(within(looks).getByRole("radio", { name: "Neon" }));

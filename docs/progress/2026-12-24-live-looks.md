@@ -1,9 +1,9 @@
 # The Live screen has looks, levels of detail, signals and sound
 
-- **Looks.** The graph of Live can be drawn in 13 ways, chosen above it and remembered by the browser. `Classic` is
+- **Looks.** The graph of Live can be drawn in 14 ways, chosen above it and remembered by the browser. `Classic` is
   closest to the graph as it was; the others are Lake, Space, Neon, Circuit, Blocks, Metro, Reef, Ink, Isles, Concert,
-  Cat and OIIA. Each is one class with the interface `Look` (`packages/ui/src/screens/live/looks/look.ts`) and draws
-  links, bodies and the ground on the same canvas; positions, sizes, labels and clicks stay in `LiveCanvas.tsx`.
+  Cat, OIIA and Frogs. Each is one class with the interface `Look` (`packages/ui/src/screens/live/looks/look.ts`) and
+  draws links, bodies and the ground on the same canvas; positions, sizes, labels and clicks stay in `LiveCanvas.tsx`.
   Everything is drawn by code: there are no images and no recordings, so nothing of others is in the repository. That
   is also true for the cat of OIIA, a small software renderer (`looks/tabby.ts`), and for its voice
   (`sound/voices.ts`).

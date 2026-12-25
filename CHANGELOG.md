@@ -63,7 +63,7 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - What an organization deploys for Codex is read with `--user` too: `/etc/codex`, `managed_config.toml` and
   `requirements.toml`. MCP servers, hooks and plugins it forbids are shown as not loaded, its instructions count, and
   `security/unrestricted-shell` stays silent where it rules out full access.
-- Live has 13 looks for its graph, from Classic to Blocks, Concert and a spinning cat. In all of them only what works now
+- Live has 14 looks for its graph, from Classic to Blocks, Concert and a spinning cat. In all of them only what works now
   moves: a link while a call runs on it, a component while it works. Three of them have a sound, with a button to switch
   it off.
 - Live shows as much as you want: Everything, In use, Used a lot or Main only. Components can be found by name and taken
