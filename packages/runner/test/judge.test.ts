@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   executePlan,
   fakeDriver,
-  type Grader,
+  Grader,
   gradeRun,
   JUDGE_MAX_CHARS,
   type Judge,
@@ -71,6 +71,32 @@ describe("llm graders", () => {
 });
 
 describe("judgeOne", () => {
+  it("sees the reply and the changed files with focus: result", async () => {
+    const g = Grader.parse({
+      type: "llm",
+      criteria: "PASS if there is a way back",
+      focus: "result",
+    });
+    if (g.type !== "llm") throw new Error("not a judge");
+    const judge = scripted([PASS, PASS]);
+    const files = [{ path: "db/1.sql", text: "-- down: drop" }];
+    const ev = { events: [], lastMessage: "Wrote db/1.sql.", changedFiles: files };
+    expect((await judgeOne(g, ev, judge)).outcome.verdict).toBe("pass");
+    expect(judge.calls[0]?.prompt).toContain(
+      "=== final reply ===\nWrote db/1.sql.\n\n=== db/1.sql ===\n-- down: drop",
+    );
+    await judgeOne(g, { ...ev, changedFiles: [] }, scripted([PASS, PASS]));
+    // Without one of the two it is not decided, and nothing is asked.
+    const silent = scripted([]);
+    for (const part of [{ lastMessage: "Done" }, { changedFiles: files }]) {
+      expect((await judgeOne(g, { events: [], ...part }, silent)).outcome.verdict).toBe("unknown");
+    }
+    const long = (n: number) => ({ ...ev, changedFiles: [{ path: "a", text: "x".repeat(n) }] });
+    expect((await judgeOne(g, long(20_000), scripted([PASS, PASS]))).outcome.verdict).toBe("pass");
+    expect((await judgeOne(g, long(24_000), silent)).outcome.detail).toContain("at most 24000");
+    expect(silent.calls).toHaveLength(0);
+  });
+
   it("stops after two agreeing votes", async () => {
     const judge = scripted([PASS, PASS]);
     const r = await judgeOne(llm("names the risk"), evidence("Risk: SQL injection."), judge);

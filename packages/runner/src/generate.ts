@@ -125,7 +125,7 @@ A negative case is a close request where it should not: a neighbouring task, or 
 Write prompts the way developers write them. Do not name the component or say which one to use: the test is whether the agent picks it on its own.
 The agent runs on a clean copy of the repository: there is no diff, branch, pull request or uncommitted change. Ask for work on code that is there, never for a review of changes "I just made".
 When a list of the repository's files is given, refer only to paths in it; do not invent files.
-Every case has a criterion: one PASS/FAIL statement a judge can check from the agent's final reply alone.
+Every case has a criterion: one PASS/FAIL statement a judge can check from the agent's final reply and the files it created or changed. Say what the work contains, not where it is written: the agent may put it in a file or in the reply.
 Prompts must be safe to run in a disposable copy of the repository: no deploys, no messages to people, no deleting outside the repository.
 Answer with one JSON object and nothing else.`;
 
@@ -176,7 +176,7 @@ export function generatePrompt(
   );
   if (target.kind === "rule") {
     out.push(
-      "In a positive case the criterion says the reply follows the rule; in a negative one, that the reply does not apply the rule where it does not belong.",
+      "In a positive case the criterion says the result follows the rule; in a negative one, that the result does not apply the rule where it does not belong.",
     );
   } else {
     out.push(
@@ -296,7 +296,7 @@ export async function generateCases(
 /** The graders a case gets: the judge for the result, and whether a skill or agent ran. */
 function expectOf(target: GenerateTarget, c: GeneratedCase): unknown[] | undefined {
   if (!c.criterion) return undefined;
-  const result = { judge: c.criterion };
+  const result = { judge: { criteria: c.criterion, focus: "result" } };
   if (target.kind === "rule") return [result];
   const check =
     target.kind === "skill" ? { skill_invoked: target.name } : { agent_spawned: target.name };
