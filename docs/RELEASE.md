@@ -126,8 +126,9 @@ the GitHub release and the `v0` tag of the action; the npm step skips what is al
 
 A package that is not on npm yet, such as `@daedalyze/adapter-copilot-cli`, cannot be published by the workflow: a trusted
 publisher is set on a package that exists. Before the tag of the first release with it, publish it once by hand
-(`pnpm release:publish` skips the ones that are there), then set its trusted publisher. npm may hold the first version of a
-new package (the upload answers 202, the registry shows `0.0.0-stage`) until a maintainer approves it on npmjs.com.
+(`pnpm release:publish` skips the ones that are there), then set its trusted publisher. The first version of a
+new package may take some minutes to appear (the upload answers 202, the registry shows `0.0.0-stage` meanwhile): wait for it
+before the tag.
 
 ## What the scripts do
 
