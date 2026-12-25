@@ -406,6 +406,30 @@ function Cell({ cell }: { cell: Component["cells"][number] | undefined }) {
   );
 }
 
+type Verdict = NonNullable<Tests["ablation"]>["arms"][number]["verdict"];
+
+const VERDICT_TONE: Partial<Record<Verdict["kind"], string>> = { helps: "ok", harms: "bad" };
+
+/** The numbers are those of `VERDICT` in the runner, which the page does not load. */
+function verdictTitle({ kind, p, cases, runs }: Verdict): string {
+  const chance =
+    p === null
+      ? ""
+      : `: chance alone gives such a difference in ${(p * 100).toFixed(p < 0.1 ? 1 : 0)}% of cases`;
+  switch (kind) {
+    case "helps":
+      return `Worse without it${chance}`;
+    case "harms":
+      return `Better without it${chance}`;
+    case "no-difference":
+      return `No difference shown in these scenarios${chance}. A small one shows only in many runs`;
+    case "not-used":
+      return "The agent used it in none of the runs that asked for it: its description may not say when to use it";
+    case "not-enough-data":
+      return `${plural(cases, "scenario")} with ${plural(runs, "run")} of each: it takes 3 scenarios, and 5 runs of each to say that there is no difference`;
+  }
+}
+
 function Ablation({ ablation }: { ablation: NonNullable<Tests["ablation"]> }) {
   return (
     <section aria-labelledby="tx-ablation" className="tx-section">
@@ -447,7 +471,7 @@ function Ablation({ ablation }: { ablation: NonNullable<Tests["ablation"]> }) {
                   <td className="tx-num">{score(a.with)}</td>
                   <td className="tx-num">{score(a.without)}</td>
                   <td className="tx-num">
-                    {delta === null ? (
+                    {delta === null && a.verdict.kind !== "not-used" ? (
                       <span
                         className="tx-muted"
                         title={
@@ -461,18 +485,11 @@ function Ablation({ ablation }: { ablation: NonNullable<Tests["ablation"]> }) {
                     ) : (
                       <span
                         className="tx-sc"
-                        data-tone={delta < 0 ? "ok" : delta > 0 ? "bad" : "none"}
-                        title={
-                          delta < 0
-                            ? "Worse without it: the component helps"
-                            : delta > 0
-                              ? "Better without it"
-                              : "No difference in these runs"
-                        }
+                        data-tone={VERDICT_TONE[a.verdict.kind] ?? "none"}
+                        title={verdictTitle(a.verdict)}
                       >
-                        {delta > 0 ? "+" : ""}
-                        {delta.toFixed(2)}{" "}
-                        {delta < 0 ? "needed" : delta > 0 ? "hurts" : "no effect"}
+                        {delta !== null && `${delta > 0 ? "+" : ""}${delta.toFixed(2)} `}
+                        {a.verdict.kind.replaceAll("-", " ")}
                       </span>
                     )}
                   </td>
@@ -494,8 +511,8 @@ function Ablation({ ablation }: { ablation: NonNullable<Tests["ablation"]> }) {
       </div>
       <p className="tx-note">
         Whether a skill or agent was used is counted apart: without it the answer is known
-        beforehand. With few runs per arm a small change is noise; raise <code>--runs</code> to
-        trust it.
+        beforehand. A change that chance alone could give is no verdict; a small one shows only in
+        many runs, so raise <code>--runs</code> or add scenarios.
       </p>
     </section>
   );

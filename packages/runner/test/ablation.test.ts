@@ -371,6 +371,7 @@ describe("compareArms", () => {
       without: 0.5,
       delta: -0.5,
       use: { used: 2, runs: 3 },
+      verdict: { kind: "not-enough-data", p: expect.any(Number), cases: 2, runs: 1 },
     });
   });
 
@@ -382,6 +383,33 @@ describe("compareArms", () => {
     ]);
     expect(arm).toMatchObject({ with: null, without: null, delta: null });
     expect(arm?.scenarios[0]).toMatchObject({ useOnly: true, use: { used: 1, runs: 1 } });
+  });
+
+  it("tells a useful, a useless and a harmful component apart, and one nobody uses", () => {
+    /** Three cases of five runs; how many of the five pass with the component and without it. */
+    const verdict = (withIt: number, without: number, used = true, wanted = true) => {
+      const side = (passed: number, own: boolean) =>
+        ["a", "b", "c"].flatMap((scenario) =>
+          Array.from({ length: 5 }, (_, i) =>
+            ran([called(own && used, wanted), judged(i < passed ? "pass" : "fail")], {
+              scenario,
+              ...(own ? {} : without_),
+            }),
+          ),
+        );
+      const records = [...side(withIt, true), ...side(without, false)];
+      const [arm] = compareArms(records);
+      // The order in which runs end does not matter.
+      expect(compareArms(records.reverse())[0]?.verdict).toEqual(arm?.verdict);
+      return arm?.verdict.kind;
+    };
+    const without_ = without;
+    expect(verdict(5, 1)).toBe("helps");
+    expect(verdict(4, 4)).toBe("no-difference");
+    expect(verdict(1, 5)).toBe("harms");
+    expect(verdict(5, 1, false)).toBe("not-used");
+    // Not used where it should not be: no reason to say so.
+    expect(verdict(4, 4, false, false)).toBe("no-difference");
   });
 
   it("keeps the use of other components, and a run that ended on an error at 0", () => {

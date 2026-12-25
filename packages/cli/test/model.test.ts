@@ -194,9 +194,9 @@ describe("daedalyze run with a judge", () => {
     const store = join(tmp, "arms.sqlite");
     const args = ["run", dir, "--ablate", "security-checklist", "--yes", "--run-store", store];
     const text = await daedalyze(args, model, true);
-    // The criterion passes on both sides, so the skill made no difference here.
+    // The criterion passes on both sides, so nothing speaks for the skill here.
     expect(text.stdout).toMatch(
-      /skill security-checklist .*1\.00 -> 1\.00 \(0\.00\) {2}no difference/,
+      /skill security-checklist .*1\.00 -> 1\.00 \(0\.00\) {2}not enough data: 1 of 3 scenarios, 1 of 5 runs of each/,
     );
     expect(text.stdout).toContain("      used in 1 of 1 run\n");
     writeFileSync(

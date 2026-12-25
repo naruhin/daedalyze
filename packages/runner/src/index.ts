@@ -16,4 +16,5 @@ export * from "./rules.ts";
 export * from "./run.ts";
 export * from "./scenario.ts";
 export * from "./suggest.ts";
+export * from "./verdict.ts";
 export * from "./workspace.ts";
