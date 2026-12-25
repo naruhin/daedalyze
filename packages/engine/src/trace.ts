@@ -7,6 +7,7 @@ import {
 } from "@daedalyze/adapter-kit";
 import type { HarnessIR, HookNode, IRNode, SourceRef, TraceEvent } from "@daedalyze/ir";
 import type { BudgetConfig } from "./budget.ts";
+import { carriedByVendor } from "./lint.ts";
 
 /**
  * Binding of trace events to IR nodes and the reports built on it.
@@ -315,6 +316,11 @@ export interface CoverageOptions extends BindOptions {
   minSessions?: number;
   /** Whether the user layer (and with it, plugins) was read: changes the advice for unknown components. */
   userLayer?: boolean;
+  /**
+   * Vendors whose agents work with the files of a source that has no sessions of its own, by the id
+   * of the source. Not given: any vendor may.
+   */
+  usedBy?: Record<string, readonly string[]>;
 }
 
 export interface CoverageReport {
@@ -431,13 +437,31 @@ export function coverage(
   }
 
   const vendors = new Set(sessions.map((s) => s.vendor));
-  // Components of vendors without sessions cannot be judged; files read by path can, from any session.
+  const carried = carriedByVendor(ir);
+  const readByPath = (node: IRNode) => node.load === "instructed" && !vendors.has(node.vendor);
+  /** Sessions that could have read an `instructed` file. */
+  const readers = (node: IRNode) => {
+    const usedBy = options.usedBy?.[node.vendor];
+    return usedBy ? sessions.filter((s) => usedBy.includes(s.vendor)) : sessions;
+  };
+  // Components of vendors without sessions cannot be judged; files read by path can, from any session
+  // of those who use them. A skill that agents get as a vendor's copy is judged there.
   const judged = (node: IRNode) =>
     vendors.has(node.vendor) ||
-    ((node.kind === "instruction" || node.kind === "document") && node.load === "instructed");
+    (readByPath(node) &&
+      readers(node).length > 0 &&
+      (node.kind === "instruction" || node.kind === "document" || !carried(node)));
+  // What a hook prints into the context, nobody has to read.
+  const byId = new Map(ir.nodes.map((node) => [node.id, node]));
+  const printed = new Set(
+    ir.edges
+      .filter((edge) => edge.type === "references" && byId.get(edge.from)?.kind === "hook")
+      .map((edge) => edge.to),
+  );
   // Hooks: what the logs of each session of the vendor could show.
   const hookVisibility = (node: IRNode): { observable: boolean; partial?: true } => {
-    if (node.kind !== "hook") return { observable: observable(node) };
+    if (node.kind !== "hook")
+      return { observable: observable(node) && !(printed.has(node.id) && !uses.has(node.id)) };
     const ofVendor = sessions.filter((s) => s.vendor === node.vendor);
     const missing = ofVendor.map((s) =>
       hookLogGap(options.gaps?.[node.vendor], node.rawEvent, versionOfSession(s)),
@@ -474,7 +498,6 @@ export function coverage(
 
   // Never used: only for vendors that have sessions, and only with enough of them.
   const minSessions = options.minSessions ?? 5;
-  const nodeById = new Map(ir.nodes.map((n) => [n.id, n]));
   // A hook counts only sessions whose logs show every run of it: where runs
   // that printed nothing are dropped, zero logged runs proves nothing.
   const hookPool = (node: IRNode | undefined): number =>
@@ -490,14 +513,20 @@ export function coverage(
     const hook = row.kind === "hook";
     const vendorSessions = sessions.filter((s) => s.vendor === row.vendor).length;
     // Path-bound kinds can be used from any vendor's session.
+    const node = byId.get(row.nodeId);
+    const linked = node !== undefined && readByPath(node);
+    // It is in the context by the way of a vendor's file.
+    if (linked && carried(node)) continue;
     const pool = hook
-      ? hookPool(nodeById.get(row.nodeId))
-      : row.kind === "instruction" || row.kind === "document"
-        ? sessions.length
-        : vendorSessions;
+      ? hookPool(node)
+      : linked
+        ? readers(node).length
+        : row.kind === "instruction" || row.kind === "document"
+          ? sessions.length
+          : vendorSessions;
     // `never` is the normal load mode of hooks; for other kinds it means switched off.
     const off =
-      row.load === "never" && (!hook || nodeById.get(row.nodeId)?.ext?.notLoaded !== undefined);
+      row.load === "never" && (!hook || byId.get(row.nodeId)?.ext?.notLoaded !== undefined);
     if (!row.observable || off || row.uses > 0 || pool < minSessions) continue;
     findings.push({
       code: "trace/never-used",
@@ -507,7 +536,11 @@ export function coverage(
         : `${row.kind} ${row.name} was not used in any of ${pool} sessions${row.load === "always" ? ", but is in context at every start" : ""}`,
       recommendation: hook
         ? "Check its event and matcher: a hook that never matches does nothing."
-        : "Check its description and triggers, or remove it if the work no longer needs it.",
+        : linked && row.layer === "user"
+          ? "Sessions of other repositories are not counted here. If this one needs it, say in an instruction when to read it."
+          : linked
+            ? "Say in an instruction when to read it, or remove it if the work no longer needs it."
+            : "Check its description and triggers, or remove it if the work no longer needs it.",
       nodeId: row.nodeId,
       source: row.source,
       sessions: [],
@@ -557,7 +590,7 @@ export function coverage(
   return {
     sessions: sessions.length,
     vendorsWithoutSessions: [...new Set(ir.nodes.map((n) => n.vendor))]
-      .filter((v) => !vendors.has(v))
+      .filter((v) => !vendors.has(v) && !rows.some((row) => row.vendor === v))
       .sort(),
     vendorsWithoutComponents: [...vendors]
       .filter((v) => !ir.nodes.some((n) => n.vendor === v))

@@ -1,0 +1,14 @@
+agents:
+  reviewer:
+    role: Reviews a change before it is merged.
+    skills: [release-notes]
+skills:
+  - name: release-notes
+    description: Writes release notes from the commits since the last tag.
+hooks:
+  - event: preToolUse
+    matcher: Bash
+    command: sh scripts/check.sh
+servers:
+  tickets:
+    url: https://tickets.example.com/mcp

@@ -72,6 +72,8 @@ export interface LoadedItem {
  * - `invalid-metadata`: a file whose metadata cannot be parsed;
  * - `unread-link`: a link that leads outside the repository or to nothing;
  * - `undeclared-directory`: looks like a harness, but no source describes it;
+ * - `home-not-read`: a source is in the home directory, and the user layer is not read;
+ * - `shared-files`: a described source names files a vendor reads itself, and they are counted there;
  * - `missing-hook-script`: a hook runs a file of the repository that is not there;
  * - `unrestricted-shell`: the settings let the agent run any command unasked or without a sandbox.
  */
@@ -81,6 +83,8 @@ export interface SourceDiagnostic {
     | "invalid-metadata"
     | "unread-link"
     | "undeclared-directory"
+    | "home-not-read"
+    | "shared-files"
     | "missing-hook-script"
     | "unrestricted-shell";
   /** Instead of the default level of the rule, when this case is graver or milder. */
@@ -575,8 +579,11 @@ export interface HarnessAdapter {
   /** System directory an organization deploys configuration to, for `RepoRef.managedDirs`. */
   managedDir?(platform: NodeJS.Platform): string;
 
-  /** Finds vendor files. Never executes anything from the repository. */
-  detect(repo: RepoRef): Promise<Detection | null>;
+  /**
+   * Finds vendor files. Never executes anything from the repository. `layers`
+   * are those of `parse`; files outside the repository are looked at only for them.
+   */
+  detect(repo: RepoRef, layers?: LayerSet): Promise<Detection | null>;
   /** Builds the IR from files. Never executes hooks, plugins or MCP servers. */
   parse(repo: RepoRef, layers?: LayerSet): Promise<HarnessIR>;
   /**

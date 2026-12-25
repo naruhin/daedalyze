@@ -1,0 +1,8 @@
+sources:
+  - adapter: custom
+    id: cursor-files
+    root: .cursor
+    usedBy: [cursor] # not read by Daedalyze itself
+    entities:
+      instruction:
+        files: ["rules/**/*.mdc"]

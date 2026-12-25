@@ -78,6 +78,25 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - Fixed: subagents of Codex were missing in imported sessions. The sessions are imported again by themselves, so
   numbers of sessions with subagents change.
 - Fixed: hooks of Codex counted as never run, although Codex does not log their runs. They are now "not observable".
+- Custom harnesses: `dz lint` no longer advises to delete a file that a hook prints into the context, or that an
+  instruction, agent, skill or command names in plain text or by its directory. When a hook runs a script, it says that
+  the output is not known.
+- A file that a custom source describes and a vendor reads itself (`root: .claude`) is counted once, as the vendor's.
+  Scenarios that name the component by the id of the source need the id of the vendor.
+- Files read with `cat`, `head` and the like count as read in Claude Code sessions too. Sessions are imported anew.
+- `dz budget` and the Context screen show the files of a custom source that the agent reads only by following a link,
+  with their size and what leads there. What a hook prints when a session starts is counted at start, so the total of such
+  a repository grows.
+- `usedBy` in a custom source names the tools that work with it, for the budget and for coverage.
+- `dz coverage` lists the agents, skills and commands of a custom source that no session opened, and no longer calls a
+  file unused that a hook prints or a vendor has a copy of.
+- A custom source can be a directory in your home directory (`root: ~/.ai`). It is read only when the config names it and
+  you ask for your personal files (`--user`); without that `dz lint` says that it was left out. Places of keys, such as
+  `~/.ssh`, are refused, and nothing there is changed.
+- Files read as `cat ~/...` in a session count as read.
+- Files of a tool without an adapter (`usedBy: [cursor]`) are no longer called unused: the tool may load them by itself.
+- Example configs for eight layouts of a custom harness: `docs/custom-harness-examples.md`.
+- The hint about a harness that no source describes looks into the packages of a monorepo as well.
 
 ## 0.1.3 (2026-12-24)
 

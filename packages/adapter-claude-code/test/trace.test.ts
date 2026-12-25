@@ -252,6 +252,37 @@ describe("Claude Code session discovery", () => {
     expect(of(events, "session.start")[0]?.cwd).toBe(join(repo, "api"));
   });
 
+  it.each([
+    ["/work/app", "cat .ai/a.md | head -5", ["/work/app/.ai/a.md"]],
+    [
+      "C:\\work\\app",
+      "cd .ai && cat a.md /c/work/app/b.md",
+      ["C:/work/app/.ai/a.md", "C:/work/app/b.md"],
+    ],
+    ["/work/app", "npm test", undefined],
+  ])("takes the files a shell command prints in %s: %s", async (cwd, command, paths) => {
+    const file = join(tmp, "shell.jsonl");
+    const entry = {
+      type: "assistant",
+      uuid: "u",
+      sessionId: "s",
+      cwd,
+      timestamp: "2026-12-01T10:00:00Z",
+      message: {
+        id: "m",
+        role: "assistant",
+        model: "x",
+        content: [{ type: "tool_use", id: "c", name: "Bash", input: { command } }],
+      },
+    };
+    writeFileSync(file, `${JSON.stringify(entry)}\n`);
+    const [source] = await traceSources({ root: "/" }, { from: file });
+    if (!source) throw new Error("no session");
+    const events: TraceEvent[] = [];
+    for await (const e of importTrace(source)) events.push(e);
+    expect(of(events, "tool.call").map((e) => e.paths)).toEqual([paths]);
+  });
+
   it("returns nothing without a projects directory", async () => {
     expect(await traceSources({ root: repo, homeDir: join(tmp, "empty") })).toEqual([]);
   });

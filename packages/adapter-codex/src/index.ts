@@ -67,7 +67,6 @@ export {
   minePrompts,
   patchPaths,
   runDetails,
-  shellReadPaths,
   traceSources,
 } from "./trace.ts";
 
@@ -140,7 +139,7 @@ export const adapter: HarnessAdapter = {
     },
   },
   // Bump when a fix changes the events of unchanged logs.
-  traceVersion: 3,
+  traceVersion: 4,
   // Seen in 0.166 and 0.180: neither the rollout nor any other file has them.
   traceGaps: { hooks: [{ missing: "all" }], waits: true },
 };

@@ -1,0 +1,18 @@
+sources:
+  - adapter: custom
+    id: team
+    root: .team
+    entities:
+      agent:
+        files: [harness.yaml]
+        entries: agents
+        fields: { description: role }
+        edges: { canInvoke: skills }
+      skill:
+        files: [harness.yaml]
+        entries: skills
+      hook:
+        files: [harness.yaml] # read from `hooks`
+      mcpServer:
+        files: [harness.yaml]
+        entries: servers

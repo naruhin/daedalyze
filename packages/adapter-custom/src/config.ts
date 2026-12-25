@@ -1,5 +1,11 @@
 import { posix } from "node:path";
-import { CONFIG_FILE, ConfigError, type DaedalyzeConfig } from "@daedalyze/adapter-kit";
+import {
+  CONFIG_FILE,
+  ConfigError,
+  type DaedalyzeConfig,
+  HOME_PREFIX,
+  isSensitiveHomePath,
+} from "@daedalyze/adapter-kit";
 import { z } from "zod";
 
 const Field = z.string().min(1);
@@ -69,7 +75,20 @@ export type EntityKind = (typeof ENTITY_KINDS)[number];
 const climbsOut = (path: string): boolean =>
   /^\.\.(\/|$)/.test(posix.normalize(path.replace(/\\/g, "/")));
 
-const OUTSIDE = "leads outside the repository";
+/** Whether a source is in the home directory: its root is written as `~/...`. */
+export const isHomeRoot = (root: string): boolean => /^~(?:[/\\]|$)/.test(root);
+
+/** Why files cannot be read from a path of the config; undefined when they can. */
+function refusal(path: string): string | undefined {
+  if (!isHomeRoot(path)) return climbsOut(path) ? "leads outside the repository" : undefined;
+  const rel = posix.normalize(path.replace(/\\/g, "/").slice(HOME_PREFIX.length) || ".");
+  if (/^\.\/?$/.test(rel)) return "names the whole home directory; name one directory in it";
+  if (climbsOut(rel)) return "leads outside the home directory";
+  // Names of files have no case on some systems.
+  return isSensitiveHomePath(rel) || isSensitiveHomePath(rel.toLowerCase())
+    ? "is a place of keys or private data, which is never read"
+    : undefined;
+}
 
 export const CustomSource = z
   .strictObject({
@@ -78,12 +97,20 @@ export const CustomSource = z
     id: z
       .string()
       .regex(/^[a-z0-9][a-z0-9._-]*$/, "lowercase letters, digits, '.', '_' and '-' only"),
-    /** Repo-relative directory the globs are relative to. */
+    /**
+     * Directory the globs are relative to: repo-relative, or `~/...` for one in
+     * the home directory, which is read with the user layer only.
+     */
     root: z
       .string()
       .min(1)
-      .refine((path) => !climbsOut(path), OUTSIDE)
+      .superRefine((path, context) => {
+        const message = refusal(path);
+        if (message) context.addIssue({ code: "custom", message });
+      })
       .default("."),
+    /** Adapters whose agents work with these files, e.g. `claude-code`. Default: not known. */
+    usedBy: z.array(z.string().min(1)).min(1).optional(),
     entities: z.strictObject({
       agent: OneOrMany.optional(),
       skill: OneOrMany.optional(),
@@ -104,9 +131,9 @@ export const CustomSource = z
       })
       .optional(),
   })
-  .refine((source) => !source.index || !climbsOut(`${source.root}/${source.index.file}`), {
-    message: OUTSIDE,
-    path: ["index", "file"],
+  .superRefine(({ root, index }, context) => {
+    const message = index && refusal(`${root}/${index.file}`);
+    if (message) context.addIssue({ code: "custom", message, path: ["index", "file"] });
   });
 export type CustomSource = z.infer<typeof CustomSource>;
 

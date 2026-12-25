@@ -71,9 +71,10 @@ export function homeDirOf(repo: RepoRef): string {
 
 /**
  * Home-relative paths an adapter must never open: credentials, transcripts,
- * history, caches and per-session state of Claude Code and Codex. Checked on
- * every read and walk of the home directory, so a bug in an adapter cannot
- * leak them into the IR.
+ * history, caches and per-session state of Claude Code and Codex, and where
+ * other programs keep keys. Checked on every read and walk of the home
+ * directory, so neither a bug in an adapter nor the config of a repository
+ * can leak them into the IR.
  */
 const SENSITIVE_HOME = [
   /^\.claude\.json$/,
@@ -85,6 +86,9 @@ const SENSITIVE_HOME = [
   /^\.codex\/plugins\/data(\/|$)/,
   /^\.codex\/(sessions|archived_sessions|log|memories|sqlite)(\/|$)/,
   /\.heapsnapshot$/,
+  /^\.(ssh|gnupg|aws|azure|kube|docker|password-store)(\/|$)/,
+  /^\.config\/(gcloud|gh|op)(\/|$)/,
+  /^\.(netrc|npmrc|pypirc|pgpass|git-credentials)$/,
 ];
 
 export function isSensitiveHomePath(rel: string): boolean {

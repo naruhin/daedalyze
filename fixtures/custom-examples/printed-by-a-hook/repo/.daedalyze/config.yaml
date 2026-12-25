@@ -1,0 +1,8 @@
+sources:
+  - adapter: custom
+    id: team
+    root: .ai
+    usedBy: [claude-code]
+    entities:
+      instruction:
+        files: ["policies/*.md"]

@@ -7,7 +7,7 @@ import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { kindLabel, nodeDisplayName, sessionFacts, sessionName } from "../../labels.ts";
 import { useUi } from "../../store.ts";
 import { Button, OriginTag, SectionHeader, Sparkline, Term } from "../../ui/index.ts";
-import { day, loadText } from "./model.ts";
+import { day, loadText, type Report } from "./model.ts";
 import { type IRNode, MiniCard } from "./parts.tsx";
 
 /** Sessions of the vendor, newest first: start, peak, compactions and the context curve. */
@@ -130,6 +130,43 @@ export function BenchShelf({ nodes }: { nodes: readonly IRNode[] }) {
               }
               tone={n.load === "never" ? "dead" : undefined}
               onClick={() => showNode(n.id)}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Files the agent reads only if it follows a link from what it has at start. */
+export function LinkedShelf({ lines }: { lines: NonNullable<Report["linked"]> }) {
+  const showNode = useUi((s) => s.showNode);
+  if (lines.length === 0) return null;
+  const total = lines.reduce((sum, line) => sum + (line.tokens ?? 0), 0);
+  return (
+    <section aria-labelledby="ld-linked" className="ld-sec">
+      <SectionHeader
+        id="ld-linked"
+        title="Read when a link is followed"
+        flavor="bench"
+        aside={`${formatNumber(total)} tok in all, not counted at start`}
+      />
+      <ul className="ld-shelf">
+        {lines.map((line) => (
+          <li key={line.nodeId}>
+            <MiniCard
+              kind={line.kind}
+              name={line.name}
+              sub={line.reason}
+              right={
+                line.tokens === null ? undefined : (
+                  <>
+                    {shortTokens(line.tokens)}
+                    <small> tok</small>
+                  </>
+                )
+              }
+              onClick={() => showNode(line.nodeId)}
             />
           </li>
         ))}
