@@ -30,6 +30,12 @@ export interface GraderResult {
   detail: string;
   /** The verdict follows from vendor load rules, not from an observed event. */
   computed?: boolean;
+  /**
+   * Set when the grader only asks whether a skill or agent ran: the ids of that
+   * component, and whether it did. Without the component the answer is known
+   * beforehand, so a comparison leaves the grader out.
+   */
+  use?: { ids: string[]; used: boolean };
 }
 
 export interface RunEvidence {
@@ -503,6 +509,24 @@ function outcome(g: Grader, ev: RunEvidence, depth: number): Outcome {
   }
 }
 
+/** The skill or agent whose run is all the grader asks about, also through `not` or a rule's check. */
+function useOf(g: Grader, ev: RunEvidence, depth = 0): GraderResult["use"] {
+  if (depth > 4) return undefined;
+  if (g.type === "not") return useOf(g.grader, ev, depth + 1);
+  if (g.type === "rule") {
+    const bound = ev.ruleCheck?.(g.rule);
+    return bound && useOf(bound.check, ev, depth + 1);
+  }
+  if (g.type !== "skill_invoked" && g.type !== "agent_spawned") return undefined;
+  const [kind, name] =
+    g.type === "skill_invoked" ? (["skill", g.skill] as const) : (["agent", g.agent] as const);
+  const ids = (ev.ir?.nodes ?? [])
+    .filter((n) => n.kind === kind && sameName(n.name, name))
+    .map((n) => n.id);
+  if (ids.length === 0) return undefined;
+  return { ids, used: component(ev, kind, name).verdict === "pass" };
+}
+
 /** Grades one grader against the evidence of one run. */
 export function grade(g: Grader, ev: RunEvidence): GraderResult {
   let result: Outcome;
@@ -512,7 +536,14 @@ export function grade(g: Grader, ev: RunEvidence): GraderResult {
     // An invalid regex is caught by `dataset validate`; here it only makes the grader unknown.
     result = { verdict: "unknown", detail: (error as Error).message };
   }
-  return { label: graderLabel(g), type: g.type, weight: g.weight, ...result };
+  const use = useOf(g, ev);
+  return {
+    label: graderLabel(g),
+    type: g.type,
+    weight: g.weight,
+    ...result,
+    ...(use ? { use } : {}),
+  };
 }
 
 export interface RunScore {

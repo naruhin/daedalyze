@@ -925,16 +925,18 @@ Generated and mined scenarios enter the dataset only after a human confirms them
   layer is not loaded in the sandbox). A component shared by several vendors (the same name; for a
   rule, the same text) is one target: the cases go to each of them. One model call per component; the
   model gets the name and description of the component, the names and descriptions of neighboring
-  skills and agents of the same vendor, for a rule its text, and up to 200 paths of repository files:
-  those the agent will see in the copy, the shallowest ones (`--no-paths` does not send them). File
+  skills and agents of the same vendor, the text of the component (of a skill or agent without its
+  frontmatter, up to 8000 characters, with known kinds of secrets cut out), and up to 200 paths of repository files:
+  those the agent will see in the copy, the shallowest ones (`--no-paths` does not send them). Other file
   contents and logs are not sent. The system prompt says that the copy is clean (no diff, branch or
   PR) and forbids inventing paths.
 - Before the calls the command shows what will be sent and to which model, and asks for confirmation
   (`--yes`, `--dry-run`). The defaults are 20 components, 2 positive and 1 negative case for each,
   and a limit of $2 (`--limit`, `--positive`, `--negative`, `--max-cost`).
-- A positive case of a skill or agent gets `skill_invoked`/`agent_spawned`, a negative one gets their
-  `not`. A rule case gets a `judge` with a criterion that the model writes; a rule case without a
-  criterion is dropped. Proposals are written to `.daedalyze/proposals/generated-<time>.yaml` with
+- Every case gets a `judge` with a criterion for the result that the model writes; a case without one is
+  dropped. The criterion does not mention the component or its steps, because it also decides the runs
+  without the component. A positive case of a skill or agent also gets `skill_invoked`/`agent_spawned`, a negative one
+  their `not`. Proposals are written to `.daedalyze/proposals/generated-<time>.yaml` with
   `accept: false` and are accepted with the same `dataset accept`.
 
 ### Runner
@@ -1111,7 +1113,11 @@ Implementation (`runner/src/coverage.ts`, `daedalyze coverage --source runs`):
   removed rule are still evaluated and judged: they are what the arm was launched for.
 - The plan shows the number of runs and the edits for each arm. The outcome of `run` is the mean
   score of each scenario with and without the component, and the difference; with few runs the
-  difference is noise. The exit code depends only on the baseline runs. In the store a run of an arm
+  difference is noise. Graders that only ask whether the skill or agent of the arm was used
+  (`skill_invoked`, `agent_spawned`, also through `not` or a rule check) are left out of this comparison on both sides:
+  without the component their answer is known beforehand. How often it was used with the component there is shown apart. A
+  scenario with no other grader is "not comparable". The score of the scenario itself keeps these graders, and so does
+  `dz optimize --verify`, whose arm is a plan and not a component. The exit code depends only on the baseline runs. In the store a run of an arm
   has the `ablated` column (version 3).
 
 ## Editing, library, blueprints, workflow builder

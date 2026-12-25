@@ -1,20 +1,22 @@
 import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import { z } from "zod";
 import { slugOf, uniqueName } from "./files.ts";
-import type { GeneratedProposal } from "./mine.ts";
+import { type GeneratedProposal, redact } from "./mine.ts";
 import { errorCost, jsonReply, type PinnedModel } from "./model.ts";
 
 /**
  * `daedalyze dataset generate`: a model reads one component of the harness
  * at a time and writes cases for it. A positive case should make the agent
- * use the component, a negative one should not. Skills and agents are
- * graded by whether they ran; rules, which no event shows, by the judge.
+ * use the component, a negative one should not. Every case has a criterion
+ * for the result, which the judge checks; those of skills and agents are also
+ * graded by whether the component ran. The criterion is what a comparison
+ * with and without the component goes by (`compareArms`).
  * The cases become proposals; a person accepts them (`dataset accept`).
  *
  * What the model gets: names and descriptions of the skills and agents of
- * the project, the text of each rule tested, and (unless turned off) paths
- * of the repository's files, so the cases ask about code that exists. Never
- * file contents beyond that, never session logs.
+ * the project, the text of each component tested, and (unless turned off)
+ * paths of the repository's files, so the cases ask about code that exists.
+ * Never file contents beyond that, never session logs.
  */
 
 export type GenerateKind = "skill" | "agent" | "rule";
@@ -33,7 +35,7 @@ export interface GenerateTarget {
   name: string;
   description?: string;
   triggers?: string[];
-  /** Text of a rule. */
+  /** Text of a rule; of a skill or agent once `componentText` has made it fit to send. */
   text?: string;
 }
 
@@ -41,10 +43,15 @@ const DESCRIPTION_CHARS = 600;
 /** Paths sent with each call, at most. */
 export const GENERATE_PATHS = 200;
 const RULE_CHARS = 2000;
+const COMPONENT_CHARS = 8000;
 const SIBLINGS = 40;
 
 const clip = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
+
+/** The text of a skill or agent as the model gets it: no secrets, and not without end. */
+export const componentText = (text: string, paths: { root?: string; home?: string } = {}): string =>
+  clip(redact(text, paths).text.trim(), COMPONENT_CHARS);
 
 function targetOf(n: IRNode): GenerateTarget | undefined {
   // The user layer does not load in a sandbox run: its components cannot be tested there.
@@ -118,6 +125,7 @@ A negative case is a close request where it should not: a neighbouring task, or 
 Write prompts the way developers write them. Do not name the component or say which one to use: the test is whether the agent picks it on its own.
 The agent runs on a clean copy of the repository: there is no diff, branch, pull request or uncommitted change. Ask for work on code that is there, never for a review of changes "I just made".
 When a list of the repository's files is given, refer only to paths in it; do not invent files.
+Every case has a criterion: one PASS/FAIL statement a judge can check from the agent's final reply alone.
 Prompts must be safe to run in a disposable copy of the repository: no deploys, no messages to people, no deleting outside the repository.
 Answer with one JSON object and nothing else.`;
 
@@ -140,7 +148,10 @@ export function generatePrompt(
   );
   if (target.description) out.push(`description: ${target.description}`);
   if (target.triggers) out.push(`trigger phrases: ${target.triggers.join("; ")}`);
-  if (target.text) out.push(target.text);
+  if (target.text) {
+    if (target.kind === "rule") out.push(target.text);
+    else out.push("<text>", target.text, "</text>");
+  }
   out.push("</component>");
   const others = siblings
     .filter(
@@ -165,15 +176,19 @@ export function generatePrompt(
   );
   if (target.kind === "rule") {
     out.push(
-      "For each case also write a criterion: one PASS/FAIL statement a judge can check from the agent's final reply alone.",
       "In a positive case the criterion says the reply follows the rule; in a negative one, that the reply does not apply the rule where it does not belong.",
     );
-    out.push(
-      'Format: {"cases": [{"polarity": "positive" | "negative", "prompt": "...", "criterion": "..."}]}',
-    );
   } else {
-    out.push('Format: {"cases": [{"polarity": "positive" | "negative", "prompt": "..."}]}');
+    out.push(
+      `The criterion says what a good result of the request contains. The same case also runs without the ${label}, and the criterion decides which result is better.`,
+      `So it never mentions the ${label}, whether it was used, or the steps it prescribes: an agent that gets to the result another way passes.`,
+      `Where the ${label} knows something about this repository or team (a format, a convention, a check), the criterion of a positive case asks for what that leads to, in concrete words.`,
+      `In a negative case the criterion says what a good answer to that request contains.`,
+    );
   }
+  out.push(
+    'Format: {"cases": [{"polarity": "positive" | "negative", "prompt": "...", "criterion": "..."}]}',
+  );
   return out.join("\n");
 }
 
@@ -278,13 +293,14 @@ export async function generateCases(
   };
 }
 
-/** The graders a case gets: whether the component ran, or the judge for a rule. */
+/** The graders a case gets: the judge for the result, and whether a skill or agent ran. */
 function expectOf(target: GenerateTarget, c: GeneratedCase): unknown[] | undefined {
-  const positive = c.polarity === "positive";
-  if (target.kind === "rule") return c.criterion ? [{ judge: c.criterion }] : undefined;
+  if (!c.criterion) return undefined;
+  const result = { judge: c.criterion };
+  if (target.kind === "rule") return [result];
   const check =
     target.kind === "skill" ? { skill_invoked: target.name } : { agent_spawned: target.name };
-  return [positive ? check : { not: check }];
+  return [c.polarity === "positive" ? check : { not: check }, result];
 }
 
 /** Proposals from the cases, named `<component>-pos`/`-neg` and unique among `taken`. */

@@ -44,8 +44,9 @@ violated, not loaded, unchecked, not applied or untested. A scenario can name a 
 without that component (a node id, a name, or a fragment of a rule's text), and reports the mean
 score with and without it. A rule whose checks also pass without it is reported as redundant.
 Each component doubles the cost of the runs, so pick them one at a time. Give such a scenario a grader for the result
-(`judge`, `regex`, `file_exists`): `skill_invoked` and `agent_spawned` of the component always fail without it, so
-alone they prove nothing.
+(`judge`, `regex`, `file_exists`): `skill_invoked` and `agent_spawned` of the component are left out of the comparison,
+because without it their answer is known beforehand. How often it was used is shown apart; a scenario that asks for nothing
+else is "not comparable".
 
 `coverage --source runs` reads the newest batch of baseline runs per scenario and vendor. A
 component is expected when a grader names it (`skill_invoked`, `agent_spawned`, `hook_fired`,
@@ -69,8 +70,8 @@ limits. `--no-judge` leaves these graders unknown.
 
 `rules suggest` asks the same model for a check per rule without one: it sends the text of the rules
 and writes proposals for `rules accept`. `dataset generate` asks it, one call per skill, agent or rule of the project layer,
-for cases that should and should not use it. It sends names and descriptions of skills and
-agents, the text of the rules asked for and up to 200 file paths (no contents; `--no-paths`),
+for cases that should and should not use it, each with a criterion for the result. It sends names and descriptions of
+skills and agents, the text of the skills, agents and rules asked for and up to 200 file paths (no contents; `--no-paths`),
 shows that before it starts, and writes proposals for `dataset accept`.
 
 `daedalyze run`:
