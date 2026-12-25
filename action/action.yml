@@ -87,21 +87,37 @@ runs:
         sub="${INPUT_PATH#./}"; sub="${sub%/}"; [ "$sub" = "." ] && sub=""
         link="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$HEAD_SHA/${sub:+$sub/}"
         args=(report "$INPUT_PATH" --fail-on "$INPUT_FAIL_ON" --fail-scope "$INPUT_FAIL_SCOPE"
-          --sarif "$out/daedalyze.sarif" --link-base "$link")
+          --sarif "$out/daedalyze.sarif" --json "$out/report.json" --link-base "$link")
         [ -n "$BASE" ] && args+=(--base "$BASE")
         set +e
-        node "$GITHUB_ACTION_PATH/dist/daedalyze.mjs" "${args[@]}" > "$out/report.md"
+        node "$GITHUB_ACTION_PATH/dist/daedalyze.mjs" "${args[@]}" > "$out/report.md" 2> "$out/errors.txt"
         code=$?
         set -e
-        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
-        if [ -s "$out/report.md" ]; then
-          cat "$out/report.md" >> "$GITHUB_STEP_SUMMARY"
-          echo "report=$out/report.md" >> "$GITHUB_OUTPUT"
+        cat "$out/errors.txt" >&2
+        if [ ! -s "$out/report.md" ]; then
+          # Else the comment of an earlier push would stay and look current.
+          {
+            echo "<!-- daedalyze-report -->"
+            echo "### Daedalyze: the harness could not be analysed"
+            echo
+            echo "> [!CAUTION]"
+            echo "> Nothing was checked (exit code $code). The message:"
+            echo
+            echo '```text'
+            head -c 2000 "$out/errors.txt" | tr '`' "'"
+            echo
+            echo '```'
+          } > "$out/report.md"
         fi
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        cat "$out/report.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "report=$out/report.md" >> "$GITHUB_OUTPUT"
+        [ -s "$out/report.json" ] && echo "json=$out/report.json" >> "$GITHUB_OUTPUT"
         [ -s "$out/daedalyze.sarif" ] && echo "sarif=$out/daedalyze.sarif" >> "$GITHUB_OUTPUT"
         exit 0
 
     - name: Upload to code scanning
+      id: upload
       if: inputs.sarif == 'true' && steps.report.outputs.sarif != ''
       continue-on-error: true
       uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
@@ -123,9 +139,8 @@ runs:
       shell: bash
       env:
         CODE: ${{ steps.report.outputs.exit-code }}
-      run: |
-        case "$CODE" in
-          0) echo "Daedalyze: passed" ;;
-          1) echo "::error::Daedalyze: the harness check failed; see the report in the job summary"; exit 1 ;;
-          *) echo "::error::Daedalyze: could not analyse the repository (exit $CODE); see the Report step"; exit "${CODE:-3}" ;;
-        esac
+        REPORT_JSON: ${{ steps.report.outputs.json }}
+        INPUT_PATH: ${{ inputs.path }}
+        # Code scanning marks the lines itself; without it the annotations do.
+        ANNOTATE: ${{ steps.upload.outcome != 'success' }}
+      run: node "$GITHUB_ACTION_PATH/dist/result.mjs" "$REPORT_JSON"

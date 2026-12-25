@@ -3,6 +3,16 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
+## Unreleased
+
+- The pull request comment of the GitHub Action and `dz report` say first what the change does: more or fewer tokens at
+  start, and where they come from. New: the components that were added, removed or edited, also when that costs nothing at
+  session start; what to do about each new finding; which agent is over its budget and by how much. What was there before
+  the change is folded.
+- The action marks the lines of new findings in the files when code scanning does not take them, says in the log why the
+  check failed, and replaces the comment when the harness could not be analysed. Before, an outdated report stayed.
+- `dz report --json <file>` writes the report as JSON beside the Markdown.
+
 ## 0.2.0 (2026-12-25)
 
 Not checked against a real model yet: runs on Codex, and Copilot CLI as a whole, which was compared with the real CLI

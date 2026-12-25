@@ -52,7 +52,7 @@ import { registerTraceCommands } from "./trace.ts";
 import { budgetDeltaView, budgetView, linkedTokens, lintView, scanView } from "./views.ts";
 
 export { loadHarness, UsageError } from "./harness.ts";
-export { REPORT_MARKER } from "./report.ts";
+export { REPORT_MARKER } from "./report-markdown.ts";
 
 export const VERSION = "0.2.0";
 export { EXIT, FORMAT_VERSION, type IO } from "./common.ts";
