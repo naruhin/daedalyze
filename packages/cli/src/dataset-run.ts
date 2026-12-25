@@ -4,6 +4,7 @@ import { bindEvents } from "@daedalyze/engine";
 import {
   type Ablation,
   type ArmComparison,
+  type ArmScenario,
   type ArmVerdict,
   type BatchResult,
   bindRuleChecks,
@@ -244,6 +245,10 @@ const useText = ({ used, runs }: UseCount) =>
 export const chanceText = ({ p }: ArmVerdict): string =>
   p === null ? "" : p < 0.001 ? "p < 0.001" : `p = ${p.toFixed(p < 0.1 ? 3 : 2)}`;
 
+/** Marks a scenario whose runs all ended alike: it shows no difference. */
+export const alwaysText = ({ always }: ArmScenario): string =>
+  always ? `, ${always} in every run` : "";
+
 /** What is missing for a verdict: "1 of 3 scenarios, 3 of 5 runs of each". */
 export function missingText({ cases, runs }: ArmVerdict): string {
   const parts = [
@@ -295,7 +300,7 @@ function armText(arms: readonly ArmComparison[], labels: ReadonlyMap<string, str
         ? "no result to compare"
         : `${score(s.with)} -> ${score(s.without)}`;
       out.push(
-        `      ${s.dataset}/${s.scenario}: ${compared}${s.use ? `, ${useText(s.use)}` : ""}`,
+        `      ${s.dataset}/${s.scenario}: ${compared}${alwaysText(s)}${s.use ? `, ${useText(s.use)}` : ""}`,
       );
     }
   }
@@ -657,9 +662,10 @@ export async function runScenarios(
           const arm = r.ablated
             ? ` ${variant ? "with" : "without"} ${labels.get(r.ablated) ?? r.ablated}`
             : "";
+          const again = r.retried ? `; second try, the first ended with: ${r.retried}` : "";
           const blocked = r.blocked ? `; sandbox blocked ${r.blocked.join(", ")}` : "";
           io.stderr(
-            `[${done}/${total}] ${r.dataset}/${r.scenario} ${r.vendor}${arm} #${r.index} score ${score}${cost}${why}${blocked}\n`,
+            `[${done}/${total}] ${r.dataset}/${r.scenario} ${r.vendor}${arm} #${r.index} score ${score}${cost}${why}${again}${blocked}\n`,
           );
         },
       });

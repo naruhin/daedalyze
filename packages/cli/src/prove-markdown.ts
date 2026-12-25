@@ -9,7 +9,9 @@ import {
   type ProofResult,
   scoreText,
   spanText,
+  tellingText,
   thresholdText,
+  tooHardText,
   useText,
   VERDICT_WORD,
 } from "./prove-result.ts";
@@ -24,7 +26,7 @@ export function resultMarkdown(r: ProofResult): string {
   const out = [
     `### ${text(r.label)}: ${VERDICT_WORD[v.kind]}`,
     "",
-    meaning(r).join(" "),
+    [...meaning(r), tellingText(r), tooHardText(r)].filter((line) => line !== undefined).join(" "),
     "",
     ...table(
       ["", "with it", "without it"],

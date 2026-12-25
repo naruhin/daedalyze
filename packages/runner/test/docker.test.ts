@@ -65,6 +65,7 @@ interface Call {
 function fakeDocker(
   onRun?: (call: Call) => Promise<{ code: number; stdout?: string }>,
   proxyLog = "",
+  address = "172.20.0.2",
 ): {
   exec: DockerExec;
   calls: Call[];
@@ -76,6 +77,11 @@ function fakeDocker(
     if (args[0] === "run" && !args.includes("-d") && onRun) {
       const r = await onRun(call);
       return { code: r.code, stdout: r.stdout ?? "", stderr: "" };
+    }
+    if (args[0] === "inspect") {
+      const network = `dz-net-${args.at(-1)?.replace("dz-proxy-", "")}`;
+      const networks = { bridge: { IPAddress: "172.17.0.2" }, [network]: { IPAddress: address } };
+      return { code: 0, stdout: `${JSON.stringify(networks)}\n`, stderr: "" };
     }
     if (args[0] === "logs") return { code: 0, stdout: "", stderr: proxyLog };
     return { code: 0, stdout: "", stderr: "" };
@@ -163,12 +169,13 @@ describe("docker driver", () => {
       "network create",
       "run -d",
       "network connect",
+      "inspect --format",
       "run --rm",
       "logs dz-proxy-1234abcd00004000",
       "rm -f",
       "network rm",
     ]);
-    const [create, proxy, , agent] = calls.map((c) => c.args);
+    const [create, proxy, , , agent] = calls.map((c) => c.args);
     expect(create).toEqual(["network", "create", "--internal", "dz-net-1234abcd00004000"]);
     expect(proxy?.slice(-4)).toEqual([
       "img:1",
@@ -179,6 +186,8 @@ describe("docker driver", () => {
     const a = agent ?? [];
     expect(a[a.indexOf("--network") + 1]).toBe("dz-net-1234abcd00004000");
     expect(a).toContain("HTTPS_PROXY=http://dz-proxy-1234abcd00004000:3128");
+    // The address of the proxy, so that its name needs no look-up.
+    expect(a[a.indexOf("--add-host") + 1]).toBe("dz-proxy-1234abcd00004000:172.20.0.2");
     expect(a).toContain("EVAL_X=1");
     expect(a).toContain("type=bind,source=/host/copy,target=/work");
     expect(a[a.indexOf("--user") + 1]).toBe("1000:1000");
@@ -188,7 +197,7 @@ describe("docker driver", () => {
     // The key reaches docker through its environment, never the command line.
     expect(a[a.indexOf("STUB_KEY") - 1]).toBe("-e");
     expect(calls.flatMap((c) => c.args).join(" ")).not.toContain(SECRET);
-    expect(calls[3]?.options?.env).toEqual({ STUB_KEY: SECRET });
+    expect(calls[4]?.options?.env).toEqual({ STUB_KEY: SECRET });
 
     expect(seen.homeText).toBe("trusted");
     expect(seen.exit).toMatchObject({ stdout: "out", sandboxHome: "/home/dz", timedOut: false });
@@ -235,6 +244,20 @@ describe("docker driver", () => {
     expect(calls.some((c) => c.args.includes("--mount"))).toBe(true);
     // Home and mocks are gone after the run.
     expect(readdirSync(tempBase)).toEqual([]);
+  });
+
+  it("leaves the proxy's name to docker when its address is not known", async () => {
+    for (const address of ["", "not an address"]) {
+      const { exec, calls } = fakeDocker(undefined, "", address);
+      const outcome = await dockerDriver(stubCli({}), {
+        image: "img:1",
+        exec,
+        hostEnv: { STUB_KEY: "k" },
+        tempBase: dir(),
+      })(request());
+      expect(outcome.status).toBe("completed");
+      expect(calls.flatMap((c) => c.args)).not.toContain("--add-host");
+    }
   });
 
   it("refuses to start without credentials", async () => {

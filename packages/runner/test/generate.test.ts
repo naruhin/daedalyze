@@ -131,6 +131,8 @@ describe("generationTargets", () => {
     expect(rulePrompt).toContain('"criterion"');
     expect(GENERATE_SYSTEM).toMatch(/Do not name the component/);
     expect(GENERATE_SYSTEM).toMatch(/there is no diff, branch, pull request/);
+    expect(GENERATE_SYSTEM).toMatch(/Nobody answers questions during the run/);
+    expect(GENERATE_SYSTEM).toMatch(/one to three things .* passes every sound way/);
     expect(prompt).not.toContain("<repository-files>");
     const grounded = generatePrompt(skill, targets, { positive: 1, negative: 1 }, [
       "README.md",

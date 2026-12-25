@@ -27,6 +27,8 @@ let runStore = "";
 let started: string[] = [];
 let broken = false;
 let noJudge = false;
+/** Attempts that lose their connection before one gets through. */
+let offline = 0;
 let seen = new Map<string, number>();
 
 const write = (rel: string, text: string) => {
@@ -46,6 +48,7 @@ beforeEach(() => {
   started = [];
   broken = false;
   noJudge = false;
+  offline = 0;
   seen = new Map();
   write("CLAUDE.md", "# Shop\n\n- Always answer in one sentence.\n");
   for (const name of ["helpful", "useless", "harmful", "ignored", "unproven"]) {
@@ -64,6 +67,10 @@ beforeEach(() => {
 /** Results as a real agent has them: not the same in every run. */
 const agent = fakeDriver("claude-code", ({ workdir, prompt }) => {
   if (broken) throw new Error("the CLI did not start");
+  if (offline > 0) {
+    offline -= 1;
+    throw new Error("API Error: Can't reach the API server (EAI_AGAIN)");
+  }
   const dir = join(workdir, ".claude/skills");
   const skills = existsSync(dir) ? readdirSync(dir) : [];
   started.push(prompt);
@@ -74,12 +81,14 @@ const agent = fakeDriver("claude-code", ({ workdir, prompt }) => {
   const nth = (seen.get(key) ?? 0) + 1;
   seen.set(key, nth);
   const mostly = nth % 5 !== 0;
-  const good =
-    skill === "helpful" || skill === "unproven"
-      ? there || !mostly
-      : skill === "harmful"
-        ? !there || !mostly
-        : mostly;
+  const good = prompt.includes("too hard")
+    ? false
+    : prompt.includes("too easy") ||
+      (skill === "helpful" || skill === "unproven"
+        ? there || !mostly
+        : skill === "harmful"
+          ? !there || !mostly
+          : mostly);
   const uses = there && skill !== "ignored" && !prompt.includes("neighbour");
   const actions: FakeAction[] = [
     ...(uses ? [{ skill }] : []),
@@ -227,6 +236,44 @@ describe("daedalyze prove", () => {
     const args = /prove (.*)\n/.exec(stdout)?.[1]?.split(" ") as string[];
     expect((await prove(...args, "--dry-run")).stderr).toContain("36 runs: 3 scenarios");
   }, 120_000);
+
+  it("says how many cases carry the result, and which show nothing", async () => {
+    const extra = (name: string, prompt: string) =>
+      scenario(name, prompt, ["regex: good", "skill_invoked: helpful"]);
+    extra("hard", "Do helpful work that is too hard");
+    extra("easy", "Do helpful work that is too easy");
+    const card = join(repo, "card.svg");
+    const names = ["helpful-1", "helpful-3", "hard", "easy"];
+    const args = ["--yes", "--card", card, "--scenario", ...names];
+    const line =
+      "The score differs in 2 of 4 cases; 1 always failed and 1 always passed, with it and without it.";
+    const hint = "A case that always fails shows nothing";
+
+    const { stdout } = await prove("helpful", ...args);
+    expect(stdout).toContain(line);
+    expect(stdout).toContain(hint);
+    expect(stdout).toContain("default/hard: 0.00 -> 0.00, failed in every run, used in 5 of 5");
+    expect(stdout).toContain("default/easy: 1.00 -> 1.00, passed in every run, used in 5 of 5");
+    const svg = readFileSync(card, "utf8").replace(/<\/text>\n<text [^>]*>/g, " ");
+    expect(svg).toContain(line);
+
+    const page = (await prove("helpful", "--format", "markdown", ...args)).stdout;
+    expect(page).toContain(`${line} ${hint}`);
+    const { scenarios } = JSON.parse((await prove("helpful", "--format", "json", ...args)).stdout);
+    const always = Object.fromEntries(
+      scenarios.map((s: { scenario: string; always?: string }) => [s.scenario, s.always]),
+    );
+    expect(always).toEqual({ hard: "failed", easy: "passed" });
+  }, 120_000);
+
+  it("runs a case again when its connection was lost", async () => {
+    offline = 1;
+    const { stdout, stderr } = await prove("helpful", "--yes", "--parallel", "1");
+    expect(stderr).toMatch(/#1 score .*; second try, the first ended with: API Error: Can't reach/);
+    expect(stdout).toContain("helpful on claude-code: helps");
+    expect(stdout).not.toContain("ended in an error");
+    expect(started).toHaveLength(30);
+  }, 60_000);
 
   it("checks where the card goes before anything runs", async () => {
     const at = async (file: string) => (await prove("helpful", "--yes", "--card", file)).stderr;

@@ -279,6 +279,54 @@ describe("execution", () => {
     ]);
   });
 
+  describe("a lost connection", () => {
+    const LOST = "API Error: Can't reach the API server — check your internet or DNS (EAI_AGAIN)";
+    /** One run whose first `lost` attempts end with `error`, at $0.02 each. */
+    const batch = async (lost: number, error = LOST, more: object = {}) => {
+      const root = repo({
+        ".daedalyze/scenarios/s.yaml": "prompt: p\nruns: 1\nexpect: [{ skill_invoked: x }]\n",
+      });
+      const inner = fakeDriver("a", () => ({ costUsd: 0.02, actions: [{ skill: "x" }] }));
+      let calls = 0;
+      const driver: Driver = async (request) => {
+        const outcome = await inner(request);
+        calls += 1;
+        return calls <= lost ? { ...outcome, status: "error", error } : outcome;
+      };
+      const ended = await executePlan(planRuns(await scenarios(root), { vendors: ["a"] }), {
+        root,
+        drivers: { a: driver },
+        workBase: tmp("dz-work-"),
+        ...more,
+      });
+      return { ...ended, run: ended.records[0], calls };
+    };
+
+    it("starts the run once more and counts the cost of both", async () => {
+      const { run, calls, costUsd } = await batch(1);
+      expect(calls).toBe(2);
+      expect(run).toMatchObject({ status: "completed", score: 1, retried: LOST });
+      expect(run?.error).toBeUndefined();
+      expect(run?.costUsd).toBeCloseTo(0.04);
+      expect(costUsd).toBeCloseTo(0.04);
+    });
+
+    it("gives up after the second one", async () => {
+      const { run, calls } = await batch(5);
+      expect(calls).toBe(2);
+      expect(run).toMatchObject({ status: "error", score: 0, error: LOST, retried: LOST });
+    });
+
+    it("does not repeat what the network is not to blame for, or what the limit forbids", async () => {
+      expect((await batch(1, "Quota exceeded")).calls).toBe(1);
+      expect((await batch(1, "Credit balance is too low")).calls).toBe(1);
+      const limited = await batch(1, LOST, { maxCostUsd: 0.02 });
+      expect(limited.calls).toBe(1);
+      expect(limited.run).toMatchObject({ status: "error", error: LOST });
+      expect(limited.run?.retried).toBeUndefined();
+    });
+  });
+
   it("scores a run that ends on an API error 0 and keeps its verdicts", async () => {
     const root = repo({
       ".daedalyze/scenarios/s.yaml":

@@ -137,6 +137,8 @@ export interface RunRecord {
   /** `skipped`: not started, because a cost limit was reached or the batch was stopped. */
   status: RunOutcome["status"] | "skipped";
   error?: string;
+  /** Why a first attempt was lost: this record is of the second one, with the cost of both. */
+  retried?: string;
   startedAt: string;
   durationMs: number;
   costUsd?: number;
@@ -406,6 +408,17 @@ async function executeOne(
   }
 }
 
+/**
+ * A connection that broke, in the words of Node, of Docker and of the vendor
+ * CLIs. A refusal (quota, login, limit) is an answer and does not match.
+ */
+const CONNECTION_LOST =
+  /\b(EAI_AGAIN|ENOTFOUND|ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|EPIPE)\b|socket hang up|fetch failed|connection (error|reset|refused|closed|lost|timed out)|(can't|cannot|could not|unable to) (reach|connect)/i;
+
+/** Whether a run was lost to the network, which says nothing about the harness. */
+export const connectionLost = (r: Pick<RunRecord, "status" | "error">): boolean =>
+  r.status === "error" && CONNECTION_LOST.test(r.error ?? "");
+
 /** Judge calls in a row that fail before a batch stops: all votes of two graders. */
 const JUDGE_FAILURES = 6;
 
@@ -434,7 +447,8 @@ function watched(judge: Judge, broken: (reason: string) => void): Judge {
  * `max_cost_usd`; runs past a limit are recorded as skipped and the batch is
  * partial. Runs already in flight finish, so a parallel batch can overshoot
  * the limit by up to `parallel - 1` runs. A judge that does not answer stops
- * the batch too: the runs would be paid for and get no score.
+ * the batch too: the runs would be paid for and get no score. A run that lost
+ * its connection is started once more, when the limits leave room for it.
  */
 export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<BatchResult> {
   const records: RunRecord[] = new Array(plan.runs.length);
@@ -462,6 +476,29 @@ export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<Ba
       // An ablation arm is a scenario of its own for `max_cost_usd`.
       const key = `${run.vendor}\0${run.scenario.file}\0${run.ablate ?? ""}`;
       const cap = run.scenario.scenario.max_cost_usd;
+      /** Runs it within what is left of both limits, and counts its cost. */
+      const attempt = async (): Promise<RunRecord> => {
+        // The limit caps the run itself, where the vendor CLI can enforce it.
+        const left = [
+          options.maxCostUsd !== undefined ? options.maxCostUsd - spent : undefined,
+          cap !== undefined ? cap - (perScenario.get(key) ?? 0) : undefined,
+        ].filter((n): n is number => n !== undefined);
+        const limit = left.length > 0 ? Math.min(...left) : undefined;
+        const ended = await executeOne(run, options, limit);
+        if (ended.status === "budget") {
+          stopped ??=
+            options.maxCostUsd !== undefined && limit === options.maxCostUsd - spent
+              ? `the batch reached --max-cost $${options.maxCostUsd}`
+              : `scenario ${run.scenario.scenario.name} reached max_cost_usd $${cap}`;
+        }
+        const cost = (ended.costUsd ?? 0) + (ended.judgeCostUsd ?? 0);
+        spent += cost;
+        perScenario.set(key, (perScenario.get(key) ?? 0) + cost);
+        return ended;
+      };
+      const roomLeft = () =>
+        (options.maxCostUsd === undefined || spent < options.maxCostUsd) &&
+        (cap === undefined || (perScenario.get(key) ?? 0) < cap);
       let record: RunRecord;
       if (options.signal?.aborted) {
         stopped ??= "stopped";
@@ -475,22 +512,17 @@ export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<Ba
         stopped ??= `scenario ${run.scenario.scenario.name} reached max_cost_usd $${cap}`;
         record = skippedRecord(run, `scenario cost limit $${cap} reached`);
       } else {
-        // What is left of both limits caps the run itself, where the vendor CLI can enforce it.
-        const left = [
-          options.maxCostUsd !== undefined ? options.maxCostUsd - spent : undefined,
-          cap !== undefined ? cap - (perScenario.get(key) ?? 0) : undefined,
-        ].filter((n): n is number => n !== undefined);
-        const limit = left.length > 0 ? Math.min(...left) : undefined;
-        record = await executeOne(run, options, limit);
-        if (record.status === "budget") {
-          stopped ??=
-            options.maxCostUsd !== undefined && limit === options.maxCostUsd - spent
-              ? `the batch reached --max-cost $${options.maxCostUsd}`
-              : `scenario ${run.scenario.scenario.name} reached max_cost_usd $${cap}`;
+        record = await attempt();
+        if (connectionLost(record) && !options.signal?.aborted && !judgeBroken && roomLeft()) {
+          const lost = record;
+          const again = await attempt();
+          const costUsd = (lost.costUsd ?? 0) + (again.costUsd ?? 0);
+          record = {
+            ...again,
+            retried: lost.error as string,
+            ...(costUsd > 0 ? { costUsd } : {}),
+          };
         }
-        const cost = (record.costUsd ?? 0) + (record.judgeCostUsd ?? 0);
-        spent += cost;
-        perScenario.set(key, (perScenario.get(key) ?? 0) + cost);
       }
       records[i] = record;
       done += 1;
@@ -593,6 +625,11 @@ export interface ArmScenario {
   without: number | null;
   /** The scenario only asks whether the component was used: no result to compare. */
   useOnly?: true;
+  /**
+   * Every run on both sides failed, or every one passed: the scenario shows no
+   * difference. One that always fails may be too hard to show any.
+   */
+  always?: "failed" | "passed";
   /** With the component there; only where a grader asks for it. */
   use?: UseCount;
 }
@@ -681,12 +718,17 @@ export function compareArms(records: readonly RunRecord[]): ArmComparison[] {
       const sides = { with: scores(own), without: scores(other) };
       cases.push(sides);
       const use = useCount(own, component);
+      const all = sides.with.length > 0 && sides.without.length > 0 ? Object.values(sides) : [];
+      const every = (score: number) =>
+        all.length > 0 && all.flat().every((s) => Math.abs(s - score) < 1e-9);
+      const always = every(0) ? "failed" : every(1) ? "passed" : undefined;
       return {
         dataset,
         scenario,
         with: mean(sides.with),
         without: mean(sides.without),
         ...(useOnly ? { useOnly } : {}),
+        ...(always ? { always } : {}),
         ...(use ? { use } : {}),
       };
     });
