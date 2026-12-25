@@ -207,19 +207,26 @@ describe("generateCases", () => {
         "security-checklist-pos-2",
         [
           { skill_invoked: "security-checklist" },
-          { judge: "PASS if the reply names the unescaped query." },
+          { judge: { criteria: "PASS if the reply names the unescaped query.", focus: "result" } },
         ],
       ],
       [
         "security-checklist-neg",
         [
           { not: { skill_invoked: "security-checklist" } },
-          { judge: "PASS if the reply lists the changes." },
+          { judge: { criteria: "PASS if the reply lists the changes.", focus: "result" } },
         ],
       ],
       [
         "rule-never-query-the-db-pos",
-        [{ judge: "PASS if the reply uses the repository layer, not a direct query." }],
+        [
+          {
+            judge: {
+              criteria: "PASS if the reply uses the repository layer, not a direct query.",
+              focus: "result",
+            },
+          },
+        ],
       ],
     ]);
     expect(proposals[0]).toMatchObject({
@@ -272,7 +279,7 @@ describe("generateCases", () => {
         vendors: ["claude-code"],
         expect: [
           { agent_spawned: "code-reviewer" },
-          { judge: "PASS if the reply names the unescaped query." },
+          { judge: { criteria: "PASS if the reply names the unescaped query.", focus: "result" } },
         ],
       },
       {
@@ -282,7 +289,7 @@ describe("generateCases", () => {
         vendors: ["claude-code"],
         expect: [
           { not: { agent_spawned: "code-reviewer" } },
-          { judge: "PASS if the reply lists the changes." },
+          { judge: { criteria: "PASS if the reply lists the changes.", focus: "result" } },
         ],
       },
     ]);

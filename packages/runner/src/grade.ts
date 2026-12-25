@@ -240,6 +240,19 @@ export function textOf(target: Target, ev: RunEvidence): { text?: string; missin
       missing: "no workspace of the run",
     };
   }
+  if (target === "result") {
+    // Half of it would let a judge miss the other half: then it is not decided.
+    if (ev.lastMessage === undefined) return { missing: "no reply text" };
+    if (!ev.changedFiles) return { missing: "no workspace of the run" };
+    const files = ev.changedFiles.map((f) => `=== ${f.path} ===\n${f.text}`);
+    return {
+      text: [
+        `=== final reply ===\n${ev.lastMessage}`,
+        ...(files.length > 0 ? files : ["=== no file was created or changed ==="]),
+      ].join("\n\n"),
+      missing: "",
+    };
+  }
   if (!ev.readFile) return { missing: "no workspace" };
   return { text: ev.readFile(target.path) ?? undefined, missing: `${target.path} does not exist` };
 }

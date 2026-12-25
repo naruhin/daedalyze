@@ -354,6 +354,11 @@ export interface RunRequest {
   prompt: string;
   /** Working copy of the repository the run may modify; the vendor CLI starts here. */
   workdir: string;
+  /**
+   * To be called by a driver that changed the copy itself, before the agent
+   * starts: so its changes do not count as work of the agent.
+   */
+  prepared?: () => Promise<void>;
   model?: string;
   maxTurns: number;
   /** Cost the run may still spend, in USD; a CLI that can stop itself at a cost uses it. */

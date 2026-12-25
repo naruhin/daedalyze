@@ -30,8 +30,8 @@ unknown means the evidence is missing (an imported log has no tool inputs or rep
 left out of the score. The run score is the weighted share of graders passed; a scenario passes
 when its mean score reaches `--threshold` (default 1). `regex` and `judge` look at a `target`:
 `last_message` (default), `trace`, `files` (paths of created files, no contents), a file
-(`{ source: file, path }`) or `changed_files` (the contents of every file the run created or
-changed). A run the vendor CLI stopped at its cost limit gets no score and marks the batch partial.
+(`{ source: file, path }`), `changed_files` (the contents of every file the run created or
+changed) or `result` (the reply together with those files). A run the vendor CLI stopped at its cost limit gets no score and marks the batch partial.
 
 Rule checks live in `.daedalyze/rules/<name>.yaml`: `rule` (a fragment of the rule's text, or its
 id), optional `vendors` and `applies` (the check counts only in runs where this passes) and
@@ -72,7 +72,7 @@ check: { tool_order: { before: "Bash(npm test *)", after: "Bash(git commit *)" }
 
 `judge` (`llm`) asks a pinned model (`claude-opus-5-5`) whether the reply, a file or the list of
 created files meets a PASS/FAIL criterion: two votes, a third when they disagree, the majority
-decides. Texts over 8000 characters are not judged. The judge runs the `claude` CLI on your
+decides. Texts over 8000 characters are not judged (24,000 with `result`). The judge runs the `claude` CLI on your
 machine with your own login, in an empty directory with tools off; its cost counts toward the
 limits. `--no-judge` leaves these graders unknown.
 

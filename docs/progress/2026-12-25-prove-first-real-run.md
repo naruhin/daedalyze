@@ -13,6 +13,6 @@ sandbox, no verdict expected from so few runs. The skill was used in all runs th
   looked like a gain by the skill. Such runs are left out and shown apart.
 - The judge failed because `claude` was started inside another Claude Code session and inherited its variables together with
   `CLAUDE_CODE_OAUTH_TOKEN`. In a clean environment the same token works. Not changed.
-- Left: a generated criterion looks at the final reply only. An agent that writes a migration to a file and sums it up fails
+- A generated criterion looked at the final reply only (changed since, see `2026-12-25-judge-sees-files.md`). An agent that writes a migration to a file and sums it up fails
   it, although the file has what is asked for. That happened in one of two runs with the skill.
 - Left: the full run of 60 (C9).

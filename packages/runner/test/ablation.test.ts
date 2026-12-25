@@ -550,3 +550,65 @@ describe("ablation costs", () => {
     expect(batch.records.map((r) => r.status)).toEqual(["completed", "completed"]);
   });
 });
+
+describe("what the agent changed", () => {
+  it.each([
+    ["the cut of the ablation", false],
+    ["what the driver prepared", true],
+  ])("does not hold %s", async (_what, prepares) => {
+    const root = repo({
+      "CLAUDE.md": "# Shop\n\n- Always answer in one sentence.\n- Never edit generated files.\n",
+      "settings.json": "{}",
+      ".daedalyze/scenarios/one.yaml":
+        "prompt: Do it\nexpect:\n  - { judge: { criteria: PASS if done, focus: result } }\n",
+    });
+    const seen: string[] = [];
+    const file = "CLAUDE.md";
+    const plan = planRuns((await loadDataset(root)).scenarios, {
+      vendors: ["claude-code"],
+      runs: 1,
+      ablate: [{ id: "rule", vendor: "claude-code" }],
+    });
+    const fake = fakeDriver("claude-code", () => ({
+      actions: [{ write: "src/a.ts", text: "export {};" }, { reply: "Done" }],
+    }));
+    await executePlan(plan, {
+      root,
+      drivers: {
+        "claude-code": async (request) => {
+          if (prepares) {
+            writeFileSync(join(request.workdir, "settings.json"), '{"changed": "by the driver"}');
+            await request.prepared?.();
+          }
+          return fake(request);
+        },
+      },
+      ablations: new Map([
+        [
+          "rule",
+          {
+            id: "rule",
+            vendor: "claude-code",
+            label: "rule",
+            edits: [{ file, range: [3, 3], newText: "" }],
+            removed: new Set(["rule"]),
+            mcpOff: [],
+          },
+        ],
+      ]),
+      judge: {
+        model: "j",
+        call: async ({ prompt }) => {
+          seen.push(prompt);
+          return { text: '{"verdict":"PASS","reason":"r"}' };
+        },
+      },
+    });
+    expect(seen).toHaveLength(4);
+    for (const prompt of seen) {
+      expect(prompt).toContain("=== src/a.ts ===\nexport {};");
+      expect(prompt).not.toContain("CLAUDE.md");
+      expect(prompt).not.toContain("settings.json");
+    }
+  });
+});

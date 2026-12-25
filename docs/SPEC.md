@@ -933,7 +933,8 @@ Generated and mined scenarios enter the dataset only after a human confirms them
 - Before the calls the command shows what will be sent and to which model, and asks for confirmation
   (`--yes`, `--dry-run`). The defaults are 20 components, 2 positive and 1 negative case for each,
   and a limit of $2 (`--limit`, `--positive`, `--negative`, `--max-cost`).
-- Every case gets a `judge` with a criterion for the result that the model writes; a case without one is
+- Every case gets a `judge` with `focus: result` and a criterion that the model writes: an agent may put its work in the
+  reply or in a file; a case without one is
   dropped. The criterion does not mention the component or its steps, because it also decides the runs
   without the component. A positive case of a skill or agent also gets `skill_invoked`/`agent_spawned`, a negative one
   their `not`. Proposals are written to `.daedalyze/proposals/generated-<time>.yaml` with
@@ -1022,12 +1023,13 @@ Generated and mined scenarios enter the dataset only after a human confirms them
   contents of all files created or changed in the run (Daedalyze's own target: a rule check needs the
   code the agent wrote, and the paths are not known in advance). A file counts as changed when its
   size or modification time differs; a file longer than 100,000 characters is truncated, and the
-  total is at most 1,000,000.
+  total is at most 1,000,000. `result` is the reply together with those files; without one of the two, as in an imported
+  session, it is unknown.
 - `judge` (`llm`) judges the text the grader looks at (`focus`: the reply, a file, the list of
   created files, changed files, the transcript) against a criterion. The judge is a pinned model
   (`claude-opus-5-5`; `--judge-model` changes it deliberately), effort `low`, no tools. The first two
   votes are asked in parallel; the third only if they disagreed or one of them failed. The majority
-  of three decides; without a majority the grader is "unknown". Texts longer than 8000 characters
+  of three decides; without a majority the grader is "unknown". Texts longer than 8000 characters, or 24,000 with `result`,
   are not judged ("unknown").
 - The text of the run is passed to the judge as data in `<evidence>` tags; the system prompt tells it
   to ignore anything in the text addressed to the judge. The run result records the verdict, the

@@ -296,7 +296,10 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
         for (const [i, [, mock]] of mocks.entries())
           await writeFile(join(mockDir, `mock-${i}.json`), JSON.stringify(mock));
       }
-      await cli.prepare?.(request.workdir);
+      if (cli.prepare) {
+        await cli.prepare(request.workdir);
+        await request.prepared?.();
+      }
 
       const must = async (args: string[], what: string) => {
         const result = await exec(args);

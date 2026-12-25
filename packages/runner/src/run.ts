@@ -290,7 +290,11 @@ async function executeOne(
     ...(options.workBase ? { base: options.workBase } : {}),
   });
   try {
-    if (ablation) await applyAblation(ws.dir, ablation);
+    if (ablation) {
+      await applyAblation(ws.dir, ablation);
+      // Else a judge would take the cut in an instruction file for the agent's work.
+      await ws.settle();
+    }
     const timeout = AbortSignal.timeout(scenario.timeout_seconds * 1000);
     const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
     let outcome: RunOutcome;
@@ -299,6 +303,7 @@ async function executeOne(
         runId,
         prompt: scenario.prompt,
         workdir: ws.dir,
+        prepared: () => ws.settle(),
         ...(scenario.model ? { model: scenario.model } : {}),
         maxTurns: scenario.max_turns,
         ...(maxCostUsd !== undefined ? { maxCostUsd } : {}),

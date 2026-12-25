@@ -67,6 +67,8 @@ export interface Workspace {
   /** Contents of a repo-relative file after the run, or null. */
   readFile(path: string): Promise<string | null>;
   /** Removes the copy. */
+  /** What is there now is the start: only later changes count as created or changed. */
+  settle(): Promise<void>;
   dispose(): Promise<void>;
 }
 
@@ -148,13 +150,21 @@ export async function prepareWorkspace(
       [root, dir],
     ]);
   }
-  const before = new Set(await listFiles(dir));
+  const before = new Set<string>();
   const fingerprint = async (path: string) => {
     const s = await stat(join(dir, path)).catch(() => null);
     return s ? `${s.size}:${s.mtimeMs}` : null;
   };
   const fingerprints = new Map<string, string | null>();
-  for (const path of before) fingerprints.set(path, await fingerprint(path));
+  const settle = async () => {
+    before.clear();
+    fingerprints.clear();
+    for (const path of await listFiles(dir)) {
+      before.add(path);
+      fingerprints.set(path, await fingerprint(path));
+    }
+  };
+  await settle();
   const inside = (path: string) => {
     const full = resolve(dir, path);
     return full === dir || full.startsWith(`${dir}${sep}`) ? full : null;
@@ -175,6 +185,7 @@ export async function prepareWorkspace(
       if (!full) return null;
       return readFile(full, "utf8").catch(() => null);
     },
+    settle,
     dispose: () => removeTemp(parent),
   };
 }
