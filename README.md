@@ -206,7 +206,7 @@ denial, and the tokens each one added. Past sessions can be replayed with pause,
 It only reads the log and stores nothing.
 
 - **Signals**: a session that waits for you, a call that runs far longer than usual, calls that keep failing.
-  **Notify me** tells you in the browser and in VS Code.
+  **Notify me** tells you while you look elsewhere, in the browser, in VS Code and in JetBrains IDEs.
 - **Hints**: files read again, results that fill the context, hooks that block most of their runs. They are on the page
   of a past session too.
 - **As much as you want to see**: everything, what is in use, what is used a lot, or only the few components that do

@@ -9,8 +9,8 @@ Phase 0 is closed. Phase 1 is closed. Phase 2: steps 1–4 are done; steps 5 and
 6 are done in code and checked with a real run on Claude Code (Codex is waiting for a key with quota);
 step 7 is done and checked with real calls on Claude Code; steps 8 and 9 are done and checked; step 10
 is done. The phase criterion is met on Claude Code (repeatability, cost cap); runs on Codex are
-missing. Of the [backlog](BACKLOG.md), M1 to M6, I4, I5, I6, I9 and I10 are done, and so is Live up to step 4b. I7 waits for real runs on Codex; of I11 (Copilot CLI) the files of a repository, of the user, plugins, policies, past and running sessions are read, and runs and editing work; what is left needs a token. `pnpm check`:
-1909 tests, 34 Biome warnings. The code is in a public GitHub repository, branch `main`; the newest
+missing. Of the [backlog](BACKLOG.md), M1 to M6, I2 to I6, I9 and I10 are done, and so is Live up to step 4b. I7 waits for real runs on Codex; of I11 (Copilot CLI) the files of a repository, of the user, plugins, policies, past and running sessions are read, and runs and editing work; what is left needs a token. `pnpm check`:
+1946 tests, 34 Biome warnings. The code is in a public GitHub repository, branch `main`; the newest
 release is 0.2.0: npm, the VS Code Marketplace, Open VSX, the JetBrains Marketplace.
 
 ### Open checks
@@ -27,6 +27,7 @@ decision is needed and the work then continues here.
 | C3  | `dataset mine` on real logs: quality of the proposals, secret redaction                                                                                                          | maint.   | Phase 2, step 3    |
 | C4  | Re-import of Codex 0.166 sessions after the prompt fix: session `01a1a6fb…` should have 3 prompts                                                                                | maint.   | Phase 1            |
 | C7  | Codex layers and project trust compared with an installed Codex. Done for the repository, the user and the managed layer (`test/reality`); left: requirements that are not files | together | Phase 0            |
+| C8  | Notices in a running JetBrains IDE: a notification appears while the editor has the focus, and **Show session** opens the session on the Live screen                             | maint.   | Backlog, I3        |
 
 ### Publishing (needs the maintainer's accounts)
 

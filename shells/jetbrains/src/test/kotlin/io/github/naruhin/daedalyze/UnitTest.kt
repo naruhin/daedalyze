@@ -28,6 +28,29 @@ class FramingTest {
     }
 }
 
+class LiveNoticeTest {
+    private fun parse(json: String) = LiveNotice.parse(JsonParser.parseString(json))
+
+    @Test
+    fun `reads a notice of the page and leads back to its session`() {
+        val notice = parse("""{"text":"It waits.","session":{"vendor":"codex","sessionId":"L1"}}""")!!
+        assertEquals("It waits.", notice.text)
+        assertEquals(
+            JsonParser.parseString("""{"type":"focus","route":"live","session":{"vendor":"codex","sessionId":"L1"}}"""),
+            notice.focus(),
+        )
+    }
+
+    @Test
+    fun `drops a malformed notice`() {
+        assertNull(LiveNotice.parse(null))
+        for (bad in listOf(
+            "[]", "{}", """{"text":"x"}""", """{"text":"x","session":"L1"}""",
+            """{"text":"x","session":{"vendor":"codex"}}""", """{"text":1,"session":{"vendor":"codex","sessionId":"L1"}}""",
+        )) assertNull(bad, parse(bad))
+    }
+}
+
 class NodeVersionTest {
     @Test
     fun `accepts 22_15 and later`() {

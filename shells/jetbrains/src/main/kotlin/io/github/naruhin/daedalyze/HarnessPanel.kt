@@ -165,6 +165,7 @@ class HarnessPanel(private val service: HarnessService) : Disposable {
                 service.open(location.string("file") ?: return, (location.int("line") ?: 1).coerceAtLeast(1))
             }
             "settings" -> service.openSettings()
+            "notice" -> LiveNotice.parse(message.get("notice"))?.let(service::tell)
             "ready" -> {
                 val waiting = synchronized(this) { queued.also { queued = null } }
                 waiting?.forEach(::post)

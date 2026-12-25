@@ -33,7 +33,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | M8  | Result card                           | Must have    | S    | New                  | M7         | Not started |
 | I1  | Transfer between vendors              | Important    | L    | Partly (phase 3)     | M1         | Not started |
 | I2  | Compaction forecast                   | Important    | M    | Specified            | —          | Done        |
-| I3  | Session notifications                 | Important    | M    | Specified            | I2 in part | In progress |
+| I3  | Session notifications                 | Important    | M    | Specified            | I2 in part | Done        |
 | I4  | Hints outside the Live screen         | Important    | M    | Specified            | —          | Done        |
 | I5  | Automatic refresh in the browser      | Important    | M    | Specified            | —          | Done        |
 | I6  | More security lint rules              | Important    | M    | Partly (Static lint) | —          | Done        |
@@ -351,7 +351,8 @@ feature is on by default.
 
 **Problem.** The user has to keep the Live screen open to notice that a session needs them.
 
-**State.** **Notify me** works in the browser and in VS Code, with a switch per event. Left: JetBrains.
+**State.** Done. **Notify me** works in the browser, in VS Code and in JetBrains, with a switch per event. Not yet seen in
+a running JetBrains IDE (check C8 in [`PROGRESS.md`](PROGRESS.md)).
 
 **Scope**
 

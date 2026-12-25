@@ -61,7 +61,7 @@ export interface Transport {
   open?(location: FileLocation): void;
   /** Opens the settings of the shell; absent where a link does it (VS Code) or there are none. */
   openSettings?(): void;
-  /** Absent where the shell has none (JetBrains). */
+  /** Absent where the browser has none. */
   readonly notices?: Notices;
 }
 
@@ -140,7 +140,7 @@ export type HostMessage =
   | { type: "rpc"; id: number; method: string; params?: unknown }
   | { type: "cancel"; id: number }
   | { type: "open"; location: FileLocation }
-  /** Show a notice; its button sends `focus` back. Sent by the VS Code page only. */
+  /** Show a notice; its button sends `focus` back. Sent by the pages of the editors. */
   | { type: "notice"; notice: Notice }
   /** Open the settings of the shell; sent by the JetBrains page only. */
   | { type: "settings" }
@@ -196,15 +196,11 @@ export function shellTransport(
       ) as never,
     onNotification: (listener) => calls.subscribe(listener),
     open: (location) => api.postMessage({ type: "open", location }),
-    ...(host === "vscode"
-      ? {
-          notices: {
-            show: (notice: Notice) => api.postMessage({ type: "notice", notice }),
-            allowed: () => true,
-            allow: async () => true,
-          },
-        }
-      : {}),
+    notices: {
+      show: (notice) => api.postMessage({ type: "notice", notice }),
+      allowed: () => true,
+      allow: async () => true,
+    },
     ...(host === "jetbrains" ? { openSettings: () => api.postMessage({ type: "settings" }) } : {}),
   };
 }
