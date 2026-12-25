@@ -1,11 +1,14 @@
 import type { Method } from "@daedalyze/server/protocol";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { configure, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { createQueryClient, TransportContext } from "../src/api.ts";
 import { useUi } from "../src/store.ts";
 import { type FileLocation, RpcError, type Transport } from "../src/transport.ts";
 import data from "./data/basic.json" with { type: "json" };
+
+// As in vitest.config.ts: on a slow machine of CI a screen may need more than the usual second.
+if (process.env.CI) configure({ asyncUtilTimeout: 5_000 });
 
 interface Recorded {
   method: string;

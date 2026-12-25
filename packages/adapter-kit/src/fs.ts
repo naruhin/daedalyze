@@ -165,11 +165,36 @@ export class ReadLog {
   }
 }
 
-const recording = new AsyncLocalStorage<ReadLog>();
+/** One reading: its log, and what the disk held when it was first asked, by absolute path. */
+class Recording {
+  readonly texts = new Map<string, Promise<string | null>>();
+  readonly entries = new Map<string, Promise<Entry[]>>();
+  readonly log: ReadLog;
+  constructor(log: ReadLog) {
+    this.log = log;
+  }
+}
 
-/** Runs `work` and notes in `log` what it reads through this module, also when it fails. */
+const recording = new AsyncLocalStorage<Recording>();
+
+/**
+ * Runs `work` and notes in `log` what it reads through this module, also when it fails.
+ * Every file and directory is taken from the disk once: several adapters read the same
+ * ones, and a change halfway must not show each of them another state.
+ */
 export function recordReads<T>(log: ReadLog, work: () => Promise<T>): Promise<T> {
-  return recording.run(log, work);
+  return recording.run(new Recording(log), work);
+}
+
+/** The value kept under `path`, made on the first call. */
+function once<T>(kept: Map<string, Promise<T>> | undefined, path: string, make: () => Promise<T>) {
+  const key = resolve(path);
+  let value = kept?.get(key);
+  if (!value) {
+    value = make();
+    kept?.set(key, value);
+  }
+  return value;
 }
 
 interface Entry {
@@ -179,7 +204,11 @@ interface Entry {
 }
 
 /** Entries of a directory given by its absolute path; none when there is no such directory. */
-async function entriesOf(path: string): Promise<Entry[]> {
+function entriesOf(path: string): Promise<Entry[]> {
+  return once(recording.getStore()?.entries, path, () => entriesOnDisk(path));
+}
+
+async function entriesOnDisk(path: string): Promise<Entry[]> {
   try {
     return (await readdir(path, { withFileTypes: true })).map((entry) => ({
       name: entry.name,
@@ -205,15 +234,15 @@ export async function readText(
   rel: string,
   { part = false }: { part?: boolean } = {},
 ): Promise<string | null> {
-  const log = recording.getStore();
+  const log = recording.getStore()?.log;
   // Noted before the reading: a file that cannot be read now may be readable later.
-  log?.file(root, join(root, rel), undefined);
-  const text = await textOf(root, rel);
+  if (!log?.files.has(resolve(root, rel))) log?.file(root, join(root, rel), undefined);
+  const text = await textOf(root, rel, part);
   if (!part) log?.file(root, join(root, rel), text);
   return text;
 }
 
-async function textOf(root: string, rel: string): Promise<string | null> {
+async function textOf(root: string, rel: string, part: boolean): Promise<string | null> {
   const overlay = overlayOf(root);
   if (overlay) {
     const place = await overlay.place(rel);
@@ -221,8 +250,15 @@ async function textOf(root: string, rel: string): Promise<string | null> {
     const text = place === undefined ? undefined : overlay.files.get(place);
     if (text !== undefined) return text;
   }
+  const path = join(root, rel);
+  // A file of which only a part may be used is not kept as a whole.
+  if (part) return textOnDisk(path);
+  return once(recording.getStore()?.texts, path, () => textOnDisk(path));
+}
+
+async function textOnDisk(path: string): Promise<string | null> {
   try {
-    return await readFile(join(root, rel), "utf8");
+    return await readFile(path, "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     if ((error as NodeJS.ErrnoException).code === "EISDIR") return null;
@@ -249,7 +285,7 @@ async function list(
   wants: DirRead["wants"][number],
 ): Promise<{ name: string; isDirectory: boolean }[]> {
   let entries = await entriesOf(join(root, rel));
-  recording.getStore()?.dir(root, join(root, rel), entries, wants);
+  recording.getStore()?.log.dir(root, join(root, rel), entries, wants);
   const overlay = overlayOf(root);
   if (overlay) {
     const place = await overlay.place(rel);
@@ -369,7 +405,7 @@ export async function walkLinked(
   closed: (path: string) => boolean = () => false,
 ): Promise<string[]> {
   const overlay = overlayOf(root);
-  const log = recording.getStore();
+  const log = recording.getStore()?.log;
   const wants = (name: string) => !IGNORED_DIRS.has(name);
   const realRoot = await realOf(root);
   let start = await realOf(join(root, rel));

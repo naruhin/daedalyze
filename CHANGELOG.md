@@ -3,6 +3,11 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
+## Unreleased
+
+- A harness file saved while the harness was being read could bring two notes of one change, the first with the old
+  number of tokens. Every file is now read once per reading, so all vendors see the same state.
+
 ## 0.2.0 (2026-12-25)
 
 Not checked against a real model yet: runs on Codex, and Copilot CLI as a whole, which was compared with the real CLI
