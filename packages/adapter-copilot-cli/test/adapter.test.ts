@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { hookOutput, type RepoRef } from "@daedalyze/adapter-kit";
+import { hookOutput, ReadLog, type RepoRef, recordReads } from "@daedalyze/adapter-kit";
 import { afterEach, describe, expect, it } from "vitest";
 import { adapter } from "../src/index.ts";
 
@@ -165,4 +165,158 @@ it("keeps local settings out unless their layer is read", async () => {
     (await adapter.parse(repo, layers)).nodes[0]?.load;
   expect(await load(["project"])).toBe("on-invoke");
   expect(await load(["project", "local"])).toBe("never");
+});
+
+describe("outside the repository", () => {
+  const ALL = ["managed", "user", "project", "local"] as const;
+  const at = (
+    files: Record<string, string>,
+    home: Record<string, string>,
+    etc: Record<string, string> = {},
+  ): RepoRef => ({
+    ...repoOf(files),
+    homeDir: repoOf(home).root,
+    managedDirs: { "copilot-cli": repoOf(etc).root },
+  });
+  const parse = (repo: RepoRef) => adapter.parse(repo, [...ALL]);
+  const INSTALLED = ".copilot/installed-plugins";
+
+  it("opens no file with accounts, keys or sessions", async () => {
+    const closed = [
+      "config.json",
+      "providers.json",
+      "permissions-config.json",
+      "session-store.db",
+      "mcp-secrets/a.md",
+      "mcp-oauth-config/a.md",
+      "session-state/s/plan.md",
+      "logs/a.md",
+      "plugin-data/m/p/a.md",
+    ];
+    const home = {
+      ...Object.fromEntries(closed.map((file) => [`.copilot/${file}`, "SECRET\n"])),
+      ".copilot/copilot-instructions.md": closed.map((file) => `@${file}\n`).join(""),
+    };
+    const repo = at({ "AGENTS.md": "x\n" }, home);
+    const log = new ReadLog();
+    const ir = await recordReads(log, () => parse(repo));
+    expect(ir.nodes.map((n) => n.name)).toEqual([
+      "AGENTS.md",
+      "~/.copilot/copilot-instructions.md",
+    ]);
+    const opened = [...log.files.keys()].map((path) => path.replaceAll("\\", "/"));
+    for (const file of closed)
+      expect(opened.filter((path) => path.endsWith(`.copilot/${file}`))).toEqual([]);
+  });
+
+  it("reads nothing of the home and of the organization unless asked", async () => {
+    const files = { ".github/copilot/settings.json": '{"enabledPlugins":{"p@m":true}}' };
+    const home = {
+      ".copilot/copilot-instructions.md": "x\n",
+      [`${INSTALLED}/m/p/skills/s/SKILL.md`]: skill("s"),
+    };
+    const ir = await adapter.parse(at(files, home, { "policy.d/a.json": "{}" }));
+    expect(ir.nodes.map((n) => n.id)).toEqual(["copilot-cli:plugin:project:p@m"]);
+  });
+
+  it("hides the values of keys in servers and hooks", async () => {
+    const home = {
+      ".copilot/mcp-config.json": JSON.stringify({
+        mcpServers: { a: { command: "a", env: { KEY: "SECRET" }, headers: { X: "SECRET" } } },
+      }),
+      ".copilot/settings.json": JSON.stringify({
+        hooks: { sessionStart: [{ bash: "a", env: { KEY: "SECRET" } }] },
+      }),
+    };
+    const ir = await parse(at({ "AGENTS.md": "x\n" }, home));
+    expect(ir.nodes.map((n) => n.kind).sort()).toEqual(["hook", "instruction", "mcpServer"]);
+    expect(JSON.stringify(ir)).not.toContain("SECRET");
+  });
+
+  it("does not know whether a plugin without a marketplace is on", async () => {
+    const home = {
+      [`${INSTALLED}/_direct/p-1/plugin.json`]: '{"name":"p","version":"1.0.0"}',
+      [`${INSTALLED}/_direct/p-1/skills/s/SKILL.md`]: skill("s"),
+      [`${INSTALLED}/m/unlisted/skills/u/SKILL.md`]: skill("u"),
+    };
+    const ir = await parse(at({ "AGENTS.md": "x\n" }, home));
+    expect(ir.nodes.find((n) => n.kind === "plugin")).toMatchObject({
+      name: "p",
+      layer: "user",
+      version: "1.0.0",
+      ext: { enabled: true, enabledOrigin: "unknown" },
+    });
+    expect(ir.nodes.flatMap((n) => (n.kind === "skill" ? [n.name] : []))).toEqual(["s"]);
+  });
+
+  it("does not follow a marketplace or a manifest out of its directory", async () => {
+    const files = {
+      "market/marketplace.json": JSON.stringify({
+        name: "m",
+        plugins: [{ name: "p", source: "../secret" }],
+      }),
+      "secret/skills/s/SKILL.md": skill("s"),
+      "own/marketplace.json": JSON.stringify({
+        name: "o",
+        plugins: [{ name: "q", source: "./q" }],
+      }),
+      "own/q/plugin.json": '{"name":"q","skills":["../../secret/skills","/etc"]}',
+      ".github/copilot/settings.json": JSON.stringify({
+        extraKnownMarketplaces: {
+          m: { source: { source: "directory", path: "market" } },
+          o: { source: { source: "directory", path: "own" } },
+        },
+        enabledPlugins: { "p@m": true, "q@o": true },
+      }),
+    };
+    const ir = await adapter.parse(repoOf(files));
+    expect(ir.nodes.map((n) => n.kind)).toEqual(["plugin", "plugin"]);
+  });
+
+  it("matches servers with the rules of the organization by address", async () => {
+    const url = (name: string, address: string) => ({ [name]: { type: "http", url: address } });
+    const mcpServers = {
+      ...url("in", "https://MCP.example.com/a/b"),
+      ...url("path", "https://mcp.example.com/A/b"),
+      ...url("other", "https://mcp.example.org/a/b"),
+      named: { command: "x" },
+      unnamed: { command: "y" },
+    };
+    const allowedMcpServers = [
+      { serverUrl: "https://mcp.example.com/a/*" },
+      { serverName: "named" },
+      { serverName: "other" },
+    ];
+    const ir = await parse(
+      at(
+        { ".mcp.json": JSON.stringify({ mcpServers }) },
+        {},
+        { "managed-settings.json": JSON.stringify({ allowedMcpServers }) },
+      ),
+    );
+    const on = ir.nodes.flatMap((n) => (n.load === "always" ? [n.name] : []));
+    expect(on).toEqual(["in", "named"]);
+  });
+
+  it("names the directories of an organization on every system", () => {
+    expect(adapter.managedDir?.("linux")).toBe("/etc/github-copilot");
+    for (const platform of ["win32", "darwin"] as const)
+      expect(Object.keys(adapter.managedDir?.(platform) ?? {})).toEqual([
+        "copilot-cli",
+        "copilot-cli-policies",
+      ]);
+  });
+
+  it("reads policies from a directory of their own", async () => {
+    const hooks = { sessionStart: [{ bash: "a" }] };
+    const repo = {
+      ...repoOf({ "AGENTS.md": "x\n" }),
+      homeDir: repoOf({}).root,
+      managedDirs: {
+        "copilot-cli-policies": repoOf({ "policy.d/a.json": JSON.stringify({ hooks }) }).root,
+      },
+    };
+    const hook = (await parse(repo)).nodes.find((n) => n.kind === "hook");
+    expect(hook?.source.file).toBe("managed:copilot-cli-policies/policy.d/a.json");
+  });
 });

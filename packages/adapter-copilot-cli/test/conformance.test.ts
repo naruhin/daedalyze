@@ -8,3 +8,8 @@ const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fi
 conformanceSuite(adapter, { fixture: join(fixtures, "copilot") });
 // Files of Claude Code and Codex, which Copilot CLI reads as well.
 conformanceSuite(adapter, { fixture: join(fixtures, "basic") });
+// `~/.copilot` with plugins, and what an organization deploys.
+conformanceSuite(adapter, {
+  fixture: join(fixtures, "copilot-user"),
+  layers: ["managed", "user", "project", "local"],
+});

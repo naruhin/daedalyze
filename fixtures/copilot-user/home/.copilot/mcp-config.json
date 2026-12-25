@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "docs": { "command": "npx", "args": ["-y", "my-docs"] },
+    "tracker": { "type": "http", "url": "https://tracker.example/mcp", "headers": { "Authorization": "plain" } },
+    "search": { "command": "npx", "args": ["-y", "search-mcp"], "env": { "SEARCH_KEY": "plain" } }
+  }
+}

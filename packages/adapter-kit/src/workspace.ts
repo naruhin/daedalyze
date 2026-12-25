@@ -89,7 +89,7 @@ export function homeDirOf(repo: RepoRef): string {
 
 /**
  * Home-relative paths an adapter must never open: credentials, transcripts,
- * history, caches and per-session state of Claude Code and Codex, and where
+ * history, caches and per-session state of Claude Code, Codex and Copilot CLI, and where
  * other programs keep keys. Checked on every read and walk of the home
  * directory, so neither a bug in an adapter nor the config of a repository
  * can leak them into the IR.
@@ -103,9 +103,12 @@ const SENSITIVE_HOME = [
   /^\.codex\/(auth\.json|history\.jsonl)$/,
   /^\.codex\/plugins\/data(\/|$)/,
   /^\.codex\/(sessions|archived_sessions|log|memories|sqlite)(\/|$)/,
+  /^\.copilot\/(config|permissions-config|providers)\.json$/,
+  /^\.copilot\/(session-store\.db|command-history)/,
+  /^\.copilot\/(session-state|logs|mcp-oauth-config|mcp-secrets|plugin-data|ide)(\/|$)/,
   /\.heapsnapshot$/,
   /^\.(ssh|gnupg|aws|azure|kube|docker|password-store)(\/|$)/,
-  /^\.config\/(gcloud|gh|op)(\/|$)/,
+  /^\.config\/(gcloud|gh|github-copilot|op)(\/|$)/,
   /^\.(netrc|npmrc|pypirc|pgpass|git-credentials)$/,
 ];
 

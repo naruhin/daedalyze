@@ -4,6 +4,7 @@ import {
   asStringList,
   atImports,
   countLines,
+  HOME_PREFIX,
   leavesRepo,
   markNotLoaded,
   nodeId,
@@ -20,6 +21,7 @@ import {
 } from "@daedalyze/adapter-kit";
 import type { Edge, InstructionNode, IRNode } from "@daedalyze/ir";
 import { headerOf, join, launchPathOf, VENDOR } from "./common.ts";
+import type { Place } from "./places.ts";
 
 /**
  * Instruction files as Copilot CLI finds them (compared with 1.0.129, see
@@ -36,6 +38,10 @@ import { headerOf, join, launchPathOf, VENDOR } from "./common.ts";
  * - `@path` in AGENTS.md, CLAUDE.md and copilot-instructions.md puts a file of
  *   the repository in, of any type, eight files deep. Each file that imports
  *   brings its own copy, also when the imported file loads by itself.
+ * - `~/.copilot/copilot-instructions.md` counts as one more whole file, the
+ *   first, with imports from `~/.copilot`; `~/.copilot/instructions/**\/*.instructions.md`
+ *   as modular ones, with patterns from the root of the repository. The files of
+ *   other tools in the home are not read.
  */
 const WHOLE = [
   ".github/copilot-instructions.md",
@@ -46,6 +52,8 @@ const WHOLE = [
 ] as const;
 const WHOLE_FILE = /(?:^|\/)(?:\.github\/copilot-instructions|AGENTS|CLAUDE|GEMINI)\.md$/;
 const MODULAR_DIR = /^((?:.*\/)?\.(?:github\/instructions|claude\/rules))(?:\/|$)/;
+const USER_FILE = ".copilot/copilot-instructions.md";
+const USER_DIR = ".copilot/instructions";
 const MAX_HOPS = 8;
 /** Imported data and code are context, but hold no rules. */
 const NOT_PROSE = /\.(?:jsonc?|ya?ml|toml|[cm]?[jt]sx?)$/i;
@@ -117,7 +125,9 @@ const ownerOf = (file: string): string => {
 
 export async function instructionsOf(
   repo: RepoRef,
-  launch: string,
+  home: Place | null,
+  /** Null: only the files of the user are read. */
+  launchDir: string | null,
   options: { rules: RuleOptions; directories: readonly string[] },
 ): Promise<Instructions> {
   const nodes: IRNode[] = [];
@@ -127,7 +137,9 @@ export async function instructionsOf(
   const read = async (file: string): Promise<string | null> => {
     const known = texts.get(file);
     if (known !== undefined) return known;
-    const text = await readText(repo.root, file);
+    const text = file.startsWith(HOME_PREFIX)
+      ? ((await home?.read(file.slice(HOME_PREFIX.length))) ?? null)
+      : await readText(repo.root, file);
     if (text !== null) texts.set(file, text);
     return text;
   };
@@ -139,12 +151,13 @@ export async function instructionsOf(
   ): InstructionNode => {
     const { data, body, bodyStartLine } = headerOf(text);
     const description = asString(data.description);
+    const layer = file.startsWith(HOME_PREFIX) ? "user" : "project";
     const node: InstructionNode = {
-      id: nodeId(VENDOR, "instruction", "project", file),
+      id: nodeId(VENDOR, "instruction", layer, file),
       kind: "instruction",
       name: file,
       vendor: VENDOR,
-      layer: "project",
+      layer,
       source: { file, range: [1, countLines(text)] },
       load,
       ...(paths ? { scope: { paths } } : {}),
@@ -160,7 +173,9 @@ export async function instructionsOf(
 
   const bases = new Set<string>();
   const whole: string[] = [];
-  for (const path of await walk(repo.root, "", (p) => WHOLE_FILE.test(p) || MODULAR_DIR.test(p))) {
+  const launch = launchDir ?? "";
+  const isOurs = (path: string) => WHOLE_FILE.test(path) || MODULAR_DIR.test(path);
+  for (const path of launchDir === null ? [] : await walk(repo.root, "", isOurs)) {
     const base = MODULAR_DIR.exec(path)?.[1];
     if (base) bases.add(base);
     else whole.push(path);
@@ -171,11 +186,13 @@ export async function instructionsOf(
   const order = (file: string) => (atStart.indexOf(file) + atStart.length) % atStart.length;
   whole.sort((a, b) => order(a) - order(b) || (a < b ? -1 : 1));
 
+  if (home) whole.unshift(home.show(USER_FILE));
+
   const importers: InstructionNode[] = [];
   for (const file of whole) {
     const text = await read(file);
     if (text === null) continue;
-    const owner = ownerOf(file);
+    const owner = file.startsWith(HOME_PREFIX) ? "" : ownerOf(file);
     const on = placeOf(owner, launch) === "on-path";
     const node = add(file, text, on ? "always" : "conditional", on ? undefined : [`${owner}/**`]);
     if (text.trim() === "") markNotLoaded(node, "empty");
@@ -208,17 +225,18 @@ export async function instructionsOf(
     }
   }
 
-  for (const dir of options.directories) {
-    for (const file of await walkLinked(repo.root, dir)) {
-      if (!file.endsWith(".instructions.md") || nodes.some((n) => n.source.file === file)) continue;
-      const text = await read(file);
-      if (text === null) continue;
-      const { paths, excluded } = scopeOf(text);
-      const scoped = paths.length > 0;
-      const node = add(file, text, scoped ? "conditional" : "always", scoped ? paths : undefined);
-      if (scoped) node.ext = { ...node.ext, listed: true };
-      if (excluded) markNotLoaded(node, "excluded");
-    }
+  const more: string[] = [];
+  for (const dir of options.directories) more.push(...(await walkLinked(repo.root, dir)));
+  if (home) more.push(...(await home.files(USER_DIR)).map(home.show));
+  for (const file of more) {
+    if (!file.endsWith(".instructions.md") || nodes.some((n) => n.source.file === file)) continue;
+    const text = await read(file);
+    if (text === null) continue;
+    const { paths, excluded } = scopeOf(text);
+    const scoped = paths.length > 0;
+    const node = add(file, text, scoped ? "conditional" : "always", scoped ? paths : undefined);
+    if (scoped) node.ext = { ...node.ext, listed: true };
+    if (excluded) markNotLoaded(node, "excluded");
   }
 
   await addImports(importers);
@@ -255,7 +273,11 @@ export async function instructionsOf(
         for (const { path, line } of atImports(texts.get(file) ?? "")) {
           if (/^(?:\/|~|[A-Za-z]:)/.test(path)) continue;
           const target = posix.normalize(posix.join(posix.dirname(file), path));
-          const text = (await leavesRepo(repo.root, target)) ? null : await read(target);
+          const ofUser = file.startsWith(HOME_PREFIX);
+          const outside = ofUser
+            ? !target.startsWith(`${HOME_PREFIX}.copilot/`)
+            : await leavesRepo(repo.root, target);
+          const text = outside ? null : await read(target);
           if (text === null) {
             // Anything else may be a mention (`@alice`) or a package (`@types/node`).
             if (/\.md$/i.test(target) && !reported.has(`${file}:${line}:${path}`)) {
@@ -263,8 +285,8 @@ export async function instructionsOf(
               diagnostics.push({
                 code: "unread-link",
                 vendor: VENDOR,
-                message: target.startsWith("..")
-                  ? `import @${path} leads outside the repository and is not read`
+                message: outside
+                  ? `import @${path} leads outside ${ofUser ? "~/.copilot" : "the repository"} and is not read`
                   : `import @${path} leads to nothing`,
                 recommendation: "Fix the path of the import, or remove it.",
                 source: { file, range: [line, line] },

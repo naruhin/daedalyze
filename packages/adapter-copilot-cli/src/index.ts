@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import {
   type Detection,
   type HarnessAdapter,
@@ -13,22 +14,39 @@ import {
   unreadLink,
 } from "@daedalyze/adapter-kit";
 import { type Edge, type HarnessIR, IR_SCHEMA_VERSION, type IRNode } from "@daedalyze/ir";
-import { agentsOf, serverReferences } from "./agents.ts";
+import { AGENT_DIRS, agentsOf, serverReferences } from "./agents.ts";
 import { join, launchPathOf, VENDOR } from "./common.ts";
 import { resolveContext } from "./context.ts";
 import { hookDirs, hooksOf, hookWords } from "./hooks.ts";
 import { instructionsOf } from "./instructions.ts";
+import {
+  absolute,
+  type Base,
+  homePlace,
+  inside,
+  managedPlace,
+  type OnUnread,
+  placeOfDir,
+  repoPlace,
+} from "./places.ts";
+import { type Plugin, pluginsOf } from "./plugins.ts";
+import { managedDir, POLICIES, policyOf } from "./policy.ts";
 import { serversOf } from "./servers.ts";
 import { insideRepo, readSettings } from "./settings.ts";
-import { SKILL_DIRS, skillFiles, skillsOf } from "./skills.ts";
+import { COMMAND_DIR, SKILL_DIRS, type SkillPlace, skillFiles, skillsOf } from "./skills.ts";
 
 export { resolveContext } from "./context.ts";
 
 const DEFAULT_LAYERS: LayerSet = ["project", "local"];
+const USER_SKILL_DIRS = [".copilot/skills", ".agents/skills"];
+const USER_AGENT_DIR = ".copilot/agents";
 
 /**
- * GitHub Copilot CLI adapter: the project and local layers. What only VS Code or
- * the cloud agent reads (`.github/prompts`, `.vscode/mcp.json`) is left out.
+ * GitHub Copilot CLI adapter. What only VS Code or the cloud agent reads
+ * (`.github/prompts`, `.vscode/mcp.json`) is left out. The user layer is
+ * `~/.copilot` and `~/.agents/skills`, with installed plugins; files with
+ * accounts, keys and sessions stay closed (`isSensitiveHomePath`). The managed
+ * layer is what an organization deploys, see `policy.ts`.
  *
  * How it loads files follows the docs of GitHub of December 2026 and, where
  * they are silent or contradict each other, what version 1.0.129 does (see
@@ -42,7 +60,7 @@ const DEFAULT_LAYERS: LayerSet = ["project", "local"];
 export const adapter: HarnessAdapter = {
   id: VENDOR,
   upstream: ">=1.0.129",
-  kinds: ["instruction", "rule", "skill", "agent", "command", "hook", "mcpServer"],
+  kinds: ["instruction", "rule", "skill", "agent", "command", "hook", "mcpServer", "plugin"],
   capabilities: {
     instructionLoad: "computed",
     hooks: "declarative",
@@ -54,6 +72,7 @@ export const adapter: HarnessAdapter = {
   detect,
   parse,
   diagnose,
+  managedDir,
   resolveContext,
 };
 
@@ -101,38 +120,117 @@ interface Found {
 async function collect(repo: RepoRef, layers: LayerSet): Promise<Found> {
   const launch = launchDirOf(repo);
   const launchPath = launchPathOf(launch);
-  const settings = await readSettings(repo, layers);
-  const directories = (
-    key: "skillDirectories" | "agentDirectories" | "instructionDirectories",
-  ): string[] => settings.list(key).flatMap((dir) => insideRepo(dir) ?? []);
-  const nodes: IRNode[] = [];
+  const own = repoPlace(repo);
+  const home = layers.includes("user") ? homePlace(repo) : null;
+  const inRepo = layers.includes("project");
+  const ofOrganization = (key: string) =>
+    layers.includes("managed") ? managedPlace(repo, key) : null;
+  const managed = ofOrganization(VENDOR);
+  const settings = await readSettings({ repo: own, home, managed }, layers);
+  const policy = policyOf(settings.managed);
+  const { nodes: pluginNodes, plugins } = await pluginsOf(settings, own, home);
+
+  const nodes: IRNode[] = [...pluginNodes];
   const edges: Edge[] = [];
   const diagnostics: SourceDiagnostic[] = [];
-  if (layers.includes("project")) {
-    const instructions = await instructionsOf(repo, launch, {
+  const lost: OnUnread = (path, target) => diagnostics.push(unreadLink(VENDOR, path, target));
+  /** The places of a component from the launch directory up to the root. */
+  const upward = (dirs: readonly string[]): Base[] =>
+    inRepo
+      ? dirs.flatMap((dir) =>
+          [...launchPath].reverse().map((at) => ({ place: own, dir: join(at, dir) })),
+        )
+      : [];
+  const named = (key: "skillDirectories" | "agentDirectories" | "instructionDirectories") =>
+    inRepo ? settings.repo(key).flatMap((dir) => insideRepo(dir) ?? []) : [];
+  const inHome = (dirs: readonly string[]): Base[] =>
+    home ? dirs.map((dir) => ({ place: home, dir })) : [];
+  const from: Base = { place: own, dir: launch };
+
+  if (inRepo || home) {
+    const instructions = await instructionsOf(repo, home, inRepo ? launch : null, {
       rules: (await readConfig(repo.root)).rules,
-      directories: directories("instructionDirectories"),
+      directories: named("instructionDirectories"),
     });
+    nodes.push(...instructions.nodes);
+    edges.push(...instructions.edges);
     diagnostics.push(...instructions.diagnostics);
-    const lost = (path: string, target: "outside" | "missing") =>
-      diagnostics.push(unreadLink(VENDOR, path, target));
-    const skills = await skillsOf(repo.root, launchPath, {
-      directories: directories("skillDirectories"),
-      disabled: settings.list("disabledSkills"),
-    });
-    for (const dir of launchPath)
-      for (const place of SKILL_DIRS) await skillFiles(repo.root, join(dir, place), lost);
-    const agents = await agentsOf(repo.root, launchPath, directories("agentDirectories"), lost);
-    const servers = await serversOf(repo.root, launchPath, settings.list("disabledMcpServers"));
-    for (const found of [instructions, skills, agents, servers]) {
-      nodes.push(...found.nodes);
-      edges.push(...found.edges);
-    }
-    edges.push(...serverReferences(agents.nodes, servers.nodes));
   }
-  nodes.push(...(await hooksOf(repo, layers, settings)));
+
+  const ignored = settings
+    .user("ignoredSkillsLocations")
+    .flatMap((dir) => absolute(dir, from, home) ?? []);
+  const isIgnored = ({ place, dir }: Base) =>
+    ignored.some((path) => inside(path, resolve(place.root, dir)) !== null);
+  const skillPlaces: SkillPlace[] = [
+    ...upward(SKILL_DIRS),
+    ...named("skillDirectories").map((dir) => ({ place: own, dir })),
+    ...inHome(USER_SKILL_DIRS),
+    ...plugins.flatMap(({ name, place, skills: { dirs, nested } }) =>
+      dirs.map((dir) => ({ place, dir, nested, plugin: name })),
+    ),
+    ...settings.user("skillDirectories").flatMap((dir) => placeOfDir(dir, from, own, home) ?? []),
+  ].flatMap((base) => (isIgnored(base) ? [] : [{ ...base, kind: "skill" as const }]));
+  const commandPlaces: SkillPlace[] = [
+    ...upward([COMMAND_DIR]),
+    ...plugins.flatMap(({ name, place, commands }) =>
+      commands.map((dir) => ({ place, dir, plugin: name })),
+    ),
+  ].map((base) => ({ ...base, kind: "command" }));
+  for (const { place, dir, plugin } of skillPlaces)
+    if (!plugin)
+      await skillFiles(
+        { place, dir },
+        { onUnread: (path, target) => lost(place.show(path), target) },
+      );
+  const skills = await skillsOf([...skillPlaces, ...commandPlaces], {
+    disabled: settings.off("disabledSkills"),
+    policy,
+  });
+
+  const agents = await agentsOf(
+    [
+      ...inHome([USER_AGENT_DIR]),
+      ...upward(AGENT_DIRS),
+      ...named("agentDirectories").map((dir) => ({ place: own, dir })),
+      ...plugins.flatMap(({ name, place, agents }) =>
+        agents.map((dir) => ({ place, dir, plugin: name })),
+      ),
+    ],
+    policy,
+    lost,
+  );
+  const servers = await serversOf({ repo: own, home }, inRepo ? launchPath : [], plugins, {
+    disabled: settings.off("disabledMcpServers"),
+    policy,
+  });
+  for (const found of [skills, agents, servers]) {
+    nodes.push(...found.nodes);
+    edges.push(...found.edges);
+  }
+  edges.push(...serverReferences(agents.nodes, servers.nodes));
+
+  const policies = [managed, ofOrganization(POLICIES)].flatMap((place) => place ?? []);
+  nodes.push(
+    ...(await hooksOf({ repo: inRepo ? own : null, home, policies }, settings, plugins, policy)),
+  );
+  edges.push(...contents(plugins, nodes));
   return { nodes, edges, diagnostics };
 }
+
+/** Every component of a plugin, by the directory it is in. */
+function contents(plugins: readonly Plugin[], nodes: readonly IRNode[]): Edge[] {
+  return plugins.flatMap(({ node: plugin, place, dir }) => {
+    const start = place.show(dir === "" ? "" : `${dir}/`);
+    return nodes.flatMap(({ id, ...node }): Edge[] =>
+      node.layer === "plugin" && node.source.file.startsWith(start) && id !== plugin.id
+        ? [{ type: "contains", from: plugin.id, to: id }]
+        : [],
+    );
+  });
+}
+
+const isOfRepo = ({ layer }: IRNode): boolean => layer === "project" || layer === "local";
 
 async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<HarnessIR> {
   const { nodes, edges } = await collect(repo, layers);
@@ -162,7 +260,8 @@ async function diagnose(
   const { nodes, diagnostics } = await collect(repo, layers);
   for (const node of nodes) {
     const [what, how] = WHY[String(node.ext?.notLoaded)] ?? [];
-    if (!what || !how) continue;
+    // What is in a plugin is up to its author.
+    if (!what || !how || node.layer === "plugin") continue;
     diagnostics.push({
       code: "invalid-metadata",
       vendor: VENDOR,
@@ -173,7 +272,7 @@ async function diagnose(
     });
   }
   diagnostics.push(
-    ...(await missingHookScripts(repo, nodes, {
+    ...(await missingHookScripts(repo, nodes.filter(isOfRepo), {
       from: hookDirs,
       // Commands written for Claude Code start from it.
       variables: { CLAUDE_PROJECT_DIR: "" },

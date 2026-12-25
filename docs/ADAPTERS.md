@@ -14,9 +14,9 @@ adapter: see [Custom harness](custom-harness.md).
 | Commands      | `.claude/commands/**/*.md`                                                                      | not read                                                                                                | `.claude/commands/*.md`                                                                                                                                                                  |
 | Hooks         | `.claude/settings.json`, `.claude/settings.local.json` of the launch directory                  | `.codex/hooks.json`, `[hooks]` in `.codex/config.toml`                                                  | `.github/hooks/**/*.json`, `hooks` of `.github/copilot/settings*.json` and `.claude/settings*.json`, all at the root                                                                     |
 | MCP servers   | `.mcp.json` of the launch directory; with `--user`, `~/.claude.json` (redacted)                 | `[mcp_servers]` in `.codex/config.toml`                                                                 | `.mcp.json`, or `.github/mcp.json` where there is none                                                                                                                                   |
-| Plugins       | `enabledPlugins`; with `--user`, contents of enabled installed plugins                          | with `--user`, `[plugins]` in `config.toml` and contents of installed plugins                           | not read yet                                                                                                                                                                             |
-| User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex`: AGENTS.md, skills, agents, hooks, MCP servers (redacted); `~/.agents/skills`                | not read yet                                                                                                                                                                             |
-| Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | with `--user`: `/etc/codex` (config, hooks, agents, skills), `managed_config.toml`, `requirements.toml` | not read yet                                                                                                                                                                             |
+| Plugins       | `enabledPlugins`; with `--user`, contents of enabled installed plugins                          | with `--user`, `[plugins]` in `config.toml` and contents of installed plugins                           | `enabledPlugins` of all settings; contents from `~/.copilot/installed-plugins` with `--user`, and of a marketplace in a directory of the repository always                               |
+| User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex`: AGENTS.md, skills, agents, hooks, MCP servers (redacted); `~/.agents/skills`                | `~/.copilot`: `copilot-instructions.md`, `instructions/`, `skills/`, `agents/`, `hooks/`, `settings.json`, `mcp-config.json` (redacted); `~/.agents/skills`                              |
+| Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | with `--user`: `/etc/codex` (config, hooks, agents, skills), `managed_config.toml`, `requirements.toml` | with `--user`: `managed-settings.json` and `policy.d/*.json` of the system directory                                                                                                     |
 | Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory, with subagent logs                                  | not read yet                                                                                                                                                                             |
 | Running now   | `~/.claude/sessions/<pid>.json`                                                                 | held locks in `~/.codex/thread-writer-locks/`                                                           | not read yet                                                                                                                                                                             |
 
@@ -39,7 +39,8 @@ are not read are reported by `dz lint`.
 
 Known gaps: managed settings of Claude Code that are not files (the claude.ai console, a macOS
 profile, the Windows registry), `CLAUDE_CONFIG_DIR` and `CODEX_HOME`; requirements of Codex that are not
-files (the cloud, a macOS profile), and whether the user has reviewed a hook, without which Codex does not run it. Nodes defined in TOML
+files (the cloud, a macOS profile), managed settings of Copilot that are not files (the Windows registry, a macOS
+profile, those of the server) and `COPILOT_HOME`; and whether the user has reviewed a hook, without which Codex does not run it. Nodes defined in TOML
 point at the whole file (`ext.rangePrecision: "file"`).
 
 Codex reads `.codex/` of every directory from the root to the launch directory. Hooks of all of them run. An MCP
@@ -72,6 +73,21 @@ silent or contradicts itself, the recording decides:
   `.claude/skills` of the launch directory. Skills and agents below the launch directory are never found.
 - A skill whose header YAML refuses, such as a description with an unquoted colon, does not load; `dz lint` reports it.
 - What a hook prints reaches the model only as JSON with `additionalContext`.
+- By strength, skills come from the repository, the `skillDirectories` it sets, `~/.copilot/skills`, `~/.agents/skills`,
+  plugins, the `skillDirectories` of the user, and then the commands. Of agents those of the user are the strongest, of MCP
+  servers those of plugins, then the repository, then the user. A server that is switched off keeps its name: a weaker one
+  of the same name does not start either.
+- An agent of a plugin is always `<plugin>:<file>`. A skill gets the plugin in front of its name only when two plugins have
+  one of the same name.
+- `disableAllHooks` works in the settings of the repository, there also for hooks of the user and of plugins. In
+  `~/.copilot/settings.json` it is documented, but `copilot -p` 1.0.129 runs the hooks all the same.
+- `strictPluginOnlyCustomization` with `mcp` leaves no server at all, not even those of plugins, and an unknown word in its
+  list counts as all categories.
+
+`~/.copilot/config.json` holds the account next to the list of installed plugins, so it is not opened, and neither are
+`providers.json`, `permissions-config.json`, the stores of MCP keys, logs and sessions. Two things follow. A plugin installed
+without a marketplace counts as on, also after `copilot plugin disable` (`ext.enabledOrigin: "unknown"`). Of two plugins with
+an MCP server of one name the one listed last in `enabledPlugins` counts, where Copilot takes the one installed last.
 
 Not covered: servers and hooks in the header of an agent, instructions switched off with `/instructions`, and whether the
 folder is trusted, without which servers and hooks do not start.

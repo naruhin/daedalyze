@@ -100,7 +100,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - GitHub Copilot CLI: its instructions, skills, agents, hooks and MCP servers are read as the CLI loads them, wherever the
   repository has files for it (`.github/copilot-instructions.md`, `.github/skills`, ...). `dz lint` tells which skills
   and agents it refuses because of their header. Where Copilot would only read the files of other tools, `dz scan` says so
-  and `dz budget --vendor copilot-cli` counts them. Personal files and sessions of Copilot are not read yet.
+  and `dz budget --vendor copilot-cli` counts them. With `--user`
+  come `~/.copilot`, installed plugins and the policy files of an organization. Files with accounts and keys are not
+  opened. Sessions of Copilot are not read yet.
 
 ## 0.1.3 (2026-12-24)
 

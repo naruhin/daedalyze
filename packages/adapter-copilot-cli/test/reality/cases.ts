@@ -15,6 +15,10 @@ export interface Case {
   trustsLaunchOnly?: true;
   /** Files of the home directory. */
   home?: Record<string, string>;
+  /** Files of `/etc/github-copilot`. */
+  etc?: Record<string, string>;
+  /** Plugins the state of Copilot (`config.json`) names as installed. */
+  installed?: { name: string; marketplace: string; path: string; enabled?: boolean }[];
   launch?: string;
   /** A file the model opens during the session. */
   view?: string;
@@ -37,6 +41,19 @@ const mcp = (...servers: Record<string, unknown>[]): string =>
 const log = (mark: string): string => `echo ${mark} >> "$HOOK_LOG"`;
 const hooks = (events: Record<string, unknown[]>, more: Record<string, unknown> = {}): string =>
   JSON.stringify({ version: 1, ...more, hooks: events });
+
+const start = (mark: string, more: Record<string, unknown> = {}): string =>
+  hooks({ sessionStart: [{ bash: log(mark) }] }, more);
+const json = (value: unknown): string => JSON.stringify(value);
+/** A plugin of the older format with one component of every kind, all named after `mark`. */
+const plugin = (dir: string, name: string, mark: string): Record<string, string> => ({
+  [`${dir}/plugin.json`]: json({ name, version: "1.0.0" }),
+  [`${dir}/skills/${mark}/SKILL.md`]: skill(mark, `skill of ${mark}`),
+  [`${dir}/agents/${mark}.agent.md`]: agent(`agent of ${mark}`),
+  [`${dir}/hooks.json`]: start(mark),
+  [`${dir}/.mcp.json`]: mcp(server(mark, mark)),
+});
+const INSTALLED = ".copilot/installed-plugins";
 
 const FOUR = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md"] as const;
 const four = (dir: string): Record<string, string> =>
@@ -667,17 +684,670 @@ export const CASES: readonly Case[] = [
       "ai/hooks/h.json": hooks({ sessionStart: [{ bash: log("settings") }] }),
     },
   },
+  {
+    name: "user: instructions",
+    files: { "AGENTS.md": "I-repo\n", "src/x.ts": "x\n" },
+    home: {
+      ".copilot/copilot-instructions.md": "I-user\n@./more.md\n@~/.copilot/home.md\n",
+      ".copilot/more.md": "I-imported\n",
+      ".copilot/home.md": "I-imported-home\n",
+      ".copilot/instructions/all.instructions.md": "I-all\n",
+      ".copilot/instructions/deep/ts.instructions.md": front(['applyTo: "**/*.ts"'], "I-ts"),
+      ".copilot/instructions/src.instructions.md": front(['applyTo: "src/**"'], "I-src"),
+      ".copilot/instructions/py.instructions.md": front(['applyTo: "**/*.py"'], "I-py"),
+      ".copilot/instructions/plain.md": "I-plain\n",
+      ".copilot/AGENTS.md": "I-agents\n",
+      ".copilot/CLAUDE.md": "I-claude\n",
+      ".github/copilot-instructions.md": "I-home-github\n",
+      ".claude/CLAUDE.md": "I-home-claude\n",
+      ".claude/rules/r.md": "I-home-rule\n",
+      "AGENTS.md": "I-home-agents\n",
+    },
+    view: "src/x.ts",
+  },
+  {
+    name: "user: instructions with the text of the repository",
+    files: { "AGENTS.md": "I-same\n", ".github/instructions/a.instructions.md": "I-modular\n" },
+    home: {
+      ".copilot/copilot-instructions.md": "I-same\n",
+      ".copilot/instructions/a.instructions.md": "I-modular\n",
+    },
+  },
+  {
+    name: "user: skills by place",
+    files: {
+      ".github/skills/a/SKILL.md": skill("a", "github"),
+      ".claude/skills/b/SKILL.md": skill("b", "claude"),
+      ".claude/commands/c.md": front(["description: command"], "Body"),
+    },
+    home: {
+      ...Object.fromEntries(
+        ["a", "b", "c", "d"].map((n) => [`.copilot/skills/${n}/SKILL.md`, skill(n, "copilot")]),
+      ),
+      ".agents/skills/d/SKILL.md": skill("d", "agents"),
+      ".agents/skills/e/SKILL.md": skill("e", "agents"),
+      ".claude/skills/f/SKILL.md": skill("f", "home claude"),
+      ".claude/commands/g.md": front(["description: home command"], "Body"),
+      ".github/skills/h/SKILL.md": skill("h", "home github"),
+      ".copilot/commands/i.md": front(["description: own command"], "Body"),
+      ".copilot/skills/deep/j/SKILL.md": skill("j", "deep"),
+    },
+  },
+  {
+    name: "user: agents by place",
+    files: {
+      ".github/agents/a.agent.md": agent("github"),
+      ".claude/agents/b.md": agent("claude"),
+    },
+    home: {
+      ".copilot/agents/a.agent.md": agent("copilot"),
+      ".copilot/agents/b.md": agent("copilot"),
+      ".copilot/agents/team/c.agent.md": agent("copilot"),
+      ".claude/agents/d.md": agent("home claude"),
+      ".agents/agents/e.md": agent("home agents"),
+      ".github/agents/f.agent.md": agent("home github"),
+    },
+  },
+  {
+    name: "user: servers",
+    files: { ".mcp.json": mcp(server("a", "repo")) },
+    home: {
+      ".copilot/mcp-config.json": mcp(server("a", "user"), server("b", "user-b")),
+      ".mcp.json": mcp(server("c", "home")),
+      ".copilot/.mcp.json": mcp(server("d", "dot")),
+    },
+  },
+  {
+    name: "user: hooks",
+    files: { ".github/hooks/a.json": start("repo") },
+    home: {
+      ".copilot/hooks/a.json": start("user"),
+      ".copilot/hooks/deep/b.json": start("user-deep"),
+      ".copilot/hooks/off.json": start("user-off", { disableAllHooks: true }),
+      ".copilot/settings.json": json({ hooks: { sessionStart: [{ bash: log("settings") }] } }),
+      ".claude/settings.json": json({
+        hooks: { SessionStart: [{ hooks: [{ type: "command", command: log("claude") }] }] },
+      }),
+      ".github/hooks/c.json": start("home-github"),
+    },
+  },
+  {
+    name: "user: hooks switched off",
+    files: { ".github/hooks/a.json": start("repo") },
+    home: {
+      ".copilot/hooks/a.json": start("user"),
+      ".copilot/settings.json": json({ disableAllHooks: true }),
+    },
+  },
+  {
+    name: "user: hooks switched off, on again by the repository",
+    files: {
+      ".github/hooks/a.json": start("repo"),
+      ".github/copilot/settings.json": json({ disableAllHooks: false }),
+    },
+    home: {
+      ".copilot/hooks/a.json": start("user"),
+      ".copilot/settings.json": json({ disableAllHooks: true }),
+    },
+  },
+  {
+    name: "user: settings",
+    files: {
+      ".github/copilot/settings.json": json({ disabledSkills: ["r"], disabledMcpServers: ["r"] }),
+      ".github/skills/u/SKILL.md": skill("u", "off by the user"),
+      ".github/skills/r/SKILL.md": skill("r", "off by the repository"),
+      ".agents/skills/i/SKILL.md": skill("i", "ignored by its path"),
+      ".claude/skills/k/SKILL.md": skill("k", "kept"),
+      ".mcp.json": mcp(server("u", "u"), server("r", "r"), server("k", "k")),
+      "ai/skills/s/SKILL.md": skill("s", "relative to the repository"),
+    },
+    home: {
+      ".copilot/settings.json":
+        '{\n  // comment\n  "disabledSkills": ["u"], "disabledMcpServers": ["u"],' +
+        ' "skillDirectories": ["~/tilde", "{home}/abs", "ai/skills"],' +
+        ' "agentDirectories": ["~/agents-dir"], "instructionDirectories": ["~/texts"],' +
+        ' "hookDirectories": ["~/hooks-dir"],' +
+        ' "ignoredSkillsLocations": ["~/.agents/skills", "{root}/.agents/skills"],\n}',
+      ".agents/skills/x/SKILL.md": skill("x", "ignored of the user"),
+      "tilde/t/SKILL.md": skill("t", "tilde"),
+      "abs/a/SKILL.md": skill("a", "absolute"),
+      ".copilot/skills/t/SKILL.md": skill("t", "of the user"),
+      "agents-dir/q.agent.md": agent("of a directory"),
+      "texts/t.instructions.md": "I-texts\n",
+      "hooks-dir/h.json": start("hooks-dir"),
+    },
+  },
+  {
+    name: "plugins: every component",
+    files: { ".github/copilot/settings.json": "{}" },
+    home: {
+      ...plugin(`${INSTALLED}/m/p`, "p", "one"),
+      [`${INSTALLED}/m/p/commands/c.md`]: front(["description: command"], "Body"),
+      [`${INSTALLED}/m/p/rules/r.md`]: "I-rule\n",
+      [`${INSTALLED}/m/p/rules/r.instructions.md`]: "I-rule-i\n",
+      [`${INSTALLED}/m/p/AGENTS.md`]: "I-agents\n",
+      [`${INSTALLED}/m/p/hooks/hooks.json`]: start("hooks-dir"),
+      [`${INSTALLED}/m/p/skills/deep/x/SKILL.md`]: skill("x", "deep"),
+      [`${INSTALLED}/m/p/agents/plain.md`]: agent("plain"),
+      [`${INSTALLED}/m/p/agents/team/t.agent.md`]: agent("team"),
+      ".copilot/settings.json": json({ enabledPlugins: { "p@m": true } }),
+    },
+    installed: [{ name: "p", marketplace: "m", path: "m/p" }],
+  },
+  {
+    name: "plugins: what makes one load",
+    files: { ".github/copilot/settings.json": json({ enabledPlugins: { "repo-off@m": false } }) },
+    home: {
+      ...plugin(`${INSTALLED}/m/both`, "both", "both"),
+      ...plugin(`${INSTALLED}/m/no-setting`, "no-setting", "no-setting"),
+      ...plugin(`${INSTALLED}/m/off`, "off", "off"),
+      ...plugin(`${INSTALLED}/m/repo-off`, "repo-off", "repo-off"),
+      ...plugin(`${INSTALLED}/m/state-off`, "state-off", "state-off"),
+      ...plugin(`${INSTALLED}/m/alone`, "alone", "alone"),
+      ...plugin(`${INSTALLED}/_direct/d-1`, "direct", "direct"),
+      ".copilot/settings.json": json({
+        enabledPlugins: {
+          "both@m": true,
+          "off@m": false,
+          "repo-off@m": true,
+          "state-off@m": true,
+        },
+      }),
+    },
+    installed: [
+      { name: "both", marketplace: "m", path: "m/both" },
+      { name: "no-setting", marketplace: "m", path: "m/no-setting" },
+      { name: "off", marketplace: "m", path: "m/off" },
+      { name: "repo-off", marketplace: "m", path: "m/repo-off" },
+      { name: "state-off", marketplace: "m", path: "m/state-off", enabled: false },
+      { name: "direct", marketplace: "", path: "_direct/d-1" },
+    ],
+  },
+  {
+    name: "plugins: what only config.json tells",
+    files: { "x.txt": "x\n" },
+    home: {
+      ...plugin(`${INSTALLED}/m/no-record`, "no-record", "no-record"),
+      ...plugin(`${INSTALLED}/_direct/d-1`, "direct-off", "direct-off"),
+      ...plugin(`${INSTALLED}/_direct/d-2`, "direct-alone", "direct-alone"),
+      ".copilot/settings.json": json({ enabledPlugins: { "no-record@m": true } }),
+    },
+    installed: [{ name: "direct-off", marketplace: "", path: "_direct/d-1", enabled: false }],
+  },
+  {
+    name: "plugins: names taken elsewhere",
+    files: {
+      ".github/skills/s/SKILL.md": skill("s", "repository"),
+      ".github/agents/a.agent.md": agent("repository"),
+      ".mcp.json": mcp(server("s", "repository")),
+    },
+    home: {
+      ...Object.fromEntries(
+        ["z", "b"].flatMap((p) => [
+          [`${INSTALLED}/m/${p}/plugin.json`, json({ name: p })],
+          [`${INSTALLED}/m/${p}/skills/s/SKILL.md`, skill("s", `plugin ${p}`)],
+          [`${INSTALLED}/m/${p}/skills/both/SKILL.md`, skill("both", `plugin ${p}`)],
+          [`${INSTALLED}/m/${p}/skills/u/SKILL.md`, skill("u", `plugin ${p}`)],
+          [`${INSTALLED}/m/${p}/agents/a.agent.md`, agent(`plugin ${p}`)],
+          [`${INSTALLED}/m/${p}/agents/both.agent.md`, agent(`plugin ${p}`)],
+          [
+            `${INSTALLED}/m/${p}/.mcp.json`,
+            mcp(
+              server("s", `plugin-${p}`),
+              server("u", `plugin-${p}`),
+              server("both", `both-${p}`),
+            ),
+          ],
+        ]),
+      ),
+      ".copilot/skills/u/SKILL.md": skill("u", "user"),
+      ".copilot/mcp-config.json": mcp(server("u", "user")),
+      ".copilot/settings.json": json({ enabledPlugins: { "z@m": true, "b@m": true } }),
+    },
+    installed: [
+      { name: "z", marketplace: "m", path: "m/z" },
+      { name: "b", marketplace: "m", path: "m/b" },
+    ],
+  },
+  {
+    name: "plugins: the manifest",
+    files: { "x.txt": "x\n" },
+    home: {
+      [`${INSTALLED}/m/p/.claude-plugin/plugin.json`]: json({
+        name: "p",
+        skills: ["./own/skills", "./single"],
+        agents: ["./own/agents"],
+        commands: ["./own/commands"],
+        hooks: "./own/hooks.json",
+        mcpServers: "./own/mcp.json",
+      }),
+      [`${INSTALLED}/m/p/own/skills/o/SKILL.md`]: skill("o", "own"),
+      [`${INSTALLED}/m/p/single/SKILL.md`]: skill("single", "single"),
+      [`${INSTALLED}/m/p/own/agents/o.agent.md`]: agent("own"),
+      [`${INSTALLED}/m/p/own/commands/o-c.md`]: front(["description: own command"], "Body"),
+      [`${INSTALLED}/m/p/own/hooks.json`]: start("own"),
+      [`${INSTALLED}/m/p/own/mcp.json`]: mcp(server("own", "own")),
+      [`${INSTALLED}/m/p/skills/d/SKILL.md`]: skill("d", "default"),
+      [`${INSTALLED}/m/p/agents/d.agent.md`]: agent("default"),
+      [`${INSTALLED}/m/p/hooks.json`]: start("default"),
+      [`${INSTALLED}/m/p/.mcp.json`]: mcp(server("default", "default")),
+      [`${INSTALLED}/m/q/plugin.json`]: json({
+        name: "other-name",
+        hooks: { sessionStart: [{ bash: log("inline") }] },
+        mcpServers: server("inline", "inline"),
+      }),
+      [`${INSTALLED}/m/q/SKILL.md`]: skill("root-skill", "at the top"),
+      [`${INSTALLED}/m/r/skills/r/SKILL.md`]: skill("r", "without a manifest"),
+      ".copilot/settings.json": json({
+        enabledPlugins: { "p@m": true, "q@m": true, "r@m": true },
+      }),
+    },
+    installed: ["p", "q", "r"].map((n) => ({ name: n, marketplace: "m", path: `m/${n}` })),
+  },
+  {
+    name: "plugins: Agent Plugins",
+    files: { "x.txt": "x\n" },
+    home: {
+      [`${INSTALLED}/m/p/plugin.json`]: json({
+        $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+        name: "p",
+      }),
+      [`${INSTALLED}/m/p/mcp.json`]: json({
+        $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+        mcpServers: { s: { type: "stdio", command: "node", args: ["{mcp}", "portable"] } },
+      }),
+      [`${INSTALLED}/m/p/skills/s/SKILL.md`]: skill("s", "portable"),
+      [`${INSTALLED}/m/p/skills/deep/t/SKILL.md`]: skill("t", "deep"),
+      [`${INSTALLED}/m/p/agents/a.agent.md`]: agent("top"),
+      [`${INSTALLED}/m/p/hooks.json`]: start("top"),
+      [`${INSTALLED}/m/p/com.github.copilot/agents/b.agent.md`]: agent("own"),
+      [`${INSTALLED}/m/p/com.github.copilot/commands/c.md`]: front(["description: own"], "Body"),
+      [`${INSTALLED}/m/p/com.github.copilot/hooks/hooks.json`]: start("own"),
+      [`${INSTALLED}/m/p/com.github.copilot/rules/r.md`]: "I-rule\n",
+      [`${INSTALLED}/m/p/com.github.copilot/rules/i.instructions.md`]: "I-rule-i\n",
+      ".copilot/settings.json": json({ enabledPlugins: { "p@m": true } }),
+    },
+    installed: [{ name: "p", marketplace: "m", path: "m/p" }],
+  },
+  {
+    name: "plugins: a marketplace in a directory",
+    files: {
+      ".github/plugin/marketplace.json": json({
+        name: "own",
+        owner: { name: "x" },
+        plugins: [
+          { name: "r", source: "./plugins/r" },
+          { name: "off", source: "./plugins/off" },
+        ],
+      }),
+      ...plugin("plugins/r", "r", "repo"),
+      ...plugin("plugins/off", "off", "repo-off"),
+      ".github/copilot/settings.json": json({
+        extraKnownMarketplaces: { own: { source: { source: "directory", path: "." } } },
+        enabledPlugins: { "r@own": true },
+      }),
+    },
+    home: {
+      "market/marketplace.json": json({
+        name: "mine",
+        owner: { name: "x" },
+        metadata: { pluginRoot: "./all" },
+        plugins: [
+          { name: "h", source: "./h" },
+          { name: "loose", source: "./loose", strict: false },
+        ],
+      }),
+      ...plugin("market/all/h", "h", "home"),
+      ...plugin("market/h", "h", "home-plain"),
+      "market/all/loose/skills/l/SKILL.md": skill("l", "loose"),
+      "market/loose/skills/l/SKILL.md": skill("l", "loose-plain"),
+      ".copilot/settings.json": json({
+        extraKnownMarketplaces: {
+          mine: { source: { source: "directory", path: "{home}/market" } },
+        },
+        enabledPlugins: { "h@mine": true, "loose@mine": true },
+      }),
+    },
+  },
+  {
+    name: "user: hooks of the repository switched off by the user",
+    files: { ".github/hooks/a.json": start("repo"), "x.txt": "x\n" },
+    home: { ".copilot/settings.json": json({ disableAllHooks: true }) },
+  },
+  {
+    name: "user: which copy of a text stays",
+    files: {
+      "AGENTS.md": "I-same\n",
+      "CLAUDE.md": "I-other\n@docs/a.md\n",
+      "docs/a.md": "I-docs\n",
+      ".github/instructions/z.instructions.md": "I-zz\n",
+    },
+    home: {
+      ".copilot/copilot-instructions.md": "I-same\n@../outside.md\n@../.agents/in.md\n",
+      "outside.md": "I-outside\n",
+      ".agents/in.md": "I-in\n",
+    },
+  },
+  {
+    name: "user: servers without the wrapper, and lists of servers",
+    files: { ".mcp.json": mcp(server("a", "a"), server("b", "b")) },
+    home: {
+      ".copilot/mcp-config.json": json({ ...server("bare", "bare") }),
+      ".copilot/settings.json": json({ allowedMcpServers: [{ serverName: "a" }] }),
+    },
+  },
+  {
+    name: "user: servers denied by the user",
+    files: { ".mcp.json": mcp(server("a", "a"), server("b", "b")) },
+    home: { ".copilot/settings.json": json({ deniedMcpServers: [{ serverName: "a" }] }) },
+  },
+  {
+    name: "user: directories from below",
+    files: {
+      "a/x.txt": "x\n",
+      "ai/skills/s/SKILL.md": skill("s", "from the root"),
+      "a/ai/skills/s/SKILL.md": skill("s", "from the launch directory"),
+      ".agents/skills/i/SKILL.md": skill("i", "kept"),
+      ".github/skills/g/SKILL.md": skill("g", "kept"),
+    },
+    home: {
+      ".copilot/settings.json": json({
+        skillDirectories: ["ai/skills"],
+        ignoredSkillsLocations: [".agents/skills", "~/.copilot/skills/deep"],
+      }),
+      ".copilot/skills/deep/d/SKILL.md": skill("d", "ignored"),
+      ".copilot/skills/e/SKILL.md": skill("e", "kept"),
+    },
+    launch: "a",
+  },
+  {
+    name: "plugins: parts of the manifest alone",
+    files: {
+      ".claude/settings.json": json({ enabledPlugins: { "z@m": true, "claude@m": true } }),
+      "x.txt": "x\n",
+    },
+    home: {
+      [`${INSTALLED}/m/p/plugin.json`]: json({ name: "renamed", mcpServers: "./own.json" }),
+      [`${INSTALLED}/m/p/own.json`]: mcp(server("own", "own")),
+      [`${INSTALLED}/m/p/hooks/hooks.json`]: start("in-dir"),
+      [`${INSTALLED}/m/p/agents/x.agent.md`]: agent("of the plugin", "name: Shown Name"),
+      [`${INSTALLED}/m/i/plugin.json`]: json({ name: "i", mcpServers: server("inline", "inline") }),
+      [`${INSTALLED}/m/i/.mcp.json`]: mcp(server("default", "default")),
+      [`${INSTALLED}/m/i/.plugin/plugin.json`]: json({ name: "dot", skills: "./dot" }),
+      [`${INSTALLED}/m/i/dot/d/SKILL.md`]: skill("d", "of .plugin"),
+      [`${INSTALLED}/m/i/skills/d/SKILL.md`]: skill("d2", "of the default"),
+      [`${INSTALLED}/m/g/.github/mcp.json`]: mcp(server("gh", "gh")),
+      [`${INSTALLED}/m/g/mcp.json`]: mcp(server("bare", "bare")),
+      [`${INSTALLED}/m/g/skills/SKILL.md`]: skill("top", "top of skills"),
+      [`${INSTALLED}/m/claude/plugin.json`]: json({ name: "claude" }),
+      [`${INSTALLED}/m/claude/skills/c/SKILL.md`]: skill("c", "by the settings of Claude Code"),
+      ".copilot/settings.json": json({
+        enabledPlugins: { "p@m": true, "i@m": true, "g@m": true },
+      }),
+    },
+    installed: ["p", "i", "g", "claude"].map((n) => ({
+      name: n,
+      marketplace: "m",
+      path: `m/${n}`,
+    })),
+  },
+  ...(["b", "z"] as const).map((first): Case => {
+    const second = first === "b" ? "z" : "b";
+    return {
+      name: `plugins: servers of one name, ${first} enabled first`,
+      files: { "x.txt": "x\n" },
+      home: {
+        ...plugin(`${INSTALLED}/m/b`, "b", "b"),
+        ...plugin(`${INSTALLED}/m/z`, "z", "z"),
+        [`${INSTALLED}/m/b/.mcp.json`]: mcp(server("s", "of-b")),
+        [`${INSTALLED}/m/z/.mcp.json`]: mcp(server("s", "of-z")),
+        ".copilot/settings.json": json({
+          enabledPlugins: { [`${first}@m`]: true, [`${second}@m`]: true },
+        }),
+      },
+      installed: [
+        { name: "z", marketplace: "m", path: "m/z" },
+        { name: "b", marketplace: "m", path: "m/b" },
+      ],
+    };
+  }),
+  {
+    name: "plugins: components switched off by the settings",
+    files: { "x.txt": "x\n" },
+    home: {
+      ...plugin(`${INSTALLED}/m/p`, "p", "one"),
+      ...plugin(`${INSTALLED}/m/q`, "q", "two"),
+      ...plugin(`${INSTALLED}/_direct/d-1`, "direct", "direct"),
+      ".copilot/settings.json": json({
+        enabledPlugins: { "p@m": true, "q@m": true, direct: false },
+        disabledSkills: ["one", "q:two"],
+        disabledMcpServers: ["one"],
+      }),
+    },
+    installed: [
+      { name: "p", marketplace: "m", path: "m/p" },
+      { name: "q", marketplace: "m", path: "m/q" },
+      { name: "direct", marketplace: "", path: "_direct/d-1" },
+    ],
+  },
+  {
+    name: "plugins: servers of one name, installed the other way round",
+    files: { "x.txt": "x\n" },
+    home: {
+      [`${INSTALLED}/m/b/plugin.json`]: json({ name: "b" }),
+      [`${INSTALLED}/m/z/plugin.json`]: json({ name: "z" }),
+      [`${INSTALLED}/m/b/.mcp.json`]: mcp(server("s", "of-b")),
+      [`${INSTALLED}/m/z/.mcp.json`]: mcp(server("s", "of-z")),
+      ".copilot/settings.json": json({ enabledPlugins: { "b@m": true, "z@m": true } }),
+    },
+    installed: [
+      { name: "b", marketplace: "m", path: "m/b" },
+      { name: "z", marketplace: "m", path: "m/z" },
+    ],
+  },
+  {
+    name: "plugins: skills after those of the user, before other directories",
+    files: {
+      ".claude/commands/c.md": front(["description: command"], "Body"),
+      ".github/copilot/settings.json": json({ skillDirectories: ["more"] }),
+      "more/s/SKILL.md": skill("s", "directory of the repository"),
+      "more/r/SKILL.md": skill("r", "directory of the repository"),
+      "more/c/SKILL.md": skill("d", "directory of the repository"),
+      ".claude/commands/d.md": front(["description: command"], "Body"),
+      ".claude/commands/u.md": front(["description: command"], "Body"),
+    },
+    home: {
+      [`${INSTALLED}/m/p/plugin.json`]: json({ name: "p" }),
+      [`${INSTALLED}/m/p/skills/c/SKILL.md`]: skill("c", "plugin"),
+      [`${INSTALLED}/m/p/skills/s/SKILL.md`]: skill("s", "plugin"),
+      [`${INSTALLED}/m/p/commands/u.md`]: front(["description: command of the plugin"], "Body"),
+      "mine/r/SKILL.md": skill("r", "directory of the user"),
+      ".copilot/settings.json": json({
+        enabledPlugins: { "p@m": true },
+        skillDirectories: ["~/mine"],
+      }),
+    },
+    installed: [{ name: "p", marketplace: "m", path: "m/p" }],
+  },
+  {
+    name: "user: ignored places",
+    files: {
+      ".github/skills/one/SKILL.md": skill("one", "ignored alone"),
+      ".github/skills/two/SKILL.md": skill("two", "kept"),
+      ".agents/skills/i/SKILL.md": skill("i", "ignored by a relative path"),
+      ".claude/skills/c/SKILL.md": skill("c", "ignored from above"),
+      ".claude/commands/com.md": front(["description: command"], "Body"),
+    },
+    home: {
+      ".copilot/settings.json": json({
+        ignoredSkillsLocations: [
+          "{root}/.github/skills/one",
+          ".agents/skills",
+          "{root}/.claude",
+          "~/.copilot/skills",
+        ],
+      }),
+      ".copilot/skills/e/SKILL.md": skill("e", "ignored"),
+    },
+  },
+  {
+    name: "user: all hooks switched off by the repository",
+    files: {
+      ".github/hooks/a.json": start("repo"),
+      ".github/copilot/settings.json": json({ disableAllHooks: true }),
+    },
+    home: {
+      ".copilot/hooks/a.json": start("user"),
+      ...plugin(`${INSTALLED}/m/p`, "p", "one"),
+      ".copilot/settings.json": json({ enabledPlugins: { "p@m": true } }),
+    },
+    installed: [{ name: "p", marketplace: "m", path: "m/p" }],
+    etc: { "policy.d/p.json": start("policy") },
+  },
+  {
+    name: "user: skills of the directories named by the settings",
+    files: {
+      ".github/copilot/settings.json": json({ skillDirectories: ["more"] }),
+      "more/u/SKILL.md": skill("u", "directory of the repository"),
+      "more/a/SKILL.md": skill("a", "directory of the repository"),
+      "more/m/SKILL.md": skill("m", "directory of the repository"),
+    },
+    home: {
+      ".copilot/skills/u/SKILL.md": skill("u", "user"),
+      ".agents/skills/a/SKILL.md": skill("a", "agents"),
+      "mine/m/SKILL.md": skill("m", "directory of the user"),
+      "mine/p/SKILL.md": skill("p", "directory of the user"),
+      [`${INSTALLED}/m/p/plugin.json`]: json({ name: "p" }),
+      [`${INSTALLED}/m/p/skills/p/SKILL.md`]: skill("p", "plugin"),
+      ".copilot/settings.json": json({
+        enabledPlugins: { "p@m": true },
+        skillDirectories: ["~/mine"],
+      }),
+    },
+    installed: [{ name: "p", marketplace: "m", path: "m/p" }],
+  },
+  {
+    name: "a server switched off nearby",
+    files: {
+      ".mcp.json": mcp(server("a", "root")),
+      "a/.mcp.json": json({ mcpServers: { a: { ...server("a", "near").a, disabled: true } } }),
+    },
+    launch: "a",
+  },
+  {
+    name: "user: a server switched off in the repository",
+    files: {
+      ".mcp.json": json({ mcpServers: { a: { ...server("a", "repo").a, disabled: true } } }),
+    },
+    home: { ".copilot/mcp-config.json": mcp(server("a", "user")) },
+  },
+  {
+    name: "plugins: a marketplace in the repository from a directory below",
+    files: {
+      "marketplace.json": json({
+        name: "own",
+        owner: { name: "x" },
+        plugins: [{ name: "r", source: "./plugins/r" }],
+      }),
+      ...plugin("plugins/r", "r", "repo"),
+      ".github/copilot/settings.json": json({
+        extraKnownMarketplaces: { own: { source: { source: "directory", path: "./" } } },
+        enabledPlugins: { "r@own": true },
+      }),
+      "a/x.txt": "x\n",
+    },
+    launch: "a",
+  },
+  {
+    name: "policy: hooks",
+    files: { ".github/hooks/a.json": start("repo") },
+    home: {
+      ".copilot/hooks/a.json": start("user"),
+      ".copilot/settings.json": json({ disableAllHooks: true }),
+    },
+    etc: {
+      "policy.d/a.json": start("policy"),
+      "policy.d/off.json": start("policy-off", { disableAllHooks: true }),
+      "policy.d/deep/b.json": start("policy-deep"),
+      "managed-settings.json": json({ hooks: { sessionStart: [{ bash: log("managed") }] } }),
+    },
+  },
+  ...[
+    ["only managed hooks", { allowManagedHooksOnly: true }],
+    ["only plugins", { strictPluginOnlyCustomization: true }],
+    ["hooks only of plugins", { strictPluginOnlyCustomization: ["hooks"] }],
+    ["skills only of plugins", { strictPluginOnlyCustomization: ["skills"] }],
+    ["skills only of plugins, commands", { strictPluginOnlyCustomization: ["skills", "commands"] }],
+    [
+      "only managed hooks and a managed plugin",
+      {
+        allowManagedHooksOnly: true,
+        enabledPlugins: { "p@m": true },
+      },
+    ],
+    ["agents only of plugins", { strictPluginOnlyCustomization: ["agents"] }],
+    ["servers only of plugins", { strictPluginOnlyCustomization: ["mcp"] }],
+    [
+      "servers only of plugins, one enabled by the organization",
+      { strictPluginOnlyCustomization: ["mcp"], enabledPlugins: { "p@m": true } },
+    ],
+    ["an unknown category only of plugins", { strictPluginOnlyCustomization: ["other"] }],
+    ["servers denied", { deniedMcpServers: [{ serverName: "repo" }, { serverName: "one" }] }],
+    ["servers allowed by name", { allowedMcpServers: [{ serverName: "repo" }] }],
+    [
+      "servers allowed by command",
+      {
+        allowedMcpServers: [{ serverName: "repo" }, { serverCommand: ["node", "{mcp}", "user"] }],
+      },
+    ],
+    [
+      "servers denied by name next to a command",
+      {
+        deniedMcpServers: [{ serverName: "repo" }, { serverCommand: ["node", "{mcp}", "user"] }],
+      },
+    ],
+    ["no server allowed", { allowedMcpServers: [] }],
+    ["plugins", { enabledPlugins: { "p@m": false, "q@m": true } }],
+    ["no marketplaces", { strictKnownMarketplaces: [] }],
+  ].map(
+    ([name, settings]): Case => ({
+      name: `policy: ${name}`,
+      files: {
+        "AGENTS.md": "I-repo\n",
+        ".github/skills/repo/SKILL.md": skill("repo", "repository"),
+        ".claude/commands/com.md": front(["description: command"], "Body"),
+        ".github/agents/repo.agent.md": agent("repository"),
+        ".github/hooks/a.json": start("repo"),
+        ".mcp.json": mcp(server("repo", "repo")),
+      },
+      home: {
+        ".copilot/copilot-instructions.md": "I-user\n",
+        ".copilot/skills/user/SKILL.md": skill("user", "user"),
+        ".copilot/agents/user.agent.md": agent("user"),
+        ".copilot/hooks/a.json": start("user"),
+        ".copilot/mcp-config.json": mcp(server("user", "user")),
+        ...plugin(`${INSTALLED}/m/p`, "p", "one"),
+        ...plugin(`${INSTALLED}/m/q`, "q", "two"),
+        ".copilot/settings.json": json({ enabledPlugins: { "p@m": true, "q@m": false } }),
+      },
+      installed: [
+        { name: "p", marketplace: "m", path: "m/p" },
+        { name: "q", marketplace: "m", path: "m/q" },
+      ],
+      etc: { "managed-settings.json": json(settings), "policy.d/p.json": start("policy") },
+    }),
+  ),
 ];
 
-/** Fills `{root}` and `{mcp}` in. */
+/** Fills `{root}`, `{home}` and `{mcp}` in. */
 export const filled = (
   files: Record<string, string>,
-  at: { root: string; mcp: string },
+  at: { root: string; home: string; mcp: string },
 ): Record<string, string> =>
   Object.fromEntries(
     Object.entries(files).map(([file, text]) => [
       file,
-      text.replaceAll("{root}", at.root).replaceAll("{mcp}", at.mcp),
+      text.replaceAll("{root}", at.root).replaceAll("{home}", at.home).replaceAll("{mcp}", at.mcp),
     ]),
   );
 

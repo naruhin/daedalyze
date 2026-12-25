@@ -106,7 +106,10 @@ function managedDirsOf(options: HarnessOptions): Record<string, string> {
   if (options.managedDirs) return options.managedDirs;
   if (options.home) return {};
   return Object.fromEntries(
-    ADAPTERS.flatMap((a) => (a.managedDir ? [[a.id, a.managedDir(process.platform)]] : [])),
+    ADAPTERS.flatMap((a) => {
+      const dirs = a.managedDir?.(process.platform) ?? {};
+      return typeof dirs === "string" ? [[a.id, dirs]] : Object.entries(dirs);
+    }),
   );
 }
 

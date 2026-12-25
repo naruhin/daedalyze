@@ -1,0 +1,4 @@
+{
+  "deniedMcpServers": [{ "serverName": "registry" }],
+  "strictPluginOnlyCustomization": ["agents"]
+}

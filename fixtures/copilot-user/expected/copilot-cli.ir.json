@@ -1,0 +1,899 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "copilot-cli"
+  ],
+  "nodes": [
+    {
+      "id": "copilot-cli:agent:plugin:portable:helper",
+      "kind": "agent",
+      "name": "portable:helper",
+      "vendor": "copilot-cli",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.copilot/installed-plugins/acme/portable/com.github.copilot/agents/helper.agent.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "description": "Helps with releases"
+      },
+      "description": "Helps with releases"
+    },
+    {
+      "id": "copilot-cli:agent:plugin:review-kit:reviewer",
+      "kind": "agent",
+      "name": "review-kit:reviewer",
+      "vendor": "copilot-cli",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.copilot/installed-plugins/acme/review-kit/agents/reviewer.agent.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "Reviewer",
+        "description": "Reviews a change"
+      },
+      "description": "Reviews a change"
+    },
+    {
+      "id": "copilot-cli:agent:user:critic",
+      "kind": "agent",
+      "name": "critic",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/agents/critic.agent.md",
+        "range": [
+          1,
+          7
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "name": "critic",
+        "description": "Finds weak points in a plan",
+        "tools": [
+          "read",
+          "docs/search"
+        ]
+      },
+      "description": "Finds weak points in a plan",
+      "tools": [
+        "read",
+        "docs/search"
+      ],
+      "ext": {
+        "notLoaded": "managed-plugin-only"
+      }
+    },
+    {
+      "id": "copilot-cli:command:plugin:review-kit:review",
+      "kind": "command",
+      "name": "review",
+      "vendor": "copilot-cli",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.copilot/installed-plugins/acme/review-kit/commands/review.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "description": "Review the current change"
+      },
+      "description": "Review the current change"
+    },
+    {
+      "id": "copilot-cli:hook:managed:postToolUse:*:audit.0",
+      "kind": "hook",
+      "name": "postToolUse:*:audit.0",
+      "vendor": "copilot-cli",
+      "layer": "managed",
+      "source": {
+        "file": "managed:copilot-cli/policy.d/audit.json",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "bash": "/opt/audit/record"
+      },
+      "event": "post-tool-use",
+      "rawEvent": "postToolUse",
+      "handler": {
+        "type": "command",
+        "command": "/opt/audit/record"
+      },
+      "ext": {
+        "plainOutput": "ignored"
+      }
+    },
+    {
+      "id": "copilot-cli:hook:plugin:preToolUse:bash:review-kit.0",
+      "kind": "hook",
+      "name": "preToolUse:bash:review-kit.0",
+      "vendor": "copilot-cli",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.copilot/installed-plugins/acme/review-kit/hooks.json",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "matcher": "bash",
+        "bash": "\"$PLUGIN_ROOT\"/guard.sh"
+      },
+      "event": "pre-tool-use",
+      "rawEvent": "preToolUse",
+      "matcher": "bash",
+      "handler": {
+        "type": "command",
+        "command": "\"$PLUGIN_ROOT\"/guard.sh"
+      },
+      "ext": {
+        "plainOutput": "ignored"
+      }
+    },
+    {
+      "id": "copilot-cli:hook:user:sessionStart:*:log.0",
+      "kind": "hook",
+      "name": "sessionStart:*:log.0",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/hooks/log.json",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "bash": "date >> ~/sessions.log",
+        "env": {
+          "TOKEN": "<redacted>"
+        }
+      },
+      "event": "session-start",
+      "rawEvent": "sessionStart",
+      "handler": {
+        "type": "command",
+        "command": "date >> ~/sessions.log"
+      },
+      "ext": {
+        "plainOutput": "ignored"
+      }
+    },
+    {
+      "id": "copilot-cli:instruction:project:.github/copilot-instructions.md",
+      "kind": "instruction",
+      "name": ".github/copilot-instructions.md",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/copilot-instructions.md",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "copilot-cli:instruction:project:AGENTS.md",
+      "kind": "instruction",
+      "name": "AGENTS.md",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          1,
+          4
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "copilot-cli:instruction:user:~/.copilot/copilot-instructions.md",
+      "kind": "instruction",
+      "name": "~/.copilot/copilot-instructions.md",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/copilot-instructions.md",
+        "range": [
+          1,
+          2
+        ]
+      },
+      "load": "always",
+      "raw": {},
+      "ext": {
+        "imports": [
+          "copilot-cli:instruction:user:~/.copilot/style.md"
+        ]
+      }
+    },
+    {
+      "id": "copilot-cli:instruction:user:~/.copilot/instructions/typescript.instructions.md",
+      "kind": "instruction",
+      "name": "~/.copilot/instructions/typescript.instructions.md",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/instructions/typescript.instructions.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "**/*.ts"
+        ]
+      },
+      "raw": {
+        "applyTo": "**/*.ts"
+      },
+      "ext": {
+        "listed": true
+      }
+    },
+    {
+      "id": "copilot-cli:instruction:user:~/.copilot/style.md",
+      "kind": "instruction",
+      "name": "~/.copilot/style.md",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/style.md",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "always",
+      "raw": {},
+      "ext": {
+        "importedOnly": true
+      }
+    },
+    {
+      "id": "copilot-cli:mcpServer:plugin:registry",
+      "kind": "mcpServer",
+      "name": "registry",
+      "vendor": "copilot-cli",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.copilot/installed-plugins/acme/portable/mcp.json",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "stdio",
+        "command": "registry-mcp"
+      },
+      "transport": "stdio",
+      "command": "registry-mcp",
+      "ext": {
+        "notLoaded": "managed-mcp"
+      }
+    },
+    {
+      "id": "copilot-cli:mcpServer:plugin:search",
+      "kind": "mcpServer",
+      "name": "search",
+      "vendor": "copilot-cli",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.copilot/installed-plugins/acme/review-kit/.mcp.json",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "review-search"
+      },
+      "transport": "stdio",
+      "command": "review-search"
+    },
+    {
+      "id": "copilot-cli:mcpServer:project:docs",
+      "kind": "mcpServer",
+      "name": "docs",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".mcp.json",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "node",
+        "args": [
+          "scripts/docs.mjs"
+        ]
+      },
+      "transport": "stdio",
+      "command": "node",
+      "args": [
+        "scripts/docs.mjs"
+      ]
+    },
+    {
+      "id": "copilot-cli:mcpServer:user:docs",
+      "kind": "mcpServer",
+      "name": "docs",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/mcp-config.json",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "my-docs"
+        ]
+      },
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "my-docs"
+      ],
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "copilot-cli:mcpServer:project:docs"
+      }
+    },
+    {
+      "id": "copilot-cli:mcpServer:user:search",
+      "kind": "mcpServer",
+      "name": "search",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/mcp-config.json",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "search-mcp"
+        ],
+        "env": {
+          "SEARCH_KEY": "<redacted>"
+        }
+      },
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "search-mcp"
+      ],
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "copilot-cli:mcpServer:plugin:search"
+      }
+    },
+    {
+      "id": "copilot-cli:mcpServer:user:tracker",
+      "kind": "mcpServer",
+      "name": "tracker",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/mcp-config.json",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "http",
+        "url": "https://tracker.example/mcp",
+        "headers": {
+          "Authorization": "<redacted>"
+        }
+      },
+      "transport": "http",
+      "url": "https://tracker.example/mcp",
+      "ext": {
+        "notLoaded": "disabled"
+      }
+    },
+    {
+      "id": "copilot-cli:plugin:project:legacy@acme",
+      "kind": "plugin",
+      "name": "legacy@acme",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/copilot/settings.json",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "never",
+      "raw": false,
+      "ext": {
+        "enabled": false
+      }
+    },
+    {
+      "id": "copilot-cli:plugin:project:lint@shop",
+      "kind": "plugin",
+      "name": "lint@shop",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/copilot/settings.json",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "never",
+      "raw": true,
+      "ext": {
+        "enabled": true
+      },
+      "version": "0.2.0"
+    },
+    {
+      "id": "copilot-cli:plugin:user:legacy@acme",
+      "kind": "plugin",
+      "name": "legacy@acme",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/settings.json",
+        "range": [
+          6,
+          6
+        ]
+      },
+      "load": "never",
+      "raw": true,
+      "ext": {
+        "enabled": true
+      }
+    },
+    {
+      "id": "copilot-cli:plugin:user:portable@acme",
+      "kind": "plugin",
+      "name": "portable@acme",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/settings.json",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "never",
+      "raw": true,
+      "ext": {
+        "enabled": true
+      },
+      "version": "2.0.0"
+    },
+    {
+      "id": "copilot-cli:plugin:user:review-kit@acme",
+      "kind": "plugin",
+      "name": "review-kit@acme",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/settings.json",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "never",
+      "raw": true,
+      "ext": {
+        "enabled": true
+      },
+      "version": "1.4.0"
+    },
+    {
+      "id": "copilot-cli:rule:project:AGENTS.md#755a937327c8",
+      "kind": "rule",
+      "name": "Never edit files in `generated/`.",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Never edit files in `generated/`."
+    },
+    {
+      "id": "copilot-cli:rule:project:AGENTS.md#ce3ac0463eda",
+      "kind": "rule",
+      "name": "Run `npm test` before you finish.",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:run"
+      },
+      "text": "Run `npm test` before you finish."
+    },
+    {
+      "id": "copilot-cli:rule:user:~/.copilot/copilot-instructions.md#0b146e9a5748",
+      "kind": "rule",
+      "name": "Keep answers short.",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/copilot-instructions.md",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:keep"
+      },
+      "text": "Keep answers short."
+    },
+    {
+      "id": "copilot-cli:rule:user:~/.copilot/instructions/typescript.instructions.md#8322e7ac0908",
+      "kind": "rule",
+      "name": "Prefer `unknown` to `any`.",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/instructions/typescript.instructions.md",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:prefer"
+      },
+      "text": "Prefer `unknown` to `any`.",
+      "scope": {
+        "paths": [
+          "**/*.ts"
+        ]
+      }
+    },
+    {
+      "id": "copilot-cli:rule:user:~/.copilot/style.md#c8fdc016eb5d",
+      "kind": "rule",
+      "name": "Use British spelling.",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/style.md",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:use"
+      },
+      "text": "Use British spelling."
+    },
+    {
+      "id": "copilot-cli:skill:plugin:lint:lint",
+      "kind": "skill",
+      "name": "lint",
+      "vendor": "copilot-cli",
+      "layer": "plugin",
+      "source": {
+        "file": "tools/market/plugins/lint/skills/lint/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "lint",
+        "description": "Run the linters of the shop"
+      },
+      "description": "Run the linters of the shop"
+    },
+    {
+      "id": "copilot-cli:skill:plugin:portable:checklist",
+      "kind": "skill",
+      "name": "portable:checklist",
+      "vendor": "copilot-cli",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.copilot/installed-plugins/acme/portable/skills/checklist/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "checklist",
+        "description": "Checklist for a release"
+      },
+      "description": "Checklist for a release"
+    },
+    {
+      "id": "copilot-cli:skill:plugin:review-kit:checklist",
+      "kind": "skill",
+      "name": "review-kit:checklist",
+      "vendor": "copilot-cli",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.copilot/installed-plugins/acme/review-kit/skills/checklist/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "checklist",
+        "description": "Checklist for a review"
+      },
+      "description": "Checklist for a review"
+    },
+    {
+      "id": "copilot-cli:skill:plugin:review-kit:rollback",
+      "kind": "skill",
+      "name": "rollback",
+      "vendor": "copilot-cli",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.copilot/installed-plugins/acme/review-kit/skills/rollback/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "name": "rollback",
+        "description": "Roll a release back"
+      },
+      "description": "Roll a release back",
+      "ext": {
+        "notLoaded": "disabled"
+      }
+    },
+    {
+      "id": "copilot-cli:skill:project:release",
+      "kind": "skill",
+      "name": "release",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/skills/release/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "release",
+        "description": "Release the shop"
+      },
+      "description": "Release the shop"
+    },
+    {
+      "id": "copilot-cli:skill:user:notes",
+      "kind": "skill",
+      "name": "notes",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/skills/notes/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "notes",
+        "description": "Write my daily notes"
+      },
+      "description": "Write my daily notes"
+    },
+    {
+      "id": "copilot-cli:skill:user:release",
+      "kind": "skill",
+      "name": "release",
+      "vendor": "copilot-cli",
+      "layer": "user",
+      "source": {
+        "file": "~/.copilot/skills/release/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "name": "release",
+        "description": "My way to release"
+      },
+      "description": "My way to release",
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "copilot-cli:skill:project:release"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "contains",
+      "from": "copilot-cli:instruction:project:AGENTS.md",
+      "to": "copilot-cli:rule:project:AGENTS.md#755a937327c8"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:instruction:project:AGENTS.md",
+      "to": "copilot-cli:rule:project:AGENTS.md#ce3ac0463eda"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:instruction:user:~/.copilot/copilot-instructions.md",
+      "to": "copilot-cli:rule:user:~/.copilot/copilot-instructions.md#0b146e9a5748"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:instruction:user:~/.copilot/instructions/typescript.instructions.md",
+      "to": "copilot-cli:rule:user:~/.copilot/instructions/typescript.instructions.md#8322e7ac0908"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:instruction:user:~/.copilot/style.md",
+      "to": "copilot-cli:rule:user:~/.copilot/style.md#c8fdc016eb5d"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:plugin:project:lint@shop",
+      "to": "copilot-cli:skill:plugin:lint:lint"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:plugin:user:portable@acme",
+      "to": "copilot-cli:agent:plugin:portable:helper"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:plugin:user:portable@acme",
+      "to": "copilot-cli:mcpServer:plugin:registry"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:plugin:user:portable@acme",
+      "to": "copilot-cli:skill:plugin:portable:checklist"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:plugin:user:review-kit@acme",
+      "to": "copilot-cli:agent:plugin:review-kit:reviewer"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:plugin:user:review-kit@acme",
+      "to": "copilot-cli:command:plugin:review-kit:review"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:plugin:user:review-kit@acme",
+      "to": "copilot-cli:hook:plugin:preToolUse:bash:review-kit.0"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:plugin:user:review-kit@acme",
+      "to": "copilot-cli:mcpServer:plugin:search"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:plugin:user:review-kit@acme",
+      "to": "copilot-cli:skill:plugin:review-kit:checklist"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:plugin:user:review-kit@acme",
+      "to": "copilot-cli:skill:plugin:review-kit:rollback"
+    },
+    {
+      "type": "overrides",
+      "from": "copilot-cli:mcpServer:plugin:search",
+      "to": "copilot-cli:mcpServer:user:search"
+    },
+    {
+      "type": "overrides",
+      "from": "copilot-cli:mcpServer:project:docs",
+      "to": "copilot-cli:mcpServer:user:docs"
+    },
+    {
+      "type": "overrides",
+      "from": "copilot-cli:skill:project:release",
+      "to": "copilot-cli:skill:user:release"
+    },
+    {
+      "type": "references",
+      "from": "copilot-cli:instruction:user:~/.copilot/copilot-instructions.md",
+      "to": "copilot-cli:instruction:user:~/.copilot/style.md"
+    }
+  ]
+}

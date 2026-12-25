@@ -1,0 +1,106 @@
+import { posix, relative, resolve, sep } from "node:path";
+import {
+  HOME_PREFIX,
+  homeDirOf,
+  isSensitiveHomePath,
+  listDir,
+  managedFile,
+  type RepoRef,
+  readable,
+  readText,
+  realFile,
+  walkLinked,
+} from "@daedalyze/adapter-kit";
+import type { Layer } from "@daedalyze/ir";
+
+export type OnUnread = (path: string, target: "outside" | "missing") => void;
+
+/** A tree of files the CLI reads from: the repository, the home or a directory of the organization. */
+export interface Place {
+  layer: Layer;
+  /** Its absolute path. */
+  root: string;
+  /** A path in it as the IR writes it. */
+  show(rel: string): string;
+  read(rel: string): Promise<string | null>;
+  list(rel: string): Promise<{ name: string; isDirectory: boolean }[]>;
+  /** All files below a directory, links followed. */
+  files(rel: string, onUnread?: OnUnread): Promise<string[]>;
+}
+
+/** A directory of components, by the place it is in. */
+export interface Base {
+  place: Place;
+  dir: string;
+}
+
+export const repoPlace = (repo: RepoRef): Place => ({
+  layer: "project",
+  root: repo.root,
+  show: (rel) => rel,
+  read: (rel) => readText(repo.root, rel),
+  list: (rel) => listDir(repo.root, rel),
+  files: (rel, onUnread) => walkLinked(repo.root, rel, onUnread),
+});
+
+/** Nothing of the private places of the home is read, also not through a link. */
+export function homePlace(repo: RepoRef): Place {
+  const root = homeDirOf(repo);
+  const closed = async (rel: string) =>
+    isSensitiveHomePath(rel) || isSensitiveHomePath(await realFile(root, rel));
+  return {
+    layer: "user",
+    root,
+    show: (rel) => `${HOME_PREFIX}${rel}`,
+    read: async (rel) => ((await closed(rel)) ? null : readText(root, rel)),
+    list: async (rel) =>
+      (await closed(rel))
+        ? []
+        : (await listDir(root, rel)).filter((e) => !isSensitiveHomePath(posix.join(rel, e.name))),
+    files: async (rel, onUnread) =>
+      isSensitiveHomePath(rel) ? [] : walkLinked(root, rel, onUnread, isSensitiveHomePath),
+  };
+}
+
+/** `key`: of `RepoRef.managedDirs`. */
+export function managedPlace(repo: RepoRef, key: string): Place | null {
+  const root = repo.managedDirs?.[key];
+  return root
+    ? {
+        layer: "managed",
+        root,
+        show: (rel) => managedFile(key, rel),
+        read: (rel) => readable(readText(root, rel), null),
+        list: (rel) => readable(listDir(root, rel), []),
+        files: (rel) => readable(walkLinked(root, rel), []),
+      }
+    : null;
+}
+
+/**
+ * The directory a setting names: `~/x`, an absolute path, or one relative to
+ * `from`. Null when it is neither in the repository nor in the home, where
+ * nothing is read.
+ */
+export function placeOfDir(dir: string, from: Base, repo: Place, home: Place | null): Base | null {
+  const path = absolute(dir, from, home);
+  if (path === null) return null;
+  for (const place of [repo, home]) {
+    const rel = place && inside(place.root, path);
+    if (place && typeof rel === "string") return { place, dir: rel };
+  }
+  return null;
+}
+
+/** The path in `root`, "" for the root itself; null when it is not in it. */
+export function inside(root: string, path: string): string | null {
+  const rel = relative(root, path).split(sep).join("/");
+  return rel === ".." || rel.startsWith("../") || posix.isAbsolute(rel) || /^[A-Za-z]:/.test(rel)
+    ? null
+    : rel;
+}
+
+export function absolute(dir: string, from: Base, home: Place | null): string | null {
+  if (/^~(?:[\\/]|$)/.test(dir)) return home && resolve(home.root, `.${dir.slice(1)}`);
+  return resolve(from.place.root, from.dir, dir);
+}

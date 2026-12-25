@@ -1,25 +1,39 @@
 import { posix } from "node:path";
 import {
   asString,
+  isOutsideRepo,
   markNotLoaded,
   nodeId,
   normalizeHookEvent,
-  type RepoRef,
-  readText,
-  walkLinked,
+  redactServer,
 } from "@daedalyze/adapter-kit";
-import type { HookEvent, HookHandler, HookNode, Layer } from "@daedalyze/ir";
-import { isRecord, type Json, jsonOf, rangeOfJson, type Source, VENDOR } from "./common.ts";
+import type { HookEvent, HookHandler, HookNode } from "@daedalyze/ir";
+import {
+  isRecord,
+  type Json,
+  type JsonAt,
+  jsonOf,
+  makeUnique,
+  opened,
+  rangeOfJson,
+  VENDOR,
+} from "./common.ts";
+import type { Place } from "./places.ts";
+import type { Plugin } from "./plugins.ts";
+import type { Policy } from "./policy.ts";
 import type { Settings } from "./settings.ts";
 
 /**
  * Hooks of a repository as Copilot CLI finds them (compared with 1.0.129, see
  * `test/reality`): the JSON files in `.github/hooks` of the root, at any depth,
- * and `hooks` of the settings, of Claude Code's too. All of them run.
+ * and `hooks` of the settings, of Claude Code's too; the same in `~/.copilot`
+ * (`hooks/` and `settings.json`), those of plugins, and `policy.d/*.json` of the
+ * organization. All of them run.
  * - Entries stand directly under the event, or in groups with a `matcher`, as
  *   in Claude Code. Event names are written `preToolUse` or `PreToolUse`.
  * - A command is `bash`, `powershell`, `command` for both, or `exec` with `args`.
- * - `disableAllHooks` in a file of hooks switches off that file, in the settings all.
+ * - `disableAllHooks` in a file of hooks switches off that file, in the settings
+ *   of the repository all but those of the organization.
  * - Of what a hook prints only `additionalContext` in JSON reaches the model.
  */
 export const HOOK_DIR = ".github/hooks";
@@ -38,57 +52,77 @@ const EVENTS: Record<string, HookEvent> = {
 };
 
 export async function hooksOf(
-  repo: RepoRef,
-  layers: readonly Layer[],
+  places: { repo: Place | null; home: Place | null; policies: readonly Place[] },
   settings: Settings,
+  plugins: readonly Plugin[],
+  policy: Policy,
 ): Promise<HookNode[]> {
   const nodes: HookNode[] = [];
-  if (layers.includes("project")) {
-    for (const base of [HOOK_DIR, ...settings.list("hookDirectories")]) {
-      for (const file of await walkLinked(repo.root, base)) {
-        const text = file.endsWith(".json") ? await readText(repo.root, file) : null;
-        const data = text === null ? null : jsonOf(text);
-        if (text === null || data === null) continue;
-        const name = file.slice(base.length + 1, -".json".length);
-        const found = hooksIn({ file, text, layer: "project" }, data, name);
-        if (data.disableAllHooks === true) for (const n of found) markNotLoaded(n, "disabled");
-        nodes.push(...found);
-      }
+  const add = (at: JsonAt, from: string): HookNode[] => {
+    const found = hooksIn(opened(at, "hooks"), from);
+    if (at.data.disableAllHooks === true) for (const n of found) markNotLoaded(n, "disabled");
+    nodes.push(...found);
+    return found;
+  };
+  const addDir = async (place: Place, dir: string, deep = true) => {
+    for (const rel of await place.files(dir)) {
+      const name = rel.slice(dir.length + 1);
+      if (!name.endsWith(".json") || (!deep && name.includes("/"))) continue;
+      const text = await place.read(rel);
+      const data = text === null ? null : jsonOf(text);
+      if (text === null || !isRecord(data?.hooks)) continue;
+      const source = { file: place.show(rel), text, layer: place.layer };
+      add({ source, data, path: [] }, name.slice(0, -".json".length));
     }
-  }
+  };
+  for (const place of places.policies) await addDir(place, "policy.d", false);
+  if (places.home) await addDir(places.home, ".copilot/hooks");
+  if (places.repo)
+    for (const dir of [HOOK_DIR, ...settings.repo("hookDirectories")])
+      await addDir(places.repo, dir);
   for (const source of settings.files) {
-    const claude = source.file.startsWith(".claude/");
-    nodes.push(...hooksIn(source, source.data, claude ? "claude-settings" : "settings"));
+    // The organization has a directory for them.
+    if (source.layer === "managed" || !isRecord(source.data.hooks)) continue;
+    const from = source.file.startsWith(".claude/") ? "claude-settings" : "settings";
+    // `disableAllHooks` of settings is no matter of this one file.
+    nodes.push(...hooksIn({ source, data: source.data.hooks, path: ["hooks"] }, from));
   }
-  if (settings.disableAllHooks) for (const node of nodes) markNotLoaded(node, "disabled");
-  const taken = new Set<string>();
+  const required = new Set<HookNode>();
+  for (const { name, hooks, managed } of plugins)
+    for (const at of hooks) for (const node of add(at, name)) if (managed) required.add(node);
+
   for (const node of nodes) {
-    if (taken.has(node.id)) node.id = `${node.id}@${node.source.file}`;
-    taken.add(node.id);
+    if (node.layer === "managed" || node.ext?.notLoaded) continue;
+    if (settings.disableAllHooks) markNotLoaded(node, "disabled");
+    else if (policy.managedHooksOnly && !required.has(node))
+      markNotLoaded(node, "managed-hooks-only");
+    else policy.blocks(node, "hooks");
   }
+  makeUnique(nodes);
   return nodes;
 }
 
-function hooksIn(source: Source, data: Json, from: string): HookNode[] {
-  if (!isRecord(data.hooks)) return [];
+function hooksIn({ source, data, path: base }: JsonAt, from: string): HookNode[] {
   const nodes: HookNode[] = [];
-  for (const [rawEvent, entries] of Object.entries(data.hooks)) {
+  for (const [rawEvent, entries] of Object.entries(data)) {
     if (!Array.isArray(entries)) continue;
-    const add = (hook: unknown, matcher: string | undefined, path: (string | number)[]) => {
+    const add = (hook: unknown, matcher: string | undefined, at: (string | number)[]) => {
       const handler = isRecord(hook) ? handlerOf(hook) : null;
       if (!isRecord(hook) || !handler) return;
-      const at = path.filter((p) => typeof p === "number").join(".");
-      const name = `${rawEvent}:${matcher ?? "*"}:${from}.${at}`;
+      const name = `${rawEvent}:${matcher ?? "*"}:${from}.${at.filter((p) => typeof p === "number").join(".")}`;
       nodes.push({
         id: nodeId(VENDOR, "hook", source.layer, name),
         kind: "hook",
         name,
         vendor: VENDOR,
         layer: source.layer,
-        source: { file: source.file, range: rangeOfJson(source.text, path) },
+        source: {
+          file: source.file,
+          range: rangeOfJson(source.text, [...base, rawEvent, ...at]),
+        },
         // A hook is never part of the model context.
         load: "never",
-        raw: hook,
+        raw: isOutsideRepo(source.file) ? redacted(hook) : hook,
         event: EVENTS[rawEvent] ?? normalizeHookEvent(rawEvent),
         rawEvent,
         ...(matcher === undefined ? {} : { matcher }),
@@ -99,16 +133,21 @@ function hooksIn(source: Source, data: Json, from: string): HookNode[] {
     entries.forEach((entry: unknown, i) => {
       if (!isRecord(entry)) return;
       const matcher = typeof entry.matcher === "string" ? entry.matcher : undefined;
-      const path = ["hooks", rawEvent, i];
       if (Array.isArray(entry.hooks))
         entry.hooks.forEach((hook: unknown, k) => {
-          add(hook, matcher, [...path, "hooks", k]);
+          add(hook, matcher, [i, "hooks", k]);
         });
-      else add(entry, matcher, path);
+      else add(entry, matcher, [i]);
     });
   }
   return nodes;
 }
+
+/** Files outside the repository may hold keys in `env` and `headers`. */
+const redacted = ({ env, headers, ...hook }: Json): Json => ({
+  ...hook,
+  ...redactServer({ env, headers }),
+});
 
 /** What it runs, for Unix where there is a choice; null for an entry that is not valid. */
 function handlerOf(hook: Json): HookHandler | null {

@@ -21,7 +21,12 @@ const recorded = JSON.parse(
 const base = mkdtempSync(join(tmpdir(), "dz-copilot-reality-"));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 
-const textAt = (root: string, node: IRNode) => readFileSync(join(root, node.source.file), "utf8");
+/** Every example has its repository next to the other places. */
+const textAt = (root: string, { source: { file } }: IRNode) =>
+  readFileSync(
+    file.startsWith("~/") ? join(root, "../home", file.slice(2)) : join(root, file),
+    "utf8",
+  );
 
 /** What the context has at one point, in the words of `recorded.json`. */
 function context(ir: HarnessIR, root: string, at: ContextPoint): string[] {
@@ -47,12 +52,24 @@ function context(ir: HarnessIR, root: string, at: ContextPoint): string[] {
 }
 
 async function made(example: Case): Promise<{ root: string; ir: HarnessIR }> {
-  const root = mkdtempSync(join(base, "case-"));
-  const inFiles = filled(example.files, { root: root.replaceAll("\\", "/"), mcp: "mcp" });
-  for (const [file, text] of Object.entries(inFiles)) {
-    mkdirSync(dirname(join(root, file)), { recursive: true });
-    writeFileSync(join(root, file), text);
-  }
+  const at = mkdtempSync(join(base, "case-"));
+  const [root, home, etc] = [join(at, "repo"), join(at, "home"), join(at, "etc")];
+  const [inRoot, inHome] = [root, home].map((path) => path.replaceAll("\\", "/")) as [
+    string,
+    string,
+  ];
+  const put = (dir: string, files: Record<string, string> = {}) => {
+    mkdirSync(dir);
+    for (const [file, text] of Object.entries(
+      filled(files, { root: inRoot, home: inHome, mcp: "mcp" }),
+    )) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), text);
+    }
+  };
+  put(root, example.files);
+  put(home, example.home);
+  put(etc, example.etc);
   for (const [path, target] of Object.entries(example.links ?? {})) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     const to = join(dirname(join(root, path)), target);
@@ -60,8 +77,13 @@ async function made(example: Case): Promise<{ root: string; ir: HarnessIR }> {
     if (/\.md$/.test(path)) copyFileSync(to, join(root, path));
     else symlinkSync(to, join(root, path), "junction");
   }
-  const repo = { root, ...(example.launch ? { launchDir: example.launch } : {}) };
-  return { root, ir: await adapter.parse(repo) };
+  const repo = {
+    root,
+    homeDir: home,
+    managedDirs: { "copilot-cli": etc },
+    ...(example.launch ? { launchDir: example.launch } : {}),
+  };
+  return { root, ir: await adapter.parse(repo, ["managed", "user", "project", "local"]) };
 }
 
 async function computed(example: Case): Promise<string[]> {
@@ -80,10 +102,10 @@ async function computed(example: Case): Promise<string[]> {
 }
 
 const versions = Object.keys(recorded);
-/** Patterns are compared by what they match. The user layer is not read yet. */
+/** Patterns are compared by what they match. */
 const comparable = (marks: readonly string[] = []) =>
   marks
-    .filter((m) => !m.startsWith("hook ") && !m.endsWith("I-user"))
+    .filter((m) => !m.startsWith("hook "))
     .map((m) => m.replace(/(listed \S+) for .*/, "$1"))
     .sort();
 
@@ -93,6 +115,10 @@ const APART: Record<string, string> = {
     "the repository is taken for trusted",
   "a subagent with a server of its own": "servers of a single agent are not read",
   "what hooks print": "what a hook prints is not part of resolveContext",
+  "plugins: what only config.json tells":
+    "config.json also holds the account and is not opened: such plugins count as on",
+  "plugins: servers of one name, b enabled first":
+    "the order of installation is only in config.json; that of enabledPlugins stands for it",
   "the general agent": "built-in agents are not in the IR",
 };
 
@@ -115,7 +141,9 @@ describe(`context as in Copilot CLI ${versions.join(" and ")}`, () => {
     "shapes of hooks": ["powershell", "tool-bash", "tool-claude-bash", "tool-part"],
     "variables and the directory of hooks": ["cwd-from-launch", "starts-in-launch"],
   };
-  const withHooks = CASES.filter((c) => JSON.stringify(c.files).includes("HOOK_LOG"));
+  const withHooks = CASES.filter((c) =>
+    JSON.stringify([c.files, c.home, c.etc]).includes("HOOK_LOG"),
+  );
   it.each(withHooks.filter((c) => !APART[c.name]).map((c) => [c.name, c] as const))(
     "hooks: %s",
     async (name, example) => {

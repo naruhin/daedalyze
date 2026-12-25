@@ -582,8 +582,12 @@ export interface HarnessAdapter {
    */
   builtins?: VendorBuiltins;
 
-  /** System directory an organization deploys configuration to, for `RepoRef.managedDirs`. */
-  managedDir?(platform: NodeJS.Platform): string;
+  /**
+   * System directory an organization deploys configuration to, for
+   * `RepoRef.managedDirs`. A vendor with several names each one by a key of its
+   * own, which starts with the vendor id.
+   */
+  managedDir?(platform: NodeJS.Platform): string | Readonly<Record<string, string>>;
 
   /**
    * Finds vendor files. Never executes anything from the repository. `layers`

@@ -2,15 +2,15 @@ import {
   asString,
   countLines,
   linkTarget,
-  listDir,
   markNotLoaded,
   nodeId,
   overrideChain,
-  readText,
   realFile,
 } from "@daedalyze/adapter-kit";
 import type { CommandNode, Edge, SkillNode } from "@daedalyze/ir";
-import { headerOf, join, VENDOR } from "./common.ts";
+import { headerOf, join, makeUnique, type Source, VENDOR } from "./common.ts";
+import type { Base, OnUnread } from "./places.ts";
+import type { Policy } from "./policy.ts";
 
 /**
  * Skills as Copilot CLI finds them (compared with 1.0.129, see `test/reality`):
@@ -26,29 +26,33 @@ import { headerOf, join, VENDOR } from "./common.ts";
  *   description of more than 1024 does not load. Without a name it has that of
  *   its directory, without a description the start of its text.
  * - Commands are the files directly in `.claude/commands`, with or without a header.
+ * - After the skills of the repository, and of the `skillDirectories` it sets,
+ *   come `~/.copilot/skills`, `~/.agents/skills`, those of plugins and of the
+ *   `skillDirectories` of the user, and only then the commands. Two plugins
+ *   with a skill of one name keep both, as `<plugin>:<skill>`.
  */
 export const SKILL_DIRS = [".github/skills", ".agents/skills", ".claude/skills"] as const;
-const COMMANDS = ".claude/commands";
+export const COMMAND_DIR = ".claude/commands";
 const MAX_NAME = 64;
 const MAX_DESCRIPTION = 1024;
 const NAME = /^[A-Za-z0-9][\w\-.: ]*$/;
 
 type Found = SkillNode | CommandNode;
 
-export type OnUnread = (path: string, target: "outside" | "missing") => void;
-
+/** Every SKILL.md of a directory of skills; `nested: false`: only of the directories right in it. */
 export async function skillFiles(
-  root: string,
-  base: string,
-  onUnread: OnUnread = () => {},
+  { place, dir: base }: Base,
+  { nested = true, onUnread = () => {} }: { nested?: boolean; onUnread?: OnUnread } = {},
 ): Promise<string[]> {
+  const { root } = place;
   const files: string[] = [];
   const visit = async (dir: string, open: readonly string[]): Promise<void> => {
-    const entries = await listDir(root, dir);
+    const entries = await place.list(dir);
     if (entries.some((e) => e.name === "SKILL.md" && !e.isDirectory)) {
       files.push(join(dir, "SKILL.md"));
       return;
     }
+    if (!nested && open.length > 1) return;
     for (const { name, isDirectory } of entries) {
       const path = join(dir, name);
       if (!isDirectory) {
@@ -73,7 +77,7 @@ const startOf = (body: string): string =>
     .trim()
     .slice(0, MAX_DESCRIPTION);
 
-function nodeOf(kind: "skill" | "command", file: string, text: string): Found {
+function nodeOf(kind: "skill" | "command", { file, text, layer }: Source): Found {
   const header = headerOf(text);
   const { data } = header;
   const [plain = ""] = kind === "skill" ? file.split("/").slice(-2) : file.split("/").slice(-1);
@@ -82,11 +86,11 @@ function nodeOf(kind: "skill" | "command", file: string, text: string): Found {
   const description = given ?? startOf(header.body);
   const shown = name.replaceAll(" ", "-");
   const node: Found = {
-    id: nodeId(VENDOR, kind, "project", shown),
+    id: nodeId(VENDOR, kind, layer, shown),
     kind,
     name: shown,
     vendor: VENDOR,
-    layer: "project",
+    layer,
     source: { file, range: [1, countLines(text)] },
     load: "on-invoke",
     raw: data,
@@ -98,41 +102,54 @@ function nodeOf(kind: "skill" | "command", file: string, text: string): Found {
   return node;
 }
 
-export async function skillsOf(
-  root: string,
-  /** Root first. */
-  launchPath: readonly string[],
-  options: { directories: readonly string[]; disabled: readonly string[] },
-): Promise<{ nodes: Found[]; edges: Edge[] }> {
-  const upward = [...launchPath].reverse();
-  const nodes: Found[] = [];
-  const add = async (kind: "skill" | "command", file: string) => {
-    const text = await readText(root, file);
-    if (text !== null) nodes.push(nodeOf(kind, file, text));
-  };
-  const bases = [
-    ...SKILL_DIRS.flatMap((place) => upward.map((dir) => join(dir, place))),
-    ...options.directories,
-  ];
-  for (const base of bases)
-    for (const file of await skillFiles(root, base)) await add("skill", file);
-  for (const dir of upward) {
-    const base = join(dir, COMMANDS);
-    for (const { name, isDirectory } of await listDir(root, base))
-      if (!isDirectory && name.endsWith(".md")) await add("command", join(base, name));
-  }
+/** Places of skills or commands, the strongest first. */
+export interface SkillPlace extends Base {
+  kind: "skill" | "command";
+  /** The plugin they are from. */
+  plugin?: string;
+  nested?: boolean;
+}
 
-  // By place, the strongest first.
+export async function skillsOf(
+  places: readonly SkillPlace[],
+  options: { disabled: readonly string[]; policy: Policy },
+): Promise<{ nodes: Found[]; edges: Edge[] }> {
+  const nodes: Found[] = [];
+  const pluginOf = new Map<Found, string>();
   const byName = new Map<string, Found[]>();
-  const taken = new Set<string>();
-  for (const node of nodes) {
-    if (taken.has(node.id)) node.id = `${node.id}@${node.source.file}`;
-    taken.add(node.id);
-    if (node.load === "never") continue;
-    if (options.disabled.includes(node.name)) markNotLoaded(node, "disabled");
-    else byName.set(node.name, [...(byName.get(node.name) ?? []), node]);
+  for (const { kind, place, dir, plugin, nested } of places) {
+    const files =
+      kind === "skill"
+        ? await skillFiles({ place, dir }, nested === undefined ? {} : { nested })
+        : (await place.list(dir)).flatMap(({ name, isDirectory }) =>
+            !isDirectory && name.endsWith(".md") ? [join(dir, name)] : [],
+          );
+    for (const rel of files) {
+      const text = await place.read(rel);
+      if (text === null) continue;
+      const layer = plugin ? "plugin" : place.layer;
+      const node = nodeOf(kind, { file: place.show(rel), text, layer });
+      if (plugin) {
+        pluginOf.set(node, plugin);
+        node.id = nodeId(VENDOR, kind, layer, `${plugin}:${node.name}`);
+      }
+      nodes.push(node);
+      const off = [node.name, `${plugin}:${node.name}`].some((n) => options.disabled.includes(n));
+      if (node.load === "never" || options.policy.blocks(node, "skills")) continue;
+      if (off) markNotLoaded(node, "disabled");
+      else byName.set(node.name, [...(byName.get(node.name) ?? []), node]);
+    }
   }
-  return { nodes, edges: [...byName.values()].flatMap((group) => overrideChain(group)) };
+  makeUnique(nodes);
+  const edges: Edge[] = [];
+  for (const group of byName.values()) {
+    // Plugins do not take a name from each other: each one gets its own in front.
+    const first = group[0] && pluginOf.has(group[0]) ? group.filter((n) => pluginOf.has(n)) : [];
+    const apart = first.length > 1 ? first : [];
+    for (const node of apart) node.name = `${pluginOf.get(node)}:${node.name}`;
+    edges.push(...overrideChain(group.filter((n) => n === group[0] || !apart.includes(n))));
+  }
+  return { nodes, edges };
 }
 
 /** Whether the model gets to see it in its list. */

@@ -1,0 +1,10 @@
+{
+  // Written by `/settings` and by hand.
+  "enabledPlugins": {
+    "review-kit@acme": true,
+    "portable@acme": true,
+    "legacy@acme": true
+  },
+  "disabledSkills": ["rollback"],
+  "ignoredSkillsLocations": ["~/.agents/skills"]
+}

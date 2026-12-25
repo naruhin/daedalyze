@@ -1,5 +1,5 @@
 import { countLines, lineAt, parseFrontmatter } from "@daedalyze/adapter-kit";
-import type { Layer } from "@daedalyze/ir";
+import type { IRNode, Layer } from "@daedalyze/ir";
 import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser";
 
 export const VENDOR = "copilot-cli";
@@ -39,6 +39,28 @@ export function rangeOfJson(text: string, path: (string | number)[]): [number, n
   const node = tree && findNodeAtLocation(tree, path);
   if (!node) return [1, countLines(text)];
   return [lineAt(text, node.offset), lineAt(text, node.offset + node.length)];
+}
+
+/** A JSON value and where it stands. */
+export interface JsonAt {
+  source: Source;
+  data: Json;
+  path: (string | number)[];
+}
+
+/** What is under a key, or the value itself when it has no such key. */
+export function opened(at: JsonAt, key: string): JsonAt {
+  const value = at.data[key];
+  return isRecord(value) ? { ...at, data: value, path: [...at.path, key] } : at;
+}
+
+/** Makes ids that several files give the same differ, in place. */
+export function makeUnique(nodes: readonly IRNode[]): void {
+  const taken = new Set<string>();
+  for (const node of nodes) {
+    if (taken.has(node.id)) node.id = `${node.id}@${node.source.file}`;
+    taken.add(node.id);
+  }
 }
 
 export interface Header {

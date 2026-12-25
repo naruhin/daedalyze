@@ -39,6 +39,7 @@ const RECORD = fileURLToPath(
   new URL("../packages/adapter-copilot-cli/test/reality/recorded.json", import.meta.url),
 );
 const TASK = "SUBTASK";
+const ETC = "/etc/github-copilot";
 
 const [bin, only] = process.argv.slice(2);
 if (!bin) throw new Error("usage: node scripts/copilot-context.ts <path to copilot> [case]");
@@ -132,7 +133,12 @@ async function record(example: Case, index: number): Promise<string[]> {
   const cwd = join(root, example.launch ?? "");
   mkdirSync(cwd, { recursive: true });
   put(at, { "fake-mcp.mjs": FAKE_MCP, "hooks.log": "" });
-  put(root, filled(example.files, { root, mcp }));
+  const places = { root, home, mcp };
+  put(root, filled(example.files, places));
+  if (example.etc) {
+    rmSync(ETC, { recursive: true, force: true });
+    put(ETC, filled(example.etc, places));
+  }
   for (const [path, target] of Object.entries(example.links ?? {})) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     symlinkSync(target, join(root, path));
@@ -150,10 +156,18 @@ async function record(example: Case, index: number): Promise<string[]> {
     models: [{ id: "m", provider: "local" }],
   };
   put(home, {
-    ...filled(example.home ?? {}, { root, mcp }),
+    ...filled(example.home ?? {}, places),
     ".copilot/providers.json": JSON.stringify(providers),
     ".copilot/config.json": JSON.stringify({
       trustedFolders: [example.trustsLaunchOnly ? cwd : root],
+      installedPlugins: (example.installed ?? []).map(({ path, ...plugin }) => ({
+        enabled: true,
+        ...plugin,
+        version: "1.0.0",
+        installed_at: "2026-12-01T00:00:00Z",
+        source: { source: "local", path: join(home, "origin", plugin.name) },
+        cache_path: join(home, ".copilot/installed-plugins", path),
+      })),
     }),
   });
   const { code, stderr } = await run(cwd, {
@@ -222,7 +236,8 @@ function marksOf(body: Body, root: string): string[] {
   return [
     ...instructionMarks(text),
     ...[...text.matchAll(/^\| (.+?) \| '(.+?)' \|/gm)].map(
-      ([, globs, file]) => `listed ${file?.replace(`${root}/`, "")} for ${globs}`,
+      ([, globs, file]) =>
+        `listed ${file?.replace(`${root}/`, "").replace(/^.*\/home\//, "~/")} for ${globs}`,
     ),
     ...skills
       .filter(([, , , place]) => place !== "builtin")
@@ -243,7 +258,8 @@ try {
   const chosen = CASES.filter((c) => !only || c.name.includes(only));
   const found: Record<string, string[]> = {};
   // The first run unpacks the CLI into the cache, the others share it.
-  const queue = [...chosen.entries()];
+  const all = [...chosen.entries()];
+  const queue = all.filter(([, c]) => !c.etc);
   const work = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [index, example] = next;
@@ -260,6 +276,9 @@ try {
     await record(head[1], 1000);
     await Promise.all(Array.from({ length: 5 }, work));
   }
+  // There is one system directory for all of them.
+  queue.push(...all.filter(([, c]) => c.etc));
+  await work();
   const ordered = Object.fromEntries(chosen.map((c) => [c.name, found[c.name] ?? []]));
   if (only) console.log(JSON.stringify(ordered, null, 2));
   else {
