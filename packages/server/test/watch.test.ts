@@ -180,6 +180,33 @@ suite.each([
     });
   });
 
+  it("names the file in every note when it changes in the middle of a reading", async () => {
+    const { root, service, notes } = await start(BASIC, mode);
+    const file = join(root, "CLAUDE.md");
+    const note = ReadLog.prototype.file;
+    onTestFinished(() => {
+      ReadLog.prototype.file = note;
+    });
+    // Several adapters read the file: written after the first, the second, ... of them.
+    for (const turn of [1, 2, 3, 4, 5]) {
+      let reads = 0;
+      ReadLog.prototype.file = function (dir, path, text) {
+        note.call(this, dir, path, text);
+        if (path === file && typeof text === "string" && ++reads === turn)
+          writeFileSync(file, `# Rules\n${"\nBe brief.\n".repeat(turn + 1)}`);
+      };
+      notes.length = 0;
+      put(root, { "CLAUDE.md": `# Turn ${turn}\n` });
+      // One note, or two when the first text was read as well; none about nothing.
+      await vi.waitFor(() => expect(reads).toBeGreaterThan(turn), PATIENCE);
+      await sleep(QUIET * 8);
+      expect(notes.length).toBeGreaterThan(0);
+      for (const { files } of notes)
+        expect(files).toEqual([{ file: "CLAUDE.md", change: "changed" }]);
+    }
+    expect(service.watchState).toEqual({ state: "on" });
+  });
+
   it("does not report again what a reload has read", async () => {
     const { root, service, notes } = await start(BASIC, mode);
     put(root, { "CLAUDE.md": "# Other\n" });
