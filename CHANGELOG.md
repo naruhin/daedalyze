@@ -12,6 +12,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - The action marks the lines of new findings in the files when code scanning does not take them, says in the log why the
   check failed, and replaces the comment when the harness could not be analysed. Before, an outdated report stayed.
 - `dz report --json <file>` writes the report as JSON beside the Markdown.
+- A harness file saved while the harness was being read could bring two notes of one change, the first with the old
+  number of tokens. Every file is now read once per reading, so all vendors see the same state.
 
 ## 0.2.0 (2026-12-25)
 
