@@ -33,7 +33,9 @@ Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS
 - **Command palette** inside the panel: `Ctrl+K` jumps to any screen, component or session.
 
 Run **Daedalyze: Import Sessions** to bring in your local sessions of Claude Code, Codex and Copilot CLI;
-without them you see the configuration, with them also what was used.
+without them you see the configuration, with them also what was used. **Daedalyze: Turn On Import of New
+Sessions on Opening** does it by itself from then on, in the background, whenever you open this folder. The
+choice is yours alone: it is not a setting that a repository could bring along.
 
 **Daedalyze: Getting Started** opens a short walkthrough. `?` in the panel opens a glossary and the keys.
 

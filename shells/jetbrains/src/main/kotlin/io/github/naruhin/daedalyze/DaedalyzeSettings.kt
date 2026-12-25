@@ -1,5 +1,6 @@
 package io.github.naruhin.daedalyze
 
+import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.BaseState
 import com.intellij.openapi.components.Service
@@ -9,6 +10,7 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.BoundConfigurable
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.bindItem
@@ -51,6 +53,29 @@ class DaedalyzeSettings : SimplePersistentStateComponent<DaedalyzeSettings.Value
 
         val values: Values get() = service<DaedalyzeSettings>().state
     }
+}
+
+/**
+ * Whether new sessions are imported when the project opens; off until the user agrees. Kept in
+ * the workspace file of the project, which is not shared: a repository cannot agree for the user.
+ */
+object AutoImport {
+    private const val KEY = "io.github.naruhin.daedalyze.autoImport"
+
+    fun isOn(project: Project): Boolean = PropertiesComponent.getInstance(project).getBoolean(KEY, false)
+
+    fun set(project: Project, on: Boolean) = PropertiesComponent.getInstance(project).setValue(KEY, on, false)
+
+    /** What to say about its result; `null` when it brought nothing. */
+    fun message(imported: Int): String? = when (imported) {
+        0 -> null
+        1 -> "1 new session imported."
+        else -> "$imported new sessions imported."
+    }
+
+    /** An error the user hears of: not that another import runs, nor what is reported by itself. */
+    fun isNews(error: RpcException): Boolean =
+        error.code != RpcCodes.BUSY && error.code != RpcCodes.CANCELLED && error.code != RpcCodes.UNAVAILABLE
 }
 
 class DaedalyzeConfigurable : BoundConfigurable("Daedalyze") {

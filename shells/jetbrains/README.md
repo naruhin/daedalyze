@@ -17,7 +17,9 @@ session logs of Claude Code, Codex and GitHub Copilot CLI on your machine.
 
 - **Tools → Daedalyze → Open Daedalyze**, or the Daedalyze icon on the right.
 - **Import Sessions** brings in local sessions of Claude Code, Codex and Copilot CLI: with them you also see what
-  was used.
+  was used. With **Import New Sessions on Opening** in the same menu the plugin does it by itself from then on, in
+  the background, whenever this project opens. It is off until you turn it on, and the choice is not shared with
+  the project.
 - **Fix** in the Fix queue (key `F`) shows the change of the files and writes it once you confirm.
 - **Live** follows a running session of Claude Code, Codex or Copilot CLI on the graph of its harness, and replays past ones.
 - `Ctrl+K` (`⌘K`) in the tool window opens its command palette, `?` a glossary and the keys.

@@ -1,8 +1,9 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { encodeProjectDir } from "../../../packages/adapter-claude-code/src/index.ts";
 
 /**
  * Activates the extension against a fake `vscode` module, with the real server
@@ -114,6 +115,10 @@ const fake = vi.hoisted(() => {
     configListeners: [] as ((event: Any) => void)[],
     warnings: [] as string[],
     infos: [] as string[],
+    infoActions: [] as string[][],
+    /** The button the user presses in the next information message. */
+    answer: undefined as string | undefined,
+    statusBar: [] as string[],
     shown: [] as { uri: Uri; options: Any }[],
     colorThemeKind: 2,
     contexts: {} as Record<string, unknown>,
@@ -190,9 +195,14 @@ const fake = vi.hoisted(() => {
         state.warnings.push(message);
         return undefined;
       },
-      showInformationMessage: async (message: string) => {
+      showInformationMessage: async (message: string, ...actions: string[]) => {
         state.infos.push(message);
-        return undefined;
+        state.infoActions.push(actions);
+        return state.answer;
+      },
+      setStatusBarMessage: (text: string) => {
+        state.statusBar.push(text);
+        return { dispose() {} };
       },
       withProgress: (_options: Any, task: Any) =>
         task(
@@ -293,8 +303,12 @@ const until = async (check: () => boolean, ms = 30_000) => {
   }
 };
 
-function context() {
+function context(workspace = new Map<string, unknown>()) {
   return {
+    workspaceState: {
+      get: (key: string) => workspace.get(key),
+      update: async (key: string, value: unknown) => void workspace.set(key, value),
+    },
     subscriptions: [] as { dispose(): unknown }[],
     extensionUri: fake.Uri.file(extension),
     extension: { id: "daedalyze.daedalyze-vscode" },
@@ -474,6 +488,91 @@ describe("extension", () => {
       state.folders = [{ uri: fake.Uri.file(repo), name: "repo", index: 0 }];
     }
   }, 90_000);
+
+  it("imports new sessions on opening only for a folder where the user agreed", async () => {
+    const { state } = fake;
+    const folder = join(tmp, "sessions");
+    cpSync(repo, folder, { recursive: true });
+    const logs = join(tmp, ".claude", "projects", encodeProjectDir(folder));
+    mkdirSync(logs, { recursive: true });
+    const recorded = readFileSync(
+      join(root, "fixtures/traces/claude-code/project/S2.jsonl"),
+      "utf8",
+    ).replaceAll("/w/basic", folder.replace(/\\/g, "/"));
+    const write = (id: string) =>
+      writeFileSync(
+        join(logs, `${id}.jsonl`),
+        recorded.replaceAll('"sessionId": "S2"', `"sessionId": "${id}"`),
+      );
+    write("A");
+    const workspace = new Map<string, unknown>();
+    /** Opens the folder, does something, closes it; returns how many sessions are imported. */
+    const session = async (act: () => Promise<void> = async () => {}) => {
+      const ctx = context(workspace);
+      state.contexts["daedalyze.ready"] = false;
+      state.tree = undefined;
+      state.panels.length = 0;
+      activate(ctx as never);
+      try {
+        await until(() => state.contexts["daedalyze.ready"] === true);
+        await act();
+        state.commands.get("daedalyze.open")?.();
+        const panel = state.panels.at(-1);
+        await until(() => panel.webview.html !== "");
+        // The answer comes after a running import: the list is asked for until it is quiet.
+        let total = -1;
+        for (let id = 1; id < 40; id++) {
+          panel.receive({ type: "rpc", id, method: "sessions/list" });
+          const reply = () =>
+            panel.posted.find((m: { message?: { id?: number } }) => m.message?.id === id);
+          await until(() => reply() !== undefined);
+          const now = reply().message.result.total;
+          if (now === total && id > 8) break;
+          total = now;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return total;
+      } finally {
+        await deactivate();
+        for (const disposable of ctx.subscriptions) disposable.dispose();
+      }
+    };
+    state.folders = [{ uri: fake.Uri.file(folder), name: "sessions", index: 0 }];
+    // What a repository could bring along in .vscode/settings.json is not a consent.
+    state.settings = { nodePath: process.execPath, problems: false, autoImport: true };
+    state.infos.length = 0;
+    state.infoActions.length = 0;
+    try {
+      expect(await session()).toBe(0);
+      expect(state.contexts["daedalyze.autoImport"]).toBe(false);
+
+      // An import by hand offers it.
+      state.answer = "Import New Ones on Opening";
+      expect(
+        await session(async () => void (await state.commands.get("daedalyze.import")?.())),
+      ).toBe(1);
+      expect(state.infoActions).toEqual([["Open Sessions", "Import New Ones on Opening"]]);
+      expect(state.contexts["daedalyze.autoImport"]).toBe(true);
+
+      state.answer = undefined;
+      state.statusBar.length = 0;
+      expect(await session()).toBe(1);
+      expect(state.statusBar).toEqual([]);
+      write("B");
+      expect(await session()).toBe(2);
+      expect(state.statusBar).toEqual(["Daedalyze: imported 1 session"]);
+      expect(state.infos).toHaveLength(1);
+
+      write("C");
+      await session(async () => void (await state.commands.get("daedalyze.autoImportOff")?.()));
+      write("D");
+      expect(state.contexts["daedalyze.autoImport"]).toBe(false);
+      expect(await session()).toBe(3);
+    } finally {
+      state.answer = undefined;
+      state.folders = [{ uri: fake.Uri.file(repo), name: "repo", index: 0 }];
+    }
+  }, 120_000);
 
   it("opens user-layer files only while the user layer is on", async () => {
     // HOME and USERPROFILE point at the temp directory (beforeAll).

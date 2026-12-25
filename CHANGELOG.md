@@ -5,8 +5,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 ## Unreleased
 
-- `dz ui` can import new sessions when its page opens. It is off until you agree, in the settings menu or after the first
-  import, and holds for one repository.
+- `dz ui` and the IDE shells can import new sessions when they open a repository. It is off until you agree, in the
+  settings menu or after the first import, and holds for one repository.
 - An import that finds nothing new no longer loads every screen again.
 - A harness file saved while the harness was being read could bring two notes of one change, the first with the old
   number of tokens. Every file is now read once per reading, so all vendors see the same state.
