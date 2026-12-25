@@ -1112,10 +1112,12 @@ Implementation (`runner/src/coverage.ts`, `daedalyze coverage --source runs`):
   the tools of a server); in the run they are "not loaded: removed for ablation". The checks of a
   removed rule are still evaluated and judged: they are what the arm was launched for.
 - The plan shows the number of runs and the edits for each arm. The outcome of `run` is the mean
-  score of each scenario with and without the component, the difference and a verdict (below). Graders that only ask whether the skill or agent of the arm was used
-  (`skill_invoked`, `agent_spawned`, also through `not` or a rule check) are left out of this comparison on both sides:
+  score of each scenario with and without the component, the difference and a verdict (below). Graders that only ask whether the component of the arm was used
+  (`skill_invoked`, `agent_spawned`, `hook_fired`, `instruction_loaded`, `tool_used` of its MCP server, also through `not`
+  or a rule check) are left out of this comparison on both sides, unless another component could satisfy them too:
   without the component their answer is known beforehand. How often it was used with the component there is shown apart. A
-  scenario with no other grader is "not comparable". The score of the scenario itself keeps these graders, and so does
+  scenario with no other grader is "not comparable". A run that ended in an error scores 0; a scenario whose runs all did,
+  on both sides, has no score, because then the setup is broken. The score of the scenario itself keeps these graders, and so does
   `dz optimize --verify`, whose arm is a plan and not a component. The exit code depends only on the baseline runs. In the store a run of an arm
   has the `ablated` column (version 3).
 
@@ -1138,6 +1140,27 @@ scores give the same verdict, in whatever order the runs ended.
   the cases, one from 80 % to 60 % in a tenth; with 10 runs in 84 % and 27 %. So the output says how to see smaller ones.
 - `dz optimize --verify` shows the same test over all scenarios of a vendor, but it does not decide by it: any score
   lower than `--tolerance` allows is a regression, because the check guards a change and must not let harm pass for lack of runs.
+
+#### `dz prove`
+
+`daedalyze prove <component> [path]` answers one question: does this component help? It is `run --ablate` with the cases
+picked or written for it.
+
+- The component is named as for `--ablate`. It is tested on one vendor, the first that has it and can run; `--vendor` picks
+  another. Whether it can be taken out is checked before anything is paid for, and so are Docker and the credentials.
+- Cases are the scenarios of the dataset that name the component in a grader, also through `not` or a rule check, and
+  have a grader for the result besides. For a rule they are those that name it or its check, and accepted cases that were
+  generated for it. At most `--cases` (6) are taken, two thirds of them where it should be used. `--scenario` names others.
+- With fewer than 3 of them, or none where it should be used, a model writes the missing ones for a skill, agent or rule as
+  `dataset generate` does, in one call. This is shown and asked about before the runs, with the number of runs to come.
+- Written cases run from memory. They are kept in `.daedalyze/proposals/prove-<time>.yaml` and enter the dataset only with
+  `dataset accept`. No other file of the repository is written.
+- Each case runs `--runs` (5) times with the component and as often without it, whatever `runs` the scenario has: 60
+  runs by default. The cases, the plan and the estimate are shown first. `--yes` answers both questions; `--dry-run` calls
+  and runs nothing. `--max-cost` covers the cases, the runs and the judge together.
+- The output is the verdict and what it does not say, the mean scores, the lowest and highest score of a single run on each
+  side, p next to its threshold, how often the component was used (apart for cases that want it and those that do not), the
+  runs and the cost. The exit code is 0 with any verdict and 2 when the batch was cut short.
 
 ## Editing, library, blueprints, workflow builder
 
@@ -1246,6 +1269,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 | `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run                        | no                 |
 | `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                                                  | no                 |
 | `daedalyze run`                                            | Scenario runs; `--runs`, `--vendor`, `--ablate`, `--max-cost`                                     | yes                |
+| `daedalyze prove`                                          | Whether a component helps: cases with it and without it, and a verdict                            | yes                |
 | `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                                              | no                 |
 | `daedalyze doctor`                                         | Whether the machine and the repository are ready, with advice                                     | no                 |
 | `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                                                   | no                 |

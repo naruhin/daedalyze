@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -66,7 +67,13 @@ export async function writeProposalsFile(
   file: ProposalsFile,
 ): Promise<string> {
   const stamp = file.created.replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
-  const target = out ? resolve(out) : join(root, PROPOSALS_DIR, `${prefix}-${stamp}.yaml`);
+  const named = (n: number) =>
+    out
+      ? resolve(out)
+      : join(root, PROPOSALS_DIR, `${prefix}-${stamp}${n > 1 ? `-${n}` : ""}.yaml`);
+  let target = named(1);
+  // Two in one second: what a model wrote is paid for and must not get lost.
+  for (let n = 2; !out && existsSync(target); n++) target = named(n);
   const text = proposalsYaml(file);
   const rel = toPosix(relative(root, target));
   if (rel.startsWith("..")) {

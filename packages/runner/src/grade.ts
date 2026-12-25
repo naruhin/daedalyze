@@ -31,8 +31,8 @@ export interface GraderResult {
   /** The verdict follows from vendor load rules, not from an observed event. */
   computed?: boolean;
   /**
-   * Set when the grader only asks whether a skill or agent ran: the ids of that
-   * component, and whether it did. Without the component the answer is known
+   * Set when the grader only asks whether a component was used (a skill, agent,
+   * hook, instruction file or MCP server): its ids, and whether it was. Without the component the answer is known
    * beforehand, so a comparison leaves the grader out.
    */
   use?: { ids: string[]; used: boolean };
@@ -509,7 +509,48 @@ function outcome(g: Grader, ev: RunEvidence, depth: number): Outcome {
   }
 }
 
-/** The skill or agent whose run is all the grader asks about, also through `not` or a rule's check. */
+/** Whether a grader names the node. */
+export function expects(g: Grader, n: IRNode): boolean {
+  switch (g.type) {
+    case "skill_invoked":
+      return (n.kind === "skill" || n.kind === "command") && sameName(n.name, g.skill);
+    case "agent_spawned":
+      return n.kind === "agent" && sameName(n.name, g.agent);
+    case "hook_fired": {
+      if (n.kind !== "hook") return false;
+      const [event, matcher] = g.hook.split(":", 2) as [string, string | undefined];
+      return (
+        n.id === g.hook ||
+        n.name === g.hook ||
+        (n.rawEvent === event && (matcher === undefined || n.matcher === matcher))
+      );
+    }
+    case "instruction_loaded":
+      return (
+        (n.kind === "instruction" || n.kind === "document") &&
+        picomatch(g.file, { dot: true })(n.source.file)
+      );
+    case "tool_used": {
+      if (n.kind !== "mcpServer") return false;
+      const name = g.tool.replace(/\(.*$/s, "");
+      // `mcp__server__tool` (Claude Code), `server.tool` or `server__tool` (Codex).
+      return (
+        name.startsWith(`mcp__${n.name}__`) ||
+        name.startsWith(`${n.name}.`) ||
+        name.startsWith(`${n.name}__`)
+      );
+    }
+    default:
+      return false;
+  }
+}
+
+/**
+ * The component whose use is all the grader asks about, also through `not` or
+ * a rule's check. A grader that several components of a vendor can satisfy
+ * is not decided by taking one of them away, except for skills and agents of
+ * one name: the vendor sees those as one.
+ */
 function useOf(g: Grader, ev: RunEvidence, depth = 0): GraderResult["use"] {
   if (depth > 4) return undefined;
   if (g.type === "not") return useOf(g.grader, ev, depth + 1);
@@ -517,11 +558,26 @@ function useOf(g: Grader, ev: RunEvidence, depth = 0): GraderResult["use"] {
     const bound = ev.ruleCheck?.(g.rule);
     return bound && useOf(bound.check, ev, depth + 1);
   }
+  if (g.type === "hook_fired" || g.type === "instruction_loaded" || g.type === "tool_used") {
+    const named = (ev.ir?.nodes ?? []).filter((n) => expects(g, n));
+    const perVendor = new Set(named.map((n) => n.vendor));
+    if (named.length === 0 || perVendor.size < named.length) return undefined;
+    // Used at all: how often and with what input is for the grader itself.
+    const any: Grader =
+      g.type === "tool_used"
+        ? { type: g.type, weight: g.weight, tool: g.tool.replace(/\(.*$/s, ""), min: 1 }
+        : g;
+    return { ids: named.map((n) => n.id), used: outcome(any, ev, depth).verdict === "pass" };
+  }
   if (g.type !== "skill_invoked" && g.type !== "agent_spawned") return undefined;
   const [kind, name] =
     g.type === "skill_invoked" ? (["skill", g.skill] as const) : (["agent", g.agent] as const);
   const ids = (ev.ir?.nodes ?? [])
-    .filter((n) => n.kind === kind && sameName(n.name, name))
+    // A command is called like a skill, and logged as one.
+    .filter(
+      (n) =>
+        (n.kind === kind || (kind === "skill" && n.kind === "command")) && sameName(n.name, name),
+    )
     .map((n) => n.id);
   if (ids.length === 0) return undefined;
   return { ids, used: component(ev, kind, name).verdict === "pass" };

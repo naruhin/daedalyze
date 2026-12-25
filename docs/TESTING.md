@@ -44,11 +44,16 @@ violated, not loaded, unchecked, not applied or untested. A scenario can name a 
 without that component (a node id, a name, or a fragment of a rule's text), and reports the mean
 score with and without it. A rule whose checks also pass without it is reported as redundant.
 Each component doubles the cost of the runs, so pick them one at a time. Give such a scenario a grader for the result
-(`judge`, `regex`, `file_exists`): `skill_invoked` and `agent_spawned` of the component are left out of the comparison,
+(`judge`, `regex`, `file_exists`): graders that only ask whether the component was used, like `skill_invoked`, are left out,
 because without it their answer is known beforehand. How often it was used is shown apart; a scenario that asks for nothing
 else is "not comparable". The verdict says whether the difference is more than chance: `helps`, `harms`, `no difference shown`,
 `not used` or `not enough data`. It takes at least 3 scenarios, and 5 runs of each to say that nothing differs. A small effect
 needs more runs than that.
+
+`prove <component>` does all of this for one component. It takes the scenarios that name it and have a grader for the
+result; with fewer than three, a model writes the missing cases for a skill, agent or rule once you agree. It shows the cases and
+the cost, asks, runs 6 cases 5 times with the component and 5 times without it (`--cases`, `--runs`), and explains the
+verdict. Written cases do not enter the dataset: the command prints the `dataset accept` that keeps them.
 
 `coverage --source runs` reads the newest batch of baseline runs per scenario and vendor. A
 component is expected when a grader names it (`skill_invoked`, `agent_spawned`, `hook_fired`,
