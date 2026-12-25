@@ -283,6 +283,7 @@ describe("generateCases", () => {
         prompt: "Check src/api for injection before we merge.",
         tags: ["generated", "agent", "positive"],
         vendors: ["claude-code"],
+        max_turns: 30,
         expect: [
           { agent_spawned: "code-reviewer" },
           { judge: { criteria: "PASS if the reply names the unescaped query.", focus: "result" } },
@@ -293,6 +294,7 @@ describe("generateCases", () => {
         prompt: "Write the release notes for 2.1.",
         tags: ["generated", "agent", "negative"],
         vendors: ["claude-code"],
+        max_turns: 30,
         expect: [
           { not: { agent_spawned: "code-reviewer" } },
           { judge: { criteria: "PASS if the reply lists the changes.", focus: "result" } },

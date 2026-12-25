@@ -186,6 +186,8 @@ describe("docker driver", () => {
     const a = agent ?? [];
     expect(a[a.indexOf("--network") + 1]).toBe("dz-net-1234abcd00004000");
     expect(a).toContain("HTTPS_PROXY=http://dz-proxy-1234abcd00004000:3128");
+    // npm would try a refused registry for ever.
+    expect(a).toContain("npm_config_offline=true");
     // The address of the proxy, so that its name needs no look-up.
     expect(a[a.indexOf("--add-host") + 1]).toBe("dz-proxy-1234abcd00004000:172.20.0.2");
     expect(a).toContain("EVAL_X=1");
