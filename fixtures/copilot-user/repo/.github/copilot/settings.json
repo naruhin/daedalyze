@@ -1,0 +1,7 @@
+{
+  "extraKnownMarketplaces": {
+    "shop": { "source": { "source": "directory", "path": "tools/market" } }
+  },
+  "enabledPlugins": { "lint@shop": true, "legacy@acme": false },
+  "disabledMcpServers": ["tracker"]
+}

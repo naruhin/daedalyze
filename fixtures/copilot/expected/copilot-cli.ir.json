@@ -1,0 +1,580 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "copilot-cli"
+  ],
+  "nodes": [
+    {
+      "id": "copilot-cli:agent:project:notes",
+      "kind": "agent",
+      "name": "notes",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/agents/notes.agent.md",
+        "range": [
+          1,
+          7
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "description": "Writes the release notes",
+        "infer": false,
+        "model": "gpt-5.6-luna"
+      },
+      "description": "Writes the release notes",
+      "model": "gpt-5.6-luna"
+    },
+    {
+      "id": "copilot-cli:agent:project:team--reviewer",
+      "kind": "agent",
+      "name": "team--reviewer",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/agents/team/reviewer.agent.md",
+        "range": [
+          1,
+          7
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "description": "Reviews a change for mistakes",
+        "tools": [
+          "read",
+          "search",
+          "issues/*"
+        ],
+        "include-custom-instructions": true
+      },
+      "description": "Reviews a change for mistakes",
+      "tools": [
+        "read",
+        "search",
+        "issues/*"
+      ]
+    },
+    {
+      "id": "copilot-cli:hook:project:preToolUse:bash:guard.0",
+      "kind": "hook",
+      "name": "preToolUse:bash:guard.0",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/hooks/guard.json",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "matcher": "bash",
+        "bash": "./scripts/guard.sh",
+        "timeoutSec": 10
+      },
+      "event": "pre-tool-use",
+      "rawEvent": "preToolUse",
+      "matcher": "bash",
+      "handler": {
+        "type": "command",
+        "command": "./scripts/guard.sh"
+      },
+      "ext": {
+        "plainOutput": "ignored"
+      }
+    },
+    {
+      "id": "copilot-cli:hook:project:sessionStart:*:guard.0",
+      "kind": "hook",
+      "name": "sessionStart:*:guard.0",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/hooks/guard.json",
+        "range": [
+          7,
+          7
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "bash": "./scripts/hello.sh"
+      },
+      "event": "session-start",
+      "rawEvent": "sessionStart",
+      "handler": {
+        "type": "command",
+        "command": "./scripts/hello.sh"
+      },
+      "ext": {
+        "plainOutput": "ignored"
+      }
+    },
+    {
+      "id": "copilot-cli:instruction:project:.github/copilot-instructions.md",
+      "kind": "instruction",
+      "name": ".github/copilot-instructions.md",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/copilot-instructions.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "always",
+      "raw": {},
+      "ext": {
+        "imports": [
+          "copilot-cli:instruction:project:docs/style.md"
+        ]
+      }
+    },
+    {
+      "id": "copilot-cli:instruction:project:.github/instructions/api.instructions.md",
+      "kind": "instruction",
+      "name": ".github/instructions/api.instructions.md",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/instructions/api.instructions.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "src/api/**/*.{ts,js}"
+        ]
+      },
+      "raw": {
+        "applyTo": "src/api/**/*.{ts,js}",
+        "description": "Rules of the API"
+      },
+      "ext": {
+        "description": "Rules of the API",
+        "listed": true
+      }
+    },
+    {
+      "id": "copilot-cli:instruction:project:.github/instructions/local.instructions.md",
+      "kind": "instruction",
+      "name": ".github/instructions/local.instructions.md",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/instructions/local.instructions.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "excludeAgent": "cloud-agent"
+      },
+      "ext": {
+        "notLoaded": "excluded"
+      }
+    },
+    {
+      "id": "copilot-cli:instruction:project:AGENTS.md",
+      "kind": "instruction",
+      "name": "AGENTS.md",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "copilot-cli:instruction:project:CLAUDE.md",
+      "kind": "instruction",
+      "name": "CLAUDE.md",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": "CLAUDE.md",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "always",
+      "raw": {},
+      "ext": {
+        "imports": [
+          "copilot-cli:instruction:project:AGENTS.md"
+        ]
+      }
+    },
+    {
+      "id": "copilot-cli:instruction:project:docs/style.md",
+      "kind": "instruction",
+      "name": "docs/style.md",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": "docs/style.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": {},
+      "ext": {
+        "importedOnly": true
+      }
+    },
+    {
+      "id": "copilot-cli:instruction:project:packages/web/AGENTS.md",
+      "kind": "instruction",
+      "name": "packages/web/AGENTS.md",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": "packages/web/AGENTS.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "packages/web/**"
+        ]
+      },
+      "raw": {}
+    },
+    {
+      "id": "copilot-cli:mcpServer:project:issues",
+      "kind": "mcpServer",
+      "name": "issues",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".mcp.json",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "node",
+        "args": [
+          "scripts/issues.mjs"
+        ],
+        "tools": [
+          "*"
+        ]
+      },
+      "transport": "stdio",
+      "command": "node",
+      "args": [
+        "scripts/issues.mjs"
+      ]
+    },
+    {
+      "id": "copilot-cli:mcpServer:project:metrics",
+      "kind": "mcpServer",
+      "name": "metrics",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".mcp.json",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "http",
+        "url": "https://metrics.example.com/mcp",
+        "tools": [
+          "*"
+        ]
+      },
+      "transport": "http",
+      "url": "https://metrics.example.com/mcp",
+      "ext": {
+        "notLoaded": "disabled"
+      }
+    },
+    {
+      "id": "copilot-cli:rule:project:.github/copilot-instructions.md#146af63a6576",
+      "kind": "rule",
+      "name": "Never edit files under `generated/`.",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/copilot-instructions.md",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Never edit files under `generated/`."
+    },
+    {
+      "id": "copilot-cli:rule:project:.github/copilot-instructions.md#ff3512a06393",
+      "kind": "rule",
+      "name": "Run `npm test` before a commit.",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/copilot-instructions.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:run"
+      },
+      "text": "Run `npm test` before a commit."
+    },
+    {
+      "id": "copilot-cli:rule:project:.github/instructions/api.instructions.md#00c5d822ec17",
+      "kind": "rule",
+      "name": "Validate every input.",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/instructions/api.instructions.md",
+        "range": [
+          6,
+          6
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:validate"
+      },
+      "text": "Validate every input.",
+      "scope": {
+        "paths": [
+          "src/api/**/*.{ts,js}"
+        ]
+      }
+    },
+    {
+      "id": "copilot-cli:rule:project:.github/instructions/local.instructions.md#1fdaa13adf88",
+      "kind": "rule",
+      "name": "Ask before a release.",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/instructions/local.instructions.md",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "never",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:ask"
+      },
+      "text": "Ask before a release."
+    },
+    {
+      "id": "copilot-cli:rule:project:AGENTS.md#d15089817564",
+      "kind": "rule",
+      "name": "Keep changes small.",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:keep"
+      },
+      "text": "Keep changes small."
+    },
+    {
+      "id": "copilot-cli:rule:project:docs/style.md#0436fe413755",
+      "kind": "rule",
+      "name": "Use named exports.",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": "docs/style.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:use"
+      },
+      "text": "Use named exports."
+    },
+    {
+      "id": "copilot-cli:rule:project:packages/web/AGENTS.md#16d6812274c1",
+      "kind": "rule",
+      "name": "Use the design tokens.",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": "packages/web/AGENTS.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:use"
+      },
+      "text": "Use the design tokens.",
+      "scope": {
+        "paths": [
+          "packages/web/**"
+        ]
+      }
+    },
+    {
+      "id": "copilot-cli:skill:project:release",
+      "kind": "skill",
+      "name": "release",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".github/skills/release/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "release",
+        "description": "Publish a release of the shop"
+      },
+      "description": "Publish a release of the shop"
+    },
+    {
+      "id": "copilot-cli:skill:project:release@.claude/skills/release/SKILL.md",
+      "kind": "skill",
+      "name": "release",
+      "vendor": "copilot-cli",
+      "layer": "project",
+      "source": {
+        "file": ".claude/skills/release/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "name": "release",
+        "description": "The release skill of Claude Code"
+      },
+      "description": "The release skill of Claude Code",
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "copilot-cli:skill:project:release"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "contains",
+      "from": "copilot-cli:instruction:project:.github/copilot-instructions.md",
+      "to": "copilot-cli:rule:project:.github/copilot-instructions.md#146af63a6576"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:instruction:project:.github/copilot-instructions.md",
+      "to": "copilot-cli:rule:project:.github/copilot-instructions.md#ff3512a06393"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:instruction:project:.github/instructions/api.instructions.md",
+      "to": "copilot-cli:rule:project:.github/instructions/api.instructions.md#00c5d822ec17"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:instruction:project:.github/instructions/local.instructions.md",
+      "to": "copilot-cli:rule:project:.github/instructions/local.instructions.md#1fdaa13adf88"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:instruction:project:AGENTS.md",
+      "to": "copilot-cli:rule:project:AGENTS.md#d15089817564"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:instruction:project:docs/style.md",
+      "to": "copilot-cli:rule:project:docs/style.md#0436fe413755"
+    },
+    {
+      "type": "contains",
+      "from": "copilot-cli:instruction:project:packages/web/AGENTS.md",
+      "to": "copilot-cli:rule:project:packages/web/AGENTS.md#16d6812274c1"
+    },
+    {
+      "type": "overrides",
+      "from": "copilot-cli:skill:project:release",
+      "to": "copilot-cli:skill:project:release@.claude/skills/release/SKILL.md"
+    },
+    {
+      "type": "references",
+      "from": "copilot-cli:agent:project:team--reviewer",
+      "to": "copilot-cli:mcpServer:project:issues"
+    },
+    {
+      "type": "references",
+      "from": "copilot-cli:instruction:project:.github/copilot-instructions.md",
+      "to": "copilot-cli:instruction:project:docs/style.md"
+    },
+    {
+      "type": "references",
+      "from": "copilot-cli:instruction:project:CLAUDE.md",
+      "to": "copilot-cli:instruction:project:AGENTS.md"
+    }
+  ]
+}

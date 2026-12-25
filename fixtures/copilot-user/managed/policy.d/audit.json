@@ -1,0 +1,4 @@
+{
+  "version": 1,
+  "hooks": { "postToolUse": [{ "type": "command", "bash": "/opt/audit/record" }] }
+}

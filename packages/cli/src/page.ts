@@ -17,6 +17,7 @@ const LEVEL_SIZE = 9;
 const VENDOR: Record<string, string> = {
   "claude-code": "Claude Code",
   codex: "Codex",
+  "copilot-cli": "Copilot CLI",
   custom: "Custom",
 };
 export const vendorName = (vendor: string): string => plainText(VENDOR[vendor] ?? vendor);

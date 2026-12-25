@@ -51,7 +51,7 @@ To keep it:
 ```sh
 npm install -g @daedalyze/cli     # commands: daedalyze, or dz for short
 dz                                # the harness at a glance, what matters now, the next command
-dz trace import                   # bring in your past Claude Code and Codex sessions
+dz trace import                   # bring in your past Claude Code, Codex and Copilot CLI sessions
 dz ui                             # open the web UI in the browser
 dz                                # the start screen again, now with what was used
 ```
@@ -246,6 +246,7 @@ welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities a
 | `@daedalyze/adapter-kit`         | The `HarnessAdapter` contract, parsing helpers, default context resolution, conformance suites |
 | `@daedalyze/adapter-claude-code` | Config, context, session logs and the headless CLI of Claude Code                              |
 | `@daedalyze/adapter-codex`       | Config, context, rollouts and the headless CLI of Codex                                        |
+| `@daedalyze/adapter-copilot-cli` | Config, context and session logs of GitHub Copilot CLI                                         |
 | `@daedalyze/adapter-custom`      | IR from a neutral layout (e.g. `.ai/`) described in `.daedalyze/config.yaml`                   |
 | `@daedalyze/engine`              | Token counting, context budget, lint rules, SARIF, graph export, binding of logs to the config |
 | `@daedalyze/store`               | Imported sessions and run results in SQLite (`node:sqlite`)                                    |

@@ -63,6 +63,18 @@ importers:
         specifier: ^1.9.1
         version: 1.9.1
 
+  packages/adapter-copilot-cli:
+    dependencies:
+      '@daedalyze/adapter-kit':
+        specifier: workspace:*
+        version: link:../adapter-kit
+      '@daedalyze/ir':
+        specifier: workspace:*
+        version: link:../ir
+      jsonc-parser:
+        specifier: ^3.3.1
+        version: 3.3.1
+
   packages/adapter-custom:
     dependencies:
       '@daedalyze/adapter-kit':
@@ -127,6 +139,9 @@ importers:
       '@daedalyze/adapter-codex':
         specifier: workspace:*
         version: link:../adapter-codex
+      '@daedalyze/adapter-copilot-cli':
+        specifier: workspace:*
+        version: link:../adapter-copilot-cli
       '@daedalyze/adapter-custom':
         specifier: workspace:*
         version: link:../adapter-custom
@@ -206,6 +221,9 @@ importers:
       '@daedalyze/adapter-codex':
         specifier: workspace:*
         version: link:../adapter-codex
+      '@daedalyze/adapter-copilot-cli':
+        specifier: workspace:*
+        version: link:../adapter-copilot-cli
       '@daedalyze/adapter-custom':
         specifier: workspace:*
         version: link:../adapter-custom

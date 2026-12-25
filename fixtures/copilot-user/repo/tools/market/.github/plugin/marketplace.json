@@ -1,0 +1,6 @@
+{
+  "name": "shop",
+  "owner": { "name": "Shop" },
+  "metadata": { "pluginRoot": "./plugins" },
+  "plugins": [{ "name": "lint", "source": "./lint" }]
+}

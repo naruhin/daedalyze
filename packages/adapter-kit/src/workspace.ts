@@ -7,16 +7,33 @@ import { listDir, readText, walk } from "./fs.ts";
 /** Entries whose presence marks a directory as a harness root. */
 const ROOT_MARKERS = [".claude", ".codex", ".agents", ".opencode", "CLAUDE.md", "AGENTS.md"];
 
+/** `.github` marks one only with an entry of a harness in it. */
+const GITHUB = ".github";
+const GITHUB_MARKERS = [
+  "copilot-instructions.md",
+  "instructions",
+  "agents",
+  "skills",
+  "hooks",
+  "copilot",
+  "mcp.json",
+];
+
 /**
  * Repo-relative directories that carry harness configuration of any vendor:
- * `.claude/`, `.codex/`, `.agents/`, `.opencode/`, `CLAUDE.md` or `AGENTS.md`.
+ * `.claude/`, `.codex/`, `.agents/`, `.opencode/`, `CLAUDE.md` or `AGENTS.md`,
+ * or a `.github/` with files for Copilot.
  * The root is `"."`. Dependency and VCS directories are skipped.
  */
 export async function discoverRoots(repo: RepoRef): Promise<string[]> {
   const roots = new Set<string>();
   const check = async (dir: string): Promise<void> => {
-    const markers = await listDir(repo.root, dir, ROOT_MARKERS);
-    if (markers.length > 0) roots.add(dir === "" ? "." : dir);
+    const found = await listDir(repo.root, dir, [...ROOT_MARKERS, GITHUB]);
+    const github = found.some((e) => e.name === GITHUB)
+      ? await listDir(repo.root, posix.join(dir, GITHUB), GITHUB_MARKERS)
+      : [];
+    if (github.length > 0 || found.some((e) => e.name !== GITHUB))
+      roots.add(dir === "" ? "." : dir);
   };
   await check("");
   const dirs = new Set<string>();
@@ -30,7 +47,8 @@ export async function discoverRoots(repo: RepoRef): Promise<string[]> {
     return false;
   });
   for (const dir of [...dirs].sort()) {
-    if (dir.split("/").some((segment) => ROOT_MARKERS.includes(segment))) continue;
+    if (dir.split("/").some((segment) => ROOT_MARKERS.includes(segment) || segment === GITHUB))
+      continue;
     await check(dir);
   }
   return [...roots].sort((a, b) => (a === "." ? -1 : b === "." ? 1 : a.localeCompare(b, "en")));
@@ -71,7 +89,7 @@ export function homeDirOf(repo: RepoRef): string {
 
 /**
  * Home-relative paths an adapter must never open: credentials, transcripts,
- * history, caches and per-session state of Claude Code and Codex, and where
+ * history, caches and per-session state of Claude Code, Codex and Copilot CLI, and where
  * other programs keep keys. Checked on every read and walk of the home
  * directory, so neither a bug in an adapter nor the config of a repository
  * can leak them into the IR.
@@ -85,9 +103,12 @@ const SENSITIVE_HOME = [
   /^\.codex\/(auth\.json|history\.jsonl)$/,
   /^\.codex\/plugins\/data(\/|$)/,
   /^\.codex\/(sessions|archived_sessions|log|memories|sqlite)(\/|$)/,
+  /^\.copilot\/(config|permissions-config|providers)\.json$/,
+  /^\.copilot\/(session-store\.db|command-history)/,
+  /^\.copilot\/(session-state|logs|mcp-oauth-config|mcp-secrets|plugin-data|ide)(\/|$)/,
   /\.heapsnapshot$/,
   /^\.(ssh|gnupg|aws|azure|kube|docker|password-store)(\/|$)/,
-  /^\.config\/(gcloud|gh|op)(\/|$)/,
+  /^\.config\/(gcloud|gh|github-copilot|op)(\/|$)/,
   /^\.(netrc|npmrc|pypirc|pgpass|git-credentials)$/,
 ];
 

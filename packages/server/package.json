@@ -59,6 +59,7 @@
   "dependencies": {
     "@daedalyze/adapter-claude-code": "workspace:*",
     "@daedalyze/adapter-codex": "workspace:*",
+    "@daedalyze/adapter-copilot-cli": "workspace:*",
     "@daedalyze/adapter-custom": "workspace:*",
     "@daedalyze/adapter-kit": "workspace:*",
     "@daedalyze/engine": "workspace:*",

@@ -26,7 +26,7 @@ dz edit <component> [path] --remove
 dz edit [path] --patch patch.json                           # several operations, new components
 
 # Past sessions
-dz trace import [path]       # import Claude Code and Codex session logs of the repository
+dz trace import [path]       # import Claude Code, Codex and Copilot CLI session logs of the repository
 dz trace list [path]         # imported sessions by name; pinned first, then newest first
 dz trace show <id> [path]    # timeline of one session, then what in it is worth a second look
 dz coverage [path]           # which components the sessions used; unknown components

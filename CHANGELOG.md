@@ -97,6 +97,14 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - Files of a tool without an adapter (`usedBy: [cursor]`) are no longer called unused: the tool may load them by itself.
 - Example configs for eight layouts of a custom harness: `docs/custom-harness-examples.md`.
 - The hint about a harness that no source describes looks into the packages of a monorepo as well.
+- GitHub Copilot CLI: its instructions, skills, agents, hooks and MCP servers are read as the CLI loads them, wherever the
+  repository has files for it (`.github/copilot-instructions.md`, `.github/skills`, ...). `dz lint` tells which skills
+  and agents it refuses because of their header. Where Copilot would only read the files of other tools, `dz scan` says so
+  and `dz budget --vendor copilot-cli` counts them. With `--user`
+  come `~/.copilot`, installed plugins and the policy files of an organization. Files with accounts and keys are not
+  opened.
+- Past sessions of Copilot CLI: `dz trace import` reads them, with tokens, tools, subagents, skills, MCP servers and hooks, and
+  `dz coverage` tells which components they used.
 
 ## 0.1.3 (2026-12-24)
 

@@ -38,6 +38,12 @@ export interface Detection {
    * repository supports: `drift` and scenario runs leave it out unless asked.
    */
   borrowed?: true;
+  /**
+   * With `borrowed`: nearly every repository has such files, so they do not show
+   * that this vendor is used here. Its part then stands next to the harness, for
+   * those who ask for it, and is no part of the findings and edits.
+   */
+  apart?: true;
   /** Version of the vendor CLI, when it is installed and was asked. */
   cliVersion?: string;
 }
@@ -119,6 +125,18 @@ export interface AdapterCapabilities {
  */
 export type BuiltinName = string | { name: string; since?: string; until?: string };
 
+/**
+ * For a vendor that logs the event its hooks run at, not each hook. An event
+ * is then taken for a run of every hook whose event and matcher fit, and one
+ * that fits none is no sign of a missing hook.
+ */
+export interface HookRuns {
+  /** Names of events in config files that differ from those in the logs. */
+  events?: Readonly<Record<string, string>>;
+  /** By event as named in the config: the names a matcher may also use for a tool of the logs. */
+  tools?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
+}
+
 /** Names the vendor provides without any config file. */
 export interface VendorBuiltins {
   agents?: readonly BuiltinName[];
@@ -138,6 +156,7 @@ export interface VendorBuiltins {
     /** Tools that run a shell command. */
     commands?: readonly string[];
   };
+  hookRuns?: HookRuns;
 }
 
 /** Compares dotted numeric versions (`2.1.10` > `2.1.9`); a pre-release or build suffix is ignored. */
@@ -576,8 +595,12 @@ export interface HarnessAdapter {
    */
   builtins?: VendorBuiltins;
 
-  /** System directory an organization deploys configuration to, for `RepoRef.managedDirs`. */
-  managedDir?(platform: NodeJS.Platform): string;
+  /**
+   * System directory an organization deploys configuration to, for
+   * `RepoRef.managedDirs`. A vendor with several names each one by a key of its
+   * own, which starts with the vendor id.
+   */
+  managedDir?(platform: NodeJS.Platform): string | Readonly<Record<string, string>>;
 
   /**
    * Finds vendor files. Never executes anything from the repository. `layers`

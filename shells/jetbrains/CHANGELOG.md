@@ -27,6 +27,10 @@
 - Context shows the files of a custom harness that the agent reads only by following a link, with their size. What a hook
   prints when a session starts is counted at start.
 - With the setting for personal files on, a custom harness in the home directory (`root: ~/.ai` in the config) is read too.
+- GitHub Copilot CLI: its instructions, skills, agents, hooks and MCP servers are read as the CLI loads them, wherever the
+  repository has files for it (`.github/copilot-instructions.md`, `.github/skills`, ...). With the user layer come
+  `~/.copilot`, installed plugins and the policy files of an organization.
+- Past sessions of Copilot CLI are imported too, and coverage tells which components they used.
 
 ## 0.1.3 (2026-12-24)
 

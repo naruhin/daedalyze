@@ -108,6 +108,11 @@ function scanText(harness: Harness, ir: HarnessIR): string {
       out.push(`  ${pad(key, 28)} ${padStart(group.count, 4)}${tokens}`);
     }
   }
+  for (const { adapter, files } of harness.apart)
+    out.push(
+      "",
+      `${adapter.id} would also read ${files.join(", ")} (budget --vendor ${adapter.id})`,
+    );
   const edges = new Map<string, number>();
   for (const edge of ir.edges) edges.set(edge.type, (edges.get(edge.type) ?? 0) + 1);
   out.push(

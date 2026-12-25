@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "issues": { "command": "node", "args": ["scripts/issues.mjs"], "tools": ["*"] },
+    "metrics": { "type": "http", "url": "https://metrics.example.com/mcp", "tools": ["*"] }
+  }
+}
