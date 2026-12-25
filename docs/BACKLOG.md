@@ -29,7 +29,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | M4  | "What matters now" on the home screen | Must have    | M    | Specified            | —          | Done        |
 | M5  | Session names people can tell apart   | Must have    | M    | Specified            | —          | Done        |
 | M6  | Summary from `dz` without arguments   | Must have    | S    | Specified            | M4         | Done        |
-| M7  | `dz prove <component>`                | Must have    | L    | New                  | —          | Not started |
+| M7  | `dz prove <component>`                | Must have    | L    | New                  | —          | In progress |
 | M8  | Result card                           | Must have    | S    | New                  | M7         | Not started |
 | I1  | Transfer between vendors              | Important    | L    | Partly (phase 3)     | M1         | Not started |
 | I2  | Compaction forecast                   | Important    | M    | Specified            | —          | Done        |
@@ -226,6 +226,9 @@ same. Prompt text is not stored on purpose, so it cannot be the title.
 - Tests cover a repository with two vendors, one without a harness, and output to a pipe.
 
 ### M7. `dz prove`
+
+**State.** Step 1 is done: generated cases have a criterion for the result, and the comparison leaves out whether the
+component was used. Next: the decisions before step 2.
 
 **Problem.** To learn whether a skill helps, the user has to write or generate cases, accept them and run
 `dz run --ablate`. The answer is weak even then (checked in the code on 2026-12-25):

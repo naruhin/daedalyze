@@ -1,6 +1,9 @@
+import { homedir } from "node:os";
 import { relative } from "node:path";
 import { toPosix } from "@daedalyze/adapter-kit";
+import { nodeText, SourceReader } from "@daedalyze/engine";
 import {
+  componentText,
   GENERATE_KINDS,
   type GenerateKind,
   type GenerateTarget,
@@ -31,7 +34,11 @@ function countText(targets: readonly GenerateTarget[]): string {
 /** What leaves the machine, by kind of the components asked for. */
 function sentText(targets: readonly GenerateTarget[], paths: number, total: number): string {
   const parts = ["names and descriptions of the project's skills and agents"];
-  if (targets.some((t) => t.kind === "rule")) parts.push("the text of each rule asked for");
+  const kinds = GENERATE_KINDS.filter((kind) => targets.some((t) => t.kind === kind));
+  if (kinds.length > 0) {
+    const cut = kinds.some((kind) => kind !== "rule") ? " (known kinds of secrets cut out)" : "";
+    parts.push(`the text of each ${new Intl.ListFormat("en").format(kinds)} asked for${cut}`);
+  }
   if (paths > 0) {
     parts.push(
       `${paths}${total > paths ? ` of ${total}` : ""} file paths of the repository (no contents; --no-paths leaves them out)`,
@@ -131,7 +138,19 @@ export function registerDatasetGenerateCommand(
             "no skills, agents or rules in the project's harness to write cases for",
           );
         }
-        const targets = all.slice(0, limit);
+        const reader = new SourceReader(harness.repo);
+        const nodes = new Map(harness.ir.nodes.map((n) => [n.id, n]));
+        const targets = await Promise.all(
+          all.slice(0, limit).map(async (t): Promise<GenerateTarget> => {
+            const node = nodes.get(t.id);
+            if (t.kind === "rule" || !node) return t;
+            const text = componentText((await nodeText(node, "full", reader)) ?? "", {
+              root,
+              home: homedir(),
+            });
+            return text ? { ...t, text } : t;
+          }),
+        );
         const siblings = generationTargets(harness.ir, { kinds: ["skill", "agent"] });
         const model = resolveModel(options.via, options.model, modelCall);
         // The files the agent sees in its copy of the repository.
@@ -227,7 +246,7 @@ export function registerDatasetGenerateCommand(
             `${plural(proposals.length, "proposal")} from ${plural(result.results.length - failed.length, "component")}; cost ${usd(result.costUsd)}`,
           ];
           if (failed.length > 0) out.push(`${failed.length} calls failed`);
-          if (dropped > 0) out.push(`${dropped} rule cases without a criterion dropped`);
+          if (dropped > 0) out.push(`${plural(dropped, "case")} without a criterion dropped`);
           if (result.stopped) {
             out.push(`partial: ${result.stopped}; ${result.skipped.length} components not asked`);
           }

@@ -3,6 +3,7 @@ import { type HarnessIR, IR_SCHEMA_VERSION, type IRNode } from "@daedalyze/ir";
 import { describe, expect, it } from "vitest";
 import {
   acceptProposals,
+  componentText,
   GENERATE_SYSTEM,
   generateCases,
   generatedProposals,
@@ -96,6 +97,22 @@ describe("generationTargets", () => {
     ]);
   });
 
+  it("asks for a criterion of the result, with the text of the component when it is given", () => {
+    const targets = generationTargets(IR);
+    const skill = targets.find((t) => t.name === "security-checklist");
+    if (!skill) throw new Error("target missing");
+    const text = componentText(
+      "Contact ops@example.com.\npassword: hunter2hunter2\n1. No secrets.\n",
+    );
+    expect(text).toBe("Contact [REDACTED:email].\npassword: [REDACTED:assignment]\n1. No secrets.");
+    expect(componentText("x".repeat(20_000))).toHaveLength(8000);
+    const prompt = generatePrompt({ ...skill, text }, targets, { positive: 1, negative: 1 });
+    expect(prompt).toContain(`<text>\n${text}\n</text>\n</component>`);
+    expect(prompt).toContain("it never mentions the skill, whether it was used");
+    expect(prompt).toContain('"criterion"');
+    expect(generatePrompt(skill, targets, { positive: 1, negative: 1 })).not.toContain("<text>");
+  });
+
   it("asks with descriptions and the rule text, never file bodies", () => {
     const targets = generationTargets(IR);
     const skill = targets.find((t) => t.name === "security-checklist");
@@ -147,8 +164,17 @@ function model(reply: (call: ModelCall) => string | Error): PinnedModel & { call
 
 const CASES = JSON.stringify({
   cases: [
-    { polarity: "positive", prompt: "Check src/api for injection before we merge." },
-    { polarity: "negative", prompt: "Write the release notes for 2.1." },
+    {
+      polarity: "positive",
+      prompt: "Check src/api for injection before we merge.",
+      criterion: "PASS if the reply names the unescaped query.",
+    },
+    {
+      polarity: "negative",
+      prompt: "Write the release notes for 2.1.",
+      criterion: "PASS if the reply lists the changes.",
+    },
+    { polarity: "positive", prompt: "A case without a criterion." },
   ],
 });
 const RULE_CASES = JSON.stringify({
@@ -174,10 +200,23 @@ describe("generateCases", () => {
       model: "gen-model",
       taken: new Set(["security-checklist-pos"]),
     });
-    expect(dropped).toBe(1);
+    // One of the skill, one of the rule: without a criterion a case proves nothing.
+    expect(dropped).toBe(2);
     expect(proposals.map((p) => [p.name, p.expect])).toEqual([
-      ["security-checklist-pos-2", [{ skill_invoked: "security-checklist" }]],
-      ["security-checklist-neg", [{ not: { skill_invoked: "security-checklist" } }]],
+      [
+        "security-checklist-pos-2",
+        [
+          { skill_invoked: "security-checklist" },
+          { judge: "PASS if the reply names the unescaped query." },
+        ],
+      ],
+      [
+        "security-checklist-neg",
+        [
+          { not: { skill_invoked: "security-checklist" } },
+          { judge: "PASS if the reply lists the changes." },
+        ],
+      ],
       [
         "rule-never-query-the-db-pos",
         [{ judge: "PASS if the reply uses the repository layer, not a direct query." }],
@@ -231,14 +270,20 @@ describe("generateCases", () => {
         prompt: "Check src/api for injection before we merge.",
         tags: ["generated", "agent", "positive"],
         vendors: ["claude-code"],
-        expect: [{ agent_spawned: "code-reviewer" }],
+        expect: [
+          { agent_spawned: "code-reviewer" },
+          { judge: "PASS if the reply names the unescaped query." },
+        ],
       },
       {
         name: "code-reviewer-neg",
         prompt: "Write the release notes for 2.1.",
         tags: ["generated", "agent", "negative"],
         vendors: ["claude-code"],
-        expect: [{ not: { agent_spawned: "code-reviewer" } }],
+        expect: [
+          { not: { agent_spawned: "code-reviewer" } },
+          { judge: "PASS if the reply lists the changes." },
+        ],
       },
     ]);
     expect(accepted.accepted[0]?.comment).toBe(
