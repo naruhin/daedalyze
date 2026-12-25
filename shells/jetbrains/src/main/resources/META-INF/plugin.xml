@@ -6,14 +6,14 @@
   <description><![CDATA[
     <p>See what your coding agents load, what they actually use, and what is broken in their setup.</p>
     <p>Daedalyze analyses the agent harness of the open project (<code>CLAUDE.md</code>, <code>AGENTS.md</code>,
-    <code>.claude/</code>, <code>.codex/</code>, <code>.mcp.json</code>): the instructions, rules, skills, agents,
-    hooks and MCP servers of <b>Claude Code</b> and <b>Codex</b>. It connects them with the session logs on your machine.</p>
+    <code>.claude/</code>, <code>.codex/</code>, <code>.github/</code>, <code>.mcp.json</code>): the instructions, rules, skills, agents,
+    hooks and MCP servers of <b>Claude Code</b>, <b>Codex</b> and <b>GitHub Copilot CLI</b>. It connects them with the session logs on your machine.</p>
     <ul>
       <li>What each agent loads at session start, in tokens, and whether past sessions used it</li>
       <li>Findings ranked by the tokens they cost, also as an inspection in the editor, and fixes you confirm</li>
-      <li>A running Claude Code session on the graph of its harness, and replay of past ones</li>
+      <li>A running session of Claude Code, Codex or Copilot CLI on the graph of its harness, and replay of past ones</li>
       <li>Component pages, sessions with a context chart, a graph of the harness, a comparison of vendors</li>
-      <li>Import of local Claude Code and Codex session logs (sizes and digests, not the text)</li>
+      <li>Import of local session logs of Claude Code, Codex and Copilot CLI (sizes and digests, not the text)</li>
     </ul>
     <p>Everything runs locally and there is no telemetry. Files of the harness change only as you confirmed. The
     hooks, plugins and MCP servers of the project are never run.</p>

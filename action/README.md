@@ -1,7 +1,7 @@
 # Daedalyze GitHub Action
 
 Checks the agent harness of a pull request (instructions, rules, skills, agents, hooks and MCP
-servers of Claude Code and Codex) without calling a model. In seconds it:
+servers of Claude Code, Codex and GitHub Copilot CLI) without calling a model. In seconds it:
 
 - lints the harness and uploads the findings to **code scanning** as SARIF;
 - posts **one pull request comment**, updated on every push, with:

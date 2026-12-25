@@ -1,8 +1,8 @@
 {
   "name": "daedalyze-vscode",
   "displayName": "Daedalyze",
-  "description": "Analyse the agentic harness of a repository: components, context budgets, findings and sessions of Claude Code and Codex",
-  "version": "0.1.3",
+  "description": "Analyse the agentic harness of a repository: components, context budgets, findings and sessions of Claude Code, Codex and Copilot CLI",
+  "version": "0.2.0-rc.0",
   "publisher": "daedalyze",
   "private": true,
   "license": "Apache-2.0",
@@ -152,7 +152,7 @@
       {
         "view": "daedalyze.components",
         "when": "workbenchState == empty",
-        "contents": "Open a folder to see what Claude Code and Codex load in it.\n[Open Folder](command:vscode.openFolder)"
+        "contents": "Open a folder to see what Claude Code, Codex and Copilot CLI load in it.\n[Open Folder](command:vscode.openFolder)"
       },
       {
         "view": "daedalyze.components",
@@ -199,7 +199,7 @@
           {
             "id": "import",
             "title": "Find out what gets used",
-            "description": "Import the sessions Claude Code and Codex have left on this machine. Then each item also shows whether it was ever used.\nDaedalyze keeps sizes, names and file paths of the sessions, not the text of prompts and results. Nothing leaves your machine.\n[Import Sessions](command:daedalyze.import)",
+            "description": "Import the sessions Claude Code, Codex and Copilot CLI have left on this machine. Then each item also shows whether it was ever used.\nDaedalyze keeps sizes, names and file paths of the sessions, not the text of prompts and results. Nothing leaves your machine.\n[Import Sessions](command:daedalyze.import)",
             "media": {
               "svg": "media/walkthrough/sessions.svg",
               "altText": "Three sessions with the growth of their context, and how often a skill was used in them"

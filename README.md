@@ -59,11 +59,6 @@ dz                                # the start screen again, now with what was us
 Without imported sessions you see the configuration; with them, also what was used. `dz doctor` tells what is
 missing on your machine and what to do about it.
 
-> [!NOTE]
-> This page describes the `main` branch. The released 0.1.3 does not have these parts yet: Copilot CLI, Live for Codex,
-> the looks of Live, `dz optimize` and `dz doctor`. The [changelog](CHANGELOG.md) lists everything that is waiting for
-> the next release; to try it now, run it [from the sources](#development).
-
 ## What you get
 
 ### Know what every session costs before the first prompt

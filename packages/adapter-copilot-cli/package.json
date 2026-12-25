@@ -1,6 +1,6 @@
 {
   "name": "@daedalyze/adapter-copilot-cli",
-  "version": "0.1.3",
+  "version": "0.2.0-rc.0",
   "description": "Daedalyze adapter for GitHub Copilot CLI",
   "license": "Apache-2.0",
   "repository": {

@@ -3,8 +3,8 @@
 See what your coding agents load, what they actually use, and what is broken in their setup.
 
 Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS.md`, `.claude/`,
-`.codex/`, `.mcp.json`: instructions, rules, skills, agents, hooks and MCP servers of
-**Claude Code** and **Codex** — and connects it with the session logs on your machine.
+`.codex/`, `.github/`, `.mcp.json`: instructions, rules, skills, agents, hooks and MCP servers of
+**Claude Code**, **Codex** and **GitHub Copilot CLI** — and connects it with the session logs on your machine.
 
 ## What you get
 
@@ -26,13 +26,13 @@ Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS
 - **Live.** A session of Claude Code, Codex or Copilot CLI that runs now, on the graph of its harness: calls, failures and
   denials as they happen, and the tokens each of them added. It only watches. **Notify me** tells when a
   session waits for you. Past sessions can be replayed on the same graph.
-- **Vendors.** What differs between Claude Code and Codex in the same repository.
+- **Vendors.** What differs between the vendors, such as Claude Code and Codex, in the same repository.
 - **Components view** in the activity bar: components by vendor and kind with token counts
   (`≈` marks a local estimate). Click to open the file.
 - **Problems panel.** Lint, budget, log and drift findings next to your other diagnostics.
 - **Command palette** inside the panel: `Ctrl+K` jumps to any screen, component or session.
 
-Run **Daedalyze: Import Sessions** to bring in your local Claude Code and Codex sessions;
+Run **Daedalyze: Import Sessions** to bring in your local sessions of Claude Code, Codex and Copilot CLI;
 without them you see the configuration, with them also what was used.
 
 **Daedalyze: Getting Started** opens a short walkthrough. `?` in the panel opens a glossary and the keys.
@@ -44,7 +44,7 @@ without them you see the configuration, with them also what was used.
   MCP servers of the repository are never run.
 - Session logs are reduced to sizes, digests, tool and skill names and file paths. The text of
   your prompts and of tool results is not stored.
-- Your personal files (`~/.claude`, `~/.codex`, `~/.agents`) are read only when you turn on
+- Your personal files (`~/.claude`, `~/.codex`, `~/.copilot`, `~/.agents`) are read only when you turn on
   `daedalyze.userLayer`. Files with credentials are never opened.
 
 ## Requirements
@@ -55,12 +55,12 @@ Node.js 22.15 or newer on the `PATH`, or set `daedalyze.nodePath`.
 
 ## Settings
 
-| Setting               | Default | Meaning                                                                |
-| --------------------- | ------- | ---------------------------------------------------------------------- |
-| `daedalyze.theme`     | `ide`   | Panel colours: `ide` (follow the editor), `light`, `dark`, `daedalyze` |
-| `daedalyze.userLayer` | `false` | Also count your personal files (`~/.claude`, `~/.codex`, `~/.agents`)  |
-| `daedalyze.problems`  | `true`  | Show findings in the Problems panel                                    |
-| `daedalyze.nodePath`  | `""`    | Node.js executable; empty uses `node` on the `PATH`                    |
+| Setting               | Default | Meaning                                                                             |
+| --------------------- | ------- | ----------------------------------------------------------------------------------- |
+| `daedalyze.theme`     | `ide`   | Panel colours: `ide` (follow the editor), `light`, `dark`, `daedalyze`              |
+| `daedalyze.userLayer` | `false` | Also count your personal files (`~/.claude`, `~/.codex`, `~/.copilot`, `~/.agents`) |
+| `daedalyze.problems`  | `true`  | Show findings in the Problems panel                                                 |
+| `daedalyze.nodePath`  | `""`    | Node.js executable; empty uses `node` on the `PATH`                                 |
 
 Repository settings — budgets, lint rules, vendor drift exceptions — live in
 `.daedalyze/config.yaml`. If it is broken, the analysis stops with the error (see the

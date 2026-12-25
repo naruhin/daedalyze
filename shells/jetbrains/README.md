@@ -3,8 +3,8 @@
 See what your coding agents load, what they actually use, and what is broken in their setup.
 
 The plugin shows the Daedalyze UI in a tool window and the findings as an inspection in the editor.
-It analyses the open project (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.codex/`, `.mcp.json`) and the
-session logs of Claude Code and Codex on your machine.
+It analyses the open project (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.codex/`, `.github/`, `.mcp.json`) and the
+session logs of Claude Code, Codex and GitHub Copilot CLI on your machine.
 
 ## Requirements
 
@@ -16,12 +16,12 @@ session logs of Claude Code and Codex on your machine.
 ## Use
 
 - **Tools → Daedalyze → Open Daedalyze**, or the Daedalyze icon on the right.
-- **Import Sessions** brings in local Claude Code and Codex sessions: with them you also see what
+- **Import Sessions** brings in local sessions of Claude Code, Codex and Copilot CLI: with them you also see what
   was used.
 - **Fix** in the Fix queue (key `F`) shows the change of the files and writes it once you confirm.
 - **Live** follows a running session of Claude Code, Codex or Copilot CLI on the graph of its harness, and replays past ones.
 - `Ctrl+K` (`⌘K`) in the tool window opens its command palette, `?` a glossary and the keys.
-- **Settings → Tools → Daedalyze**: theme, your personal files (`~/.claude`, `~/.codex`), path of Node.js.
+- **Settings → Tools → Daedalyze**: theme, your personal files (`~/.claude`, `~/.codex`, `~/.copilot`), path of Node.js.
 - **Settings → Editor → Inspections → Daedalyze** turns the findings in the editor off.
 
 Changes of harness files are picked up when the IDE sees them: at once for its own edits, on

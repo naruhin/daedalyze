@@ -3,7 +3,8 @@
 The `HarnessAdapter` contract, parsing helpers, default context resolution and conformance suites for adapters (the suites need `vitest`, an optional peer dependency).
 
 Part of [Daedalyze](https://github.com/naruhin/daedalyze), a tool that analyses the agent harness of a
-repository: instructions, rules, skills, agents, hooks and MCP servers of Claude Code and Codex.
+repository: instructions, rules, skills, agents, hooks and MCP servers of Claude Code,
+Codex and GitHub Copilot CLI.
 For the command line, install [`@daedalyze/cli`](https://www.npmjs.com/package/@daedalyze/cli).
 
 ```sh
