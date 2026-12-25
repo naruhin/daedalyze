@@ -1174,7 +1174,8 @@ picked or written for it.
   side, p next to its threshold, how often the component was used (apart for cases that want it and those that do not), the
   runs, the models, the version of the vendor CLI and the cost. It also says in how many cases the score differs at all, and
   marks those that failed in every run on both sides, or passed in every one (`always` in the JSON): a mean hides that one case
-  made all the difference. The exit code is 0 with any verdict and 2 when the batch was
+  made all the difference. When the component was used in fewer than half of the runs that should use it, a sentence under the
+  verdict says so: the scores then say little about it. The exit code is 0 with any verdict and 2 when the batch was
   cut short.
 - `--format markdown` prints the result for a pull request or a README; plan and questions go to stderr. `--card result.svg`
   also writes it as a picture: one SVG without scripts, fonts or links, on a ground of its own, in the light or dark scheme of

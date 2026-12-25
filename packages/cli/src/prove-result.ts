@@ -175,8 +175,24 @@ export function proofResult(
   };
 }
 
-/** What the verdict means and what it does not, in one or two sentences. */
-export function meaning({ arm, kind }: ProofResult): string[] {
+/** What the verdict means and what it does not, in a few sentences. */
+export function meaning(r: ProofResult): string[] {
+  const rarely = rarelyUsedText(r);
+  return [...verdictMeaning(r), ...(rarely ? [rarely] : [])];
+}
+
+/** A skill that is rarely picked is judged by runs it had no part in. */
+function rarelyUsedText({ arm, kind, use }: ProofResult): string | undefined {
+  if (arm.verdict.kind === "not-used" || !use.wanted) return undefined;
+  const { used, runs } = use.wanted;
+  if (used * 2 >= runs) return undefined;
+  const seen = `It was used in only ${used} of ${runs} runs that should use it, so the scores say little about it`;
+  return kind === "skill" || kind === "agent"
+    ? `${seen}: its description may not say when to use it.`
+    : `${seen}.`;
+}
+
+function verdictMeaning({ arm, kind }: ProofResult): string[] {
   const { verdict: v, delta } = arm;
   switch (v.kind) {
     case "helps":
