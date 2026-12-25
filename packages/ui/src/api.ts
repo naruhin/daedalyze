@@ -16,10 +16,10 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef } from "react";
 import { editorUrl, followLink } from "./editor.ts";
 import { useUi } from "./store.ts";
-import type { FileLocation, Transport } from "./transport.ts";
+import { type FileLocation, RpcError, type Transport } from "./transport.ts";
 
 export const TransportContext = createContext<Transport | null>(null);
 
@@ -120,6 +120,44 @@ export function useImport() {
   });
 }
 
+/** Where the page itself keeps the choice of the automatic import; an IDE has a setting for it. */
+export const useHasAutoImport = (): boolean => useTransport().host === "browser";
+
+/** JSON-RPC code of an import while another one runs (`ErrorCodes.Busy`). */
+const BUSY = -32003;
+
+/**
+ * Imports new session logs once, when the page has opened, if the user has agreed to it.
+ * Switching it on later waits for the next opening. It is an import like any other for the
+ * busy buttons; the status line keeps quiet when it brings nothing (`Activity.auto`).
+ */
+export function useAutoImport(): void {
+  const transport = useTransport();
+  const here = useHasAutoImport();
+  const vendors = useRpc("initialize").data?.vendors;
+  const opened = useRef(false);
+  const { mutate } = useMutation({
+    mutationKey: IMPORT_KEY,
+    meta: { auto: true },
+    mutationFn: async () => {
+      try {
+        return await transport.request("trace/import", undefined);
+      } catch (error) {
+        // Another window does it already, and its result comes to this one too.
+        if (error instanceof RpcError && error.code === BUSY)
+          return { imported: 0, unchanged: 0, failed: [] };
+        throw error;
+      }
+    },
+    onSettled: () => useUi.setState({ importProgress: undefined }),
+  });
+  useEffect(() => {
+    if (!vendors || opened.current) return;
+    opened.current = true;
+    if (here && useUi.getState().autoImport && vendors.some((v) => v.traces)) mutate();
+  }, [vendors, here, mutate]);
+}
+
 /** `workspace/reload`: reads the harness files again. */
 export function useReload() {
   const transport = useTransport();
@@ -137,16 +175,20 @@ export interface Activity {
   data: MutationState["data"];
   error: Error | null;
   submittedAt: number;
+  /** Started by the page, not by a button. */
+  auto: boolean;
 }
 
 export function useActivity(): Activity | undefined {
-  const pick = (kind: Activity["kind"]) => (m: { state: MutationState }) => ({
-    kind,
-    status: m.state.status,
-    data: m.state.data,
-    error: m.state.error as Error | null,
-    submittedAt: m.state.submittedAt,
-  });
+  const pick =
+    (kind: Activity["kind"]) => (m: { state: MutationState; meta?: Record<string, unknown> }) => ({
+      kind,
+      status: m.state.status,
+      data: m.state.data,
+      error: m.state.error as Error | null,
+      submittedAt: m.state.submittedAt,
+      auto: m.meta?.auto === true,
+    });
   const imports = useMutationState({
     filters: { mutationKey: IMPORT_KEY },
     select: pick("import"),

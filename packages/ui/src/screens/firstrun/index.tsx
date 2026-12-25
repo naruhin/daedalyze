@@ -6,7 +6,7 @@
  * steps wait on Context (`context/Guide.tsx`).
  */
 import type { ContextSummary } from "@daedalyze/server/protocol";
-import { useImport, useImporting, useRpc } from "../../api.ts";
+import { useHasAutoImport, useImport, useImporting, useRpc } from "../../api.ts";
 import { formatNumber, plural } from "../../format.ts";
 import { vendorLabel } from "../../labels.ts";
 import { useAgents } from "../../shell/data.ts";
@@ -132,6 +132,20 @@ export function importedText(
   return `${plural(list.total, "session")} · ${range}`;
 }
 
+/** The one time the automatic import is offered; after that it is in the settings menu. */
+function AutoImport() {
+  const here = useHasAutoImport();
+  const on = useUi((s) => s.autoImport);
+  const set = useUi((s) => s.setAutoImport);
+  if (!here) return null;
+  return (
+    <label className="dz-welcome-auto">
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
+      Import new sessions of this repository when this page opens
+    </label>
+  );
+}
+
 function ImportPanel() {
   const init = useRpc("initialize");
   const sessions = useRpc("sessions/list");
@@ -164,6 +178,7 @@ function ImportPanel() {
           </h2>
           <p>Compared with your setup, this stands out first:</p>
           <TopHighlight />
+          <AutoImport />
         </>
       ) : (
         <>

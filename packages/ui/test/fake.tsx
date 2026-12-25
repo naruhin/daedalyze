@@ -103,6 +103,7 @@ export function resetUi(): void {
     shortcuts: true,
     liveCommands: false,
     liveNotices: false,
+    autoImport: false,
     editor: "none",
     placed: false,
   });
