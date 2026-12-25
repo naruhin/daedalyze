@@ -84,7 +84,7 @@ export function NoHarness() {
           Is the setup in another directory? Open that one. To look around first, see the{" "}
           <a
             className="dz-link"
-            href="https://naruhin.github.io/daedalyze/"
+            href="https://naruhin.github.io/daedalyze/demo/"
             target="_blank"
             rel="noreferrer"
           >

@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <a href="https://naruhin.github.io/daedalyze/"><b>Try it in the browser</b></a> ·
+  <a href="https://naruhin.github.io/daedalyze/demo/"><b>Try it in the browser</b></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#prove-that-a-component-helps">Prove it</a> ·
   <a href="#in-your-terminal">In your terminal</a> ·
@@ -217,7 +217,7 @@ It only reads the log and stores nothing.
   most of the work.
 - **14 looks**, and [a way to make your own](docs/LOOKS.md): `/look-create` in a clone of this repository.
 
-<a href="https://naruhin.github.io/daedalyze/?route=live&amp;vendor=claude-code&amp;session=demo"><img src="docs/assets/screens/live.gif" alt="The Live screen: the main agent, its tools, skills and a subagent on a map, next to a feed with the tokens of each call" width="700"></a>
+<a href="https://naruhin.github.io/daedalyze/demo/?route=live&amp;vendor=claude-code&amp;session=demo"><img src="docs/assets/screens/live.gif" alt="The Live screen: the main agent, its tools, skills and a subagent on a map, next to a feed with the tokens of each call" width="700"></a>
 
 In the terminal: `dz live`.
 
@@ -319,6 +319,7 @@ Changes are in the [changelog](CHANGELOG.md), proposed features in the [backlog]
 pnpm install
 pnpm dz <command>   # the CLI from the TypeScript sources, e.g. pnpm dz scan path/to/repo
 pnpm build          # web UI, VS Code extension, GitHub Action bundle
+pnpm site           # the page of the project with the demo, into .build/site; --serve shows it
 pnpm check          # typecheck, lint and tests
 ```
 

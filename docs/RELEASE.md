@@ -62,6 +62,22 @@ upload by the workflow is still to come. The steps, for the record:
 Before a release, set the newest IDE in `verifyAlso` of `.github/workflows/ci.yml`: CI checks the plugin against it.
 Locally `./gradlew verifyPlugin -PverifyAlso=<version>` in `shells/jetbrains` does it and takes about 7 GB. To move the pinned Node.js, change `VERSION` and `CHECKSUMS` in `NodeRuntime.kt`.
 
+### The site on Vercel
+
+The page of the project (`site/`) and the demo are built from this repository by `pnpm site`; `vercel.json` holds the
+settings. A merge into `main` publishes, a pull request gets a preview, and a change that touches neither the site nor the
+UI is not built. Not set up yet:
+
+1. After `vercel.json` is on `main`: vercel.com → Add New → Project → import `naruhin/daedalyze`. Leave the root directory
+   and the commands as they are. The name of the project is the address, `<name>.vercel.app`.
+2. Settings → Environment Variables: "Enable access to System Environment Variables" has to be on. The build takes the
+   address for search engines and link previews from there.
+3. Look at the published page and the demo. Then on GitHub: Settings → Secrets and variables → Actions → Variables, `SITE_URL` =
+   `https://<name>.vercel.app/` with the slash at the end, and run the workflow **Site** by hand.
+
+From then on GitHub Pages sends every old address on to the same place on Vercel. Do not switch Pages off: released
+versions and the README on npm link there. With a domain of our own, add it on Vercel and change `SITE_URL`.
+
 ## Every release
 
 Before the version changes: the changelogs name every change since the last tag
