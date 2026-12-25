@@ -93,7 +93,7 @@ export interface IrParams {
 
 /**
  * `workspace/changed` notification: the server reloaded the harness, imported or
- * labelled sessions. `files`: it saw a change of the harness on the disk and read it again.
+ * labelled sessions. An import that finds nothing new sends none. `files`: it saw a change of the harness on the disk and read it again.
  */
 export interface ChangedNotification {
   reason: "reload" | "import" | "label" | "files";
