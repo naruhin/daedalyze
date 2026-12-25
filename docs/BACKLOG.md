@@ -3,8 +3,9 @@
 Proposed features by priority, each with a short specification. [`SPEC.md`](SPEC.md) stays the source
 of truth for behaviour, [`PROGRESS.md`](PROGRESS.md) for what is done. Written on 2026-12-23.
 
-**The aim of the next stage:** close the loop "find a problem → fix it → show that nothing got worse".
-The tool diagnoses well today, but every fix is made by hand.
+**The aim of the next stage** (since 2026-12-25): prove that the parts of a harness work. "Does this skill change
+anything?" should take one command and give an answer that can be trusted and shown to others. The stage before closed
+the loop "find a problem → fix it → show that nothing got worse".
 
 ## How to use this list
 
@@ -28,6 +29,8 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | M4  | "What matters now" on the home screen | Must have    | M    | Specified            | —          | Done        |
 | M5  | Session names people can tell apart   | Must have    | M    | Specified            | —          | Done        |
 | M6  | Summary from `dz` without arguments   | Must have    | S    | Specified            | M4         | Done        |
+| M7  | `dz prove <component>`                | Must have    | L    | New                  | —          | Not started |
+| M8  | Result card                           | Must have    | S    | New                  | M7         | Not started |
 | I1  | Transfer between vendors              | Important    | L    | Partly (phase 3)     | M1         | Not started |
 | I2  | Compaction forecast                   | Important    | M    | New                  | —          | In progress |
 | I3  | Session notifications                 | Important    | M    | New                  | I2 in part | In progress |
@@ -41,13 +44,19 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I11 | Copilot CLI adapter                   | Important    | L    | Yes                  | M1         | In progress |
 | I12 | Cursor adapter                        | Important    | L    | Partly (vendors)     | M1         | Deferred    |
 | I13 | Grok adapter                          | Important    | L    | New                  | M1         | Deferred    |
+| I14 | Comparing models                      | Important    | M    | New                  | —          | Not started |
+| I15 | Scenarios in CI by a label            | Important    | M    | Partly (CI)          | —          | Not started |
 | N1  | Trends over time                      | Nice to have | M    | New                  | —          | Not started |
 | N2  | Automatic import of new logs          | Nice to have | S    | New                  | —          | Not started |
 | N3  | Explanations of terms in place        | Nice to have | S    | Specified            | —          | Done        |
 | N4  | Token counts with a sense of scale    | Nice to have | S    | New                  | —          | Not started |
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 
-**Suggested order:** the small tasks on their own are done; the large ones follow the order of vendors.
+**Suggested order:** M7 with M8 → I14 → the real runs of I7 and I11 → I8 → I15 → I1 → I12. I14 moves to the front
+when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
+
+**Not now:** the harness builder, the component library, I13 (Grok), N5 (OpenCode) and new looks of Live. They are much
+work and do not help to prove anything.
 
 **Order of vendors:** I7 (Codex) → I10 (custom harnesses) → I11 (Copilot CLI) → I12 (Cursor) → I13 (Grok)
 → N5 (OpenCode). New adapters are deferred since 2026-12-25: the other open tasks come first.
@@ -207,6 +216,84 @@ same. Prompt text is not stored on purpose, so it cannot be the title.
 **Done when**
 
 - Tests cover a repository with two vendors, one without a harness, and output to a pipe.
+
+### M7. `dz prove`
+
+**Problem.** To learn whether a skill helps, the user has to write or generate cases, accept them and run
+`dz run --ablate`. The answer is weak even then (checked in the code on 2026-12-25):
+
+- Generated cases for skills and agents have one grader, `skill_invoked` or `agent_spawned` (`expectOf` in
+  `runner/src/generate.ts`). Without the component a positive case always fails and a negative one always passes, so the
+  comparison proves nothing. Only cases for rules have a criterion for the result.
+- `armText` in `cli/src/dataset-run.ts` calls every difference other than zero "worse" or "better without it", also when it
+  is noise.
+
+**Scope**
+
+- `dz prove <component> [path]` takes the scenarios of the dataset that fit the component. If there are none, it has a
+  model write cases with a criterion for the result.
+- It shows the cases, the plan and the cost estimate, and after a confirmation runs them with and without the component.
+- It prints the verdict, the spread, the number of runs, the cost and how often the component was used.
+- Options as in `dz run`: `--runs`, `--max-cost`, `--dry-run`, `--yes`, `--format json`.
+
+| Verdict         | When                                                                |
+| --------------- | ------------------------------------------------------------------- |
+| Helps           | Without the component the result is worse by more than the spread   |
+| Harms           | Without the component the result is better by more than the spread  |
+| No difference   | Enough runs, and the difference is within the spread                |
+| Not used        | The runs with the component were made, but the agent did not use it |
+| Not enough data | Too few runs, or the cost limit stopped them                        |
+
+**Requirements**
+
+- `skill_invoked` and `agent_spawned` of the component under test are left out of the comparison and shown apart, as the
+  share of runs that used it.
+- "No difference" is not "useless": the output says that only these cases were tested.
+- "Not used" is a verdict of its own: then the description needs work, not the delete key. It exists only where the
+  vendor logs the use; instructions and rules are in the context without a trace of it.
+- Nothing runs and nothing is sent to a model without a confirmation. Generating cases is a cost of its own and is asked
+  about first.
+- The repository is not changed. Cases enter the dataset only when the user accepts them.
+
+**Steps**
+
+1. A criterion for the result in generated cases of skills and agents; the grader of the call no longer counts in an
+   ablation. This makes `dz run --ablate` honest at once.
+2. The verdict as a pure function over the scores of both arms, used by `dz run --ablate` and `dz optimize --verify` too.
+3. The command: picking the cases, one confirmation for the plan, the output.
+
+**To decide before step 2** (proposals)
+
+- Runs by default: 5 per case and arm, at least 3 cases. With 4 runs per arm even a complete difference is barely more than
+  chance.
+- Spread: a permutation test within each case, two-sided, at 0.05. It needs no assumption about the scores and works for
+  small numbers. Below a difference of 0.1 the verdict stays "No difference", whatever the test says.
+
+**Done when**
+
+- On a fixture with a useful, a useless and a harmful component and the fake vendor, the command gives the three right verdicts,
+  and the same ones when repeated. With a real model a verdict near the threshold can change; the output shows how near it is.
+- A component that was never called gets "Not used".
+
+### M8. Result card
+
+**Problem.** The result stays in the terminal; it can be shared only as a screenshot.
+
+**Scope**
+
+- `dz prove ... --card result.svg`, and `--format markdown` for pull requests, READMEs and posts.
+- On the card: component, verdict, scores with and without it, spread, number of runs, cost, model, version of the vendor
+  CLI, date. At the bottom the command that repeats the test.
+
+**Requirements**
+
+- No prompts, replies or file paths on the card. The name of the component comes from the repository and is escaped.
+- The number of runs and the spread cannot be hidden.
+- The file is written on this machine and sent nowhere.
+- It is readable in the light and the dark theme of GitHub. `scripts/terminal-shots.ts` already draws SVG that keeps its
+  columns in any font.
+
+**Done when.** The card shows in a README on GitHub, and the command on it starts the same test.
 
 ---
 
@@ -567,6 +654,49 @@ Cursor, by rules that differ from both. One adapter for it and Cursor would show
 - A custom harness next to it works as in I10.
 
 **Done when.** It passes the conformance suite without incompatible changes to the IR.
+
+### I14. Comparing models
+
+**Problem.** After a new model comes out nobody knows whether the old harness works with it. A scenario can name a `model`,
+but one dataset cannot be run on two models with one command.
+
+**Scope**
+
+- `dz run --model <id> --model <id>`: every scenario on every model.
+- A report: score, cost and tokens by model, the scenarios that got worse, the rules that are no longer followed.
+
+**Requirements**
+
+- Harness, fixtures and judge are the same for all models.
+- The plan says how many times the cost grows, before the confirmation.
+- The option wins over the `model` of a scenario, and the output says so.
+- Models belong to a vendor: with several vendors in the plan `--model` needs `--vendor`.
+- The model is stored with the run. `runs compare` does not look at it today (`keyOf` in `runner/src/repeat.ts`), so the key
+  needs it too.
+
+**Done when.** Two runs with the fake vendor, where the second model breaks a rule, give a report that names the scenario and
+the rule.
+
+### I15. Scenarios in CI by a label
+
+**Problem.** The GitHub Action checks the files of the harness, not the behaviour of the agent. `SPEC.md` names the
+expensive loop, but no task covers it.
+
+**Scope**
+
+- A label on a pull request runs a chosen dataset on the version before and after the change.
+- The result goes into the comment of `dz report`.
+
+**Requirements**
+
+- Without a cost limit nothing starts.
+- No runs for pull requests from forks: the key must not reach foreign code. The workflow uses `pull_request`, never
+  `pull_request_target`.
+- A new push does not start the runs again by itself; the label is set anew.
+- The model is pinned, so that a new one does not look like a regression of the harness.
+
+**Done when.** In a test repository a pull request that breaks a skill gets a comment with the lower score, and one from a
+fork starts no scenario.
 
 ---
 
