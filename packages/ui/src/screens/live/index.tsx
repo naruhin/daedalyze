@@ -768,7 +768,7 @@ function Totals({ feed, now }: { feed: View; now: number }) {
 const roomSource = (room: Headroom): string =>
   `Median of ${plural(room.compactions, "compaction")} of this model in ${
     room.own ? "this session" : "the imported sessions"
-  }; the log does not have the limit itself`;
+  }; the log does not have the limit itself. A compaction can come earlier`;
 
 function ContextPanel({ feed, nodeKey, now }: { feed: View; nodeKey: NodeKey; now: number }) {
   const { model, session } = feed;
@@ -821,7 +821,7 @@ function ContextPanel({ feed, nodeKey, now }: { feed: View; nodeKey: NodeKey; no
           {room.left > 0 ? (
             <>
               <b>≈{shortTokens(room.left)} left</b> before a compaction, usual at{" "}
-              {shortTokens(room.limit)}
+              {shortTokens(room.limit)} (of {room.compactions}; some come earlier)
               {room.requests !== undefined &&
                 `: about ${plural(room.requests, "request")} at the recent pace`}
             </>
@@ -835,7 +835,7 @@ function ContextPanel({ feed, nodeKey, now }: { feed: View; nodeKey: NodeKey; no
       )}
       {session?.running && limits && !room && run?.context !== undefined && (
         <p className="lv-hint">
-          Room before a compaction: unknown, none of {run.model ?? "this model"} in the imported
+          Room before a compaction: unknown, too few of {run.model ?? "this model"} in the imported
           sessions.
         </p>
       )}

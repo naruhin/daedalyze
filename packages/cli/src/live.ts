@@ -206,7 +206,7 @@ export function registerLiveCommand(
             const limit = limits.find((l) => l.model === context?.model);
             const left =
               context && limit && limit.tokens > context.tokens
-                ? `, about ${limit.tokens - context.tokens} left before a compaction`
+                ? `, about ${limit.tokens - context.tokens} left before a compaction (median of ${limit.compactions}, some come earlier)`
                 : "";
             io.stdout(
               `${history.length} events so far${context ? `, ${context.tokens} tokens in context${left}` : ""} (--all prints them); * bound to a component of the config\n`,

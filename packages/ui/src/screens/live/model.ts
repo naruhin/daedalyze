@@ -138,7 +138,7 @@ export interface Headroom {
 /** Steps that make a pace. */
 const PACE_AFTER = 5;
 
-/** `undefined` when no compaction of the model is known: the log does not have the limit. */
+/** `undefined` with too few compactions of the model: the log does not have the limit. */
 export function headroomOf(
   model: LiveModel,
   run: Run | undefined,
@@ -151,7 +151,7 @@ export function headroomOf(
     .sort((a, b) => a - b);
   const past = limits.find((l) => l.model === run.model);
   // Two of its own say more than those of other sessions, which may have had other settings.
-  const own = seen.length >= 2 || (!past && seen.length > 0);
+  const own = seen.length >= 2;
   const limit = own ? seen[Math.floor((seen.length - 1) / 2)] : past?.tokens;
   if (!limit) return undefined;
   const left = Math.max(limit - run.context, 0);

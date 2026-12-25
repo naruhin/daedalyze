@@ -32,7 +32,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | M7  | `dz prove <component>`                | Must have    | L    | New                  | —          | Not started |
 | M8  | Result card                           | Must have    | S    | New                  | M7         | Not started |
 | I1  | Transfer between vendors              | Important    | L    | Partly (phase 3)     | M1         | Not started |
-| I2  | Compaction forecast                   | Important    | M    | New                  | —          | In progress |
+| I2  | Compaction forecast                   | Important    | M    | Specified            | —          | Done        |
 | I3  | Session notifications                 | Important    | M    | New                  | I2 in part | In progress |
 | I4  | Hints outside the Live screen         | Important    | M    | Specified            | —          | Done        |
 | I5  | Automatic refresh in the browser      | Important    | M    | Specified            | —          | Done        |
@@ -329,7 +329,8 @@ same. Prompt text is not stored on purpose, so it cannot be the title.
 
 **Problem.** Live shows the size of the context, but not how close it is to a compaction.
 
-**State.** The Live screen and `dz live` show the room before a compaction. Left: measuring the error.
+**State.** Done. The Live screen and `dz live` show the room before a compaction; the error is measured on real
+sessions ([entry](progress/2026-12-25-compaction-error.md)).
 
 **Scope**
 

@@ -542,7 +542,7 @@ describe("Room before a compaction", () => {
     m.fold(log([reply(50_000, 10), cut(60_000), reply(10_000, 10), cut(20_000, "manual")]));
     m.fold(log([reply(10_000, 10)], 5));
     expect(headroomOf(m, main(m), past)).toMatchObject({ own: false, limit: 100_000 });
-    expect(headroomOf(m, main(m), [])).toMatchObject({ own: true, limit: 60_000, compactions: 1 });
+    expect(headroomOf(m, main(m), [])).toBeUndefined();
     m.fold(log([cut(62_000), reply(10_000, 10)], 6));
     expect(headroomOf(m, main(m), past)).toMatchObject({ own: true, limit: 60_000, left: 50_000 });
   });
@@ -1005,7 +1005,9 @@ describe("Live screen", () => {
       expect.stringMatching(/^Prompt/),
     ]);
     const context = screen.getByRole("region", { name: "Context of Main agent" });
-    expect(context.textContent).toContain("≈89k left before a compaction, usual at 100k");
+    expect(context.textContent).toContain(
+      "≈89k left before a compaction, usual at 100k (of 7; some come earlier)",
+    );
     // The canvas has its facts in the list too; choosing one opens its details.
     fireEvent.click(screen.getByRole("radio", { name: "By tokens" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Bash/ }));
