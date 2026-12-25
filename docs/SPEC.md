@@ -1597,7 +1597,7 @@ The main risk of the project is its size: seven groups of features, four vendors
 - [x] Whether Copilot CLI has a non-interactive mode with machine-readable output sufficient for `run`. Yes: `copilot -p … --output-format json` writes events as JSON lines (checked with 1.0.129).
 - [ ] Granularity of `Rule`: a list item, a paragraph or extraction by a model.
 - [ ] How to isolate custom `script` graders.
-- [x] Whether a Cursor adapter is needed in the base set. Yes (2026-12-23): statics first, traces and runs after research; see I12 in [`BACKLOG.md`](BACKLOG.md).
+- [x] Whether a Cursor adapter is needed in the base set. Yes (2026-12-23): statics first, traces and runs after research. Cursor is now Grok Build with a separate terminal program, so there are two adapters, both deferred; see I12 and I13 in [`BACKLOG.md`](BACKLOG.md).
 - [ ] The exchange format with native Claude Code evals: a two-way converter or import only.
 - [ ] A SQLite driver that works the same in the npm package and in the compiled binary.
 
