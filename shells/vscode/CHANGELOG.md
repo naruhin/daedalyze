@@ -20,6 +20,10 @@
 - Fixed: a reload no longer resets the zoom and the position of the graph on Structure.
 - New security findings in the Fix queue: MCP servers started without an exact version or reached over plain HTTP, hooks
   whose script is missing, and settings that let the agent run any command.
+- Live has 14 looks for its graph, from Classic to Blocks, Concert and a spinning cat. In all of them only what works now
+  moves. Three of them have a sound, with a button to switch it off.
+- Live shows as much as you want: Everything, In use, Used a lot or Main only. It names what needs you: a session that
+  waits, a call that runs far longer than usual, calls that keep failing. A click flies there.
 - Live follows running sessions of Codex too, with their subagents. What Codex does not
   tell is named: when it waits for a permission or an answer, and when hooks run.
 - Fixed: subagents of Codex were missing in imported sessions. The sessions are imported again by themselves, so

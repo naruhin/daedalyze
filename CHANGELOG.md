@@ -49,6 +49,7 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   `security/unrestricted-shell`, when the settings of Claude Code or Codex let the agent run any command: a warning, or
   an error when nothing is asked at all (`bypassPermissions`; full access with `approval_policy = "never"`). Settings of
   your own count with `--user`. `lint.rules` in `.daedalyze/config.yaml` changes the levels or switches rules off.
+  The GitHub Action uses them too, so a pull request can get findings it did not get before.
 - The context of Codex is computed as Codex 0.180 builds it, compared with the prompt of the real CLI. Skills are also
   read from `.codex/skills` and from nested directories, and a skill without a description is not counted, since Codex
   drops it. An empty `AGENTS.override.md` hides the `AGENTS.md` next to it. `project_doc_fallback_filenames`,
