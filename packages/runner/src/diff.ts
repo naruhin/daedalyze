@@ -1,4 +1,4 @@
-/** Unified diffs of whole texts, for previews. */
+/** Unified diffs of whole texts, for previews and for the judge. */
 
 const CONTEXT = 3;
 /** Above this many compared pairs the differing part is shown as replaced. */
@@ -53,7 +53,12 @@ function compare(before: readonly string[], after: readonly string[]): Line[] {
  * Unified diff of a file; `null` stands for a file that is not there. Lines
  * that differ in their ending only are shown as changed, with `\r` left in.
  */
-export function unifiedDiff(file: string, before: string | null, after: string | null): string {
+export function unifiedDiff(
+  file: string,
+  before: string | null,
+  after: string | null,
+  context = CONTEXT,
+): string {
   const lines = compare(linesOf(before ?? ""), linesOf(after ?? ""));
   const out = [
     `--- ${before === null ? "/dev/null" : `a/${file}`}`,
@@ -62,7 +67,7 @@ export function unifiedDiff(file: string, before: string | null, after: string |
   const near = lines.map(() => false);
   lines.forEach((line, i) => {
     if (line.sign === " ") return;
-    near.fill(true, Math.max(0, i - CONTEXT), Math.min(lines.length, i + CONTEXT + 1));
+    near.fill(true, Math.max(0, i - context), Math.min(lines.length, i + context + 1));
   });
   const count = { " ": 0, "-": 0, "+": 0 };
   for (let i = 0; i < lines.length; ) {

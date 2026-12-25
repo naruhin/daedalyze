@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { IRPatchOp } from "@daedalyze/adapter-kit";
+import { unifiedDiff } from "@daedalyze/runner";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { unifiedDiff } from "../src/diff.ts";
 import {
   dispatch,
   type EditPreview,

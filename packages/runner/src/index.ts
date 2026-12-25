@@ -1,6 +1,7 @@
 export * from "./ablation.ts";
 export * from "./coverage.ts";
 export * from "./dataset.ts";
+export * from "./diff.ts";
 export * from "./docker.ts";
 export * from "./fake.ts";
 export * from "./files.ts";

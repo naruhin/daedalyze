@@ -97,6 +97,39 @@ describe("judgeOne", () => {
     expect(silent.calls).toHaveLength(0);
   });
 
+  it("sees an edited file as a diff, where the whole of it would be too long", async () => {
+    const g = Grader.parse({ type: "llm", criteria: "PASS if documented", focus: "result" });
+    if (g.type !== "llm") throw new Error("not a judge");
+    const rows = Array.from({ length: 2000 }, (_, i) => `line ${i} of a long page`);
+    const before = `${rows.join("\n")}\n`;
+    const text = before.replace("line 900 of a long page", "--x-frame-options");
+    const ev = {
+      events: [],
+      lastMessage: "Done",
+      changedFiles: [
+        { path: "README.md", text, before },
+        { path: "new.md", text: "all of it" },
+      ],
+    };
+    const judge = scripted([PASS, PASS]);
+    expect((await judgeOne(g, ev, judge)).outcome.verdict).toBe("pass");
+    const prompt = judge.calls[0]?.prompt ?? "";
+    expect(prompt).toContain('=== README.md (edited; a diff, "-" is before');
+    expect(prompt).toContain("\n-line 900 of a long page\n+--x-frame-options\n");
+    expect(prompt).toContain("line 892 of");
+    expect(prompt).not.toContain("line 880 of");
+    expect(prompt).toContain("=== new.md ===\nall of it");
+    // A regex still looks at the whole text.
+    const whole = { type: "regex", pattern: "line 1999 of", target: "result" };
+    expect(gradeRun([Grader.parse(whole)], ev).score).toBe(1);
+    // Written anew from end to end: the diff would be twice the text.
+    const page = "y\n".repeat(6000);
+    const anew = { ...ev, changedFiles: [{ path: "a.md", text: page, before }] };
+    const second = scripted([PASS, PASS]);
+    await judgeOne(g, anew, second);
+    expect(second.calls[0]?.prompt).toContain("=== a.md (edited; the text after the run) ===\ny");
+  });
+
   it("stops after two agreeing votes", async () => {
     const judge = scripted([PASS, PASS]);
     const r = await judgeOne(llm("names the risk"), evidence("Risk: SQL injection."), judge);

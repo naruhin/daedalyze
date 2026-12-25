@@ -930,7 +930,9 @@ Generated and mined scenarios enter the dataset only after a human confirms them
   those the agent will see in the copy, the shallowest ones (`--no-paths` does not send them). Other file
   contents and logs are not sent. The system prompt says that the copy is clean (no diff, branch or
   PR), that nobody answers questions during the run, and that only paths are known, so a task must be doable whatever is in
-  the files; it forbids inventing paths. A criterion asks for one to three things and passes every sound way to do them.
+  the files, and that there is no network and no installed dependency, so nothing may depend on a test suite or a build; it
+  forbids inventing paths. A positive case does not ask for what the component would add, and its criterion does: a request that
+  spells it out passes on both sides. A criterion asks for one to three things and passes every sound way to do them.
 - Before the calls the command shows what will be sent and to which model, and asks for confirmation
   (`--yes`, `--dry-run`). The defaults are 20 components, 2 positive and 1 negative case for each,
   and a limit of $2 (`--limit`, `--positive`, `--negative`, `--max-cost`).
@@ -972,7 +974,7 @@ Generated and mined scenarios enter the dataset only after a human confirms them
 - Responses from a recording of a past real call are not supported yet: the trace store does not keep tool results, and recording requires starting the real server.
 - By default there are three runs per scenario; parallelism is configurable.
 - Before the start a cost estimate is shown: scenarios × runs × ablation arms × average spend from history. The `--max-cost` cap stops the run and gives a partial result. So does a judge that fails six calls in a row: runs without a score would be paid for in vain.
-- The average spend is taken from past runs of the same scenario on the same vendor, otherwise from the vendor's average. If there is no history, the estimate is "unknown", and the upper bound is calculated from the scenarios' `max_cost_usd`.
+- The average spend, with the cost of the judge, is taken from past runs of the same scenario on the same vendor, otherwise from the vendor's average. If there is no history, the estimate is "unknown", and the upper bound is calculated from the scenarios' `max_cost_usd`.
 - Starting requires confirmation: the answer `y` in the terminal or the `--yes` flag.
 - Limits are checked before the start of each run: `--max-cost` for the whole launch and `max_cost_usd` per scenario. Runs over the limit are recorded as skipped, and the launch is marked partial (exit code 2). Runs already in progress finish, so with `--parallel N` an overspend of N − 1 runs is possible. Ctrl+C aborts the runs in progress and starts no new ones.
 - A run that crashed without events gets a score of 0, as in native evals.
@@ -1028,7 +1030,9 @@ Generated and mined scenarios enter the dataset only after a human confirms them
   code the agent wrote, and the paths are not known in advance). A file counts as changed when its
   size or modification time differs; a file longer than 100,000 characters is truncated, and the
   total is at most 1,000,000. `result` is the reply together with those files; without one of the two, as in an imported
-  session, it is unknown.
+  session, it is unknown. A judge gets an edited file in it as a diff with 8 lines around each change, and a new one in
+  full; a `regex` gets the whole text of both. Where the text before the run is not known, because the original changed
+  meanwhile, or the diff would be longer than the text, the text after the run is shown.
 - `judge` (`llm`) judges the text the grader looks at (`focus`: the reply, a file, the list of
   created files, changed files, the transcript) against a criterion. The judge is a pinned model
   (`claude-opus-5-5`; `--judge-model` changes it deliberately), effort `low`, no tools. The first two

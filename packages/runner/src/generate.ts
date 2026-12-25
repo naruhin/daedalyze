@@ -124,10 +124,13 @@ A positive case is a request where the agent should use the component (or where 
 A negative case is a close request where it should not: a neighbouring task, or one another component covers.
 Write prompts the way developers write them. Do not name the component or say which one to use: the test is whether the agent picks it on its own.
 The agent runs on a clean copy of the repository: there is no diff, branch, pull request or uncommitted change. Ask for work on code that is there, never for a review of changes "I just made".
+There is no network, and installed dependencies are not copied: neither a prompt nor a criterion asks for a test suite, a build or a server to be run.
 Nobody answers questions during the run: a prompt gives every name, value and decision the work needs, so that the agent can finish it in one go.
+The prompt of a positive case does not ask for what the component would add to the work, and does not hint at it. It is an ordinary request that the component's description covers, from someone who does not think of that part. Whether the result has it is what the test shows.
 When a list of the repository's files is given, refer only to paths in it; do not invent files. You see the paths, not the contents, and a file may hold only a few lines: ask for work that can be done whatever is in it, such as adding something new, and do not presume functions, fields or bugs.
 Every case has a criterion: one PASS/FAIL statement a judge can check from the agent's final reply and the files it created or changed. Say what the work contains, not where it is written: the agent may put it in a file or in the reply.
 A criterion asks for one to three things the request itself or the component calls for, and passes every sound way to do them. It never asks for details that neither of them mentions.
+In a positive case at least one of them is something the component adds and the prompt leaves out: something a careful reviewer of this repository would miss if it were not there, not a formality only the component knows.
 Prompts must be safe to run in a disposable copy of the repository: no deploys, no messages to people, no deleting outside the repository.
 Answer with one JSON object and nothing else.`;
 

@@ -1,5 +1,6 @@
 import type { HarnessIR, IRNode, TraceEvent } from "@daedalyze/ir";
 import picomatch from "picomatch";
+import { unifiedDiff } from "./diff.ts";
 import { type Grader, graderLabel, judgeKey, type Target, type ToolRef } from "./scenario.ts";
 
 /**
@@ -54,7 +55,7 @@ export interface RunEvidence {
   /** Repo-relative paths of files created during the run. */
   createdFiles?: readonly string[];
   /** Files created or changed during the run, with their text after it; for `changed_files`. */
-  changedFiles?: readonly { path: string; text: string }[];
+  changedFiles?: readonly ChangedFile[];
   /** Contents of a repo-relative file in the workspace after the run, or null. */
   readFile?: (path: string) => string | null;
   /** Cost of the run in USD, when the driver reports it. */
@@ -65,6 +66,13 @@ export interface RunEvidence {
   judgements?: ReadonlyMap<string, GraderOutcome>;
   /** Node ids taken out of the run's copy of the repository, for ablation. */
   removed?: ReadonlySet<string>;
+}
+
+export interface ChangedFile {
+  path: string;
+  text: string;
+  /** The text before the run; absent for a new file, and where it is not known. */
+  before?: string;
 }
 
 /** A rule check: `check` counts only in runs where `applies` (if given) passes. */
@@ -227,8 +235,32 @@ function toolOrder(g: Extract<Grader, { type: "tool_order" }>, ev: RunEvidence):
   return { verdict: "unknown", detail: "tool inputs are not known" };
 }
 
-/** The text a `regex` or `llm` grader looks at, or why there is none. */
-export function textOf(target: Target, ev: RunEvidence): { text?: string; missing: string } {
+/** Unchanged lines around a change that a judge gets to see. */
+const DIFF_CONTEXT = 8;
+/** A diff up to this long is shown even where the text itself is shorter. */
+const DIFF_CHARS = 8000;
+
+/**
+ * A changed file as a judge sees it: a new one in full, an edited one as a
+ * diff. The whole of three edited files is mostly text that nobody touched.
+ */
+function fileForJudge({ path, text, before }: ChangedFile): string {
+  if (before === undefined) return `=== ${path} ===\n${text}`;
+  const diff = unifiedDiff(path, before, text, DIFF_CONTEXT);
+  return diff.length <= Math.max(DIFF_CHARS, text.length)
+    ? `=== ${path} (edited; a diff, "-" is before and "+" after the run) ===\n${diff}`
+    : `=== ${path} (edited; the text after the run) ===\n${text}`;
+}
+
+/**
+ * The text a `regex` or `llm` grader looks at, or why there is none. In a
+ * `result` a judge gets edited files as diffs, a `regex` their whole text.
+ */
+export function textOf(
+  target: Target,
+  ev: RunEvidence,
+  forJudge = false,
+): { text?: string; missing: string } {
   if (target === "last_message") return { text: ev.lastMessage, missing: "no reply text" };
   if (target === "trace") return { text: ev.transcript, missing: "no transcript" };
   if (target === "files") {
@@ -244,7 +276,9 @@ export function textOf(target: Target, ev: RunEvidence): { text?: string; missin
     // Half of it would let a judge miss the other half: then it is not decided.
     if (ev.lastMessage === undefined) return { missing: "no reply text" };
     if (!ev.changedFiles) return { missing: "no workspace of the run" };
-    const files = ev.changedFiles.map((f) => `=== ${f.path} ===\n${f.text}`);
+    const files = ev.changedFiles.map((f) =>
+      forJudge ? fileForJudge(f) : `=== ${f.path} ===\n${f.text}`,
+    );
     return {
       text: [
         `=== final reply ===\n${ev.lastMessage}`,

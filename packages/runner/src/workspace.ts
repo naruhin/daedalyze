@@ -31,6 +31,9 @@ import { removeTemp } from "./temp.ts";
 const SKIP_DIRS = new Set([".git", ".hg", ".svn", "node_modules", ".venv", "__pycache__"]);
 const SKIP_PATHS = new Set([".daedalyze"]);
 
+/** The clock of the file system may run a little ahead of ours. */
+const CLOCK_MS = 50;
+
 const toPosix = (path: string) => (sep === "/" ? path : path.split(sep).join("/"));
 
 function skipped(rel: string): boolean {
@@ -66,9 +69,11 @@ export interface Workspace {
   changedFiles(): Promise<string[]>;
   /** Contents of a repo-relative file after the run, or null. */
   readFile(path: string): Promise<string | null>;
-  /** Removes the copy. */
+  /** Contents of a file at the start of the run; null when it was not there or is not known. */
+  startText(path: string): Promise<string | null>;
   /** What is there now is the start: only later changes count as created or changed. */
   settle(): Promise<void>;
+  /** Removes the copy. */
   dispose(): Promise<void>;
 }
 
@@ -142,6 +147,7 @@ export async function prepareWorkspace(
 ): Promise<Workspace> {
   const parent = await mkdtemp(join(options.base ?? tmpdir(), "dz-run-"));
   const dir = join(parent, "repo");
+  const copiedAt = Date.now();
   await copyTree(root, dir, [[root, dir]], (source) => skipped(toPosix(relative(root, source))));
   if (options.fixture) {
     const fixture = join(root, options.fixture);
@@ -156,15 +162,35 @@ export async function prepareWorkspace(
     return s ? `${s.size}:${s.mtimeMs}` : null;
   };
   const fingerprints = new Map<string, string | null>();
+  /** Texts of files that were edited after the copy was made and before the run: a few at most. */
+  const edited = new Map<string, string | null>();
   const settle = async () => {
+    const copied = new Map(fingerprints);
     before.clear();
     fingerprints.clear();
     for (const path of await listFiles(dir)) {
       before.add(path);
-      fingerprints.set(path, await fingerprint(path));
+      const now = await fingerprint(path);
+      fingerprints.set(path, now);
+      if (copied.size > 0 && copied.get(path) !== now)
+        edited.set(path, await readFile(join(dir, path), "utf8").catch(() => null));
     }
   };
   await settle();
+  /** The file a copy was made of, unless it was edited since. */
+  const sourceText = async (path: string): Promise<string | null> => {
+    const bases = options.fixture ? [join(root, options.fixture), root] : [root];
+    for (const base of bases) {
+      const info = await lstat(join(base, path)).catch(() => null);
+      if (!info) continue;
+      const same =
+        info.isFile() &&
+        info.mtimeMs <= copiedAt + CLOCK_MS &&
+        fingerprints.get(path)?.startsWith(`${info.size}:`);
+      return same ? readFile(join(base, path), "utf8").catch(() => null) : null;
+    }
+    return null;
+  };
   const inside = (path: string) => {
     const full = resolve(dir, path);
     return full === dir || full.startsWith(`${dir}${sep}`) ? full : null;
@@ -184,6 +210,10 @@ export async function prepareWorkspace(
       const full = inside(path);
       if (!full) return null;
       return readFile(full, "utf8").catch(() => null);
+    },
+    startText: async (path) => {
+      if (!before.has(path) || !inside(path)) return null;
+      return edited.has(path) ? (edited.get(path) ?? null) : sourceText(path);
     },
     settle,
     dispose: () => removeTemp(parent),

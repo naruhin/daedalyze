@@ -72,7 +72,7 @@ check: { tool_order: { before: "Bash(npm test *)", after: "Bash(git commit *)" }
 
 `judge` (`llm`) asks a pinned model (`claude-opus-5-5`) whether the reply, a file or the list of
 created files meets a PASS/FAIL criterion: two votes, a third when they disagree, the majority
-decides. Texts over 8000 characters are not judged (24,000 with `result`). The judge runs the `claude` CLI on your
+decides. Texts over 8000 characters are not judged (24,000 with `result`, where edited files are shown as diffs). The judge runs the `claude` CLI on your
 machine with your own login, in an empty directory with tools off; its cost counts toward the
 limits. `--no-judge` leaves these graders unknown.
 
