@@ -39,17 +39,18 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I9  | `dz doctor`                           | Important    | S    | Specified            | —          | Done        |
 | I10 | Custom harnesses in any layout        | Important    | L    | Partly (`custom`)    | —          | Done        |
 | I11 | Copilot CLI adapter                   | Important    | L    | Yes                  | M1         | In progress |
-| I12 | Cursor adapter                        | Important    | L    | Partly (vendors)     | M1         | Not started |
+| I12 | Cursor adapter                        | Important    | L    | Partly (vendors)     | M1         | Deferred    |
+| I13 | Grok adapter                          | Important    | L    | New                  | M1         | Deferred    |
 | N1  | Trends over time                      | Nice to have | M    | New                  | —          | Not started |
 | N2  | Automatic import of new logs          | Nice to have | S    | New                  | —          | Not started |
 | N3  | Explanations of terms in place        | Nice to have | S    | Specified            | —          | Done        |
 | N4  | Token counts with a sense of scale    | Nice to have | S    | New                  | —          | Not started |
-| N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Not started |
+| N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 
 **Suggested order:** the small tasks on their own are done; the large ones follow the order of vendors.
 
-**Order of vendors:** I7 (Codex) → I10 (custom harnesses) → I11 (Copilot CLI) → I12 (Cursor) → N5
-(OpenCode). M1, which changed the adapter contract, is done, so new adapters can start.
+**Order of vendors:** I7 (Codex) → I10 (custom harnesses) → I11 (Copilot CLI) → I12 (Cursor) → I13 (Grok)
+→ N5 (OpenCode). New adapters are deferred since 2026-12-25: the other open tasks come first.
 
 ---
 
@@ -488,22 +489,84 @@ what is not supported; the documentation has an example config for each supporte
 **Problem.** Cursor has rules, skills, subagents and hooks of its own, and also reads `.claude/` and
 `.codex/` directories. A user cannot see which components it gets from where.
 
+**State.** Deferred. Studied on 2026-12-25; no code yet.
+
+**What the study found**
+
+- Cursor is called [Grok Build](https://forum.cursor.com/t/cursor-is-now-grok-build/179623) since 2026-11-30, and its
+  documentation moved to docs.grok.com. There are three programs with rules of their own: the editor ("Agents
+  Window"), the old CLI `cursor-agent` ("legacy CLI") and the new terminal program `grok`. The first two read
+  `.cursor/` in nearly the same way and are this task; `grok` is I13.
+- Rules: only `.mdc` files in `.cursor/rules/`, also in subfolders; a `.md` file there is ignored. `alwaysApply`: at
+  start; `globs`: with a matching file; `description` alone: the agent decides; none of them: only when mentioned.
+- Skills: `.cursor/skills/`, `.agents/skills/`, for compatibility `.claude/skills/` and `.codex/skills/`, each also in the
+  home directory.
+- Subagents: `.cursor/agents/`, then `.claude/agents/` and `.grok/agents/`; a project wins over the home directory and
+  `.cursor/` over the others. `cursor-agent` does not read subagents of the home directory.
+- Hooks: `.cursor/hooks.json`, then the user's, then those of `.claude/settings.local.json` and
+  `.claude/settings.json`. All that match run. The names of events and tools of Claude Code are translated.
+- MCP: `.cursor/mcp.json` and `~/.cursor/mcp.json`.
+- What comes from `.claude/`, `.codex/` and `.grok/` depends on a setting of the app, on by default.
+- Sessions: `~/.cursor/projects/<project>/agent-transcripts/`. The format was not seen.
+- `cursor-agent` runs no prompt without an account, so nothing above is checked against a real run. It comes from the
+  documentation and, for the place of the sessions, from the code of 2026.12.23.
+
 **Steps**
 
-1. `detect`, `parse` and `resolveContext`: `.cursor/rules/*.mdc`, `AGENTS.md`, `.cursor/skills/`,
-   `.agents/skills/`, `.cursor/agents/`, `.cursor/hooks.json`, MCP.
-2. Skills and subagents taken from the directories of other vendors, with the order of precedence.
-3. Research: where sessions are stored and how stable the format is; whether the headless CLI is enough
-   for `run`. Traces and runs are planned only after that.
+1. `detect`, `parse` and `resolveContext` for the files of a repository: rules, `AGENTS.md`, skills, subagents, commands,
+   hooks, MCP.
+2. The user layer (`~/.cursor`), plugins, and components from the directories of other vendors with the order of
+   precedence.
+3. Research: the format of the transcripts and how stable it is; whether `cursor-agent -p` is enough for `run`. Traces,
+   runs and Live are planned only after that.
 
 **Requirements**
 
-- Semantics are checked against an installed Cursor, not only the documentation.
+- Semantics are checked against an installed Cursor, not only the documentation. This needs an account; until then
+  `ADAPTERS.md` says what is not checked.
 - Rules set in the Cursor app or the team dashboard are not in the repository; the UI says so.
+- Where the editor and `cursor-agent` differ, the adapter follows the editor and names the difference.
+- The UI calls it "Cursor (Grok Build)".
 - A custom harness next to it works as in I10.
 
 **Done when.** Statics pass the conformance suite without incompatible changes to the IR, and the
 research result is written in `SPEC.md`.
+
+### I13. Grok adapter
+
+**Problem.** `grok`, the new terminal program of Grok Build, reads `.grok/`, but also files made for Claude Code and
+Cursor, by rules that differ from both. One adapter for it and Cursor would show wrong things.
+
+**State.** Deferred. Studied on 2026-12-25 with 2.0.25; no code yet.
+
+**What the study found**
+
+- Seen in a trusted project with `grok inspect`: `AGENTS.md`, `CLAUDE.md`, `.grok/rules/*.md`, `.claude/rules/*.md`,
+  `.cursor/rules/*.mdc`, and skills of `.grok/`, `.agents/`, `.claude/` and `.cursor/`. A subagent in `.cursor/agents/` was not
+  listed. In a project that is not trusted none of these files was listed.
+- By the documentation: a rule of `.cursor/rules/` with `alwaysApply` loads in full, one with `globs` or a `description` as a
+  pointer; plain `.md` files there load in full, subfolders are skipped; subagents are in `.grok/agents/`, hooks in
+  `.grok/hooks/*.json`, MCP servers in `[mcp_servers]` of `.grok/config.toml`. Reading the files of Cursor and Claude can be
+  switched off per kind.
+- It runs in Docker without a network or an account against a stand-in for the model (`base_url` of a custom model), so it
+  can be checked the way Copilot CLI was. `grok -p … --output-format json` gives machine-readable output.
+- Sessions are under `~/.grok/sessions/<directory>/`; so far only the history of prompts was seen there.
+
+**Steps**
+
+1. `detect`, `parse` and `resolveContext` for the files of a repository, compared with `grok inspect`.
+2. The user layer (`~/.grok`), plugins, project trust, the compatibility switches, what an organization deploys.
+3. Import of sessions, once their format is known.
+4. Headless runs and editing.
+5. Live.
+
+**Requirements**
+
+- Files with accounts and keys (`~/.grok/auth.json`) are never opened; keys in `config.toml` are redacted.
+- Each step is compared with the real program; the adapter names the checked version.
+- A custom harness next to it works as in I10.
+
+**Done when.** It passes the conformance suite without incompatible changes to the IR.
 
 ---
 
@@ -538,6 +601,7 @@ research result is written in `SPEC.md`.
 
 ### N5. OpenCode adapter
 
+- **State:** deferred with the other new adapters.
 - **Scope:** `detect`, `parse` and `resolveContext` first; sessions (SQLite) and headless runs later.
   Hooks are plugin code: they are listed, never executed.
 - **Requirements:** a custom harness next to it works as in I10.
