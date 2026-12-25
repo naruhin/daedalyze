@@ -1,5 +1,4 @@
-# https://naruhin.github.io/daedalyze/: the page of the project and the demo of the web UI, until the variable SITE_URL
-# of the repository names the address on Vercel. From then on it sends every old link there (docs/RELEASE.md).
+# The page of the project at https://naruhin.github.io/daedalyze/ and the web UI on sample data at demo/
 name: Site
 
 on:
@@ -33,10 +32,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: |
-          if [ -n "$SITE_URL" ]; then pnpm site --moved "$SITE_URL"; else pnpm site; fi
-        env:
-          SITE_URL: ${{ vars.SITE_URL }}
+      - run: pnpm site
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: .build/site
