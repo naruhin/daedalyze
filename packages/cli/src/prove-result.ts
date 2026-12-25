@@ -10,7 +10,7 @@ import {
   type UseCount,
   VERDICT,
 } from "@daedalyze/runner";
-import { chanceText, missingText, type RunOutcome } from "./dataset-run.ts";
+import { alwaysText, chanceText, missingText, type RunOutcome } from "./dataset-run.ts";
 import { usd } from "./model.ts";
 import { plural } from "./page.ts";
 
@@ -202,6 +202,31 @@ export function meaning({ arm, kind }: ProofResult): string[] {
   }
 }
 
+/**
+ * How many of the cases carry the result. A mean over six cases hides that one
+ * of them made all the difference, or that half of them could not show any.
+ */
+export function tellingText({ arm }: ProofResult): string | undefined {
+  const scored = arm.scenarios.filter((s) => s.with !== null && s.without !== null);
+  if (scored.length === 0 || arm.verdict.kind === "not-used") return undefined;
+  const differ = scored.filter(
+    (s) => Math.abs((s.with as number) - (s.without as number)) > 1e-9,
+  ).length;
+  const always = (how: "failed" | "passed") => scored.filter((s) => s.always === how).length;
+  const parts = (["failed", "passed"] as const).flatMap((how) =>
+    always(how) > 0 ? [`${always(how)} always ${how}`] : [],
+  );
+  return `The score differs in ${differ} of ${plural(scored.length, "case")}${
+    parts.length > 0 ? `; ${parts.join(" and ")}, with it and without it` : ""
+  }.`;
+}
+
+/** Cases that always fail are the ones to look at: they cost runs and show nothing. */
+export const tooHardText = ({ arm }: ProofResult): string | undefined =>
+  arm.verdict.kind !== "not-used" && arm.scenarios.some((s) => s.always === "failed")
+    ? "A case that always fails shows nothing: its task or its criterion may be too hard."
+    : undefined;
+
 export const deltaText = ({ delta }: ArmComparison): string => {
   if (delta === null) return "";
   const n = Math.round(delta * 100) / 100;
@@ -238,10 +263,12 @@ export function resultText(r: ProofResult): string {
   const v = arm.verdict;
   const delta = deltaText(arm);
   const row = (name: string, text: string) => `  ${name.padEnd(8)}${text}`;
+  const notes = [tellingText(r), tooHardText(r)].filter((line) => line !== undefined);
   const out = [
     "",
     `${r.label} on ${arm.vendor}: ${VERDICT_WORD[v.kind]}`,
     ...meaning(r).map((line) => `  ${line}`),
+    ...notes.map((line) => `  ${line}`),
     ...(v.kind === "no-difference" ? ["  A small effect needs more --runs or --cases."] : []),
     "",
     row(
@@ -261,7 +288,7 @@ export function resultText(r: ProofResult): string {
     "  with it -> without it",
     ...arm.scenarios.map(
       (s) =>
-        `    ${s.dataset}/${s.scenario}: ${scoreText(s.with)} -> ${scoreText(s.without)}${
+        `    ${s.dataset}/${s.scenario}: ${scoreText(s.with)} -> ${scoreText(s.without)}${alwaysText(s)}${
           s.use ? `, used in ${s.use.used} of ${s.use.runs}` : ""
         }`,
     ),

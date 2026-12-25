@@ -16,6 +16,7 @@ import {
   type ProofResult,
   scoreText,
   spanText,
+  tellingText,
   VERDICT_WORD,
 } from "./prove-result.ts";
 import { cut, plainText, wrap } from "./style.ts";
@@ -184,7 +185,8 @@ export function cardSvg(r: ProofResult): string {
     `<text x="${PAD + 28}" y="${y}" class="fg" style="font-size:18px" font-weight="700">${word[0]?.toUpperCase()}${word.slice(1)}<tspan class="dim" style="font-size:13px" font-weight="400" dx="8">on ${esc(vendorName(arm.vendor))}</tspan></text>`,
   );
   y += 24;
-  for (const line of meaning(r).flatMap((m) => wrap(m, 96))) {
+  const telling = tellingText(r);
+  for (const line of [...meaning(r), ...(telling ? [telling] : [])].flatMap((m) => wrap(m, 96))) {
     out.push(`<text x="${PAD}" y="${y}" class="dim">${esc(line)}</text>`);
     y += 18;
   }

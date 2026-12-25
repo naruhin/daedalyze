@@ -929,7 +929,8 @@ Generated and mined scenarios enter the dataset only after a human confirms them
   frontmatter, up to 8000 characters, with known kinds of secrets cut out), and up to 200 paths of repository files:
   those the agent will see in the copy, the shallowest ones (`--no-paths` does not send them). Other file
   contents and logs are not sent. The system prompt says that the copy is clean (no diff, branch or
-  PR) and forbids inventing paths.
+  PR), that nobody answers questions during the run, and that only paths are known, so a task must be doable whatever is in
+  the files; it forbids inventing paths. A criterion asks for one to three things and passes every sound way to do them.
 - Before the calls the command shows what will be sent and to which model, and asks for confirmation
   (`--yes`, `--dry-run`). The defaults are 20 components, 2 positive and 1 negative case for each,
   and a limit of $2 (`--limit`, `--positive`, `--negative`, `--max-cost`).
@@ -944,7 +945,7 @@ Generated and mined scenarios enter the dataset only after a human confirms them
 
 - Each run happens in a temporary copy of the repository's working tree as it is on disk, with uncommitted harness edits. `.git`, `node_modules` and the whole of `.daedalyze/` are not copied: the agent must not see scenarios, graders and mock responses. The scenario's `fixture` directory (it may also live in `.daedalyze/`) is laid over the copy. The original does not change.
 - Isolation is Docker. One image `daedalyze-sandbox:<hash>` contains the CLIs of all vendors at pinned versions (`node:22-bookworm-slim`, git, ripgrep, a non-root user). The image is built after confirmation, before the first run.
-- Each run gets: a copy of the repository in `/work`, an empty home directory in `/home/dz`, an internal Docker network with no way out. The only other thing in this network is a proxy container that lets HTTPS (CONNECT, port 443) through to the vendor's hosts (`api.anthropic.com`, `api.openai.com`; for Copilot `api.github.com` and its own API) and refuses all others. The container runs without capabilities, with `no-new-privileges` and with memory and process limits.
+- Each run gets: a copy of the repository in `/work`, an empty home directory in `/home/dz`, an internal Docker network with no way out. The only other thing in this network is a proxy container that lets HTTPS (CONNECT, port 443) through to the vendor's hosts (`api.anthropic.com`, `api.openai.com`; for Copilot `api.github.com` and its own API) and refuses all others. The agent's container gets the address of the proxy with `--add-host`, so that it needs no name service. The container runs without capabilities, with `no-new-privileges` and with memory and process limits.
 - The key is passed through the environment of the `docker` process (`-e NAME` without a value) and does not reach the command line. The run's home directory is deleted once the outcome has been read: it holds the transcript with text.
 - Claude Code: `claude -p` with `--session-id`, `--max-turns`, `--max-budget-usd` (what remains of the cost limits), MCP from mocks only (`--strict-mcp-config --mcp-config`). With an `allowed_tools` list the mode is `dontAsk` (everything outside the list is denied), without it `bypassPermissions` inside the container. `/work` is marked as trusted in the sandbox's `~/.claude.json`, as on the user's machine: otherwise Claude Code ignores the project's `permissions.allow`. The project's permissions are added to the scenario's `allowed_tools`. Authorization: `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`.
 - Codex: `codex exec --json` without approvals and without Codex's own sandbox (the container holds the boundary); the working directory is marked as trusted. Codex merges config layers table by table, so `-c` can neither remove a project server nor replace an HTTP server with a stdio mock: the runner removes `mcp_servers` from `.codex/config.toml` of the working copy (`HeadlessCli.prepare`) and passes the mocks through `-c mcp_servers={...}`. Codex cannot limit the number of turns or the tool list and does not report cost: the plan warns about this, and such runs do not count toward the cost limits. Authorization: `CODEX_API_KEY` or `OPENAI_API_KEY`.
@@ -975,6 +976,9 @@ Generated and mined scenarios enter the dataset only after a human confirms them
 - Starting requires confirmation: the answer `y` in the terminal or the `--yes` flag.
 - Limits are checked before the start of each run: `--max-cost` for the whole launch and `max_cost_usd` per scenario. Runs over the limit are recorded as skipped, and the launch is marked partial (exit code 2). Runs already in progress finish, so with `--parallel N` an overspend of N − 1 runs is possible. Ctrl+C aborts the runs in progress and starts no new ones.
 - A run that crashed without events gets a score of 0, as in native evals.
+- A run that ended because the connection was lost (`EAI_AGAIN`, `ECONNRESET`, "can't reach the API server" and the like) is
+  started once more in a new copy, when the limits leave room for it. Its record is that of the second attempt, with the cost
+  of both and the first error in `retried`. A refusal, such as a quota or a login, is an answer and is not repeated.
 - A run that the vendor's CLI stopped at the remainder of the limit passed to it (`--max-budget-usd`)
   gets the status `budget`: there is no score, the judge and the rule checks are not asked, and the
   launch is marked partial. Such a run says nothing about the harness, so it does not pull the
@@ -1119,7 +1123,7 @@ Implementation (`runner/src/coverage.ts`, `daedalyze coverage --source runs`):
   or a rule check) are left out of this comparison on both sides, unless another component could satisfy them too:
   without the component their answer is known beforehand. How often it was used with the component there is shown apart. A
   scenario with no other grader is "not comparable". A run that ended in an error is left out of the comparison:
-  a lost connection on one side would look like the work of the component. The score of the scenario itself counts it as 0. The score of the scenario itself keeps these graders, and so does
+  a lost connection on one side would look like the work of the component. The score of the scenario itself counts it as 0. That score also keeps the graders of use, and so does
   `dz optimize --verify`, whose arm is a plan and not a component. The exit code depends only on the baseline runs. In the store a run of an arm
   has the `ablated` column (version 3).
 
@@ -1128,15 +1132,17 @@ Implementation (`runner/src/coverage.ts`, `daedalyze coverage --source runs`):
 `verdictOf` in `packages/runner` turns the scores of both sides into one of five verdicts. It is a pure function: the same
 scores give the same verdict, in whatever order the runs ended.
 
-| Verdict         | When                                                                                               |
-| --------------- | -------------------------------------------------------------------------------------------------- |
-| Not used        | Runs with the component asked for its use, and it was used in none of them                         |
-| Not enough data | Fewer than 3 scenarios scored on both sides, or no difference shown with fewer than 5 runs of each |
-| Helps, harms    | p is at most 0.05, and the mean scores differ by at least 0.1                                      |
-| No difference   | Neither of these, with at least 3 scenarios of 5 runs on each side                                 |
+| Verdict         | When                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| Not used        | Runs with the component asked for its use, and it was used in none of them                              |
+| Not enough data | Fewer than 3 scenarios scored on both sides, or no difference shown and too little to say there is none |
+| Helps, harms    | p is at most 0.05, and the mean scores differ by at least 0.1                                           |
+| No difference   | Neither of these, with at least 3 scenarios of 5 runs on each side that do not always fail              |
 
 - p comes from a two-sided permutation test: the runs of a scenario are dealt out to the two sides at random, 20,000 times with
   a fixed seed, and p is the share of deals with a difference at least as large as the real one.
+- A scenario that failed in every run on both sides (`failed` counts them) may be too hard to show anything, so "no difference"
+  does not rest on it. One that always passed does count: the agent does the work without the component.
 - In a simulation with a component that does nothing, 3 scenarios of 5 runs gave a wrong "helps" or "harms" in about 2 % of cases.
 - "No difference" means "none shown". In the same setting a fall of the success rate from 80 % to 40 % is found in about half of
   the cases, one from 80 % to 60 % in a tenth; with 10 runs in 84 % and 27 %. So the output says how to see smaller ones.
@@ -1162,7 +1168,9 @@ picked or written for it.
   and runs nothing. `--max-cost` covers the cases, the runs and the judge together.
 - The output is the verdict and what it does not say, the mean scores, the lowest and highest score of a single run on each
   side, p next to its threshold, how often the component was used (apart for cases that want it and those that do not), the
-  runs, the models, the version of the vendor CLI and the cost. The exit code is 0 with any verdict and 2 when the batch was
+  runs, the models, the version of the vendor CLI and the cost. It also says in how many cases the score differs at all, and
+  marks those that failed in every run on both sides, or passed in every one (`always` in the JSON): a mean hides that one case
+  made all the difference. The exit code is 0 with any verdict and 2 when the batch was
   cut short.
 - `--format markdown` prints the result for a pull request or a README; plan and questions go to stderr. `--card result.svg`
   also writes it as a picture: one SVG without scripts, fonts or links, on a ground of its own, in the light or dark scheme of

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { isIPv4 } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type {
@@ -250,6 +251,16 @@ const hostUser = (): string | undefined =>
     ? `${process.getuid()}:${process.getgid()}`
     : undefined;
 
+/** Address of a container on a network, from `docker inspect`; undefined when it does not say. */
+function addressOn(network: string, inspected: ExecResult): string | undefined {
+  try {
+    const address = JSON.parse(inspected.stdout)?.[network]?.IPAddress;
+    return typeof address === "string" && isIPv4(address) ? address : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const safeId = (runId: string) => runId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 16) || "run";
 
 /** A runner driver that starts a vendor CLI in the sandbox image. */
@@ -328,6 +339,10 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
       );
       proxyUp = true;
       await must(["network", "connect", network, proxy], "docker network connect");
+      const address = addressOn(
+        network,
+        await exec(["inspect", "--format", "{{json .NetworkSettings.Networks}}", proxy]),
+      );
 
       const proxyUrl = `http://${proxy}:${PROXY_PORT}`;
       const env: Record<string, string> = {
@@ -346,6 +361,8 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
         agent,
         "--network",
         network,
+        // Docker's own name service fails now and then with many containers, and the run with it.
+        ...(address ? ["--add-host", `${proxy}:${address}`] : []),
         "--cap-drop",
         "ALL",
         "--security-opt",

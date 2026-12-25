@@ -366,7 +366,14 @@ describe("compareArms", () => {
       component: SKILL,
       vendor: "claude-code",
       scenarios: [
-        { dataset: "default", scenario: "ship", with: 1, without: 1, use: { used: 1, runs: 2 } },
+        {
+          dataset: "default",
+          scenario: "ship",
+          with: 1,
+          without: 1,
+          always: "passed",
+          use: { used: 1, runs: 2 },
+        },
         { dataset: "default", scenario: "typo", with: 1, without: 0, use: { used: 1, runs: 1 } },
       ],
       with: 1,
@@ -445,6 +452,32 @@ describe("compareArms", () => {
       { dataset: "default", scenario: "ship", with: null, without: null },
     ]);
     expect(arm?.verdict).toEqual({ kind: "not-enough-data", p: null, cases: 0, runs: 0 });
+  });
+
+  it("marks a scenario that ended alike in every run on both sides", () => {
+    const pair = (scenario: string, withIt: "pass" | "fail", other: "pass" | "fail") => [
+      ran([judged(withIt)], { scenario }),
+      ran([judged(withIt)], { scenario }),
+      ran([judged(other)], { scenario, ...without }),
+    ];
+    const [arm] = compareArms([
+      ...pair("hard", "fail", "fail"),
+      ...pair("easy", "pass", "pass"),
+      ...pair("telling", "pass", "fail"),
+      // One run of four ended another way.
+      ...pair("mixed", "fail", "fail"),
+      ran([judged("pass")], { scenario: "mixed" }),
+      // Nothing on the other side.
+      ran([judged("fail")], { scenario: "half" }),
+      ran([judged("fail")], { scenario: "half", ...without, status: "error", score: 0 }),
+    ]);
+    expect(arm?.scenarios.map((s) => [s.scenario, s.always])).toEqual([
+      ["hard", "failed"],
+      ["easy", "passed"],
+      ["telling", undefined],
+      ["mixed", undefined],
+      ["half", undefined],
+    ]);
   });
 
   it("knows when a hook, a file or a server is all a grader asks about", () => {

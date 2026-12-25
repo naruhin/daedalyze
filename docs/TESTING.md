@@ -88,6 +88,7 @@ shows that before it starts, and writes proposals for `dataset accept`.
   run; the original is never touched.
 - Shows the plan and a cost estimate from past runs, and starts only after `y` or `--yes`.
   `--max-cost` (per batch) and `max_cost_usd` (per scenario) stop new runs once reached.
+- Starts a run once more when its connection was lost, and says so in the line of the run.
 - Starts the vendor CLI in Docker. Each run gets an empty home directory, an internal network
   whose only way out is a proxy that allows HTTPS to the vendor API, and its credentials through
   the environment, never on a command line.
