@@ -446,6 +446,45 @@ describe("daedalyze serve", () => {
     expect(answer).toMatchObject({ result: { watch: { state } } });
   });
 
+  it("stops when the process it was told to exit with is gone", async () => {
+    const owner = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+      stdio: "ignore",
+    });
+    let code = -1;
+    let served = false;
+    const io = {
+      stdout: () => {
+        served = true;
+        owner.kill();
+      },
+      stderr: () => {},
+    };
+    await program(io, (c) => (code = c), {
+      stopped: () => new Promise(() => {}), // no signal ever comes
+    }).parseAsync(
+      [
+        "serve",
+        repo("basic"),
+        "--exit-with",
+        String(owner.pid),
+        "--store",
+        ":memory:",
+        "--no-cache",
+      ],
+      { from: "user" },
+    );
+    expect(served).toBe(true);
+    expect(code).toBe(EXIT.ok);
+  }, 15000);
+
+  it("exits 3 on a frame ancestor that is not a local page, or a bad process id", async () => {
+    for (const origin of ["https://example.com", "http://127.0.0.1", "http://127.0.0.1:1/x", "*"]) {
+      const answer = await daedalyze("serve", repo("basic"), "--frame-ancestor", origin);
+      expect(answer.code, origin).toBe(EXIT.config);
+    }
+    expect((await daedalyze("serve", repo("basic"), "--exit-with", "0")).code).toBe(EXIT.config);
+  });
+
   it("exits 3 on a bad port or a missing directory", async () => {
     expect((await daedalyze("serve", repo("basic"), "--port", "70000")).code).toBe(EXIT.config);
     expect((await daedalyze("serve", join(tmp, "missing"))).code).toBe(EXIT.config);
@@ -503,6 +542,33 @@ describe("daedalyze serve", () => {
     if (code === "timeout") child.kill();
     expect(code).toBe(0);
   }, 30000);
+});
+
+describe("daedalyze serve --stdio --exit-with", () => {
+  it("ends with that process, also while its client keeps stdin open", async () => {
+    const owner = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+      stdio: "ignore",
+    });
+    const args = ["serve", repo("basic"), "--stdio", "--exit-with", String(owner.pid)];
+    const child = spawn(
+      process.execPath,
+      ["--import", "tsx", join(root, "packages/cli/src/bin.ts"), ...args, "--store", ":memory:"],
+      { cwd: root, stdio: ["pipe", "pipe", "ignore"] },
+    );
+    try {
+      const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" });
+      const answered = new Promise<void>((done) => child.stdout.once("data", () => done()));
+      child.stdin.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
+      await answered;
+      const exited = new Promise<number | null>((done) => child.on("exit", (code) => done(code)));
+      owner.kill();
+      const late = new Promise<string>((done) => setTimeout(() => done("timeout"), 10_000));
+      expect(await Promise.race([exited, late])).toBe(0);
+    } finally {
+      owner.kill();
+      child.kill();
+    }
+  }, 30_000);
 });
 
 describe("daedalyze dataset validate", () => {

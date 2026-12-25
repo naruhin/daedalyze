@@ -190,6 +190,411 @@
   min-height: 28px;
   margin-bottom: 8px;
 }
+.lv-canvas {
+  position: relative;
+}
+.lv-canvas .dz-gtip {
+  top: auto;
+  bottom: 10px;
+  left: 10px;
+}
+/* What lies over the graph: the search and the level, alerts, the zoom, the word about links. */
+.lv-over {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: calc(100% - 270px);
+}
+.lv-level,
+.lv-find,
+.lv-zoom {
+  border: 1px solid var(--dz-border-strong);
+  border-radius: 9px;
+  background: var(--dz-raised);
+  box-shadow: var(--dz-shadow-pop);
+  color: var(--dz-fg);
+}
+.lv-level {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 3px 2px 8px;
+}
+.lv-level > span {
+  display: grid;
+  color: var(--dz-fg-2);
+}
+.lv-level small {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dz-muted);
+}
+.lv-over-button {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--dz-fg-2);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.lv-over-button:hover {
+  background: var(--dz-hover);
+}
+.lv-find {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 9px;
+}
+.lv-find input {
+  width: 128px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.lv-find:focus-within {
+  outline: 2px solid var(--dz-accent);
+  outline-offset: 1px;
+}
+.lv-found {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  display: grid;
+  width: 330px;
+  padding: 4px;
+  border: 1px solid var(--dz-border-strong);
+  border-radius: 9px;
+  background: var(--dz-raised);
+  box-shadow: var(--dz-shadow-pop);
+}
+.lv-found button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.lv-found button:is(:hover, [aria-selected="true"]) {
+  background: var(--dz-selected);
+  color: var(--dz-selected-fg);
+}
+.lv-found span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-found small,
+.lv-found p {
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.lv-found p {
+  margin: 0;
+  padding: 6px 8px;
+}
+.lv-zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 10px;
+  z-index: 1;
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.lv-zoom button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 31px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.lv-zoom button + button {
+  border-top: 1px solid var(--dz-border);
+}
+.lv-zoom button:hover {
+  background: var(--dz-hover);
+}
+/* Needs the user: the words blink with the lamp on the graph. */
+.lv-alerts {
+  position: absolute;
+  top: 40px;
+  left: 8px;
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  max-width: min(420px, calc(100% - 70px));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lv-alerts li {
+  max-width: 100%;
+}
+.lv-alerts button {
+  --tone: var(--dz-error);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 5px 13px 5px 10px;
+  border: 1.5px solid var(--tone);
+  border-radius: 999px;
+  background: var(--dz-raised);
+  box-shadow: var(--dz-shadow-pop);
+  color: var(--dz-fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lv-alerts [data-level="wait"] {
+  --tone: var(--dz-warn);
+}
+.lv-alerts button:hover {
+  background: color-mix(in srgb, var(--tone) 22%, var(--dz-raised));
+}
+.lv-alerts i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 30%, transparent);
+}
+.lv-alerts span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-alerts :is(i, span) {
+  animation: lv-blink 1.1s ease-in-out infinite;
+}
+@keyframes lv-blink {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lv-alerts :is(i, span) {
+    animation: none;
+  }
+}
+.lv-more {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--dz-raised);
+  font-size: 12px;
+  color: var(--dz-fg-2);
+}
+/* The word about the links under the graph, dressed as the look. */
+.lv-doors {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 120px);
+  padding: 6px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--dz-border-strong);
+  border-radius: 9px;
+  background: var(--dz-raised);
+  color: var(--dz-fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+.lv-doors svg {
+  flex: none;
+}
+.lv-doors[data-look="blocks"] {
+  border: 3px solid;
+  border-color: #d9b98a #6f4a2c #6f4a2c #d9b98a;
+  border-radius: 0;
+  background: #a87848;
+  color: #fff;
+  font-family: var(--dz-mono);
+  text-shadow: 2px 2px 0 #3d2817;
+}
+.lv-doors[data-look="isles"] {
+  border: 2px solid #7b5232;
+  border-radius: 6px;
+  background: repeating-linear-gradient(#c99a66 0 13px, #c0905c 13px 15px);
+  color: #33200f;
+}
+.lv-doors[data-look="lake"] {
+  border-color: #ffffffb0;
+  border-radius: 999px;
+  background: #e8f6fbf0;
+  color: #10394a;
+}
+.lv-doors[data-look="space"] {
+  border-color: #8fa8ff80;
+  border-radius: 999px;
+  background: #0b1030e8;
+  color: #dfe6ff;
+  letter-spacing: 0.04em;
+}
+.lv-doors[data-look="neon"] {
+  border: 1.5px solid #ff5fd2;
+  background: #12081cf0;
+  box-shadow:
+    0 0 14px #ff5fd280,
+    inset 0 0 10px #ff5fd240;
+  color: #ffe3f8;
+  text-shadow: 0 0 8px #ff5fd2;
+}
+.lv-doors[data-look="circuit"] {
+  border: 1px dashed #d8b45a;
+  border-radius: 3px;
+  background: #0c2b1ef2;
+  color: #f0dda6;
+  font-family: var(--dz-mono);
+}
+.lv-doors[data-look="metro"] {
+  border: 2px solid #1c2430;
+  border-left: 12px solid #d9342b;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #1c2430;
+}
+.lv-doors[data-look="reef"] {
+  border-color: #7fe3dc90;
+  border-radius: 999px;
+  background: #04303df0;
+  color: #d8fbf6;
+}
+.lv-doors[data-look="ink"] {
+  border: 0;
+  border-bottom: 2px solid #b8322a;
+  border-radius: 0;
+  background: #f7f1e3f2;
+  color: #2a2522;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+}
+.lv-doors[data-look="concert"] {
+  border: 0;
+  border-radius: 2px;
+  background: #f0e6d2;
+  box-shadow: 5px 4px 0 #c8412c;
+  color: #12100f;
+  letter-spacing: 0.02em;
+}
+.lv-doors[data-look="cat"] {
+  border: 3px solid #2a1f38;
+  border-radius: 999px;
+  background: #ffd24a;
+  color: #2a1f38;
+}
+.lv-doors[data-look="oiia"] {
+  border: 0;
+  border-radius: 0;
+  background: #19e04a;
+  color: #ffffff;
+  font-family: Impact, "Arial Black", sans-serif;
+  font-size: 15px;
+  letter-spacing: 0.03em;
+  text-shadow:
+    -1px -1px 0 #000,
+    1px -1px 0 #000,
+    -1px 1px 0 #000,
+    1px 1px 0 #000;
+}
+.lv-sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--dz-border-strong);
+  border-radius: 7px;
+  background: var(--dz-raised);
+  color: var(--dz-fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.lv-sound:hover {
+  background: var(--dz-hover);
+}
+/* The links for the keyboard: seen while one has the focus. */
+.lv-doors ul {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--dz-border-strong);
+  border-radius: 9px;
+  background: var(--dz-raised);
+  list-style: none;
+  color: var(--dz-fg);
+  text-shadow: none;
+}
+.lv-doors ul:not(:focus-within) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+}
+.lv-doors ul button {
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lv-session-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lv-session-row .lv-session {
+  flex: 1;
+  min-width: 0;
+}
 .lv-side {
   display: grid;
   gap: 12px;

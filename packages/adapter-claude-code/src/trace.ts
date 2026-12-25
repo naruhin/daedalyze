@@ -1,5 +1,6 @@
 import { readdir, readFile, stat } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { homedir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   asObject,
   digestOf,
@@ -232,9 +233,20 @@ async function sourceOf(main: string): Promise<TraceSource | null> {
   return { path: main, sessionId, files: [main, ...(await subagentFiles(main, sessionId))] };
 }
 
+/**
+ * The directory Claude Code keeps its session logs and its registry of running sessions in:
+ * `CLAUDE_CONFIG_DIR` when this process was started with one, else `~/.claude`. Another home
+ * than the user's own (`--home`, tests) names that home and nothing else.
+ */
+export function sessionsHomeOf(repo: RepoRef): string {
+  const home = homeDirOf(repo);
+  const named = resolve(home) === resolve(homedir()) ? process.env.CLAUDE_CONFIG_DIR : undefined;
+  return named || join(home, ".claude");
+}
+
 /** Log directories whose encoded name matches the repository root or a directory below it. */
 export async function projectDirs(repo: RepoRef): Promise<string[]> {
-  const projects = join(homeDirOf(repo), ".claude", "projects");
+  const projects = join(sessionsHomeOf(repo), "projects");
   const prefix = encodeProjectDir(repo.root);
   const matches = (name: string) => {
     const [a, b] =
