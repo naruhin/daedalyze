@@ -7,7 +7,7 @@ import type { LintFinding } from "@daedalyze/engine";
 import { compareFindings } from "@daedalyze/server";
 import { afterAll, describe, expect, it } from "vitest";
 import { EXIT, run } from "../src/index.ts";
-import { REPORT_MARKER } from "../src/report.ts";
+import { REPORT_MARKER } from "../src/report-markdown.ts";
 
 const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
 const tmp = mkdtempSync(join(tmpdir(), "dz-report-"));
@@ -102,21 +102,30 @@ describe("daedalyze report", () => {
     );
     expect(code).toBe(EXIT.ok);
     expect(stdout.startsWith(`${REPORT_MARKER}\n`)).toBe(true);
-    expect(stdout).toMatch(/\| claude-code \| main \| 195 \| \d+ \| \*\*\+\d+\*\* \|/);
-    expect(stdout).toMatch(/`\+\d+` skill `new-skill` \(added\)/);
-    expect(stdout).toMatch(/\*\*Findings:\*\* 1 new, 0 fixed/);
+    expect(stdout).toMatch(/^### Daedalyze: sessions start with \d+ more tokens in Claude Code$/m);
+    expect(stdout).toMatch(
+      /\| Claude Code, main agent \| 195 \| \d+ \| \*\*\+\d+\*\* \(\+\d+%\) \| skill `new-skill` \+\d+ \|/,
+    );
+    expect(stdout).toMatch(/2 new findings: .*\d notes?\./);
+    // What to do comes with what is wrong.
+    expect(stdout).toContain("→ Port it to the other vendor");
     expect(stdout).toContain(
       "[`.claude/skills/new-skill/SKILL.md:1`](https://example.test/blob/abc/.claude/skills/new-skill/SKILL.md#L1)",
     );
-    expect(stdout).toContain("**Vendor drift** (claude-code, codex)");
+    expect(stdout).toContain("Claude Code and Codex side by side: 2 differ");
   });
 
   it("says so when no agent's context changed", async () => {
     const dir = gitRepo("same");
     const { code, stdout } = await daedalyze("report", dir, "--base", "HEAD");
     expect(code).toBe(EXIT.ok);
-    expect(stdout).toMatch(/No change in what any agent loads at start \(\d+ checked\)\./);
-    expect(stdout).toMatch(/\*\*Findings:\*\* 0 new, 0 fixed/);
+    expect(stdout).toContain("### Daedalyze: no change to the harness");
+    expect(stdout).toContain(
+      "A session still starts with 195 tokens in Claude Code and 176 tokens in Codex.",
+    );
+    // Nothing to act on: no alert, and what was there before is folded.
+    expect(stdout).not.toContain("> [!");
+    expect(stdout).toContain("<details><summary>1 finding from before this change: 1 note");
   });
 
   it("fails on new findings only, unless the scope is all", async () => {
@@ -125,7 +134,7 @@ describe("daedalyze report", () => {
     const info = await daedalyze("report", dir, "--base", "HEAD", "--fail-on", "info");
     expect(info.code).toBe(EXIT.findings);
     // The lint finding of the skill and its drift: no counterpart in codex.
-    expect(info.stdout).toContain("**Failed:** 2 new finding(s) at level info or above.");
+    expect(info.stdout).toContain("**The check failed:** 2 new findings at level info or above.");
 
     const clean = gitRepo("fail-clean");
     const kept = await daedalyze("report", clean, "--base", "HEAD", "--fail-on", "info");
@@ -173,9 +182,11 @@ describe("daedalyze report", () => {
   it("lists every finding and the totals without a base", async () => {
     const { code, stdout } = await daedalyze("report", join(fixtures, "basic", "repo"));
     expect(code).toBe(EXIT.ok);
-    expect(stdout).toContain("| Vendor | Agent | Tokens |");
-    expect(stdout).toMatch(/\*\*Findings:\*\* \d+ \(/);
-    expect(stdout).not.toContain("new,");
+    expect(stdout).toContain("| Agent | Tokens at session start |");
+    expect(stdout).toContain("#### 1 finding: 1 note");
+    // Nothing to compare with: it must not speak of a change.
+    expect(stdout).not.toContain("this change");
+    expect(stdout).not.toContain("This change");
   });
 
   it("keeps table cells in one piece", async () => {
@@ -185,5 +196,87 @@ describe("daedalyze report", () => {
     for (const line of stdout.split("\n").filter((l) => l.startsWith("| "))) {
       expect(line.endsWith(" |")).toBe(true);
     }
+  });
+
+  it("names an edit that costs nothing at session start", async () => {
+    const dir = gitRepo("on-demand");
+    const file = join(dir, ".claude/commands/release-notes.md");
+    writeFileSync(file, `${readFileSync(file, "utf8")}\nGroup the entries by area.\n`);
+    const { stdout } = await daedalyze("report", dir, "--base", "HEAD");
+    expect(stdout).toContain(
+      "### Daedalyze: 1 component changed, sessions start with as many tokens as before",
+    );
+    expect(stdout).toMatch(
+      /\| 🟡 edited \| command `release-notes` \| Claude Code \| text \| \d+ → \d+ \(\+\d+\) \| when used \|/,
+    );
+  });
+
+  it("names the agent and the numbers of an exceeded budget", async () => {
+    const dir = gitRepo("budget");
+    mkdirSync(join(dir, ".daedalyze"));
+    writeFileSync(
+      join(dir, ".daedalyze/config.yaml"),
+      "budgets:\n  always_loaded_tokens: { warn: 100, fail: 190 }\n",
+    );
+    const first = await daedalyze("report", dir, "--base", "HEAD");
+    expect(first.code).toBe(EXIT.findings);
+    expect(first.stdout).toContain("**The check failed:** 1 context budget exceeded.");
+    expect(first.stdout).toContain(
+      "Claude Code, main agent starts with 195 tokens, 5 over the limit of 190.",
+    );
+    expect(first.stdout).toContain("76 over the warning threshold of 100.");
+    sh(dir, "add", "-A");
+    sh(dir, "commit", "-qm", "budget");
+    const second = await daedalyze("report", dir, "--base", "HEAD");
+    expect(second.stdout).toContain("over the limit of 190; it was over before this change too.");
+  });
+
+  it("writes the same report as JSON beside the Markdown", async () => {
+    const dir = gitRepo("json-file");
+    addSkill(dir, "x");
+    const file = join(tmp, "report.json");
+    const { stdout } = await daedalyze("report", dir, "--base", "HEAD", "--json", file);
+    expect(stdout.startsWith(REPORT_MARKER)).toBe(true);
+    const data = JSON.parse(readFileSync(file, "utf8"));
+    expect(data.changes).toEqual([
+      expect.objectContaining({ kind: "skill", name: "new-skill", change: "added", base: null }),
+    ]);
+  });
+
+  it("does not notify people or break the layout with names of the repository", async () => {
+    const dir = gitRepo("escape");
+    writeFileSync(
+      join(dir, ".mcp.json"),
+      JSON.stringify({ mcpServers: { "b|<b>*": { command: "npx", args: ["@acme/mcp"] } } }),
+    );
+    const { stdout } = await daedalyze("report", dir, "--base", "HEAD");
+    expect(stdout).toContain("@\u200bacme/mcp");
+    expect(stdout.replace(/`[^`]*`/g, "")).not.toContain("<b>");
+    for (const line of stdout.split("\n").filter((l) => l.startsWith("| "))) {
+      expect(line.endsWith(" |")).toBe(true);
+    }
+  });
+});
+
+describe("componentChanges", () => {
+  const repos = ["basic", "copilot", "custom-data", "custom-layouts", "custom-spec", "dead-weight"];
+  it.each(repos)("finds nothing in %s when nothing changed", async (name) => {
+    const dir = join(tmp, `unchanged-${name}`);
+    cpSync(join(fixtures, name, "repo"), dir, { recursive: true });
+    sh(dir, "init", "-q");
+    sh(dir, "-c", "core.autocrlf=false", "add", "-Af");
+    sh(dir, "commit", "-qm", "base");
+    const { stdout } = await daedalyze("report", dir, "--base", "HEAD", "--format", "json");
+    expect(JSON.parse(stdout).changes).toEqual([]);
+  });
+
+  it("tells which fields differ and never their values", async () => {
+    const dir = gitRepo("fields");
+    const file = join(dir, ".claude/agents/code-reviewer.md");
+    writeFileSync(file, readFileSync(file, "utf8").replace(/^description: .*$/m, "description: y"));
+    const { stdout } = await daedalyze("report", dir, "--base", "HEAD", "--format", "json");
+    expect(JSON.parse(stdout).changes).toMatchObject([
+      { name: "code-reviewer", change: "edited", fields: ["description"] },
+    ]);
   });
 });

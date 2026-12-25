@@ -1,5 +1,5 @@
-// Bundles the action: `dist/daedalyze.mjs` (the CLI with every dependency) and
-// `dist/comment.mjs`. A GitHub Action runs from the repository as it is, so a
+// Bundles the action: `dist/daedalyze.mjs` (the CLI with every dependency),
+// `dist/comment.mjs` and `dist/result.mjs`. A GitHub Action runs from the repository as it is, so a
 // release commits `action/dist/`.
 //
 // `--check` writes nothing and fails when the committed files are out of date.
@@ -52,6 +52,12 @@ const comment = await build({
   outfile: join(here, "dist", "comment.mjs"),
 });
 
+const result = await build({
+  ...common,
+  entryPoints: [join(here, "src", "result.ts")],
+  outfile: join(here, "dist", "result.mjs"),
+});
+
 if (check) {
   // A checkout on Windows may have other line ends.
   const plain = (text) => text.replaceAll("\r\n", "\n");
@@ -62,7 +68,9 @@ if (check) {
       return false;
     }
   };
-  const stale = [...cli.outputFiles, ...comment.outputFiles].filter((file) => !current(file));
+  const stale = [...cli.outputFiles, ...comment.outputFiles, ...result.outputFiles].filter(
+    (file) => !current(file),
+  );
   if (stale.length > 0) {
     console.error(
       "action/dist is stale: run `pnpm --filter @daedalyze/action build` and commit it",
@@ -70,4 +78,4 @@ if (check) {
     process.exit(1);
   }
   console.log("action/dist matches the sources");
-} else console.log("built action/dist/daedalyze.mjs and action/dist/comment.mjs");
+} else console.log("built daedalyze.mjs, comment.mjs and result.mjs in action/dist");

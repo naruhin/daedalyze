@@ -1,3 +1,4 @@
+export * from "./changes.ts";
 export * from "./compare.ts";
 export * from "./delta.ts";
 export * from "./edit.ts";
