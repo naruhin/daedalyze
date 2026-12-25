@@ -229,7 +229,8 @@ same. Prompt text is not stored on purpose, so it cannot be the title.
 
 **State.** Step 1 is done: generated cases have a criterion for the result, and the comparison leaves out whether the
 component was used. Step 2 is done: the verdict ([SPEC](SPEC.md#verdict)), shown by `dz run --ablate`, `dz optimize --verify` and the
-Tests screen. Step 3 is done: the command ([SPEC](SPEC.md#dz-prove)). Left: a run with a real model.
+Tests screen. Step 3 is done: the command ([SPEC](SPEC.md#dz-prove)). Real runs on six public skills are done too
+([README](../README.md#what-real-runs-showed)).
 
 **Problem.** To learn whether a skill helps, the user has to write or generate cases, accept them and run
 `dz run --ablate`. The answer is weak even then (checked in the code on 2026-12-25):
@@ -289,7 +290,7 @@ Tests screen. Step 3 is done: the command ([SPEC](SPEC.md#dz-prove)). Left: a ru
 
 ### M8. Result card
 
-**State.** Done ([SPEC](SPEC.md#dz-prove)). Left: a card of a real run in the README, seen on GitHub.
+**State.** Done ([SPEC](SPEC.md#dz-prove)); the README has the card of a real run.
 
 **Problem.** The result stays in the terminal; it can be shared only as a screenshot.
 

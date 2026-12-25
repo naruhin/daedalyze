@@ -28,6 +28,7 @@
   <a href="https://naruhin.github.io/daedalyze/demo/"><b>Try it in the browser</b></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#prove-that-a-component-helps">Prove it</a> ·
+  <a href="#what-real-runs-showed">Real results</a> ·
   <a href="#in-your-terminal">In your terminal</a> ·
   <a href="#in-every-pull-request">In pull requests</a> ·
   <a href="#where-it-runs">Where it runs</a> ·
@@ -64,8 +65,66 @@ missing on your machine and what to do about it.
 
 ## Prove that a component helps
 
-Skills, agents and rules pile up, and nobody dares to delete one. Take it away and see whether the work gets worse.
-Describe a task and what a good result is:
+Skills, agents and rules pile up, and nobody dares to delete one. Take it away and see whether the work gets worse:
+
+```sh
+dz prove security-checklist --dry-run    # the tasks, the plan and the cost; runs nothing
+dz prove security-checklist              # six tasks, five times with the skill and five times without it
+```
+
+The tasks are your own scenarios for the skill. If there are too few, a model writes them once you agree. The real vendor
+CLI does each task in a Docker sandbox, on a copy of your repository, and a second model grades the result. The answer is
+one of: helps, helps in one case, harms, no difference, not used, not enough data. `--card result.svg` draws it for your
+README, `--format markdown` writes it for a pull request.
+
+<img src="docs/assets/screens/prove-card.svg" alt="The card of dz prove for the skill test-driven-development: helps, mean score 1.00 with it and 0.25 without it, 40 runs, $6.80" width="640">
+
+> [!IMPORTANT]
+> `dz run` and `dz prove` need Docker and call a model with your key, so they cost money. They show the plan first and
+> wait for your confirmation. `dz doctor` tells you beforehand what is missing. With a real model they are checked on
+> Claude Code only; for Codex and Copilot CLI they are built, but not tried with one.
+
+### What real runs showed
+
+We took six public skills, put each into a copy of [http-server](https://github.com/http-party/http-server) and gave Claude Code
+ordinary tasks, such as "add a `--nosniff` option". None of the tasks names the skill. Two skills got the full test:
+
+| Skill                                                                                                                     | Called when it should be | Score with it | Without it | Answer            |
+| ------------------------------------------------------------------------------------------------------------------------- | -----------------------: | ------------: | ---------: | ----------------- |
+| [`test-driven-development`](https://github.com/obra/superpowers), with the text its plugin adds at the start of a session |                 15 of 15 |          1.00 |       0.25 | helps             |
+| [`documentation-and-adrs`](https://github.com/addyosmani/agent-skills), with a description we rewrote                     |                 20 of 20 |          0.87 |       0.67 | helps in one case |
+
+Before that, each skill ran once per task as it is. That is too little for an answer, but it shows whether the skill is called:
+
+| Skill, on its own                                                                 | Called when it should be | The same tasks without the skill |
+| --------------------------------------------------------------------------------- | -----------------------: | -------------------------------- |
+| `test-driven-development`                                                         |                   0 of 4 | no tests written, as with it     |
+| [`security-and-hardening`](https://github.com/addyosmani/agent-skills)            |                   0 of 4 | 2 of 4 passed                    |
+| [`observability-and-instrumentation`](https://github.com/addyosmani/agent-skills) |                   1 of 4 | 1 of 4 passed                    |
+| `documentation-and-adrs`, its own description                                     |                   1 of 4 | 2 of 4 passed                    |
+| [`humanizer`](https://github.com/blader/humanizer)                                |                   2 of 4 | all passed                       |
+| [`writing-plans`](https://github.com/obra/superpowers)                            |                   3 of 4 | all passed                       |
+
+- **A skill that is not called cannot help.** Four of the six were called in at most one task of four. On its own, `test-driven-development` was never
+  called; with the start text of its plugin it always was, and all 15 features came with a test, against none of 15 without the
+  skill.
+- **The description decides.** `documentation-and-adrs` was called in 0 of 15 runs with its own description and in 15 of 15 with
+  another one, with the same text of the skill. What works also depends on the model, so we
+  [proposed](https://github.com/addyosmani/agent-skills/pull/934) a milder change to its author, with the numbers.
+- **Some things the model does anyway.** The plans and the rewritten texts passed without the skill too.
+- **Help has a price.** A feature with a test cost $0.18 instead of $0.12.
+
+What this does not show: it is one repository and one model, the tasks were mostly written by a model and graded by a model, and
+the second "helps" rests on one task of six, which we wrote ourselves. Your code and your skills will give other answers, which is the
+point of running it yourself. Every run, its cost and what went wrong is in the log:
+[the first skill](docs/progress/2026-12-25-first-real-skill.md), [its description](docs/progress/2026-12-25-skill-description.md),
+[five more](docs/progress/2026-12-26-five-skills.md).
+
+<sub>Claude Code 2.1.288 with claude-sonnet-5-5, graded by claude-opus-5-5, on 2026-12-25. The two full tests took 100 runs and $14.80.</sub>
+
+### With tasks of your own
+
+A scenario is a task and what a good result is:
 
 ```yaml
 # .daedalyze/scenarios/review/billing.yaml
@@ -79,25 +138,13 @@ expect:
 
 ```sh
 dz run --dry-run --ablate security-checklist   # the plan and a cost estimate; runs nothing
-dz run --ablate security-checklist             # with the skill and without it, once you confirm
+dz run --ablate security-checklist             # your scenarios with the skill and without it
 ```
-
-`dz run` gives the task to the real vendor CLI in a Docker sandbox, on a copy of your repository, and grades the result.
-At the end it compares the mean score with the component and without it.
-
-`dz prove security-checklist` does it in one step. It takes the scenarios for the skill, or has a model write them if you
-agree, runs each five times with the skill and five times without it, and says: helps, harms, no difference, not used, or not
-enough data. `--card result.svg` writes the answer as a picture for your README.
 
 - **Grade the result, not only the call.** Without a skill its call is always missing, so `skill_invoked` alone makes
   every skill look useful.
 - **Few runs are noise.** A small difference after three runs says little; raise `--runs` before you delete something.
 - `dz optimize --verify` does the same for a whole plan of removals.
-
-> [!IMPORTANT]
-> `dz run` and `dz prove` need Docker and call a model with your key, so they cost money. They show the plan first and
-> wait for your confirmation. `dz doctor` tells you beforehand what is missing. With a real model it is checked on
-> Claude Code only; for Codex and Copilot CLI it is built, but not tried with one.
 
 ### Which of your rules hold
 
@@ -118,7 +165,8 @@ Nothing here calls a model, and by default nothing leaves your machine.
 ### What was never used
 
 `dz trace import` reads the logs of your past sessions, `dz coverage` says which components they used, and `dz optimize`
-turns that into a plan, with the saving, the evidence and the risk of each step. `--apply` writes it once you confirm.
+turns that into a plan, with the saving, the evidence and the risk of each step. `--apply` writes it once you confirm. The web UI and the IDEs can
+import new sessions by themselves when they open a repository, if you switch that on.
 
 <img src="docs/assets/screens/cli-optimize.svg" alt="dz optimize: three skills and an agent that none of 24 sessions used, and the tokens that removing each of them saves" width="876">
 
@@ -284,7 +332,7 @@ sends the counted files to Anthropic. Details: [Privacy and safety](docs/PRIVACY
 
 ## Status
 
-0.2.x is a public preview: the library APIs of `@daedalyze/*` may change between minor versions
+0.3.x is a public preview: the library APIs of `@daedalyze/*` may change between minor versions
 before 1.0.
 
 - [x] Inventory, budget, lint and drift
@@ -294,8 +342,8 @@ before 1.0.
 - [x] Live: running sessions of Claude Code, Codex and Copilot CLI, replay of past ones
 - [x] Changing the harness: fixes of findings, `dz edit`, `dz optimize`
 - [x] GitHub Copilot CLI, custom harnesses in any layout
+- [x] One command that proves a component: `dz prove`
 - [ ] Scenario runs verified on Codex and Copilot CLI
-- [ ] One command that proves a component: `dz prove`
 - [ ] Comparing models on one harness
 
 Changes are in the [changelog](CHANGELOG.md), proposed features in the [backlog](docs/BACKLOG.md).

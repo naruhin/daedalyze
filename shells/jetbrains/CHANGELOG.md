@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The Tests screen says for a component that was taken out whether the difference is more than chance, how often it was used, and
+  which cases carry the result.
 - **Notify me** on the Live screen: a notification when a session waits for you, ended, may be stuck or is close to a compaction. Each event has a switch.
 - The room before a compaction says how many compactions it is based on, and needs three of them.
 - New sessions can be imported in the background when a project opens. It is off until you agree, with **Import New Sessions on Opening** in the Daedalyze menu or

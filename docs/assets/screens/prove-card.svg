@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="466" viewBox="0 0 760 466" role="img" aria-label="skill test-driven-development: helps. Mean score 1.00 with it, 0.25 without it, 40 runs." data-made-by="daedalyze-card">
+<style>
+.bg{fill:#ffffff;stroke:#d8d4d3}.fg{fill:#1d1c1f}.dim{fill:#696366}.line{stroke:#e4e0df}
+.with{fill:#257de0}.without{fill:#8c8689}.whisker{stroke:#1d1c1f}.box{fill:#f4f1ef}
+.good{fill:#1c7f4b}.bad{fill:#b8500f}.none{fill:#696366}.on{stroke:#ffffff}
+@media (prefers-color-scheme:dark){
+.bg{fill:#19181a;stroke:#3d3a40}.fg{fill:#f4f1ef}.dim{fill:#a39c9d}.line{stroke:#343136}
+.with{fill:#338ced}.without{fill:#7f797c}.whisker{stroke:#f4f1ef}.box{fill:#252427}
+.good{fill:#5fcf98}.bad{fill:#ff9559}.none{fill:#a39c9d}.on{stroke:#19181a}}
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+</style>
+<rect x=".5" y=".5" width="759" height="465" rx="10" class="bg"/>
+<text x="28" y="38" class="dim">Does it help? Tested with it and without it</text>
+<text x="732" y="38" text-anchor="end" class="dim">Daedalyze</text>
+<text x="28" y="72" class="fg" style="font-size:22px" font-weight="700">skill test-driven-development</text>
+<g transform="translate(38 98)"><circle r="10" class="good"/><path d="M-4 0l3 3l5-6" class="on" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="56" y="104" class="fg" style="font-size:18px" font-weight="700">Helps<tspan class="dim" style="font-size:13px" font-weight="400" dx="8">on Claude Code</tspan></text>
+<text x="28" y="128" class="dim">Without it the results of these cases are worse, by more than chance.</text>
+<text x="28" y="146" class="dim">The score differs in 3 of 4 cases; 1 always passed, with it and without it.</text>
+<path d="M178 172V266" class="line"/>
+<text x="178" y="282" text-anchor="middle" class="dim" style="font-size:12px">0</text>
+<path d="M408 172V266" class="line"/>
+<text x="408" y="282" text-anchor="middle" class="dim" style="font-size:12px">0.5</text>
+<path d="M638 172V266" class="line"/>
+<text x="638" y="282" text-anchor="middle" class="dim" style="font-size:12px">1</text>
+<text x="732" y="282" text-anchor="end" class="dim" style="font-size:12px">mean score</text>
+<text x="28" y="191" class="fg" font-weight="600">with it</text>
+<text x="28" y="207" class="dim" style="font-size:12px">runs 1.00 to 1.00</text>
+<path d="M178 184h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" class="with"/>
+<text x="732" y="199" text-anchor="end" class="fg" style="font-size:20px" font-weight="700">1.00</text>
+<text x="28" y="235" class="fg" font-weight="600">without it</text>
+<text x="28" y="251" class="dim" style="font-size:12px">runs 0.00 to 1.00</text>
+<path d="M178 228h111a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-111z" class="without"/>
+<path d="M178 236H638M178 231v10M638 231v10" class="whisker" stroke-width="1.5"/>
+<text x="732" y="243" text-anchor="end" class="fg" style="font-size:20px" font-weight="700">0.25</text>
+<text x="28" y="312" class="dim">Runs</text>
+<text x="110" y="312" class="fg">40, 5+ per case and side</text>
+<text x="380" y="312" class="dim">Cases</text>
+<text x="462" y="312" class="fg">4</text>
+<text x="28" y="334" class="dim">Difference</text>
+<text x="110" y="334" class="fg">-0.75 without it, p &lt; 0.001</text>
+<text x="380" y="334" class="dim">Used</text>
+<text x="462" y="334" class="fg">in 15 of 15 runs that should</text>
+<text x="28" y="356" class="dim">Cost</text>
+<text x="110" y="356" class="fg">$6.80</text>
+<text x="380" y="356" class="dim">Date</text>
+<text x="462" y="356" class="fg">2026-12-25</text>
+<text x="28" y="378" class="dim">Model</text>
+<text x="110" y="378" class="fg">claude-sonnet-5-5</text>
+<text x="380" y="378" class="dim">Agent</text>
+<text x="462" y="378" class="fg">@anthropic-ai/claude-code@2.1.288</text>
+<rect x="28" y="404" width="704" height="34" rx="6" class="box"/>
+<text x="40" y="425" class="fg mono" textLength="538.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">npx @daedalyze/cli prove test-driven-development --vendor claude-code</text>
+</svg>
