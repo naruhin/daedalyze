@@ -85,14 +85,18 @@ dz run --ablate security-checklist             # with the skill and without it, 
 `dz run` gives the task to the real vendor CLI in a Docker sandbox, on a copy of your repository, and grades the result.
 At the end it compares the mean score with the component and without it.
 
+`dz prove security-checklist` does it in one step. It takes the scenarios for the skill, or has a model write them if you
+agree, runs each five times with the skill and five times without it, and says: helps, harms, no difference, not used, or not
+enough data.
+
 - **Grade the result, not only the call.** Without a skill its call is always missing, so `skill_invoked` alone makes
   every skill look useful.
 - **Few runs are noise.** A small difference after three runs says little; raise `--runs` before you delete something.
 - `dz optimize --verify` does the same for a whole plan of removals.
 
 > [!IMPORTANT]
-> `dz run` needs Docker and calls a model with your key, so it costs money. It shows the plan first and
-> waits for your confirmation. `dz doctor` tells you beforehand what is missing. With a real model it is checked on
+> `dz run` and `dz prove` need Docker and call a model with your key, so they cost money. They show the plan first and
+> wait for your confirmation. `dz doctor` tells you beforehand what is missing. With a real model it is checked on
 > Claude Code only; for Codex and Copilot CLI it is built, but not tried with one.
 
 ### Which of your rules hold
@@ -270,7 +274,7 @@ be compared.
 - **Nothing is written unasked.** Only `dz edit`, `dz lint --fix`, `dz optimize --apply` and **Fix** in the web UI change
   the harness, and only as you confirmed.
 - **Nothing is executed.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
-  `dz run` and `dz optimize --verify`; its MCP servers never run.
+  `dz run`, `dz prove` and `dz optimize --verify`; its MCP servers never run.
 - **Your personal files only when you ask.** `~/.claude`, `~/.codex`, `~/.copilot` and `~/.agents` count with `--user` or the
   setting of the UI. Files with credentials are never opened.
 - **No prompt text from imported sessions.** Import keeps sizes, digests, names and paths.

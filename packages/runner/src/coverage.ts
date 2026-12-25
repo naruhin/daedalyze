@@ -1,7 +1,6 @@
 import type { HarnessIR, IRNode, SourceRef, TraceEvent } from "@daedalyze/ir";
-import picomatch from "picomatch";
 import type { LoadedScenario } from "./dataset.ts";
-import { nodeLoaded, sameName } from "./grade.ts";
+import { expects, nodeLoaded } from "./grade.ts";
 import type { Grader } from "./scenario.ts";
 
 /**
@@ -106,42 +105,6 @@ const keyOf = (dataset: string, scenario: string) => `${dataset}/${scenario}`;
 /** Graders that count as expectations: `not` (an expected absence) and `rule` are left out. */
 function positive(graders: readonly Grader[]): Grader[] {
   return graders.filter((g) => g.type !== "not" && g.type !== "rule");
-}
-
-/** Whether a grader names the node. */
-export function expects(g: Grader, n: IRNode): boolean {
-  switch (g.type) {
-    case "skill_invoked":
-      return (n.kind === "skill" || n.kind === "command") && sameName(n.name, g.skill);
-    case "agent_spawned":
-      return n.kind === "agent" && sameName(n.name, g.agent);
-    case "hook_fired": {
-      if (n.kind !== "hook") return false;
-      const [event, matcher] = g.hook.split(":", 2) as [string, string | undefined];
-      return (
-        n.id === g.hook ||
-        n.name === g.hook ||
-        (n.rawEvent === event && (matcher === undefined || n.matcher === matcher))
-      );
-    }
-    case "instruction_loaded":
-      return (
-        (n.kind === "instruction" || n.kind === "document") &&
-        picomatch(g.file, { dot: true })(n.source.file)
-      );
-    case "tool_used": {
-      if (n.kind !== "mcpServer") return false;
-      const name = g.tool.replace(/\(.*$/s, "");
-      // `mcp__server__tool` (Claude Code), `server.tool` or `server__tool` (Codex).
-      return (
-        name.startsWith(`mcp__${n.name}__`) ||
-        name.startsWith(`${n.name}.`) ||
-        name.startsWith(`${n.name}__`)
-      );
-    }
-    default:
-      return false;
-  }
 }
 
 /** Whether the node took part in a run. */

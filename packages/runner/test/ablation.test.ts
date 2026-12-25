@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { type IRPatch, patchEdits, type Removal } from "@daedalyze/adapter-kit";
-import { type HarnessIR, IR_SCHEMA_VERSION, type IRNode } from "@daedalyze/ir";
+import { type HarnessIR, IR_SCHEMA_VERSION, type IRNode, type TraceEvent } from "@daedalyze/ir";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   type Ablation,
@@ -19,8 +19,10 @@ import {
   estimateCost,
   executePlan,
   fakeDriver,
+  Grader,
   gradeRun,
   loadDataset,
+  normalizeGrader,
   planRuns,
   prepareAblation,
   prepareWorkspace,
@@ -431,6 +433,63 @@ describe("compareArms", () => {
     ]);
     // Only the second scenario asks for the component itself.
     expect(arm?.use).toEqual({ used: 1, runs: 1 });
+  });
+
+  it("has no score for a scenario whose runs all broke, and no use from a broken run", () => {
+    const broke = { status: "error" as const, score: 0 };
+    const [arm] = compareArms([
+      ran([called(false), judged("fail")], broke),
+      ran([called(false), judged("fail")], { ...without, ...broke }),
+    ]);
+    expect(arm?.scenarios).toEqual([
+      { dataset: "default", scenario: "ship", with: null, without: null },
+    ]);
+    expect(arm?.verdict).toEqual({ kind: "not-enough-data", p: null, cases: 0, runs: 0 });
+  });
+
+  it("knows when a hook, a file or a server is all a grader asks about", () => {
+    const node = (id: string, kind: string, extra: object) => ({
+      ...IR.nodes[0],
+      id,
+      kind,
+      name: id,
+      vendor: "claude-code",
+      ...extra,
+    });
+    const file = (path: string) => ({ source: { file: path, range: [1, 1] } });
+    const ir = {
+      ...IR,
+      nodes: [
+        node("stop", "hook", { rawEvent: "Stop", matcher: "*" }),
+        node("pre-a", "hook", { rawEvent: "PreToolUse", matcher: "Bash" }),
+        node("pre-b", "hook", { rawEvent: "PreToolUse", matcher: "Edit" }),
+        node("api", "instruction", { load: "conditional", ...file("src/api/CLAUDE.md") }),
+        node("tracker", "mcpServer", {}),
+      ],
+    } as unknown as HarnessIR;
+    const events = [
+      {
+        type: "tool.call",
+        tool: "mcp__tracker__create",
+        callId: "1",
+        ts: "2026-01-01T00:00:00Z",
+        refs: [],
+        agentPath: ["main"],
+        vendor: "claude-code",
+      },
+    ] as unknown as TraceEvent[];
+    const use = (grader: unknown) =>
+      gradeRun([Grader.parse(normalizeGrader(grader))], { ir, events }).results[0]?.use;
+    expect(use({ hook_fired: "Stop" })).toEqual({ ids: ["stop"], used: false });
+    // Taking one of two away does not decide it.
+    expect(use({ hook_fired: "PreToolUse" })).toBeUndefined();
+    expect(use({ hook_fired: "PreToolUse:Bash" })).toEqual({ ids: ["pre-a"], used: false });
+    expect(use({ instruction_loaded: "src/api/*.md" })).toEqual({ ids: ["api"], used: false });
+    expect(use({ tool_used: { tool: "mcp__tracker__create", min: 3 } })).toEqual({
+      ids: ["tracker"],
+      used: true,
+    });
+    expect(use({ tool_used: "Bash" })).toBeUndefined();
   });
 
   it("knows the component behind not, and leaves the score of the scenario as it was", () => {

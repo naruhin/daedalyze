@@ -20,6 +20,7 @@ import {
   type ImageSpec,
   imageExists,
   imageSpec,
+  type LoadedScenario,
   llmGraders,
   type MockSet,
   type ModelFn,
@@ -77,12 +78,16 @@ interface Sandbox {
  * CLI in Docker. Checks Docker, the image and the credentials without
  * starting anything.
  */
-async function prepareSandbox(plan: Plan, hooks: SandboxHooks): Promise<Sandbox | null> {
+async function prepareSandbox(
+  plan: Pick<Plan, "runs">,
+  hooks: SandboxHooks,
+  planned: Iterable<string> = plan.runs.map((r) => r.vendor),
+): Promise<Sandbox | null> {
   const exec = hooks.exec ?? dockerExec;
   const hostEnv = hooks.hostEnv ?? process.env;
   const drivers: Record<string, Driver> = {};
   const clis = new Map<string, HeadlessCli>();
-  for (const vendor of new Set(plan.runs.map((r) => r.vendor))) {
+  for (const vendor of new Set(planned)) {
     const adapter = ADAPTERS.find((a) => a.id === vendor);
     if (adapter?.run) drivers[vendor] = adapter.run.bind(adapter);
     else if (adapter?.headless) clis.set(vendor, adapter.headless);
@@ -120,6 +125,26 @@ async function prepareSandbox(plan: Plan, hooks: SandboxHooks): Promise<Sandbox 
       );
   }
   return { docker, image, imageReady, missingCredentials: missing, warnings, drivers };
+}
+
+function assertReady(sandbox: Sandbox): void {
+  if (sandbox.docker === null)
+    throw new UsageError(`the runs need Docker; start Docker and try again. ${askDoctor()}`);
+  const absent = Object.entries(sandbox.missingCredentials);
+  if (absent.length > 0) {
+    throw new UsageError(
+      `no credentials for ${absent
+        .map(([vendor, names]) => `${vendor} (set ${names.join(" or ")})`)
+        .join(", ")}. ${askDoctor()}`,
+    );
+  }
+}
+
+/** Throws when runs of the vendor could not start: to know before something else is paid for. */
+export async function assertCanRun(vendor: string, hooks: RunHooks): Promise<void> {
+  if (hooks.drivers) return;
+  const sandbox = await prepareSandbox({ runs: [] }, hooks.sandbox ?? {}, [vendor]);
+  if (sandbox) assertReady(sandbox);
 }
 
 /** Per vendor: MCP servers mocked in the plan's runs, and servers off in some run for want of a mock. */
@@ -228,7 +253,10 @@ export function missingText({ cases, runs }: ArmVerdict): string {
   return parts.join(", ");
 }
 
-function verdictText(v: ArmVerdict): string {
+/** Skills and agents are picked by their description; hooks, files and servers are not. */
+const pickedByDescription = (id: string) => /^[^:]+:(skill|agent):/.test(id);
+
+function verdictText(v: ArmVerdict, component: string): string {
   switch (v.kind) {
     case "helps":
       return `helps: worse without it, ${chanceText(v)}`;
@@ -237,7 +265,7 @@ function verdictText(v: ArmVerdict): string {
     case "no-difference":
       return `no difference shown in these scenarios, ${chanceText(v)}`;
     case "not-used":
-      return "not used in any run: its description may not say when to use it";
+      return `not used in any run${pickedByDescription(component) ? ": its description may not say when to use it" : ""}`;
     case "not-enough-data":
       return `not enough data: ${missingText(v)}`;
   }
@@ -255,7 +283,7 @@ function armText(arms: readonly ArmComparison[], labels: ReadonlyMap<string, str
         ? a.scenarios.some((s) => s.useOnly)
           ? "not comparable: the scenarios only ask whether it was used; add a grader for the result"
           : "not comparable: no scenario scored both ways"
-        : verdictText(a.verdict);
+        : verdictText(a.verdict, a.component);
     out.push(
       `  ${label} (${a.vendor}): ${score(a.with)} -> ${score(a.without)}${
         delta === null ? "" : ` (${delta > 0 ? "+" : ""}${delta.toFixed(2)})`
@@ -423,9 +451,27 @@ export const runVendors = (harness: Harness, asked?: string): string[] =>
     .map((p) => p.adapter.id)
     .filter((id) => id !== "custom");
 
+/** Numeric option, or undefined when it is not given. */
+export function numberOption(
+  value: string | undefined,
+  name: string,
+  min: number,
+  max = Infinity,
+): number | undefined {
+  if (value === undefined) return undefined;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < min || n > max) {
+    throw new UsageError(
+      `--${name} must be a number from ${min}${max < Infinity ? ` to ${max}` : ""}`,
+    );
+  }
+  return n;
+}
+
 /**
  * Plans the runs, shows plan and cost, asks, runs them in copies and stores
- * the batch. The one way of the CLI to start paid runs.
+ * the batch. The one way of the CLI to start paid runs. `own`: these
+ * scenarios instead of the dataset's, which need not be files yet.
  */
 export async function runScenarios(
   harness: Harness,
@@ -433,21 +479,12 @@ export async function runScenarios(
   io: IO,
   hooks: RunHooks,
   variant?: Variant,
+  own?: readonly LoadedScenario[],
 ): Promise<RunOutcome | { dryRun: object }> {
-  const number = (value: string | undefined, name: string, min: number, max = Infinity) => {
-    if (value === undefined) return undefined;
-    const n = Number(value);
-    if (!Number.isFinite(n) || n < min || n > max) {
-      throw new UsageError(
-        `--${name} must be a number from ${min}${max < Infinity ? ` to ${max}` : ""}`,
-      );
-    }
-    return n;
-  };
-  const runs = number(options.runs, "runs", 1, 50);
-  const maxCost = number(options.maxCost, "max-cost", 0);
-  const parallel = number(options.parallel, "parallel", 1, 16) ?? 1;
-  const threshold = number(options.threshold, "threshold", 0, 1) ?? 1;
+  const runs = numberOption(options.runs, "runs", 1, 50);
+  const maxCost = numberOption(options.maxCost, "max-cost", 0);
+  const parallel = numberOption(options.parallel, "parallel", 1, 16) ?? 1;
+  const threshold = numberOption(options.threshold, "threshold", 0, 1) ?? 1;
 
   const root = harness.repo.root;
   const dataset = await validateDataset({ root, ir: harness.ir });
@@ -457,7 +494,7 @@ export async function runScenarios(
       `${errors.length} errors in the scenarios; see daedalyze dataset validate`,
     );
   }
-  let scenarios = dataset.scenarios;
+  let scenarios = own ? [...own] : dataset.scenarios;
   if (options.dataset) scenarios = scenarios.filter((s) => s.dataset === options.dataset);
   if (options.scenario) {
     const wanted = options.scenario;
@@ -581,18 +618,7 @@ export async function runScenarios(
         `no headless driver yet for ${missing.join(", ")}; use --vendor, or --dry-run for the plan`,
       );
     }
-    if (sandbox) {
-      if (sandbox.docker === null)
-        throw new UsageError(`the runs need Docker; start Docker and try again. ${askDoctor()}`);
-      const absent = Object.entries(sandbox.missingCredentials);
-      if (absent.length > 0) {
-        throw new UsageError(
-          `no credentials for ${absent
-            .map(([vendor, names]) => `${vendor} (set ${names.join(" or ")})`)
-            .join(", ")}. ${askDoctor()}`,
-        );
-      }
-    }
+    if (sandbox) assertReady(sandbox);
     if (!options.yes && !(await confirm("start these runs? [y/N] "))) {
       throw new UsageError("not started: confirm with --yes, or answer y");
     }

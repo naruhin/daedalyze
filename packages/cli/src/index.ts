@@ -43,6 +43,7 @@ import { type Harness, loadHarness, UsageError } from "./harness.ts";
 import { mechanicalFixes } from "./lint-fix.ts";
 import { registerLiveCommand } from "./live.ts";
 import { registerOptimizeCommand } from "./optimize.ts";
+import { registerProveCommand } from "./prove.ts";
 import { registerReportCommand } from "./report.ts";
 import { registerRulesCommands } from "./rules.ts";
 import { registerRunsCommands } from "./runs.ts";
@@ -407,6 +408,7 @@ export function program(
   registerOptimizeCommand(root, io, onExit, hooks);
   registerDatasetCommands(root, io, onExit, hooks.model);
   registerRunCommand(root, io, onExit, hooks);
+  registerProveCommand(root, io, onExit, hooks);
   registerRulesCommands(root, io, onExit, hooks.model);
   registerRunsCommands(root, io, onExit);
   registerReportCommand(

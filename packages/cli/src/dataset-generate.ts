@@ -18,7 +18,7 @@ import {
 import { type Command, Option } from "commander";
 import { EXIT, type IO, json } from "./common.ts";
 import { checkDataset, datasetState, writeProposalsFile } from "./dataset-files.ts";
-import { loadHarness, UsageError } from "./harness.ts";
+import { type Harness, loadHarness, UsageError } from "./harness.ts";
 import { confirm, resolveModel, usd } from "./model.ts";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -32,7 +32,7 @@ function countText(targets: readonly GenerateTarget[]): string {
 }
 
 /** What leaves the machine, by kind of the components asked for. */
-function sentText(targets: readonly GenerateTarget[], paths: number, total: number): string {
+export function sentText(targets: readonly GenerateTarget[], paths: number, total: number): string {
   const parts = ["names and descriptions of the project's skills and agents"];
   const kinds = GENERATE_KINDS.filter((kind) => targets.some((t) => t.kind === kind));
   if (kinds.length > 0) {
@@ -45,6 +45,26 @@ function sentText(targets: readonly GenerateTarget[], paths: number, total: numb
     );
   }
   return parts.join(", ");
+}
+
+/** The targets with the text of their skill or agent, as it is sent to the model. */
+export async function withText(
+  harness: Harness,
+  targets: readonly GenerateTarget[],
+): Promise<GenerateTarget[]> {
+  const reader = new SourceReader(harness.repo);
+  const nodes = new Map(harness.ir.nodes.map((n) => [n.id, n]));
+  return Promise.all(
+    targets.map(async (t): Promise<GenerateTarget> => {
+      const node = nodes.get(t.id);
+      if (t.kind === "rule" || !node) return t;
+      const text = componentText((await nodeText(node, "full", reader)) ?? "", {
+        root: harness.repo.root,
+        home: homedir(),
+      });
+      return text ? { ...t, text } : t;
+    }),
+  );
 }
 
 export function registerDatasetGenerateCommand(
@@ -138,19 +158,7 @@ export function registerDatasetGenerateCommand(
             "no skills, agents or rules in the project's harness to write cases for",
           );
         }
-        const reader = new SourceReader(harness.repo);
-        const nodes = new Map(harness.ir.nodes.map((n) => [n.id, n]));
-        const targets = await Promise.all(
-          all.slice(0, limit).map(async (t): Promise<GenerateTarget> => {
-            const node = nodes.get(t.id);
-            if (t.kind === "rule" || !node) return t;
-            const text = componentText((await nodeText(node, "full", reader)) ?? "", {
-              root,
-              home: homedir(),
-            });
-            return text ? { ...t, text } : t;
-          }),
-        );
+        const targets = await withText(harness, all.slice(0, limit));
         const siblings = generationTargets(harness.ir, { kinds: ["skill", "agent"] });
         const model = resolveModel(options.via, options.model, modelCall);
         // The files the agent sees in its copy of the repository.

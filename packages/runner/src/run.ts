@@ -580,7 +580,7 @@ const asksForUse = (r: GraderResult, component: string): boolean =>
   r.use?.ids.includes(component) ?? false;
 
 /** The score of a run over the graders that do not just ask whether the component was used. */
-function resultScore(r: RunRecord, component: string): number | null {
+export function resultScore(r: RunRecord, component: string): number | null {
   const rest = r.results.filter((g) => !asksForUse(g, component));
   // Nothing left out; or the run ended on an error or a limit, which says it all.
   if (rest.length === r.results.length || r.status === "error" || r.score === null) return r.score;
@@ -592,7 +592,10 @@ function resultScore(r: RunRecord, component: string): number | null {
 }
 
 function useCount(runs: readonly RunRecord[], component: string): UseCount | undefined {
-  const asked = runs.flatMap((r) => r.results.find((g) => asksForUse(g, component))?.use ?? []);
+  // A run that broke says nothing about what the agent would have picked.
+  const asked = runs
+    .filter((r) => r.status !== "error")
+    .flatMap((r) => r.results.find((g) => asksForUse(g, component))?.use ?? []);
   if (asked.length === 0) return undefined;
   return { used: asked.filter((u) => u.used).length, runs: asked.length };
 }
@@ -631,8 +634,12 @@ export function compareArms(records: readonly RunRecord[]): ArmComparison[] {
       const graded = [...own, ...other].filter((r) => r.results.length > 0);
       const useOnly =
         graded.length > 0 && graded.every((r) => r.results.every((g) => asksForUse(g, component)));
+      // No run came to its end on either side: the setup is broken, not the result the same.
+      const broken = [...own, ...other].every((r) => r.status === "error");
       const scores = (runs: readonly RunRecord[]) =>
-        useOnly ? [] : runs.map((r) => resultScore(r, component)).filter((s) => s !== null);
+        useOnly || broken
+          ? []
+          : runs.map((r) => resultScore(r, component)).filter((s) => s !== null);
       const sides = { with: scores(own), without: scores(other) };
       cases.push(sides);
       const use = useCount(own, component);

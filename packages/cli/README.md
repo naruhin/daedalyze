@@ -23,10 +23,11 @@ dz ui                   # the web UI in your browser, on 127.0.0.1
 dz dataset validate     # check the scenarios in .daedalyze/scenarios
 dz run --dry-run        # plan and cost estimate of running the scenarios
 dz run                  # run them with the real vendor CLI in Docker and grade them
+dz prove my-skill       # does it help? The same cases with it and without it, and a verdict
 ```
 
-Only `dz run`, `dz optimize --verify`, `dz dataset generate` and `dz rules suggest` call a model. Each first
-shows what it will do and send, and asks for confirmation. The first two start the vendor CLI in a Docker sandbox on a
+Only `dz run`, `dz prove`, `dz optimize --verify`, `dz dataset generate` and `dz rules suggest` call a model. Each first
+shows what it will do and send, and asks for confirmation. The first three start the vendor CLI in a Docker sandbox on a
 copy of the repository. Token counts
 are a local estimate unless you ask for `--tokens api`, which sends the counted files to the
 Anthropic count-tokens endpoint.
