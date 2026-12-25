@@ -5,6 +5,24 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 ## Unreleased
 
+- `dz prove <component>`: does a skill, agent or rule help? It runs your scenarios with the component and without it, in the
+  Docker sandbox, has the results graded and gives a verdict: helps, helps in one case, harms, no difference, not used, or not
+  enough data. Where scenarios are missing, a model writes them once you agree. It shows the plan and the cost first, and
+  `--dry-run` stops there. `--card result.svg` draws the result as a picture for light and dark pages, `--format markdown` writes
+  it for a pull request. Tried with a real model on Claude Code only.
+- `dz run --ablate` goes by the result. Graders that only ask whether the component was used no longer count into the score,
+  since without it their answer is known beforehand; how often it was used is shown apart. The comparison has a verdict that
+  says whether the difference is more than chance, which cases carry it, and which say nothing because they always pass or
+  always fail. `dz optimize --verify` and the Tests screen say the same.
+- The judge sees the changed files along with the reply (`focus: result`), edited ones as a diff, and gives a reason.
+- `dz dataset generate` reads the component and gives each case a criterion for the result, not only "was it called".
+- The cost estimate counts the judge. A run that lost its connection is started once more, and says so.
+- Fixed: in the sandbox `npm install` tried the closed registry for ever, at full CPU, until the time limit. It now fails at once.
+  Cases written by a model may take 30 turns instead of 10.
+- **Notify me** on the Live screen has a switch for each event and a new one, a session close to a compaction; it also works in
+  JetBrains IDEs. The room before a compaction says how many compactions it is based on, and needs three of them.
+- The project has a [page](https://naruhin.github.io/daedalyze/); the demo moved to
+  [`demo/`](https://naruhin.github.io/daedalyze/demo/). Old links to a screen of it still work.
 - `dz ui` and the IDE shells can import new sessions when they open a repository. It is off until you agree, in the
   settings menu or after the first import, and holds for one repository.
 - An import that finds nothing new no longer loads every screen again.

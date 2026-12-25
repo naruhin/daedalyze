@@ -119,24 +119,24 @@
         <div class="lead">
           <h2 id="prove-h">Take it away and see if the work gets worse</h2>
           <p>
-            Skills, agents and rules pile up, and nobody dares to delete one. Describe a task and
-            what a good result is. <code>dz run</code> gives the task to the real CLI in a Docker
-            sandbox, with the component and without it, and grades both.
+            Skills, agents and rules pile up, and nobody dares to delete one. <code>dz prove</code>
+            gives tasks to the real CLI in a Docker sandbox, with the component and without it, and
+            grades both. This is a real run on a public skill.
           </p>
         </div>
         <div class="proof">
           <figure class="window">
-            <figcaption>.daedalyze/scenarios/review/billing.yaml</figcaption>
-            <pre><code><i>prompt:</i> Review the changes in src/billing and
-  say whether they can be merged.
-<i>runs:</i> <em>5</em>
-<i>max_cost_usd:</i> <em>1.00</em>
+            <figcaption>One of four tasks, in http-server</figcaption>
+            <pre><code><i>prompt:</i> Add a --nosniff option. When it is on,
+  every response should include
+  X-Content-Type-Options: nosniff.
 <i>expect:</i>
-  - <i>judge:</i> The reply says that the refund
-      endpoint does not check the role.</code></pre>
+  - <i>judge:</i> The option works, and a test in
+      test/ checks the header with the
+      option on and off.</code></pre>
           </figure>
           <figure class="window">
-            <figcaption>dz run --ablate security-checklist</figcaption>
+            <figcaption>dz prove test-driven-development</figcaption>
             <dl class="arms">
               <div>
                 <dt>With the skill</dt>
@@ -147,16 +147,20 @@
               </div>
               <div>
                 <dt>Without it</dt>
-                <dd><span class="runs" role="img" aria-label="1 of 5 runs passed">
-                  <s data-pass></s><s></s><s></s><s></s><s></s>
+                <dd><span class="runs" role="img" aria-label="0 of 5 runs passed">
+                  <s></s><s></s><s></s><s></s><s></s>
                 </span></dd>
-                <dd class="score">0.20</dd>
+                <dd class="score">0.00</dd>
               </div>
             </dl>
-            <p class="outcome"><b>Worse without it.</b> In this example the skill stays.</p>
+            <p class="outcome"><b>Helps.</b> Over all four tasks 1.00 with it and 0.25 without it, p &lt; 0.001, 40 runs, $6.80.</p>
           </figure>
         </div>
         <p class="note">
+          The skill is from
+          <a href="https://github.com/obra/superpowers">superpowers</a>, with the text its plugin adds at the
+          start of a session; on its own it was never called.
+          <a href="https://github.com/naruhin/daedalyze#what-real-runs-showed">Six skills and what the runs showed</a>.
           Runs call a model with your key, so they cost money: you see the plan and an estimate, and
           nothing starts until you confirm. Tried with a real model on Claude Code; for Codex and
           Copilot CLI it is built, but not tried with one yet.
