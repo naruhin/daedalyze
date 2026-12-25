@@ -1160,7 +1160,15 @@ picked or written for it.
   and runs nothing. `--max-cost` covers the cases, the runs and the judge together.
 - The output is the verdict and what it does not say, the mean scores, the lowest and highest score of a single run on each
   side, p next to its threshold, how often the component was used (apart for cases that want it and those that do not), the
-  runs and the cost. The exit code is 0 with any verdict and 2 when the batch was cut short.
+  runs, the models, the version of the vendor CLI and the cost. The exit code is 0 with any verdict and 2 when the batch was
+  cut short.
+- `--format markdown` prints the result for a pull request or a README; plan and questions go to stderr. `--card result.svg`
+  also writes it as a picture: one SVG without scripts, fonts or links, on a ground of its own, in the light or dark scheme of
+  the reader. Both have the verdict, the scores, the spread, the runs, the cost, the models, the version of the vendor CLI, the
+  date and the command that repeats the test. Names come from the repository and are escaped. Prompts, replies and paths are
+  left out, but the name of an instruction file is its path. `--launch` stands in the command without its directory.
+- Whether the card can be written is checked before anything runs. A file that is not a card is not overwritten. It is sent
+  nowhere. With cases a model just wrote, the command repeats the test only once they are in the dataset; the output says so.
 
 ## Editing, library, blueprints, workflow builder
 

@@ -1,8 +1,8 @@
+import { writeFile } from "node:fs/promises";
 import { relative } from "node:path";
 import { toPosix } from "@daedalyze/adapter-kit";
 import type { IRNode } from "@daedalyze/ir";
 import {
-  type ArmComparison,
   acceptProposals,
   compareArms,
   componentLabel,
@@ -23,9 +23,7 @@ import {
   prepareAblation,
   proofCase,
   proposalsYaml,
-  type RunRecord,
   resolveComponents,
-  resultScore,
   scenarioPath,
   scenarioYaml,
   targetFor,
@@ -40,18 +38,18 @@ import { datasetState, writeProposalsFile } from "./dataset-files.ts";
 import { sentText, withText } from "./dataset-generate.ts";
 import {
   assertCanRun,
-  chanceText,
-  missingText,
   numberOption,
   outcomeJson,
   type RunHooks,
-  type RunOutcome,
   runScenarios,
   runVendors,
 } from "./dataset-run.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
 import { confirm, type ResolvedModel, resolveModel, usd } from "./model.ts";
-import { program } from "./page.ts";
+import { plural, program } from "./page.ts";
+import { cardSvg, checkCardFile } from "./prove-card.ts";
+import { resultMarkdown } from "./prove-markdown.ts";
+import { cliText, proofResult, repeatCommand, resultText } from "./prove-result.ts";
 
 /** Dataset that generated cases go to once they are accepted. */
 const DATASET = "generated";
@@ -70,9 +68,9 @@ interface ProveOptions extends CommonOptions {
   dryRun?: boolean;
   yes?: boolean;
   runStore?: string;
+  card?: string;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const oneLine = (text: string, max: number) => {
   const line = text.replace(/\s+/g, " ").trim();
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
@@ -310,152 +308,6 @@ async function laterRunsText(
   }
 }
 
-const score = (n: number | null) => (n === null ? "-" : n.toFixed(2));
-
-interface Range {
-  with: [number, number] | null;
-  without: [number, number] | null;
-}
-
-/** The lowest and the highest score of a single run on each side. */
-function rangeOf(records: readonly RunRecord[], component: string): Range {
-  const side = (runs: readonly RunRecord[]): [number, number] | null => {
-    const scores = runs
-      .filter((r) => r.status !== "skipped")
-      .map((r) => resultScore(r, component))
-      .filter((s) => s !== null);
-    return scores.length > 0 ? [Math.min(...scores), Math.max(...scores)] : null;
-  };
-  return {
-    with: side(records.filter((r) => r.ablated === undefined)),
-    without: side(records.filter((r) => r.ablated === component)),
-  };
-}
-
-const HEAD: Record<ArmComparison["verdict"]["kind"], string> = {
-  helps: "helps",
-  harms: "harms",
-  "no-difference": "no difference",
-  "not-used": "not used",
-  "not-enough-data": "not enough data",
-};
-
-/** What the verdict means and what it does not, in one or two sentences. */
-function meaning(arm: ArmComparison, kind: IRNode["kind"]): string[] {
-  const { verdict: v, delta } = arm;
-  switch (v.kind) {
-    case "helps":
-      return ["Without it the results of these cases are worse, by more than chance."];
-    case "harms":
-      return ["Without it the results of these cases are better, by more than chance."];
-    case "no-difference":
-      return [
-        v.p !== null && v.p <= VERDICT.alpha && delta !== null
-          ? `The difference is smaller than ${VERDICT.minDelta}, which counts as none.`
-          : "The difference is no larger than chance gives.",
-        `Only these ${v.cases} cases were tested: it may still help with other work. A small effect needs more --runs or --cases.`,
-      ];
-    case "not-used":
-      return kind === "skill" || kind === "agent"
-        ? [
-            "The agent used it in no run, so these scores say nothing about it.",
-            "Its description may not say when to use it: work on that before you delete it.",
-          ]
-        : ["It took part in no run, so these scores say nothing about it."];
-    case "not-enough-data":
-      return [`There is no verdict yet: ${missingText(v) || "no case was scored on both sides"}.`];
-  }
-}
-
-/** Runs that used the component, apart for the cases that want it and those that do not. */
-function useOfCases(arm: ArmComparison, cases: readonly ProofCase[]) {
-  const polarity = new Map(cases.map((c) => [nameOf(c.scenario), c.polarity]));
-  const sum = (wanted: Polarities) => {
-    const uses = arm.scenarios.flatMap((s) =>
-      s.use && polarity.get(`${s.dataset}/${s.scenario}`) === wanted ? [s.use] : [],
-    );
-    return uses.length === 0
-      ? null
-      : {
-          used: uses.reduce((n, u) => n + u.used, 0),
-          runs: uses.reduce((n, u) => n + u.runs, 0),
-        };
-  };
-  return { wanted: sum("positive"), unwanted: sum("negative") };
-}
-type Polarities = Exclude<ProofCase["polarity"], null>;
-
-function resultText(
-  node: IRNode,
-  arm: ArmComparison,
-  ran: RunOutcome,
-  cases: readonly ProofCase[],
-  generated: { costUsd: number } | undefined,
-): string {
-  const { verdict: v } = arm;
-  const use = useOfCases(arm, cases);
-  const range = rangeOf(ran.batch.records, arm.component);
-  const span = (r: [number, number] | null) => (r ? `${score(r[0])} to ${score(r[1])}` : "-");
-  const delta = arm.delta === null ? null : Math.round(arm.delta * 100) / 100;
-  const used = [
-    ...(use.wanted ? [`${use.wanted.used} of ${use.wanted.runs} runs that should use it`] : []),
-    ...(use.unwanted ? [`${use.unwanted.used} of ${use.unwanted.runs} runs that should not`] : []),
-  ];
-  const row = (name: string, text: string) => `  ${name.padEnd(8)}${text}`;
-  const out = [
-    "",
-    `${componentLabel(node)} on ${node.vendor}: ${HEAD[v.kind]}`,
-    ...meaning(arm, node.kind).map((line) => `  ${line}`),
-    "",
-    row(
-      "score",
-      `${score(arm.with)} with it, ${score(arm.without)} without it${
-        delta === null ? "" : ` (${delta > 0 ? "+" : ""}${delta.toFixed(2)})`
-      }`,
-    ),
-    row("spread", `single runs: ${span(range.with)} with it, ${span(range.without)} without it`),
-    ...(v.p === null
-      ? []
-      : [
-          row(
-            "chance",
-            `${chanceText(v)}; a difference counts at ${VERDICT.alpha} or less and from ${VERDICT.minDelta} up`,
-          ),
-        ]),
-    row(
-      "used",
-      used.length > 0
-        ? `in ${used.join(", in ")}`
-        : "not known: no case asks for it, or it leaves no trace",
-    ),
-    row(
-      "runs",
-      `${plural(v.cases, "case")} scored on both sides, at least ${v.runs} of each per side; ${ran.batch.records.filter((r) => r.status !== "skipped").length} runs in all`,
-    ),
-    row(
-      "cost",
-      `${usd(ran.batch.costUsd)}${generated ? ` and ${usd(generated.costUsd)} for writing the cases` : ""}`,
-    ),
-    "",
-    "  with it -> without it",
-    ...arm.scenarios.map(
-      (s) =>
-        `    ${s.dataset}/${s.scenario}: ${score(s.with)} -> ${score(s.without)}${
-          s.use ? `, used in ${s.use.used} of ${s.use.runs}` : ""
-        }`,
-    ),
-  ];
-  const broken = ran.batch.records.filter((r) => r.status === "error");
-  if (broken.length > 0) {
-    out.push(
-      "",
-      `${plural(broken.length, "run")} ended in an error and scored 0: ${oneLine(broken[0]?.error ?? "no reason given", 200)}`,
-    );
-  }
-  if (ran.batch.stopped) out.push("", `partial: ${ran.batch.stopped}`);
-  return `${out.join("\n")}\n`;
-}
-
 const caseJson = (c: ProofCase, written: ReadonlySet<LoadedScenario>) => ({
   dataset: c.scenario.dataset,
   scenario: c.scenario.scenario.name,
@@ -478,7 +330,7 @@ export function registerProveCommand(
         "does a skill, agent, rule or hook help? Runs cases with it and without it, and says whether the difference is more than chance",
       )
       .argument("<component>", "id, name, kind:name, or a fragment of a rule's text"),
-    ["text", "json"],
+    ["text", "json", "markdown"],
   )
     .option("--vendor <id>", "run on this vendor (default: the first one that has the component)")
     .option("--scenario <names...>", "these scenarios instead of the ones that name the component")
@@ -494,6 +346,7 @@ export function registerProveCommand(
     .option("--judge-model <id>", "model of the judge (default: the pinned one)")
     .option("--via <vendor>", "vendor CLI on this machine that answers both", "claude-code")
     .option("--no-paths", "do not send the paths of the repository's files when cases are written")
+    .option("--card <file.svg>", "also write the result as a picture, to share or put in a README")
     .option("--dry-run", "show the cases, the plan and the cost estimate; call and run nothing")
     .option("--yes", "write missing cases and start the runs without asking")
     .addOption(
@@ -508,7 +361,9 @@ export function registerProveCommand(
       );
       const runs = Math.floor(numberOption(options.runs, "runs", 1, 50) ?? PROVE.runs);
       const maxCost = numberOption(options.maxCost, "max-cost", 0);
-      const text = options.format === "text";
+      const text = options.format !== "json";
+      // Known now, not after the runs are paid for.
+      if (options.card) await checkCardFile(options.card);
       const tell = (line: string) => {
         if (text || options.dryRun) io.stderr(line);
       };
@@ -596,6 +451,8 @@ export function registerProveCommand(
         harness,
         {
           ...common,
+          // Markdown goes to stdout; what is asked and what it costs is still to be seen.
+          format: text ? "text" : "json",
           vendor: node.vendor,
           runs: String(runs),
           ablate: [node.id],
@@ -620,9 +477,30 @@ export function registerProveCommand(
       const { records } = ran.batch;
       const arm = compareArms(records).find((a) => a.component === node.id);
       if (!arm) throw new UsageError("no run was started");
-      if (text) {
-        io.stdout(resultText(node, arm, ran, chosen.cases, generated));
-      } else {
+      const adapter = ADAPTERS.find((a) => a.id === node.vendor);
+      const result = proofResult(node, arm, ran, chosen.cases, {
+        written: generated ? { cases: written.size, costUsd: generated.costUsd } : null,
+        cli: !adapter?.run && adapter?.headless ? cliText(adapter.headless) : undefined,
+        command: repeatCommand(harness.ir, node, component, {
+          scenario: options.scenario,
+          launch: options.launch,
+          judgeModel: options.judgeModel,
+          cases: limit === PROVE.cases || options.scenario ? undefined : limit,
+          runs: runs === PROVE.runs ? undefined : runs,
+        }),
+      });
+      if (options.card) {
+        await writeFile(options.card, cardSvg(result));
+        tell(`card written to ${options.card}\n`);
+      }
+      if (generated && (options.card || options.format === "markdown")) {
+        tell(
+          "the command in it repeats the test with these cases only once they are in the dataset; until then it has new ones written\n",
+        );
+      }
+      if (options.format === "markdown") io.stdout(resultMarkdown(result));
+      else if (text) io.stdout(resultText(result));
+      else {
         const { component: id, vendor, verdict, ...compared } = arm;
         const { threshold: _score, ...outcome } = outcomeJson(ran);
         io.stdout(
@@ -631,11 +509,16 @@ export function registerProveCommand(
             vendor,
             verdict: { ...verdict, alpha: VERDICT.alpha, minDelta: VERDICT.minDelta },
             ...compared,
-            range: rangeOf(records, id),
-            usedWhere: useOfCases(arm, chosen.cases),
+            range: result.range,
+            usedWhere: result.use,
             cases,
             ...(generated ? { generated } : {}),
             ...outcome,
+            models: result.models,
+            ...(result.cli ? { cli: result.cli } : {}),
+            date: result.date,
+            command: result.command,
+            ...(options.card ? { card: options.card } : {}),
           }),
         );
       }

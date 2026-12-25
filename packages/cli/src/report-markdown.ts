@@ -23,14 +23,14 @@ const MAX_LISTED = 25;
 const MAX_AGENTS = 5;
 
 const signed = (n: number) => (n > 0 ? `+${count(n)}` : n < 0 ? `−${count(-n)}` : "0");
-const text = (raw: string) =>
+export const text = (raw: string) =>
   raw
     .replace(/[\r\n]+/g, " ")
     .replace(/[<>]/g, (c) => (c === "<" ? "&lt;" : "&gt;"))
     .replace(/[|*[\]]/g, "\\$&")
     // `npx @scope/server` is a package here, but a mention for GitHub.
     .replace(/@(?=\w)/g, "@\u200b");
-const code = (raw: string) =>
+export const code = (raw: string) =>
   `\`${raw
     .replace(/[\r\n]+/g, " ")
     .replace(/`/g, "ˋ")
@@ -50,9 +50,9 @@ const LOADED: Record<LoadMode, string> = {
   never: "not in the context",
 };
 
-const table = (head: string[], align: string[], rows: string[][]): string[] =>
+export const table = (head: string[], align: string[], rows: string[][]): string[] =>
   [head, align, ...rows].map((row) => `| ${row.join(" | ")} |`);
-const folded = (summary: string, lines: string[]): string[] => [
+export const folded = (summary: string, lines: string[]): string[] => [
   `<details><summary>${summary}</summary>`,
   "",
   ...lines,

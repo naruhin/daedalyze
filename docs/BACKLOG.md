@@ -30,7 +30,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | M5  | Session names people can tell apart   | Must have    | M    | Specified            | —          | Done        |
 | M6  | Summary from `dz` without arguments   | Must have    | S    | Specified            | M4         | Done        |
 | M7  | `dz prove <component>`                | Must have    | L    | Specified            | —          | Done        |
-| M8  | Result card                           | Must have    | S    | New                  | M7         | Not started |
+| M8  | Result card                           | Must have    | S    | Specified            | M7         | Done        |
 | I1  | Transfer between vendors              | Important    | L    | Partly (phase 3)     | M1         | Not started |
 | I2  | Compaction forecast                   | Important    | M    | Specified            | —          | Done        |
 | I3  | Session notifications                 | Important    | M    | Specified            | I2 in part | Done        |
@@ -288,6 +288,8 @@ Tests screen. Step 3 is done: the command ([SPEC](SPEC.md#dz-prove)). Left: a ru
 - A component that was never called gets "Not used".
 
 ### M8. Result card
+
+**State.** Done ([SPEC](SPEC.md#dz-prove)). Left: a card of a real run in the README, seen on GitHub.
 
 **Problem.** The result stays in the terminal; it can be shared only as a screenshot.
 
