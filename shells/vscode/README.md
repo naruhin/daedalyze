@@ -23,7 +23,7 @@ Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS
 - **Structure.** The whole harness as a graph: what each agent loads, may invoke and may delegate
   to, and which of those links the sessions used.
 - **Usage map.** Agents, components and sessions, coloured by the tokens they cost.
-- **Live.** A Claude Code session that runs now, on the graph of its harness: calls, failures and
+- **Live.** A session of Claude Code, Codex or Copilot CLI that runs now, on the graph of its harness: calls, failures and
   denials as they happen, and the tokens each of them added. It only watches. **Notify me** tells when a
   session waits for you. Past sessions can be replayed on the same graph.
 - **Vendors.** What differs between Claude Code and Codex in the same repository.

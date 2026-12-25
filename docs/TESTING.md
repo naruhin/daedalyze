@@ -20,6 +20,10 @@ expect:
   - not: { skill_invoked: release-notes }
 ```
 
+Tools have the names of the vendor, in `allowed_tools`, `disallowed_tools` and graders alike: `Bash(npm test *)`
+of Claude Code is `shell(npm test)` in the lists of Copilot CLI, and `bash(npm test *)` in a grader. A scenario that
+names tools is therefore for one vendor (`vendors`).
+
 Deterministic graders: `tool_used`, `tool_order`, `skill_invoked`, `agent_spawned`, `hook_fired`,
 `instruction_loaded`, `regex`, `file_exists`, `budget`, `not`. Each gives pass, fail or unknown;
 unknown means the evidence is missing (an imported log has no tool inputs or reply text) and is
@@ -81,7 +85,9 @@ shows that before it starts, and writes proposals for `dataset accept`.
   by a regex over the call's arguments) or a scenario's `mocks`; the plan lists both groups.
 - Keeps `.daedalyze/` out of the working copy, so the agent cannot read scenarios or mock answers.
 - Credentials come from the environment: `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` for
-  Claude Code, `CODEX_API_KEY` or `OPENAI_API_KEY` for Codex. Codex enforces no turn limit and no
-  tool lists and reports no cost; the plan says so.
+  Claude Code, `CODEX_API_KEY` or `OPENAI_API_KEY` for Codex, `COPILOT_GITHUB_TOKEN` for Copilot CLI (a
+  fine-grained token with the account permission "Copilot Requests"; `GH_TOKEN` and `GITHUB_TOKEN` are not
+  used). Codex enforces no turn limit and no tool lists and reports no cost, Copilot CLI no turn limit and
+  no cost; the plan says so.
 - Stores events (sizes and digests), verdicts, cost and time in `runs.sqlite`; never the reply,
   the transcript or tool inputs.

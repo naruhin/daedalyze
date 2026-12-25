@@ -50,8 +50,10 @@ const WHOLE = [
   ".claude/CLAUDE.md",
   "GEMINI.md",
 ] as const;
-const WHOLE_FILE = /(?:^|\/)(?:\.github\/copilot-instructions|AGENTS|CLAUDE|GEMINI)\.md$/;
+export const WHOLE_FILE = /(?:^|\/)(?:\.github\/copilot-instructions|AGENTS|CLAUDE|GEMINI)\.md$/;
 const MODULAR_DIR = /^((?:.*\/)?\.(?:github\/instructions|claude\/rules))(?:\/|$)/;
+export const MODULAR_FILE =
+  /(?:^|\/)\.(?:github\/instructions\/.+\.instructions|claude\/rules\/.+)\.md$/;
 const USER_FILE = ".copilot/copilot-instructions.md";
 const USER_DIR = ".copilot/instructions";
 const MAX_HOPS = 8;
@@ -113,7 +115,7 @@ function scopeOf(text: string): Scope {
 }
 
 /** `.github/copilot-instructions.md` and `.claude/CLAUDE.md` belong to the directory around. */
-const ownerOf = (file: string): string => {
+export const ownerOf = (file: string): string => {
   const dir = posix.dirname(
     file.replace(
       /(?:\.github\/(?:copilot-instructions\.md|instructions)|\.claude\/(?:CLAUDE\.md|rules))$/,

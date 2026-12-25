@@ -81,8 +81,8 @@ describe("Codex headless run", () => {
     });
   });
 
-  it("runs exec with JSON events, a trusted work dir and no MCP servers", () => {
-    const inv = headless.invocation(request({ model: "gpt-5.1-codex" }), {
+  it("runs exec with JSON events, a trusted work dir and no MCP servers", async () => {
+    const inv = await headless.invocation(request({ model: "gpt-5.1-codex" }), {
       home: "/home/dz",
       workdir: "/work",
       mcp: [],
@@ -98,7 +98,7 @@ describe("Codex headless run", () => {
   });
 
   it("declares only the mock MCP servers and drops the project's servers from the copy", async () => {
-    const inv = headless.invocation(request(), {
+    const inv = await headless.invocation(request(), {
       home: "/home/dz",
       workdir: "/work",
       mcp: [

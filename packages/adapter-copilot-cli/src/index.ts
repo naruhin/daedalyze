@@ -17,8 +17,10 @@ import { type Edge, type HarnessIR, IR_SCHEMA_VERSION, type IRNode } from "@daed
 import { AGENT_DIRS, agentsOf, serverReferences } from "./agents.ts";
 import { join, launchPathOf, VENDOR } from "./common.ts";
 import { resolveContext } from "./context.ts";
+import { headlessOf } from "./headless.ts";
 import { HOOK_RUNS, hookDirs, hooksOf, hookWords } from "./hooks.ts";
 import { instructionsOf } from "./instructions.ts";
+import { followTrace, liveSessions } from "./live.ts";
 import {
   absolute,
   type Base,
@@ -35,8 +37,11 @@ import { serversOf } from "./servers.ts";
 import { insideRepo, readSettings } from "./settings.ts";
 import { COMMAND_DIR, SKILL_DIRS, type SkillPlace, skillFiles, skillsOf } from "./skills.ts";
 import { importTrace, minePrompts, SHELLS, traceSources } from "./trace.ts";
+import { write } from "./write.ts";
 
 export { resolveContext } from "./context.ts";
+export { COPILOT_CLI_VERSION } from "./headless.ts";
+export { followTrace, liveSessions } from "./live.ts";
 export { importTrace, minePrompts, traceSources } from "./trace.ts";
 
 const DEFAULT_LAYERS: LayerSet = ["project", "local"];
@@ -67,9 +72,9 @@ export const adapter: HarnessAdapter = {
     instructionLoad: "computed",
     hooks: "declarative",
     traceImport: true,
-    headlessRun: false,
-    mcpMock: false,
-    write: false,
+    headlessRun: true,
+    mcpMock: true,
+    write: true,
   },
   detect,
   parse,
@@ -79,6 +84,10 @@ export const adapter: HarnessAdapter = {
   traceSources,
   importTrace,
   minePrompts,
+  liveSessions,
+  followTrace,
+  headless: headlessOf(parse),
+  write,
   // What 1.0.129 offers the model, and what the documentation of December 2026 lists.
   builtins: {
     tools: [

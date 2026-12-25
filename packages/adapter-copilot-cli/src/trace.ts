@@ -10,6 +10,7 @@ import {
   type JsonObject,
   type MinedPrompt,
   type RepoRef,
+  type RunName,
   readJsonLines,
   shellReadPaths,
   type TraceSource,
@@ -38,7 +39,7 @@ import { VENDOR } from "./common.ts";
  */
 
 const MAIN = "main";
-const LOG = "events.jsonl";
+export const LOG = "events.jsonl";
 
 const obj = asObject;
 const str = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
@@ -106,6 +107,27 @@ interface Agent {
 /** Tools the `command` of which is a shell command. */
 export const SHELLS: readonly string[] = ["bash", "powershell"];
 
+/** The argument that says what a call was asked to do. */
+const INPUT_TEXT = new Map([
+  ...SHELLS.map((tool) => [tool, "command"] as const),
+  ["grep", "pattern"],
+  ["rg", "pattern"],
+  ["glob", "pattern"],
+  ["web_fetch", "url"],
+  ["web_search", "query"],
+  ["task", "description"],
+]);
+
+/** Texts a reader gives out besides its events, which hold none. */
+export interface TextListener {
+  /** The text of each prompt; only for `minePrompts`. */
+  prompt?: (prompt: MinedPrompt) => void;
+  /** What a call was asked to do; only for `followTrace` with `texts`. */
+  call?: (event: TraceEvent, text: string) => void;
+  /** What a started subagent is called; only for `followTrace`. */
+  run?: (event: TraceEvent, name: RunName) => void;
+}
+
 /** What the matcher of an event is compared with, by its name in the input of the hook. */
 const SUBJECTS = ["toolName", "agentName", "notificationType", "trigger"];
 
@@ -121,8 +143,10 @@ function decisionOf(output: unknown): "allow" | "block" | "modify" | "none" {
 }
 
 /** Reads the lines of one session in order. No line depends on a later one. */
-class SessionReader {
+export class SessionReader {
   readonly events: TraceEvent[] = [];
+  /** Events changed after they were made; a follower empties it. */
+  readonly changed = new Set<TraceEvent>();
   private readonly main: Agent = { path: [MAIN] };
   private readonly agents = new Map<string, Agent>();
   private readonly calls = new Map<string, Call>();
@@ -130,6 +154,8 @@ class SessionReader {
   /** Returns of subagents whose call has no result yet, by the id of the call. */
   private readonly returns = new Map<string, Returned>();
   private readonly answered = new Set<string>();
+  /** What the model called the subagents it starts, by the id of the call. */
+  private readonly runNames = new Map<string, string>();
   private trigger: string | undefined;
   private cwd: string | undefined;
   private gitRoot: string | undefined;
@@ -142,7 +168,7 @@ class SessionReader {
   constructor(
     private readonly file: string,
     private readonly sessionId: string,
-    private readonly onPrompt?: (prompt: MinedPrompt) => void,
+    private readonly listener: TextListener = {},
   ) {}
 
   start(): TraceEvent | undefined {
@@ -298,7 +324,7 @@ class SessionReader {
     const turn = (this.main.turn ?? 0) + 1;
     this.main.turn = turn;
     this.push({ type: "prompt.submitted", bytes: utf8Size(text) });
-    this.onPrompt?.({ sessionId, turn, ts, text });
+    this.listener.prompt?.({ sessionId, turn, ts, text });
   }
 
   private modelCall(usage: JsonObject | undefined): void {
@@ -348,6 +374,10 @@ class SessionReader {
       paths: paths.length > 0 ? paths.map((p) => absolute(p, this.cwd)) : undefined,
     });
     this.calls.set(callId, call as Call);
+    const text = str(args?.[INPUT_TEXT.get(tool) ?? ""]);
+    if (text) this.listener.call?.(call, text);
+    const run = tool === "task" ? str(args?.description) || str(args?.name) : undefined;
+    if (run) this.runNames.set(callId, run);
     // `mcpServerName` may have other characters than the name in the config.
     const server = str(data.mcpConfigServerName) ?? str(data.mcpServerName);
     if (server)
@@ -360,8 +390,10 @@ class SessionReader {
     const call = this.calls.get(callId);
     // `apply_patch` names its files in the text of the patch only.
     const edited = list(data.fileEdits).flatMap((edit) => str(obj(edit)?.path) ?? []);
-    if (call && !call.paths && edited.length > 0)
+    if (call && !call.paths && edited.length > 0) {
       call.paths = edited.map((path) => absolute(path, this.cwd));
+      this.changed.add(call);
+    }
     const error = obj(data.error);
     // A command that fails is a success of the tool.
     const failed = data.success !== true || !!int(obj(data.shellExecution)?.exitCode);
@@ -377,7 +409,10 @@ class SessionReader {
     });
     // The result of the call that started a subagent is what it handed back.
     const returned = this.returns.get(callId);
-    if (returned && resultTokens !== undefined) returned.returnedTokens = resultTokens;
+    if (returned && resultTokens !== undefined) {
+      returned.returnedTokens = resultTokens;
+      this.changed.add(returned);
+    }
     this.returns.delete(callId);
     this.answered.add(callId);
   }
@@ -440,10 +475,10 @@ class SessionReader {
     if (!name) return;
     const parent = this.agents.get(str(data.parentId) ?? "") ?? this.main;
     this.addAgent(id, name, parent);
-    this.push(
-      { type: "agent.spawned", agent: name, agentId: id, callId: str(data.toolCallId) },
-      parent,
-    );
+    const callId = str(data.toolCallId);
+    const event = this.push({ type: "agent.spawned", agent: name, agentId: id, callId }, parent);
+    const run = this.runNames.get(callId ?? "");
+    if (run) this.listener.run?.(event, { name: run });
   }
 
   private subagentEnd(data: JsonObject): void {
@@ -469,13 +504,13 @@ class SessionReader {
 
 async function readSession(
   source: TraceSource,
-  onPrompt?: (prompt: MinedPrompt) => void,
+  listener?: TextListener,
 ): Promise<SessionReader | undefined> {
   const lines = await readJsonLines(source.path);
   const start = lines.find(({ entry }) => entry.type === "session.start");
   const sessionId = str(obj(start?.entry.data)?.sessionId);
   if (!sessionId) return undefined;
-  const reader = new SessionReader(source.path, sessionId, onPrompt);
+  const reader = new SessionReader(source.path, sessionId, listener);
   reader.read(lines);
   return reader;
 }
@@ -490,9 +525,30 @@ export async function* importTrace(source: TraceSource): AsyncIterable<TraceEven
   yield reader.end();
 }
 
+/**
+ * Tool inputs and the final reply of a headless run, for the graders. They
+ * stay in memory; `importTrace` keeps digests only.
+ */
+export async function runDetails(
+  source: TraceSource,
+): Promise<{ toolInputs: Map<string, unknown>; lastMessage?: string }> {
+  const toolInputs = new Map<string, unknown>();
+  let lastMessage: string | undefined;
+  for (const { entry } of await readJsonLines(source.path)) {
+    const data = obj(entry.data);
+    const callId = str(data?.toolCallId);
+    if (entry.type === "tool.execution_start" && callId)
+      toolInputs.set(callId, data?.arguments ?? null);
+    // What a subagent says is no reply to the user.
+    if (entry.type === "assistant.message" && !entry.agentId)
+      lastMessage = str(data?.content) || lastMessage;
+  }
+  return { toolInputs, ...(lastMessage !== undefined ? { lastMessage } : {}) };
+}
+
 /** Prompts the user typed; tasks of subagents and notices of Copilot are none. */
 export async function* minePrompts(source: TraceSource): AsyncIterable<MinedPrompt> {
   const prompts: MinedPrompt[] = [];
-  await readSession(source, (prompt) => prompts.push(prompt));
+  await readSession(source, { prompt: (prompt) => prompts.push(prompt) });
   yield* prompts;
 }

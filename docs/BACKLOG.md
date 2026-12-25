@@ -473,8 +473,8 @@ what is not supported; the documentation has an example config for each supporte
 3. Import of sessions from `~/.copilot/session-state/<id>/events.jsonl`. The format is not an official
    API, so the adapter names the checked versions. Done with sessions of 1.0.129 and a stand-in for the model; sessions
    with a real model are not checked.
-4. Headless runs and editing. The CLI has a non-interactive mode with JSON output.
-5. Live.
+4. Headless runs and editing. Done with 1.0.129 and a stand-in for the model; a run with a real model needs a token.
+5. Live. Done, checked with 1.0.129 on Linux and Windows and a stand-in for the model.
 
 **Requirements**
 
