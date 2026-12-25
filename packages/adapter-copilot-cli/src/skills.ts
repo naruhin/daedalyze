@@ -34,7 +34,7 @@ import type { Policy } from "./policy.ts";
 export const SKILL_DIRS = [".github/skills", ".agents/skills", ".claude/skills"] as const;
 export const COMMAND_DIR = ".claude/commands";
 const MAX_NAME = 64;
-const MAX_DESCRIPTION = 1024;
+export const MAX_DESCRIPTION = 1024;
 const NAME = /^[A-Za-z0-9][\w\-.: ]*$/;
 
 type Found = SkillNode | CommandNode;

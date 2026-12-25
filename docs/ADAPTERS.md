@@ -89,6 +89,10 @@ silent or contradicts itself, the recording decides:
 without a marketplace counts as on, also after `copilot plugin disable` (`ext.enabledOrigin: "unknown"`). Of two plugins with
 an MCP server of one name the one listed last in `enabledPlugins` counts, where Copilot takes the one installed last.
 
+Editing writes to the files Copilot reads, also to those it shares with other tools: a skill removed from
+`.claude/skills` is gone for Claude Code too. New skills, agents and instructions go into `.github/`. Copilot has no
+commands of its own, so none are created. Patterns are written as `applyTo`, or as `paths` where the file has that.
+
 The log of a session is no documented file format; the import is checked with logs that 1.0.129 wrote (`fixtures/traces/copilot-cli`):
 
 - Hooks are logged by event. One entry says that the hooks of `preToolUse` were due for a call of `bash`, not which hooks

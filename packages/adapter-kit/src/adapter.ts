@@ -463,7 +463,11 @@ export interface HeadlessCli {
    * cannot express the sandbox's rules. It may only change the copy.
    */
   prepare?(workdir: string): Promise<void>;
-  invocation(request: RunRequest, sandbox: SandboxInfo): HeadlessInvocation;
+  /** May read the working copy (`request.workdir`, a host path); changes nothing. */
+  invocation(
+    request: RunRequest,
+    sandbox: SandboxInfo,
+  ): HeadlessInvocation | Promise<HeadlessInvocation>;
   collect(exit: HeadlessExit, request: RunRequest): Promise<RunOutcome>;
 }
 

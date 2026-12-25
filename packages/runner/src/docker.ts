@@ -265,7 +265,7 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
       command: "node",
       args: [MOCK_SERVER, `${SANDBOX_MOCKS}/mock-${i}.json`, name],
     }));
-    const invocation = cli.invocation(request, {
+    const invocation = await cli.invocation(request, {
       home: SANDBOX_HOME,
       workdir: SANDBOX_WORKDIR,
       mcp,

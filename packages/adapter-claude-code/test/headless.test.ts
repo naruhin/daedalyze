@@ -103,8 +103,8 @@ describe("Claude Code headless run", () => {
     expect(adapter.headless).toBe(headless);
   });
 
-  it("runs print mode with the session id, limits and no MCP servers", () => {
-    const inv = headless.invocation(request({ model: "sonnet", maxCostUsd: 0.5 }), sandbox);
+  it("runs print mode with the session id, limits and no MCP servers", async () => {
+    const inv = await headless.invocation(request({ model: "sonnet", maxCostUsd: 0.5 }), sandbox);
     expect(inv.argv.slice(0, 3)).toEqual(["claude", "-p", "--fix the failing test"]);
     const flag = (name: string) => inv.argv[inv.argv.indexOf(name) + 1];
     expect(flag("--session-id")).toBe(RUN);
@@ -126,8 +126,8 @@ describe("Claude Code headless run", () => {
     ]);
   });
 
-  it("starts only the runner's mock MCP servers, under the replaced servers' names", () => {
-    const inv = headless.invocation(request(), {
+  it("starts only the runner's mock MCP servers, under the replaced servers' names", async () => {
+    const inv = await headless.invocation(request(), {
       ...sandbox,
       mcp: [
         { name: "tracker", command: "node", args: ["/opt/m.mjs", "/opt/dz-mocks/mock-0.json"] },
@@ -144,19 +144,19 @@ describe("Claude Code headless run", () => {
         },
       },
     });
-    const none = headless.invocation(request(), sandbox);
+    const none = await headless.invocation(request(), sandbox);
     expect(none.argv[none.argv.indexOf("--mcp-config") + 1]).toBe('{"mcpServers":{}}');
   });
 
-  it("marks the working directory trusted, so the project's permission rules apply", () => {
-    const inv = headless.invocation(request(), sandbox);
+  it("marks the working directory trusted, so the project's permission rules apply", async () => {
+    const inv = await headless.invocation(request(), sandbox);
     expect(JSON.parse(inv.homeFiles[".claude.json"] ?? "")).toEqual({
       projects: { [sandbox.workdir]: { hasTrustDialogAccepted: true } },
     });
   });
 
-  it("puts tool lists last and refuses unlisted tools", () => {
-    const inv = headless.invocation(
+  it("puts tool lists last and refuses unlisted tools", async () => {
+    const inv = await headless.invocation(
       request({ allowedTools: ["Read", "Bash(npm test *)"], disallowedTools: ["WebFetch"] }),
       sandbox,
     );

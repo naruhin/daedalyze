@@ -191,7 +191,11 @@ const WRITE_TIMEOUT_MS = 60_000;
  */
 export function writeConformanceSuite(
   adapter: HarnessAdapter,
-  options: Pick<ConformanceOptions, "fixture"> & { writes: readonly string[] },
+  options: Pick<ConformanceOptions, "fixture"> & {
+    writes: readonly string[];
+    /** Keys the vendor keeps a field under, where they are not called like it. */
+    keys?: Partial<Record<EditField, readonly string[]>>;
+  },
 ): void {
   describe(`write conformance: ${adapter.id} on fixture "${basename(options.fixture)}"`, () => {
     for (const ending of ["\n", "\r\n"]) {
@@ -251,17 +255,27 @@ export function writeConformanceSuite(
                 // Rules belong to the text around them.
                 const isPart = (n: IRNode) =>
                   n.id === id || (n.kind === "rule" && n.source.file === source.file);
+                // A file that is there only by an import goes with the import.
+                const brought = new Set(
+                  [...before.nodes, ...after.nodes].flatMap((n) =>
+                    n.ext?.importedOnly ? [n.source.file] : [],
+                  ),
+                );
                 const others = (ir: HarnessIR) =>
                   ir.nodes
                     .filter((n) => !isPart(n) && n.source.file !== source.file)
+                    .filter((n) => !brought.has(n.source.file))
                     .map(withoutPlace);
                 if (op.op !== "remove") expect(others(after), label).toEqual(others(before));
                 else {
                   // What the component stood in for or shadowed may load now, but nothing else goes.
-                  const left = new Set(after.nodes.map((n) => n.id));
+                  // By place: of two with one name the id of the second may change.
+                  const placeOf = (n: Pick<IRNode, "kind" | "name">, file: string) =>
+                    JSON.stringify([n.kind, n.name, file]);
+                  const left = new Set(after.nodes.map((n) => placeOf(n, n.source.file)));
                   const gone = others(before).filter(
                     (n) =>
-                      !left.has(n.id) &&
+                      !left.has(placeOf(n, n.source)) &&
                       !(node.kind === "skill" && isInside(n.source, source.file)),
                   );
                   expect(gone, label).toEqual([]);
@@ -281,11 +295,10 @@ export function writeConformanceSuite(
                 if (op.op === "setField") {
                   const changed = after.nodes.find((n) => n.id === id);
                   expect(changed, label).toBeDefined();
-                  const { [op.field]: _was, ...was } = asRecord(
-                    before.nodes.find((n) => n.id === id)?.raw,
-                  );
-                  const { [op.field]: _is, ...is } = asRecord(changed?.raw);
-                  expect(is, label).toEqual(was);
+                  const keys = options.keys?.[op.field] ?? [op.field];
+                  const rest = (n: IRNode | undefined) =>
+                    Object.entries(asRecord(n?.raw)).filter(([key]) => !keys.includes(key));
+                  expect(rest(changed), label).toEqual(rest(before.nodes.find((n) => n.id === id)));
                   const rules = (ir: HarnessIR) =>
                     ir.nodes.flatMap((n) => (n.kind === "rule" && isPart(n) ? [n.text] : []));
                   expect(rules(after), label).toEqual(rules(before));

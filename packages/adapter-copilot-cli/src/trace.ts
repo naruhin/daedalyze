@@ -490,6 +490,27 @@ export async function* importTrace(source: TraceSource): AsyncIterable<TraceEven
   yield reader.end();
 }
 
+/**
+ * Tool inputs and the final reply of a headless run, for the graders. They
+ * stay in memory; `importTrace` keeps digests only.
+ */
+export async function runDetails(
+  source: TraceSource,
+): Promise<{ toolInputs: Map<string, unknown>; lastMessage?: string }> {
+  const toolInputs = new Map<string, unknown>();
+  let lastMessage: string | undefined;
+  for (const { entry } of await readJsonLines(source.path)) {
+    const data = obj(entry.data);
+    const callId = str(data?.toolCallId);
+    if (entry.type === "tool.execution_start" && callId)
+      toolInputs.set(callId, data?.arguments ?? null);
+    // What a subagent says is no reply to the user.
+    if (entry.type === "assistant.message" && !entry.agentId)
+      lastMessage = str(data?.content) || lastMessage;
+  }
+  return { toolInputs, ...(lastMessage !== undefined ? { lastMessage } : {}) };
+}
+
 /** Prompts the user typed; tasks of subagents and notices of Copilot are none. */
 export async function* minePrompts(source: TraceSource): AsyncIterable<MinedPrompt> {
   const prompts: MinedPrompt[] = [];

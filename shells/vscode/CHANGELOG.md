@@ -32,6 +32,7 @@
   repository has files for it (`.github/copilot-instructions.md`, `.github/skills`, ...). With the user layer come
   `~/.copilot`, installed plugins and the policy files of an organization.
 - Past sessions of Copilot CLI are imported too, and coverage tells which components they used.
+- Components of Copilot CLI can be edited, created and removed.
 
 ## 0.1.3 (2026-12-24)
 
