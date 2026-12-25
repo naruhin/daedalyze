@@ -724,7 +724,7 @@ export function compareArms(records: readonly RunRecord[]): ArmComparison[] {
       const scores = (runs: readonly RunRecord[]) =>
         useOnly ? [] : runs.map((r) => resultScore(r, component)).filter((s) => s !== null);
       const sides = { with: scores(own), without: scores(other) };
-      cases.push(sides);
+      cases.push({ name: `${dataset}/${scenario}`, ...sides });
       const use = useCount(own, component);
       const all = sides.with.length > 0 && sides.without.length > 0 ? Object.values(sides) : [];
       const every = (score: number) =>

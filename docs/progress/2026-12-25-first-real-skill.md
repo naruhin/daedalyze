@@ -16,7 +16,8 @@ claude-sonnet-5-5, $8.00. Verdict: **helps**, 0.87 with it and 0.67 without it, 
 - The verdict rests on one case. Without `/healthz`, where nobody documented the endpoint unless the skill was there, the same
   test says "no difference", p = 1. The verdict holds when any other case is left out.
 - So "helps" is too strong a word for what was seen: it helps with a feature whose documentation nobody asked for. The first
-  full run, on the made-up shop, also got nearly all of its difference from one case. A verdict should say so.
+  full run, on the made-up shop, also got nearly all of its difference from one case. `dz prove` and `run --ablate` now say
+  "helps in one case" and name it (`onlyIn` in the JSON); so does the check of `dz optimize`, and the Tests screen.
 - The two tasks of a new kind (`/healthz`, TLS paths) were written by hand, by the author of the description, because the model
   repeated the kinds the description was tuned on. The criterion of the shim case lost a demand for a numbered file.
 - The shim case asks for a rejected alternative that its request does not name. Most records said that none was given, which is

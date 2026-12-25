@@ -17,7 +17,7 @@ import {
   scoreText,
   spanText,
   tellingText,
-  VERDICT_WORD,
+  verdictWord,
 } from "./prove-result.ts";
 import { cut, plainText, wrap } from "./style.ts";
 
@@ -167,7 +167,7 @@ const lines = (text: string, width: number): string[] =>
 
 export function cardSvg(r: ProofResult): string {
   const { arm } = r;
-  const word = VERDICT_WORD[arm.verdict.kind];
+  const word = verdictWord(arm.verdict);
   const title = cut(plainText(r.label), 52);
   const out: string[] = [];
   let y = 38;

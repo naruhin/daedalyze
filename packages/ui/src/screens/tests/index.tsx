@@ -411,16 +411,17 @@ type Verdict = NonNullable<Tests["ablation"]>["arms"][number]["verdict"];
 const VERDICT_TONE: Partial<Record<Verdict["kind"], string>> = { helps: "ok", harms: "bad" };
 
 /** The numbers are those of `VERDICT` in the runner, which the page does not load. */
-function verdictTitle({ kind, p, cases, runs, failed }: Verdict): string {
+function verdictTitle({ kind, p, cases, runs, failed, onlyIn }: Verdict): string {
   const chance =
     p === null
       ? ""
       : `: chance alone gives such a difference in ${(p * 100).toFixed(p < 0.1 ? 1 : 0)}% of cases`;
+  const where = onlyIn ? `, but only in ${onlyIn}: the other scenarios do not show it` : "";
   switch (kind) {
     case "helps":
-      return `Worse without it${chance}`;
+      return `Worse without it${where}${chance}`;
     case "harms":
-      return `Better without it${chance}`;
+      return `Better without it${where}${chance}`;
     case "no-difference":
       return `No difference shown in these scenarios${chance}. A small one shows only in many runs`;
     case "not-used":
@@ -492,6 +493,7 @@ function Ablation({ ablation }: { ablation: NonNullable<Tests["ablation"]> }) {
                       >
                         {delta !== null && `${delta > 0 ? "+" : ""}${delta.toFixed(2)} `}
                         {a.verdict.kind.replaceAll("-", " ")}
+                        {a.verdict.onlyIn && " in one scenario"}
                       </span>
                     )}
                   </td>

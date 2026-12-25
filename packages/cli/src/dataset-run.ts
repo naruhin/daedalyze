@@ -266,12 +266,14 @@ export function missingText({ cases, runs, failed = 0 }: ArmVerdict): string {
 /** Skills and agents are picked by their description; hooks, files and servers are not. */
 const pickedByDescription = (id: string) => /^[^:]+:(skill|agent):/.test(id);
 
+const oneCase = ({ onlyIn }: ArmVerdict) => (onlyIn ? ` in one scenario (${onlyIn})` : "");
+
 function verdictText(v: ArmVerdict, component: string): string {
   switch (v.kind) {
     case "helps":
-      return `helps: worse without it, ${chanceText(v)}`;
+      return `helps${oneCase(v)}: worse without it, ${chanceText(v)}`;
     case "harms":
-      return `harms: better without it, ${chanceText(v)}`;
+      return `harms${oneCase(v)}: better without it, ${chanceText(v)}`;
     case "no-difference":
       return `no difference shown in these scenarios, ${chanceText(v)}`;
     case "not-used":

@@ -45,13 +45,16 @@ export interface ProofResult {
   command: string;
 }
 
-export const VERDICT_WORD: Record<ArmComparison["verdict"]["kind"], string> = {
+const VERDICT_WORD: Record<ArmComparison["verdict"]["kind"], string> = {
   helps: "helps",
   harms: "harms",
   "no-difference": "no difference",
   "not-used": "not used",
   "not-enough-data": "not enough data",
 };
+
+export const verdictWord = ({ kind, onlyIn }: ArmComparison["verdict"]): string =>
+  `${VERDICT_WORD[kind]}${onlyIn ? " in one case" : ""}`;
 
 export const scoreText = (n: number | null): string => (n === null ? "-" : n.toFixed(2));
 export const spanText = (r: Range): string =>
@@ -194,6 +197,12 @@ function rarelyUsedText({ arm, kind, use }: ProofResult): string | undefined {
 
 function verdictMeaning({ arm, kind }: ProofResult): string[] {
   const { verdict: v, delta } = arm;
+  if (v.onlyIn) {
+    return [
+      `Only ${v.onlyIn} is ${v.kind === "helps" ? "worse" : "better"} without it by more than chance.`,
+      "The other cases do not show it: more cases of that kind would tell whether it holds.",
+    ];
+  }
   switch (v.kind) {
     case "helps":
       return ["Without it the results of these cases are worse, by more than chance."];
@@ -282,7 +291,7 @@ export function resultText(r: ProofResult): string {
   const notes = [tellingText(r), tooHardText(r)].filter((line) => line !== undefined);
   const out = [
     "",
-    `${r.label} on ${arm.vendor}: ${VERDICT_WORD[v.kind]}`,
+    `${r.label} on ${arm.vendor}: ${verdictWord(v)}`,
     ...meaning(r).map((line) => `  ${line}`),
     ...notes.map((line) => `  ${line}`),
     ...(v.kind === "no-difference" ? ["  A small effect needs more --runs or --cases."] : []),

@@ -13,7 +13,7 @@ import {
   thresholdText,
   tooHardText,
   useText,
-  VERDICT_WORD,
+  verdictWord,
 } from "./prove-result.ts";
 import { code, folded, table, text } from "./report-markdown.ts";
 
@@ -24,7 +24,7 @@ export function resultMarkdown(r: ProofResult): string {
   // A name with a backtick must not end the block.
   const fence = "`".repeat(Math.max(3, ...(r.command.match(/`+/g) ?? []).map((t) => t.length + 1)));
   const out = [
-    `### ${text(r.label)}: ${VERDICT_WORD[v.kind]}`,
+    `### ${text(r.label)}: ${verdictWord(v)}`,
     "",
     [...meaning(r), tellingText(r), tooHardText(r)].filter((line) => line !== undefined).join(" "),
     "",

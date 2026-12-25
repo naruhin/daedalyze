@@ -71,6 +71,32 @@ describe("verdictOf", () => {
     expect(v.kind).toBe("no-difference");
   });
 
+  it("names the one case a verdict rests on", () => {
+    const named = (name: string, withIt: number, without: number) => ({
+      name,
+      with: runs(withIt, 5),
+      without: runs(without, 5),
+    });
+    // The first full run of a real skill: 1.00 and 0.00 in one case, next to nothing elsewhere.
+    const real = [
+      named("health", 5, 0),
+      named("shim", 1, 0),
+      ...["a", "b", "c", "d"].map((n) => named(n, 5, 5)),
+    ];
+    expect(verdictOf(real)).toMatchObject({ kind: "helps", onlyIn: "health" });
+    const turned = real.map((c) => ({ name: c.name, with: c.without, without: c.with }));
+    expect(verdictOf(turned)).toMatchObject({ kind: "harms", onlyIn: "health" });
+    // A second one shows it as well.
+    const two = [named("tls", 5, 0), ...real];
+    expect(verdictOf(two)).toMatchObject({ kind: "helps" });
+    expect(verdictOf(two)).not.toHaveProperty("onlyIn");
+    // Differences of the same size: with fewer runs none is left, but none of them is the one.
+    const even = [named("a", 5, 2), named("b", 5, 2), named("c", 5, 2)];
+    expect(verdictOf(even)).toMatchObject({ kind: "helps" });
+    expect(verdictOf(even)).not.toHaveProperty("onlyIn");
+    expect(verdictOf(cases(3, 4, 4))).not.toHaveProperty("onlyIn");
+  });
+
   it("says first that the component was not used", () => {
     expect(verdictOf(cases(3, 5, 0), true).kind).toBe("not-used");
   });

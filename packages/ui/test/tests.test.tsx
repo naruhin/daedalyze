@@ -81,13 +81,21 @@ describe("Tests screen", () => {
       delta,
       verdict: { kind, p, cases: 3, runs: 5 },
     });
-    const arms = [arm("one", -0.6, "helps", 0.004), arm("two", -0.1, "no-difference", 0.7)];
+    const three = arm("three", -0.3, "helps", 0.004);
+    const arms = [
+      arm("one", -0.6, "helps", 0.004),
+      arm("two", -0.1, "no-difference", 0.7),
+      { ...three, verdict: { ...three.verdict, onlyIn: "default/ship" } },
+    ];
     renderWith(
       <TestsScreen />,
       fakeTransport({ "tests/get": () => ({ ...tests, ablation: { ...tests.ablation, arms } }) }),
     );
     expect((await screen.findByText("-0.60 helps")).title).toBe(
       "Worse without it: chance alone gives such a difference in 0.4% of cases",
+    );
+    expect(screen.getByText("-0.30 helps in one scenario").title).toContain(
+      "but only in default/ship: the other scenarios do not show it",
     );
     expect(screen.getByText("-0.10 no difference").title).toContain("in 70% of cases");
   });

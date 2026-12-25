@@ -1145,6 +1145,9 @@ scores give the same verdict, in whatever order the runs ended.
 
 - p comes from a two-sided permutation test: the runs of a scenario are dealt out to the two sides at random, 20,000 times with
   a fixed seed, and p is the share of deals with a difference at least as large as the real one.
+- A verdict that rests on one scenario says so: "helps in one case", with its name (`onlyIn`). This is the case when it has more
+  than half of the whole difference and the test finds none in the others. The scenarios of a small effect may each be needed for
+  p, because fewer runs are left without them; none of them is named.
 - A scenario that failed in every run on both sides (`failed` counts them) may be too hard to show anything, so "no difference"
   does not rest on it. One that always passed does count: the agent does the work without the component.
 - In a simulation with a component that does nothing, 3 scenarios of 5 runs gave a wrong "helps" or "harms" in about 2 % of cases.
