@@ -26,6 +26,7 @@ export function kindLabel(kind: string, options: { plural?: boolean } = {}): str
 const VENDOR: Record<string, [name: string, mono: string]> = {
   "claude-code": ["Claude Code", "CC"],
   codex: ["Codex", "CX"],
+  "copilot-cli": ["Copilot CLI", "CP"],
   opencode: ["OpenCode", "OC"],
   cursor: ["Cursor", "CU"],
   custom: ["Custom", "CU"],

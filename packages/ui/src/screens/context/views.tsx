@@ -60,7 +60,7 @@ export function ItemCards({ model }: { model: ItemsModel }) {
         const name = node?.name ?? line.name;
         return (
           <li
-            key={line.nodeId}
+            key={`${line.nodeId} ${line.reason}`}
             className="ld-slot"
             data-big={big ? "" : undefined}
             data-dead={dead ? "" : undefined}
@@ -184,7 +184,7 @@ export function RankList({ model }: { model: ItemsModel }) {
               : `${u.partial ? "≥" : ""}${formatNumber(u.uses)}×`;
         return (
           <li
-            key={line.nodeId}
+            key={`${line.nodeId} ${line.reason}`}
             className="ld-rank"
             data-dead={dead ? "" : undefined}
             data-off={off.has(line.nodeId) ? "" : undefined}
@@ -290,7 +290,7 @@ export function Treemap({ model }: { model: ItemsModel }) {
         const tiny = small && !(r.w >= 48 && r.h >= 40);
         return (
           <button
-            key={line.nodeId}
+            key={`${line.nodeId} ${line.reason}`}
             type="button"
             className="ld-tm"
             data-dead={dead ? "" : undefined}

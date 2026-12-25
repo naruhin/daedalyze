@@ -38,6 +38,12 @@ export interface Detection {
    * repository supports: `drift` and scenario runs leave it out unless asked.
    */
   borrowed?: true;
+  /**
+   * With `borrowed`: nearly every repository has such files, so they do not show
+   * that this vendor is used here. Its part then stands next to the harness, for
+   * those who ask for it, and is no part of the findings and edits.
+   */
+  apart?: true;
   /** Version of the vendor CLI, when it is installed and was asked. */
   cliVersion?: string;
 }

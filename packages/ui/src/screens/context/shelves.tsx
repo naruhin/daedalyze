@@ -153,7 +153,7 @@ export function LinkedShelf({ lines }: { lines: NonNullable<Report["linked"]> })
       />
       <ul className="ld-shelf">
         {lines.map((line) => (
-          <li key={line.nodeId}>
+          <li key={`${line.nodeId} ${line.reason}`}>
             <MiniCard
               kind={line.kind}
               name={line.name}

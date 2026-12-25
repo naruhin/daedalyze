@@ -10,7 +10,7 @@ manual, because a trusted publisher can only be set on a package that already ex
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
 | npm organisation      | `daedalyze` on npmjs.com, 2FA on the account                                                                                                                                                                                                                                                                                                                       | Done              |
 | GitHub                | Public repository `naruhin/daedalyze`; `repository`, `homepage` and `bugs` in every published manifest                                                                                                                                                                                                                                                             | Done              |
-| npm trusted publish   | After the first release, on each of the ten packages: Settings → Trusted Publisher → GitHub Actions, repository `naruhin/daedalyze`, workflow `release.yml`, no environment                                                                                                                                                                                        | Done (0.1.1-rc.0) |
+| npm trusted publish   | After the first release, on each of the packages: Settings → Trusted Publisher → GitHub Actions, repository `naruhin/daedalyze`, workflow `release.yml`, no environment                                                                                                                                                                                            | Done (0.1.1-rc.0) |
 | VS Code Marketplace   | A publisher on marketplace.visualstudio.com/manage (Microsoft account); its id `daedalyze` is the `publisher` of `shells/vscode/package.json`; on the publisher, Trusted Publishing → a policy for `naruhin` / `daedalyze` / `release.yml`, no environment; the repository variable `VSCE_PUBLISH` = `true`. No PAT: global Azure DevOps PATs retire on 2027-01-27 | Done              |
 | Open VSX              | See [below](#open-vsx)                                                                                                                                                                                                                                                                                                                                             | Done              |
 | JetBrains Marketplace | See [below](#jetbrains-marketplace)                                                                                                                                                                                                                                                                                                                                | Done              |
@@ -121,6 +121,12 @@ npx @daedalyze/cli@0.1.0 --version    # from an empty directory
 
 Then set the trusted publishers (table above), commit, and tag `v0.1.0` so the workflow creates
 the GitHub release and the `v0` tag of the action; the npm step skips what is already published.
+
+## A new package
+
+A package that is not on npm yet, such as `@daedalyze/adapter-copilot-cli`, cannot be published by the workflow: a trusted
+publisher is set on a package that exists. Before the tag of the first release with it, publish it once by hand
+(`pnpm release:publish` skips the ones that are there), then set its trusted publisher.
 
 ## What the scripts do
 

@@ -3,6 +3,7 @@
 //   pnpm tsx scripts/scan.ts <путь к репозиторию> [--launch <каталог>] [--user] [--home <каталог>]
 import { adapter as claudeCode } from "../packages/adapter-claude-code/src/index.ts";
 import { adapter as codex } from "../packages/adapter-codex/src/index.ts";
+import { adapter as copilotCli } from "../packages/adapter-copilot-cli/src/index.ts";
 import { adapter as custom } from "../packages/adapter-custom/src/index.ts";
 import {
   defaultResolveContext,
@@ -37,7 +38,7 @@ console.log(`каталог запуска: ${launchDir ?? "."}, слои: ${lay
 console.log(`корни харнесса: ${(await discoverRoots(repo)).join(", ")}`);
 
 const parts: HarnessIR[] = [];
-for (const adapter of [claudeCode, codex, custom]) {
+for (const adapter of [claudeCode, codex, copilotCli, custom]) {
   if (!(await adapter.detect(repo))) {
     console.log(`\n${adapter.id}: не найден`);
     continue;

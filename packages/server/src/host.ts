@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { adapter as claudeCode } from "@daedalyze/adapter-claude-code";
 import { adapter as codex } from "@daedalyze/adapter-codex";
+import { adapter as copilotCli } from "@daedalyze/adapter-copilot-cli";
 import { adapter as custom, usedByPlaces } from "@daedalyze/adapter-custom";
 import {
   CONFIG_FILE,
@@ -60,7 +61,7 @@ import type { ChangedFile } from "./protocol.ts";
  */
 
 /** Built-in adapters. Third-party adapters load only from explicit config (phase 1+). */
-export const ADAPTERS: readonly HarnessAdapter[] = [claudeCode, codex, custom];
+export const ADAPTERS: readonly HarnessAdapter[] = [claudeCode, codex, copilotCli, custom];
 
 /** An error of configuration or environment: exit code 3, JSON-RPC error `ConfigError`. */
 export class UsageError extends Error {}
@@ -88,6 +89,12 @@ export interface Harness {
   config: DaedalyzeConfig;
   roots: string[];
   parts: LoadedPart[];
+  /**
+   * Vendors that would only read the files of others and may not be used here
+   * (`Detection.apart`): no part of `ir` and `diagnostics`, but with a budget on
+   * request. One that the config names under `usedBy` is in `parts`.
+   */
+  apart: LoadedPart[];
   /** What the adapters skipped or could not read, for `lint`. */
   diagnostics: SourceDiagnostic[];
   /** All parts merged, with `references` edges between vendors. */
@@ -121,11 +128,14 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
 
   const parts: LoadedPart[] = [];
   const diagnostics: SourceDiagnostic[] = [];
+  const apart: LoadedPart[] = [];
+  const named = new Set(Object.values(usedBySource({ config })).flat());
   for (const adapter of ADAPTERS) {
-    if (adapter.diagnose) diagnostics.push(...(await adapter.diagnose(repo, layers)));
     const detection = await adapter.detect(repo, layers);
+    const aside = detection?.apart === true && !named.has(adapter.id);
+    if (adapter.diagnose && !aside) diagnostics.push(...(await adapter.diagnose(repo, layers)));
     if (!detection) continue;
-    parts.push({
+    (aside ? apart : parts).push({
       adapter,
       ir: await adapter.parse(repo, layers),
       files: detection.files,
@@ -142,6 +152,7 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
     config,
     roots: await discoverRoots(repo),
     parts,
+    apart,
     diagnostics,
     ir: await linkReferences(ir, repo),
   };
@@ -257,11 +268,12 @@ export function sameReading(a: Reading, b: Reading): boolean {
     JSON.stringify(
       [...log.files].flatMap(([path, { digest }]) => (digest ? [[path, digest]] : [])).sort(),
     );
-  const facts = ({ harness: { config, roots, parts, diagnostics, ir } }: Reading) =>
+  const facts = ({ harness: { config, roots, parts, apart, diagnostics, ir } }: Reading) =>
     JSON.stringify([
       config,
       roots,
       parts.map((p) => [p.adapter.id, p.files, p.borrowed]),
+      apart.map((p) => [p.adapter.id, p.files, p.ir]),
       diagnostics,
       ir,
     ]);
@@ -351,7 +363,7 @@ export async function budgetReports(
   const budgets = budgetConfig(harness.config);
   const reader = new SourceReader(harness.repo);
   // Each vendor is its own session; `custom` sources are only read when told to.
-  const parts = harness.parts.filter(
+  const parts = [...harness.parts, ...(options.vendor ? harness.apart : [])].filter(
     (part) =>
       part.adapter.id !== "custom" && (!options.vendor || part.adapter.id === options.vendor),
   );

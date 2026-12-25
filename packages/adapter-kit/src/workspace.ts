@@ -7,16 +7,33 @@ import { listDir, readText, walk } from "./fs.ts";
 /** Entries whose presence marks a directory as a harness root. */
 const ROOT_MARKERS = [".claude", ".codex", ".agents", ".opencode", "CLAUDE.md", "AGENTS.md"];
 
+/** `.github` marks one only with an entry of a harness in it. */
+const GITHUB = ".github";
+const GITHUB_MARKERS = [
+  "copilot-instructions.md",
+  "instructions",
+  "agents",
+  "skills",
+  "hooks",
+  "copilot",
+  "mcp.json",
+];
+
 /**
  * Repo-relative directories that carry harness configuration of any vendor:
- * `.claude/`, `.codex/`, `.agents/`, `.opencode/`, `CLAUDE.md` or `AGENTS.md`.
+ * `.claude/`, `.codex/`, `.agents/`, `.opencode/`, `CLAUDE.md` or `AGENTS.md`,
+ * or a `.github/` with files for Copilot.
  * The root is `"."`. Dependency and VCS directories are skipped.
  */
 export async function discoverRoots(repo: RepoRef): Promise<string[]> {
   const roots = new Set<string>();
   const check = async (dir: string): Promise<void> => {
-    const markers = await listDir(repo.root, dir, ROOT_MARKERS);
-    if (markers.length > 0) roots.add(dir === "" ? "." : dir);
+    const found = await listDir(repo.root, dir, [...ROOT_MARKERS, GITHUB]);
+    const github = found.some((e) => e.name === GITHUB)
+      ? await listDir(repo.root, posix.join(dir, GITHUB), GITHUB_MARKERS)
+      : [];
+    if (github.length > 0 || found.some((e) => e.name !== GITHUB))
+      roots.add(dir === "" ? "." : dir);
   };
   await check("");
   const dirs = new Set<string>();
@@ -30,7 +47,8 @@ export async function discoverRoots(repo: RepoRef): Promise<string[]> {
     return false;
   });
   for (const dir of [...dirs].sort()) {
-    if (dir.split("/").some((segment) => ROOT_MARKERS.includes(segment))) continue;
+    if (dir.split("/").some((segment) => ROOT_MARKERS.includes(segment) || segment === GITHUB))
+      continue;
     await check(dir);
   }
   return [...roots].sort((a, b) => (a === "." ? -1 : b === "." ? 1 : a.localeCompare(b, "en")));

@@ -406,6 +406,8 @@ export const LINT_RULES: readonly LintRule[] = [
         if (node.kind !== "instruction" || node.load !== "never" || typeof reason !== "string") {
           return [];
         }
+        // The text is in the context, from the other file.
+        if (reason === "same-text") return [];
         return [
           {
             ...at(node),
@@ -417,7 +419,11 @@ export const LINT_RULES: readonly LintRule[] = [
                   ? "The settings leave only managed instructions on; change the setting or delete the file."
                   : reason === "empty"
                     ? "Delete the empty file or write the guidance into it."
-                    : "It only applies when the session starts in or below its directory; move shared guidance up.",
+                    : reason === "excluded"
+                      ? "Its excludeAgent leaves this agent out; take the field away if that is not meant."
+                      : reason === "pattern-outside-directory"
+                        ? "Its patterns start from the root of the repository; write the directory in front of them."
+                        : "It only applies when the session starts in or below its directory; move shared guidance up.",
           },
         ];
       });

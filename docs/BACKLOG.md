@@ -38,7 +38,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I8  | Test runs from the UI                 | Important    | L    | Partly (Screens)     | I9         | Not started |
 | I9  | `dz doctor`                           | Important    | S    | Specified            | —          | Done        |
 | I10 | Custom harnesses in any layout        | Important    | L    | Partly (`custom`)    | —          | Done        |
-| I11 | Copilot CLI adapter                   | Important    | L    | Yes                  | M1         | Not started |
+| I11 | Copilot CLI adapter                   | Important    | L    | Yes                  | M1         | In progress |
 | I12 | Cursor adapter                        | Important    | L    | Partly (vendors)     | M1         | Not started |
 | N1  | Trends over time                      | Nice to have | M    | New                  | —          | Not started |
 | N2  | Automatic import of new logs          | Nice to have | S    | New                  | —          | Not started |
@@ -467,10 +467,13 @@ what is not supported; the documentation has an example config for each supporte
 
 **Steps**
 
-1. `detect`, `parse` and `resolveContext`: instructions, agents, skills, `.github/hooks/*.json`, MCP.
-2. Import of sessions from `~/.copilot/session-state/<id>/events.jsonl`. The format is not an official
+1. `detect`, `parse` and `resolveContext`: instructions, agents, skills, `.github/hooks/*.json`, MCP. Done for the
+   files of a repository, compared with the real CLI 1.0.129.
+2. The user layer (`~/.copilot`), plugins and the policy of an organization.
+3. Import of sessions from `~/.copilot/session-state/<id>/events.jsonl`. The format is not an official
    API, so the adapter names the checked versions.
-3. Headless runs, after the open question in `SPEC.md` is answered.
+4. Headless runs and editing. The CLI has a non-interactive mode with JSON output.
+5. Live.
 
 **Requirements**
 

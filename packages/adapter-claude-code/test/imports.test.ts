@@ -1,8 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { atImports } from "@daedalyze/adapter-kit";
 import { afterEach, describe, expect, it } from "vitest";
-import { importsIn } from "../src/imports.ts";
 import { adapter } from "../src/index.ts";
 
 const bases: string[] = [];
@@ -49,7 +49,7 @@ describe("@path imports", () => {
       '@"quoted.md" @back\\slash.md',
       "@last.md",
     ].join("\n");
-    expect(importsIn(text)).toEqual([
+    expect(atImports(text)).toEqual([
       { path: "docs/a.md", line: 4 },
       { path: "../b.md", line: 4 },
       { path: "Design Docs/c.md", line: 9 },

@@ -1,0 +1,293 @@
+{
+  "1.0.129": {
+    "instructions of the root and the launch directory and between": [
+      "I-0",
+      "I-1",
+      "I-2",
+      "I-3",
+      "I-a0",
+      "I-a1",
+      "I-a2",
+      "I-a3",
+      "I-ab0",
+      "I-ab1",
+      "I-ab2",
+      "I-ab3"
+    ],
+    "files that are not read": ["I-yes"],
+    ".claude/CLAUDE.md by directory": ["I-dot", "I-dot-a", "I-dot-b", "I-root"],
+    "copies of one text": ["I-same"],
+    "an empty file": ["I-claude"],
+    "instructions below the launch directory": [
+      "on view: I-a0",
+      "on view: I-a1",
+      "on view: I-a2",
+      "on view: I-a3",
+      "on view: I-ab0",
+      "on view: I-ab1",
+      "on view: I-ab2",
+      "on view: I-ab3",
+      "on view: I-dot"
+    ],
+    "a file next to the launch directory": [
+      "I-a0",
+      "I-a1",
+      "I-a2",
+      "I-a3",
+      "on view: I-z0",
+      "on view: I-z1",
+      "on view: I-z2",
+      "on view: I-z3"
+    ],
+    "scoped instructions": [
+      "I-all",
+      "I-none",
+      "I-review",
+      "listed .github/instructions/list.instructions.md for src/**, x",
+      "listed .github/instructions/name.instructions.md for *.ts",
+      "listed .github/instructions/py.instructions.md for **/*.py",
+      "listed .github/instructions/src.instructions.md for src/**, lib/**",
+      "listed .github/instructions/ts.instructions.md for **/*.ts",
+      "on view: I-list",
+      "on view: I-name",
+      "on view: I-src",
+      "on view: I-ts"
+    ],
+    "rules of .claude": [
+      "I-none",
+      "listed .claude/rules/apply.md for src/**",
+      "listed .claude/rules/deep/ts.md for src/**",
+      "listed .claude/rules/py.md for lib/**",
+      "on view: I-apply",
+      "on view: I-ts"
+    ],
+    "scoped instructions by directory": [
+      "I-own-none",
+      "I-root-none",
+      "listed .github/instructions/r.instructions.md for a/**",
+      "listed .github/instructions/rs.instructions.md for src/**",
+      "listed a/b/.claude/rules/r.md for src/**",
+      "listed a/b/.github/instructions/l.instructions.md for src/**",
+      "on view: I-root-scoped"
+    ],
+    "scoped instructions below the launch directory": [
+      "on view: I-from-root",
+      "on view: I-none",
+      "on view: I-rule-none"
+    ],
+    "scoped instructions next to the launch directory": ["on view: I-none", "on view: I-scoped"],
+    "scoped instructions between the root and the launch directory": [],
+    "patterns": [
+      "I-blank",
+      "I-star",
+      "I-stars",
+      "listed .github/instructions/a.instructions.md for ./src/**",
+      "listed .github/instructions/b.instructions.md for /src/**",
+      "listed .github/instructions/c.instructions.md for src",
+      "listed .github/instructions/d.instructions.md for src/",
+      "listed .github/instructions/e.instructions.md for **/*.{ts,js}",
+      "listed .github/instructions/f.instructions.md for x.ts",
+      "listed .github/instructions/g.instructions.md for src/*",
+      "listed .github/instructions/k.instructions.md for **, src/**",
+      "on view: I-all-list",
+      "on view: I-braces",
+      "on view: I-dot",
+      "on view: I-file"
+    ],
+    "headers of scoped instructions": [
+      "listed .claude/rules/bare.md for **/*.ts",
+      "listed .github/instructions/bare-src.instructions.md for src/**",
+      "listed .github/instructions/bare.instructions.md for **/*.ts",
+      "listed .github/instructions/both.instructions.md for src/**",
+      "listed .github/instructions/broken.instructions.md for src/**",
+      "listed .github/instructions/empty.instructions.md for src/**",
+      "listed .github/instructions/paths.instructions.md for src/**",
+      "on view: I-bad",
+      "on view: I-bare",
+      "on view: I-bare-src",
+      "on view: I-both",
+      "on view: I-paths",
+      "on view: I-rule-bare"
+    ],
+    "imports": [
+      "I-agents",
+      "I-claude",
+      "I-copilot",
+      "I-deep",
+      "I-four",
+      "I-from-github",
+      "I-from-root",
+      "I-gemini",
+      "I-modular",
+      "I-one",
+      "I-three",
+      "I-two"
+    ],
+    "a file that is read by itself and imported": ["I-agents (2 times)", "I-claude"],
+    "a file with nothing but an import": ["I-agents (2 times)"],
+    "a file imported twice": ["I-agents (2 times)", "I-claude", "I-x (2 times)"],
+    "imports in a chain": ["I-0", "I-1", "I-2", "I-3", "I-4", "I-5", "I-6", "I-7", "I-8"],
+    "imports out of the launch directory and to other files": ["I-agents", "I-json", "I-shared"],
+    "skills of one name by place": [
+      "skill s: from github",
+      "skill t: from agents",
+      "skill u: from claude"
+    ],
+    "skills by directory": [
+      "skill a: root agents",
+      "skill c: root claude",
+      "skill g: middle github",
+      "skill k: root command",
+      "skill m: middle github",
+      "skill ma: middle agents",
+      "skill s: root github"
+    ],
+    "shapes of skills": [
+      "skill Upper-Case: with a space",
+      "skill bare: Body of the command",
+      "skill heading: The first text, two lines. More",
+      "skill inner: two deep",
+      "skill long: 1024 characters",
+      "skill model: for the model",
+      "skill no-about: Body",
+      "skill no-name: without a name",
+      "skill other-name: named",
+      "skill other: named otherwise"
+    ],
+    "a skill at the top of the directory of skills": ["skill top: at the top"],
+    "skills of one name by place and directory": [
+      "skill five: own command",
+      "skill four: root claude",
+      "skill one: root github",
+      "skill six: own claude",
+      "skill three: own agents",
+      "skill two: root agents"
+    ],
+    "linked skills and instructions": [
+      "I-agents",
+      "I-linked",
+      "agent a: a linked agent",
+      "skill m: in a linked directory",
+      "skill s: a linked skill"
+    ],
+    "components below the launch directory": [],
+    "agents of one name by place": [
+      "agent x: root github",
+      "agent y: own github",
+      "agent z: own claude"
+    ],
+    "shapes of agents": [
+      "agent Some Name: named",
+      "agent cli: for github",
+      "agent plain: plain",
+      "agent team--rev: in a folder",
+      "agent vscode: for the editor"
+    ],
+    "a subagent without instructions": [
+      "I-main",
+      "agent v: another",
+      "agent w: a worker",
+      "skill s: a skill",
+      "subagent: I-agent",
+      "subagent: agent v: another",
+      "subagent: agent w: a worker",
+      "subagent: skill s: a skill",
+      "subagent: tool m-tool",
+      "tool m-tool"
+    ],
+    "a subagent with instructions": [
+      "I-main",
+      "I-modular",
+      "I-user",
+      "agent w: a worker",
+      "listed .github/instructions/t.instructions.md for **/*.ts",
+      "subagent: I-agent",
+      "subagent: I-main",
+      "subagent: I-modular",
+      "subagent: I-user",
+      "subagent: agent w: a worker",
+      "subagent: listed .github/instructions/t.instructions.md for **/*.ts"
+    ],
+    "an agent with a display name": [
+      "agent Some Name: a worker",
+      "subagent: I-agent",
+      "subagent: agent Some Name: a worker"
+    ],
+    "the general agent": [
+      "I-main",
+      "skill s: a skill",
+      "subagent: I-main",
+      "subagent: skill s: a skill"
+    ],
+    "a subagent with a list of tools": [
+      "agent w: a worker",
+      "skill s: a skill",
+      "subagent: I-agent",
+      "subagent: tool m-tool",
+      "tool m-tool",
+      "tool n-other"
+    ],
+    "a subagent that may start agents and skills only": [
+      "agent w: a worker",
+      "skill s: a skill",
+      "subagent: I-agent",
+      "subagent: agent w: a worker",
+      "subagent: skill s: a skill"
+    ],
+    "a subagent with a server of its own": [
+      "agent w: a worker",
+      "subagent: I-agent",
+      "subagent: agent w: a worker",
+      "subagent: tool own-mine"
+    ],
+    "servers of one directory": ["tool p-plain", "tool s-plain"],
+    "servers only in .github": ["tool g-github"],
+    "servers by directory": ["tool m-middle", "tool o-own", "tool r-root", "tool s-own"],
+    "servers and hooks by directory when only the launch directory is trusted": [
+      "I-root",
+      "agent a: root",
+      "hook root",
+      "skill s: root",
+      "tool o-own",
+      "tool s-own"
+    ],
+    "shapes of servers": ["tool local-local", "tool no-tools-untold", "tool ok-ok"],
+    "servers without the wrapper": ["tool flat-flat"],
+    "hooks by place": [
+      "hook claude",
+      "hook claude-local",
+      "hook deep",
+      "hook github",
+      "hook settings",
+      "hook settings-local"
+    ],
+    "variables and the directory of hooks": [
+      "hook claude-variable",
+      "hook cwd-from-root",
+      "hook starts-in-root"
+    ],
+    "hooks from a directory below": ["hook claude-root", "hook root", "hook settings-root"],
+    "shapes of hooks": [
+      "hook bash",
+      "hook command",
+      "hook exec",
+      "hook good",
+      "hook nested",
+      "hook no-type",
+      "hook no-version",
+      "hook pascal",
+      "hook tool",
+      "hook tool-read",
+      "hook tool-view"
+    ],
+    "what hooks print": ["I-json", "I-prompt-json"],
+    "hooks switched off by the settings": [],
+    "components switched off by the settings": ["skill on: left on", "tool on-on"],
+    "directories named by the settings": [
+      "I-settings",
+      "agent a: of the settings",
+      "hook settings",
+      "skill s: of the settings"
+    ]
+  }
+}

@@ -81,6 +81,10 @@ export function scanView(harness: Harness, ir: HarnessIR, terminal: Terminal): s
         ]),
     );
   }
+  for (const { adapter, files } of harness.apart)
+    page.note(
+      `${vendorName(adapter.id)} would also read ${files.join(", ")}: dz budget --vendor ${adapter.id}`,
+    );
   const edges = new Map<string, number>();
   for (const edge of ir.edges) edges.set(edge.type, (edges.get(edge.type) ?? 0) + 1);
   const notes = [

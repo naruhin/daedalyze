@@ -5,20 +5,20 @@ adapter: see [Custom harness](custom-harness.md).
 
 ## What the adapters read today
 
-|               | Claude Code                                                                                     | Codex                                                                                                   |
-| ------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Instructions  | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/**/*.md` (`paths` frontmatter)                   | `AGENTS.override.md`, `AGENTS.md` or a name of `project_doc_fallback_filenames`, one per directory      |
-| Rules         | requirement-like top-level list items (see "Rule selection" in the spec)                        | same                                                                                                    |
-| Agents        | `.claude/agents/**/*.md`                                                                        | `.codex/agents/**/*.toml`, `[agents.<name>]` in `.codex/config.toml`                                    |
-| Skills        | `.claude/skills/*/SKILL.md`                                                                     | `SKILL.md` below `.agents/skills` and `.codex/skills`, six directories deep                             |
-| Commands      | `.claude/commands/**/*.md`                                                                      | not read                                                                                                |
-| Hooks         | `.claude/settings.json`, `.claude/settings.local.json` of the launch directory                  | `.codex/hooks.json`, `[hooks]` in `.codex/config.toml`                                                  |
-| MCP servers   | `.mcp.json` of the launch directory; with `--user`, `~/.claude.json` (redacted)                 | `[mcp_servers]` in `.codex/config.toml`                                                                 |
-| Plugins       | `enabledPlugins`; with `--user`, contents of enabled installed plugins                          | with `--user`, `[plugins]` in `config.toml` and contents of installed plugins                           |
-| User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex`: AGENTS.md, skills, agents, hooks, MCP servers (redacted); `~/.agents/skills`                |
-| Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | with `--user`: `/etc/codex` (config, hooks, agents, skills), `managed_config.toml`, `requirements.toml` |
-| Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory, with subagent logs                                  |
-| Running now   | `~/.claude/sessions/<pid>.json`                                                                 | held locks in `~/.codex/thread-writer-locks/`                                                           |
+|               | Claude Code                                                                                     | Codex                                                                                                   | Copilot CLI                                                                                                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Instructions  | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/**/*.md` (`paths` frontmatter)                   | `AGENTS.override.md`, `AGENTS.md` or a name of `project_doc_fallback_filenames`, one per directory      | `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`; `.github/instructions/**/*.instructions.md`, `.claude/rules/**/*.md` (`applyTo`, `paths`) |
+| Rules         | requirement-like top-level list items (see "Rule selection" in the spec)                        | same                                                                                                    | same                                                                                                                                                                                     |
+| Agents        | `.claude/agents/**/*.md`                                                                        | `.codex/agents/**/*.toml`, `[agents.<name>]` in `.codex/config.toml`                                    | `.github/agents/**/*.md`, `.claude/agents/**/*.md`                                                                                                                                       |
+| Skills        | `.claude/skills/*/SKILL.md`                                                                     | `SKILL.md` below `.agents/skills` and `.codex/skills`, six directories deep                             | `SKILL.md` below `.github/skills`, `.agents/skills`, `.claude/skills`                                                                                                                    |
+| Commands      | `.claude/commands/**/*.md`                                                                      | not read                                                                                                | `.claude/commands/*.md`                                                                                                                                                                  |
+| Hooks         | `.claude/settings.json`, `.claude/settings.local.json` of the launch directory                  | `.codex/hooks.json`, `[hooks]` in `.codex/config.toml`                                                  | `.github/hooks/**/*.json`, `hooks` of `.github/copilot/settings*.json` and `.claude/settings*.json`, all at the root                                                                     |
+| MCP servers   | `.mcp.json` of the launch directory; with `--user`, `~/.claude.json` (redacted)                 | `[mcp_servers]` in `.codex/config.toml`                                                                 | `.mcp.json`, or `.github/mcp.json` where there is none                                                                                                                                   |
+| Plugins       | `enabledPlugins`; with `--user`, contents of enabled installed plugins                          | with `--user`, `[plugins]` in `config.toml` and contents of installed plugins                           | not read yet                                                                                                                                                                             |
+| User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex`: AGENTS.md, skills, agents, hooks, MCP servers (redacted); `~/.agents/skills`                | not read yet                                                                                                                                                                             |
+| Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | with `--user`: `/etc/codex` (config, hooks, agents, skills), `managed_config.toml`, `requirements.toml` | not read yet                                                                                                                                                                             |
+| Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory, with subagent logs                                  | not read yet                                                                                                                                                                             |
+| Running now   | `~/.claude/sessions/<pid>.json`                                                                 | held locks in `~/.codex/thread-writer-locks/`                                                           | not read yet                                                                                                                                                                             |
 
 `--launch` decides what loads at start and what on demand. Claude Code loads the configuration of
 the launch directory and its ancestors at start, and `CLAUDE.md`, rules and skills of
@@ -54,6 +54,27 @@ taken as trusted, since Codex asks at the first start.
 The Codex column is compared with a real Codex, its prompt and the hooks and MCP servers it reports: `packages/adapter-codex/test/reality` holds example
 repositories and what Codex 0.166 and 0.180 made of them. Record a new version with
 `scripts/codex-context.ts`, best in a container (see its head); it calls no model.
+
+Copilot CLI reads the files of other tools as well as its own, so nearly every repository has something for it. The
+adapter therefore counts it as a tool of the repository only when a file is written for it: `.github/copilot-instructions.md`,
+`.github/mcp.json`, something in `.github/instructions`, `agents`, `skills` or `hooks`, or `.github/copilot/settings.json`.
+Otherwise it stands apart: `dz scan` names it, `dz budget --vendor copilot-cli` counts its context, and findings,
+Structure and `dz optimize` leave it out. A custom source with `usedBy: [copilot-cli]` brings it in too.
+
+The Copilot column is compared with the real CLI 1.0.129 (`packages/adapter-copilot-cli/test/reality`, recorded by
+`scripts/copilot-context.ts` in a container without a network; a stand-in answers for the model). Where the documentation is
+silent or contradicts itself, the recording decides:
+
+- A file that CLAUDE.md imports with `@AGENTS.md` is in the context twice, since Copilot also loads AGENTS.md by itself. Of
+  files with the same text one loads. Imports with an absolute path or `~/` are not followed.
+- Patterns of `applyTo` and `paths` start from the root of the repository, also in nested directories.
+- For skills the place counts before the directory: one in `.github/skills` of the root beats one of the same name in
+  `.claude/skills` of the launch directory. Skills and agents below the launch directory are never found.
+- A skill whose header YAML refuses, such as a description with an unquoted colon, does not load; `dz lint` reports it.
+- What a hook prints reaches the model only as JSON with `additionalContext`.
+
+Not covered: servers and hooks in the header of an agent, instructions switched off with `/instructions`, and whether the
+folder is trusted, without which servers and hooks do not start.
 
 Codex itself does not tell some things, so no adapter can show them: when a running session waits for a permission or an
 answer, when hooks run, and which directory an open session belongs to before its first prompt. Coverage lists hooks of
