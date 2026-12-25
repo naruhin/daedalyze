@@ -7,6 +7,10 @@ import { create } from "zustand";
 import { type EditorName, saveEditor, storedEditor } from "./editor.ts";
 import { applyTheme, DEFAULT_THEME, type ThemeName } from "./theme.ts";
 
+/** Events of a running session that a notice can tell of, each with its own switch. */
+export const NOTICE_KINDS = ["turn", "asks", "ended", "stuck", "compaction"] as const;
+export type NoticeKind = (typeof NOTICE_KINDS)[number];
+
 /**
  * The screens of the UI. `context` is home: the loadout of one agent. `item`
  * is the page of one component, `session` the page of one session, `live` a
@@ -167,8 +171,8 @@ export interface UiState extends Place {
   shortcuts: boolean;
   /** The Live feed shows commands, patterns and URLs of calls; off until switched on. */
   liveCommands: boolean;
-  /** Notices about running sessions while the user looks elsewhere; off until switched on. */
-  liveNotices: boolean;
+  /** What the user wants to hear of a running session while looking elsewhere; at first nothing. */
+  liveNotices: readonly NoticeKind[];
   /** "Getting started" shows on Context until its steps are done; it can be hidden. */
   guide: boolean;
   /** Browser: new session logs are imported when the page opens; off until switched on. */
@@ -209,7 +213,7 @@ export interface UiState extends Place {
   setRailOpen(open: boolean): void;
   setShortcuts(on: boolean): void;
   setLiveCommands(on: boolean): void;
-  setLiveNotices(on: boolean): void;
+  setLiveNotice(kind: NoticeKind, on: boolean): void;
   setGuide(on: boolean): void;
   setAutoImport(on: boolean): void;
   setEditor(editor: EditorName): void;
@@ -267,6 +271,27 @@ function storeSwitch(key: string, on: boolean): void {
   }
 }
 
+/** Before the events had switches of their own there was one for these. */
+const FIRST_NOTICES: readonly NoticeKind[] = ["turn", "asks", "ended", "stuck"];
+
+export function storedNotices(): NoticeKind[] {
+  try {
+    const value = globalThis.localStorage?.getItem(LIVE_NOTICES_KEY) ?? "off";
+    const kinds = value === "on" ? FIRST_NOTICES : value.split(",");
+    return NOTICE_KINDS.filter((k) => kinds.includes(k));
+  } catch {
+    return [];
+  }
+}
+
+function storeNotices(kinds: readonly NoticeKind[]): void {
+  try {
+    globalThis.localStorage?.setItem(LIVE_NOTICES_KEY, kinds.join(",") || "off");
+  } catch {
+    // Storage blocked: the choice lasts until the page reloads.
+  }
+}
+
 export const useUi = create<UiState>((set, get) => {
   /**
    * Moves to `place`. The items of other screens stay (Context keeps its
@@ -297,7 +322,7 @@ export const useUi = create<UiState>((set, get) => {
     railOpen: false,
     shortcuts: storedSwitch(SHORTCUTS_KEY, true),
     liveCommands: storedSwitch(LIVE_COMMANDS_KEY, false),
-    liveNotices: storedSwitch(LIVE_NOTICES_KEY, false),
+    liveNotices: storedNotices(),
     guide: storedSwitch(GUIDE_KEY, true),
     autoImport: storedSwitch(AUTO_IMPORT_KEY, false),
     editor: storedEditor(),
@@ -347,8 +372,10 @@ export const useUi = create<UiState>((set, get) => {
       storeSwitch(LIVE_COMMANDS_KEY, liveCommands);
       set({ liveCommands });
     },
-    setLiveNotices: (liveNotices) => {
-      storeSwitch(LIVE_NOTICES_KEY, liveNotices);
+    setLiveNotice: (kind, on) => {
+      const chosen = get().liveNotices;
+      const liveNotices = NOTICE_KINDS.filter((k) => (k === kind ? on : chosen.includes(k)));
+      storeNotices(liveNotices);
       set({ liveNotices });
     },
     setAutoImport: (autoImport) => {

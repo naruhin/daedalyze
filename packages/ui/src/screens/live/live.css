@@ -1095,6 +1095,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The switches of the notices. */
+.lv-notices label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-top: 8px;
+}
+.lv-notices small {
+  color: var(--dz-muted);
+}
+.lv-notices p {
+  margin: 10px 0 0;
+}
+
 /* The part of the context that is still free before a compaction. */
 .lv-bar .lv-room {
   background: var(--dz-border);

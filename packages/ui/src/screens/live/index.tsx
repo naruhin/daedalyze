@@ -9,6 +9,7 @@
  */
 import type { LiveSessionInfo, SessionRef } from "@daedalyze/server/protocol";
 import { useQuery } from "@tanstack/react-query";
+import { Popover } from "radix-ui";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useRpc, useTransport } from "../../api.ts";
 import { formatNumber, plural, shortId, shortTokens } from "../../format.ts";
@@ -21,9 +22,9 @@ import {
   vendorLabel,
 } from "../../labels.ts";
 import { shown, tellHost, useHost } from "../../shell/host.ts";
-import { useSlowNotice, useStuckNotice } from "../../shell/notices.ts";
+import { useRoomNotice, useSlowNotice, useStuckNotice } from "../../shell/notices.ts";
 import { SessionLabelButtons } from "../../shell/SessionName.tsx";
-import { useUi } from "../../store.ts";
+import { NOTICE_KINDS, type NoticeKind, useUi } from "../../store.ts";
 import {
   Button,
   EmptyState,
@@ -214,32 +215,69 @@ function TerminalButton({ session }: { session: string }) {
   );
 }
 
-/** Switches notices on, after asking the browser, or off; nothing where the shell has none. */
+const NOTICE_LABEL: Record<NoticeKind, string> = {
+  turn: "Finished its turn",
+  asks: "Needs a permission or an answer",
+  ended: "Ended in the middle of its work",
+  stuck: "May be stuck",
+  compaction: "Is close to a compaction",
+};
+/** The log of a session is followed only while it is open here. */
+const OF_THE_OPEN_ONE: readonly NoticeKind[] = ["stuck", "compaction"];
+
+/** The switches of the notices, one per event; nothing where the shell has none. */
 function NoticesButton() {
   const { notices } = useTransport();
-  const on = useUi((s) => s.liveNotices);
-  const set = useUi((s) => s.setLiveNotices);
+  const chosen = useUi((s) => s.liveNotices);
+  const set = useUi((s) => s.setLiveNotice);
   const [refused, setRefused] = useState(false);
   if (!notices) return null;
-  const works = on && notices.allowed();
-  const toggle = async () => {
-    if (works) return set(false);
-    const allowed = await notices.allow();
-    setRefused(!allowed);
-    set(allowed);
+  const on = notices.allowed() ? chosen : [];
+  const toggle = async (kind: NoticeKind, wanted: boolean) => {
+    if (wanted && !(await notices.allow())) return setRefused(true);
+    setRefused(false);
+    set(kind, wanted);
   };
   return (
-    <Button
-      kind="secondary"
-      title={
-        refused
-          ? "The browser does not let this page show notifications: allow them in its settings for this site"
-          : "While you look elsewhere: a session waits for you or needs your permission, ended in the middle of its work, or, if it is open here, keeps failing"
-      }
-      onClick={() => void toggle()}
-    >
-      {works ? "Stop notices" : refused ? "Notices are blocked" : "Notify me"}
-    </Button>
+    <Popover.Root>
+      <Popover.Trigger
+        className="dz-btn dz-motion dz-secondary"
+        data-kind="secondary"
+        title="Choose what you want to hear of running sessions while you look elsewhere"
+      >
+        {on.length > 0 ? `Notify me: ${on.length} on` : "Notify me"}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          className="dz-blade dz-termbox lv-notices"
+          aria-label="Notices"
+          align="end"
+          sideOffset={6}
+          collisionPadding={10}
+        >
+          <b>While I look elsewhere, tell me when a session</b>
+          {NOTICE_KINDS.map((kind) => (
+            <label key={kind}>
+              <input
+                type="checkbox"
+                checked={on.includes(kind)}
+                onChange={(e) => void toggle(kind, e.target.checked)}
+              />
+              <span>
+                {NOTICE_LABEL[kind]}
+                {OF_THE_OPEN_ONE.includes(kind) && <small> (the open session only)</small>}
+              </span>
+            </label>
+          ))}
+          {refused && (
+            <p role="alert">
+              The browser does not let this page show notifications: allow them in its settings for
+              this site.
+            </p>
+          )}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
@@ -411,6 +449,7 @@ function Session({
   const commands = useUi((s) => s.liveCommands);
   const feed = useLiveFeed(target, structure, commands);
   useStuckNotice(feed);
+  useRoomNotice(feed);
   const player = usePlayer(feed);
   const { model, session, phase } = player;
   const { past } = feed;

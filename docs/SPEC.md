@@ -688,14 +688,15 @@ hints:
 - The store holds no commands, so a hint on a stored session names the tool and the file, not the command.
 - The model of a session, the rules and the words of the hints are in `packages/server` (`@daedalyze/server/live-model`), without DOM or Node.js, so that every place that shows hints counts them the same way.
 
-**Notices.** "Notify me" on the Live screen, off by default and remembered by the browser, tells the user about running sessions while the page does not have the focus:
+**Notices.** "Notify me" on the Live screen tells the user about running sessions while the page does not have the focus. Each event has a switch of its own, off by default and remembered by the browser:
 
 - a session waits for the next prompt (`busy` → `idle`);
 - a session needs a permission or an answer (any status → `waiting`); a dialog of another kind is not told, since the user has often opened it;
 - a session ended while it was working; after `/clear`, when a new session takes its place, nothing is said;
-- the session open on the Live screen may be stuck: a new hint "Stuck" or "Same failure", at most one notice a minute. Hints of the history before attaching do not count.
+- the session open on the Live screen may be stuck: a new hint "Stuck" or "Same failure", at most one notice a minute. Hints of the history before attaching do not count;
+- the session open on the Live screen is close to a compaction: the context of its main agent reached 90 % of the size at which its model is usually compacted (see "Room before a compaction"). Once until the context is emptied.
 
-All but the last cover every running session of the repository and work on every screen. In the browser they are system notifications, for which the browser asks permission, and need an open page; in VS Code they are messages of the editor and need the panel; the JetBrains plugin has none yet. A click opens the session on the Live screen. A notice names the vendor and the short id, not the title: titles may retell a prompt, and the notification centre of the system keeps what it showed.
+All but the last two cover every running session of the repository and work on every screen. In the browser they are system notifications, for which the browser asks permission, and need an open page; in VS Code they are messages of the editor and need the panel; the JetBrains plugin has none yet. A click opens the session on the Live screen. A notice names the vendor and the short id, not the title: titles may retell a prompt, and the notification centre of the system keeps what it showed.
 
 **Waiting for the user.** No hook is needed for it. Claude Code writes the status of every session to `~/.claude/sessions/<pid>.json`, which Live already reads: besides `busy` and `idle` there is `waiting`, with the reason in `waitingFor`. The [documentation](https://code.claude.com/docs/en/agent-view) describes the same fields in the output of `claude agents --json`.
 

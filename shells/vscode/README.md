@@ -25,7 +25,7 @@ Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS
 - **Usage map.** Agents, components and sessions, coloured by the tokens they cost.
 - **Live.** A session of Claude Code, Codex or Copilot CLI that runs now, on the graph of its harness: calls, failures and
   denials as they happen, and the tokens each of them added. It only watches. **Notify me** tells when a
-  session waits for you. Past sessions can be replayed on the same graph.
+  session waits for you, ended, may be stuck or is close to a compaction; you choose which. Past sessions can be replayed on the same graph.
 - **Vendors.** What differs between the vendors, such as Claude Code and Codex, in the same repository.
 - **Components view** in the activity bar: components by vendor and kind with token counts
   (`≈` marks a local estimate). Click to open the file.

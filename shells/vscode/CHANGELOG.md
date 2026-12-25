@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Notify me** on the Live screen has a switch for each event, and a new one: the open session is close to a compaction.
+- The room before a compaction says how many compactions it is based on, and needs three of them.
 - New sessions can be imported in the background when a folder opens. It is off until you agree, with the command **Turn On Import of New Sessions on Opening** or
   after an import by hand, and holds for that folder only.
 - A harness file saved while the harness was being read could bring two notes of one change, the first with the old

@@ -102,7 +102,7 @@ export function resetUi(): void {
     railOpen: false,
     shortcuts: true,
     liveCommands: false,
-    liveNotices: false,
+    liveNotices: [],
     autoImport: false,
     editor: "none",
     placed: false,
