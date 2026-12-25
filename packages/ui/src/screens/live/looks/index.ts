@@ -3,6 +3,7 @@ import { Blocks } from "./blocks.ts";
 import { Cat } from "./cat.ts";
 import { Circuit } from "./circuit.ts";
 import { Concert } from "./concert.ts";
+import { Frogs } from "./frogs.ts";
 import { Ink } from "./ink.ts";
 import { Isles } from "./isles.ts";
 import { Lake } from "./lake.ts";
@@ -26,7 +27,8 @@ export type LookName =
   | "isles"
   | "concert"
   | "cat"
-  | "oiia";
+  | "oiia"
+  | "frogs";
 
 /** `classic` is drawn by the canvas itself. */
 const MADE: Record<Exclude<LookName, "classic">, () => Look> = {
@@ -42,6 +44,7 @@ const MADE: Record<Exclude<LookName, "classic">, () => Look> = {
   concert: () => new Concert(),
   cat: () => new Cat(),
   oiia: () => new Oiia(),
+  frogs: () => new Frogs(),
 };
 
 export interface LookInfo {
@@ -130,6 +133,12 @@ export const LOOKS: readonly LookInfo[] = [
     label: "OIIA",
     title: "The cat of the meme looks at you, and spins to its words while it works",
     door: "cat",
+  },
+  {
+    value: "frogs",
+    label: "Frogs",
+    title: "Stickers: a tongue is out while a call runs, and a frog nobody called sleeps",
+    door: "frog",
   },
 ];
 

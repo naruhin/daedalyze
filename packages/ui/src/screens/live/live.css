@@ -525,6 +525,12 @@
   background: #ffd24a;
   color: #2a1f38;
 }
+.lv-doors[data-look="frogs"] {
+  border: 3px solid #7cb850;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #17212b;
+}
 .lv-doors[data-look="oiia"] {
   border: 0;
   border-radius: 0;
