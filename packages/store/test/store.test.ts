@@ -160,22 +160,30 @@ describe("run store", () => {
           costUsd: 0.3,
           options: { threshold: 1 },
         },
-        [run("r1", "a", 0.1), run("r2", "a", 0.2), run("r3", "b")],
+        [
+          run("r1", "a", 0.1),
+          run("r2", "a", 0.2),
+          run("r3", "b"),
+          // The judge is paid for as well.
+          { ...run("r4", "judged", 0.1), judgeCostUsd: 0.05 },
+        ],
       );
       store.close();
       // Reopened: results survive; they are not a cache.
       const again = await RunStore.open(file);
       const [batch] = again.batches("C:/work/repo");
-      expect(batch).toMatchObject({ batchId: "b1", status: "partial", stopped: "limit", runs: 3 });
+      expect(batch).toMatchObject({ batchId: "b1", status: "partial", stopped: "limit", runs: 4 });
       expect(again.runs("b1").map((r) => [r.runId, r.costUsd ?? null, r.results])).toEqual([
         ["r1", 0.1, [{ label: "skill_invoked x", verdict: "pass" }]],
         ["r2", 0.2, [{ label: "skill_invoked x", verdict: "pass" }]],
         ["r3", null, [{ label: "skill_invoked x", verdict: "pass" }]],
+        ["r4", 0.1, [{ label: "skill_invoked x", verdict: "pass" }]],
       ]);
       expect(again.runEvents("r2")).toEqual([event("r2")]);
       expect(again.averageCost("claude-code", "a")).toBeCloseTo(0.15);
       expect(again.averageCost("claude-code", "b")).toBeUndefined();
       expect(again.averageCost("claude-code")).toBeCloseTo(0.15);
+      expect(again.averageCost("claude-code", "judged")).toBeCloseTo(0.15);
       expect(again.averageCost("codex")).toBeUndefined();
       again.close();
     } finally {

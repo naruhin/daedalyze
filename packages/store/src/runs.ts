@@ -347,11 +347,14 @@ export class RunStore {
     return rows.map((r) => JSON.parse(r.data) as TraceEvent);
   }
 
-  /** Mean cost of runs that reported one: of a scenario on a vendor, or of every scenario. */
+  /**
+   * Mean cost of runs that reported one, with what their judge cost: of a
+   * scenario on a vendor, or of every scenario.
+   */
   averageCost(vendor: string, scenario?: string): number | undefined {
     const row = this.db
       .prepare(
-        `SELECT avg(cost_usd) AS avg FROM runs
+        `SELECT avg(cost_usd + coalesce(judge_cost_usd, 0)) AS avg FROM runs
          WHERE vendor = ? AND cost_usd IS NOT NULL AND status != 'skipped'${scenario !== undefined ? " AND scenario = ?" : ""}`,
       )
       .get(...(scenario !== undefined ? [vendor, scenario] : [vendor])) as { avg: number | null };

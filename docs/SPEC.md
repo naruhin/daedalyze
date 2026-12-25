@@ -972,7 +972,7 @@ Generated and mined scenarios enter the dataset only after a human confirms them
 - Responses from a recording of a past real call are not supported yet: the trace store does not keep tool results, and recording requires starting the real server.
 - By default there are three runs per scenario; parallelism is configurable.
 - Before the start a cost estimate is shown: scenarios × runs × ablation arms × average spend from history. The `--max-cost` cap stops the run and gives a partial result. So does a judge that fails six calls in a row: runs without a score would be paid for in vain.
-- The average spend is taken from past runs of the same scenario on the same vendor, otherwise from the vendor's average. If there is no history, the estimate is "unknown", and the upper bound is calculated from the scenarios' `max_cost_usd`.
+- The average spend, with the cost of the judge, is taken from past runs of the same scenario on the same vendor, otherwise from the vendor's average. If there is no history, the estimate is "unknown", and the upper bound is calculated from the scenarios' `max_cost_usd`.
 - Starting requires confirmation: the answer `y` in the terminal or the `--yes` flag.
 - Limits are checked before the start of each run: `--max-cost` for the whole launch and `max_cost_usd` per scenario. Runs over the limit are recorded as skipped, and the launch is marked partial (exit code 2). Runs already in progress finish, so with `--parallel N` an overspend of N − 1 runs is possible. Ctrl+C aborts the runs in progress and starts no new ones.
 - A run that crashed without events gets a score of 0, as in native evals.
