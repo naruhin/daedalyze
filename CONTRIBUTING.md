@@ -34,8 +34,9 @@ pnpm tsx scripts/log-shape.ts <session id | file.jsonl>     # structure of a ses
 pnpm --filter @daedalyze/ui shot context map --size 1280,800   # screenshots of the demo UI
 ```
 
-The images in `docs/assets/screens/` are shots of the demo UI, which holds made-up data only. Never
-use screenshots of a real repository there.
+The images in `docs/assets/screens/` are shots of the demo UI, which holds made-up data only. The `cli-*.svg` there are
+drawn from the real output of the commands on a made-up repository: after a change of a terminal screen run
+`pnpm tsx scripts/terminal-shots.ts`. Never use screenshots of a real repository there.
 
 ## Fixtures
 

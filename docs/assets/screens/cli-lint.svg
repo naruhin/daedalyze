@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="876" height="725" viewBox="0 0 876 725" role="img" aria-label="Output of dz lint" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14">
+<rect x=".5" y=".5" width="875" height="724" rx="10" fill="#14161b" stroke="#343944"/>
+<circle cx="22" cy="18" r="5.5" fill="#ff5f57"/><circle cx="40" cy="18" r="5.5" fill="#febc2e"/><circle cx="58" cy="18" r="5.5" fill="#28c840"/><text x="438" y="23" text-anchor="middle" fill="#8b919d" font-size="13">~/shop $ <tspan fill="#d7dae0" font-weight="700">dz lint</tspan></text>
+<text x="34.8" y="60" fill="#d7dae0" font-weight="700" textLength="67.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Findings</text><rect x="110.4" y="55" width="663.6" height="1" fill="#454b57"/>
+<text x="34.8" y="98" fill="#ff5f5f" textLength="58.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">× error</text><text x="110.4" y="98" fill="#d7dae0" font-weight="700" textLength="201.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">.claude/settings.json:22</text>
+<text x="110.4" y="117" fill="#d7dae0" textLength="520.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">hook SessionStart:*:0.0 downloads and executes a remote script</text>
+<text x="110.4" y="136" fill="#8b919d" textLength="663.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">→ Vendor the script into the repository and pin it, or verify a checksum before</text>
+<text x="110.4" y="155" fill="#8b919d" textLength="92.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">running it.</text>
+<text x="110.4" y="174" fill="#8b919d" textLength="243.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[security/remote-script-hook]</text>
+<text x="34.8" y="212" fill="#ffaf00" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▲ warn</text><text x="110.4" y="212" fill="#d7dae0" font-weight="700" textLength="193.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">.claude/settings.json:4</text>
+<text x="110.4" y="231" fill="#d7dae0" textLength="655.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">every Bash command runs without asking: the whole tool is in permissions.allow</text>
+<text x="110.4" y="250" fill="#8b919d" textLength="655.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">→ Allow the commands you need, such as Bash(npm test *), or keep commands in a</text>
+<text x="110.4" y="269" fill="#8b919d" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">sandbox (sandbox.enabled with allowUnsandboxedCommands: false).</text>
+<text x="110.4" y="288" fill="#8b919d" textLength="243.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[security/unrestricted-shell]</text>
+<text x="34.8" y="326" fill="#ffaf00" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▲ warn</text><text x="110.4" y="326" fill="#d7dae0" font-weight="700" textLength="92.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">.mcp.json:3</text>
+<text x="110.4" y="345" fill="#d7dae0" textLength="596.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">MCP server tracker starts @example/tracker-mcp without an exact version</text>
+<text x="110.4" y="364" fill="#8b919d" textLength="613.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">→ Name the version you have checked (name@1.2.3, for Python name==1.2.3);</text>
+<text x="110.4" y="383" fill="#8b919d" textLength="436.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">otherwise a new release runs on your machine unseen.</text>
+<text x="110.4" y="402" fill="#8b919d" textLength="260.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[security/unpinned-mcp-package]</text>
+<text x="34.8" y="440" fill="#5fafff" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">• info</text><text x="110.4" y="440" fill="#d7dae0" font-weight="700" textLength="235.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">.claude/rules/generated.md:7</text>
+<text x="110.4" y="459" fill="#d7dae0" textLength="630" lengthAdjust="spacingAndGlyphs" xml:space="preserve">rule "Never edit files under `generated/` by hand: run `npm run..." is also</text>
+<text x="110.4" y="478" fill="#d7dae0" textLength="168" lengthAdjust="spacingAndGlyphs" xml:space="preserve">written in CLAUDE.md</text>
+<text x="110.4" y="497" fill="#8b919d" textLength="655.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">→ Keep it in one place; a rule loaded twice costs context twice and the copies</text>
+<text x="110.4" y="516" fill="#8b919d" textLength="100.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">drift apart.</text>
+<text x="110.4" y="535" fill="#8b919d" textLength="201.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[context/duplicate-rule]</text>
+<text x="34.8" y="573" fill="#5fafff" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">• info</text><text x="110.4" y="573" fill="#d7dae0" font-weight="700" textLength="92.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">CLAUDE.md:8</text>
+<text x="110.4" y="592" fill="#d7dae0" textLength="630" lengthAdjust="spacingAndGlyphs" xml:space="preserve">rule "Never edit files under `generated/` by hand: run `npm run..." is also</text>
+<text x="110.4" y="611" fill="#d7dae0" textLength="310.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">written in .claude/rules/generated.md</text>
+<text x="110.4" y="630" fill="#8b919d" textLength="655.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">→ Keep it in one place; a rule loaded twice costs context twice and the copies</text>
+<text x="110.4" y="649" fill="#8b919d" textLength="100.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">drift apart.</text>
+<text x="110.4" y="668" fill="#8b919d" textLength="201.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[context/duplicate-rule]</text>
+<text x="34.8" y="706" fill="#ff5f5f" textLength="58.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">1 error</text><text x="93.6" y="706" fill="#d7dae0" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> · </text><text x="118.8" y="706" fill="#ffaf00" textLength="84" lengthAdjust="spacingAndGlyphs" xml:space="preserve">2 warnings</text><text x="202.8" y="706" fill="#d7dae0" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> · </text><text x="228" y="706" fill="#5fafff" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">2 info</text>
+</svg>

@@ -5,6 +5,7 @@ import { REPORT_MARKER } from "@daedalyze/cli";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { fitBody, issueOf, MARKER, MAX_BODY, upsertComment } from "../src/comment.ts";
+import { annotations, finish, type ReportJson } from "../src/result.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -80,6 +81,65 @@ describe("pull request comment", () => {
   });
 });
 
+const report = (over: Partial<ReportJson> = {}): ReportJson => ({
+  base: { commit: "abc" },
+  budget: { delta: { entries: [{ vendor: "codex", agent: null, delta: 1200 }] } },
+  lint: {
+    added: [
+      {
+        code: "a/b",
+        level: "error",
+        message: "50% wrong\n::error::forged",
+        recommendation: "Fix it.",
+        source: { file: "x,y/CLAUDE.md", range: [3, 4] },
+      },
+    ],
+    fixed: [],
+    kept: [],
+  },
+  drift: { findings: { added: [], fixed: [] } },
+  failures: ["1 new finding at level error"],
+  ...over,
+});
+
+describe("result", () => {
+  it("marks new findings in the files, without letting a message start a command", () => {
+    expect(annotations(report(), "./app/")).toEqual([
+      "::error file=app/x%2Cy/CLAUDE.md,line=3,title=Daedalyze%3A a/b::50%25 wrong%0A::error::forged%0AFix it.",
+    ]);
+    expect(annotations(report(), ".github")[0]).toContain("file=.github/x");
+  });
+
+  it("leaves out what GitHub would not show", () => {
+    const [f] = report().lint.added;
+    if (!f) throw new Error("no finding");
+    const lint = { added: Array.from({ length: 12 }, () => f), fixed: [], kept: [] };
+    expect(annotations(report({ lint }))).toHaveLength(10);
+    const home = {
+      ...f,
+      source: { file: "~/.claude/CLAUDE.md", range: [1, 1] as [number, number] },
+    };
+    expect(annotations(report({ lint: { ...lint, added: [home] } }))).toEqual([]);
+  });
+
+  it("says why the check failed", () => {
+    const { lines, exit } = finish(1, report(), { annotate: false });
+    expect(exit).toBe(1);
+    expect(lines).toEqual([
+      "codex: +1,200 tokens at session start",
+      "findings: 1 new, 0 fixed",
+      "::error title=Daedalyze::1 new finding at level error; the report is in the job summary",
+    ]);
+  });
+
+  it("passes on 0 and fails on everything it does not know", () => {
+    expect(finish(0, report({ failures: [] }), { annotate: false }).exit).toBe(0);
+    expect(finish(3, undefined, { annotate: true }).exit).toBe(3);
+    expect(finish(0, undefined, { annotate: true }).exit).toBe(3);
+    expect(finish(Number.NaN, undefined, { annotate: true }).exit).toBe(3);
+  });
+});
+
 describe("action.yml", () => {
   const action = parse(readFileSync(join(here, "..", "action.yml"), "utf8")) as {
     inputs: Record<string, { default?: string }>;
@@ -98,6 +158,9 @@ describe("action.yml", () => {
     const scripts = steps.map((s) => s.run ?? "").join("\n");
     expect(scripts).toContain('"$GITHUB_ACTION_PATH/dist/daedalyze.mjs"');
     expect(scripts).toContain('"$GITHUB_ACTION_PATH/dist/comment.mjs"');
+    expect(scripts).toContain('"$GITHUB_ACTION_PATH/dist/result.mjs"');
+    // The report of a failed analysis is written by the script itself.
+    expect(scripts).toContain(MARKER);
   });
 
   it("references only step outputs that some step writes", () => {

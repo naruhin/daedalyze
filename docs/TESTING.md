@@ -43,7 +43,9 @@ violated, not loaded, unchecked, not applied or untested. A scenario can name a 
 `run --ablate <component>` runs every planned scenario a second time in a copy of the repository
 without that component (a node id, a name, or a fragment of a rule's text), and reports the mean
 score with and without it. A rule whose checks also pass without it is reported as redundant.
-Each component doubles the cost of the runs, so pick them one at a time.
+Each component doubles the cost of the runs, so pick them one at a time. Give such a scenario a grader for the result
+(`judge`, `regex`, `file_exists`): `skill_invoked` and `agent_spawned` of the component always fail without it, so
+alone they prove nothing.
 
 `coverage --source runs` reads the newest batch of baseline runs per scenario and vendor. A
 component is expected when a grader names it (`skill_invoked`, `agent_spawned`, `hook_fired`,

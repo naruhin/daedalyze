@@ -56,7 +56,7 @@ dz runs compare [path]               # did a repeat run give the same scores? --
 # Serve and report
 dz serve [path]              # local server: HTTP and WebSocket on 127.0.0.1, or --stdio
 dz ui [path]                 # the same server, opens the web UI
-dz report [path] --base main # lint, budget change and drift for a pull request; markdown|json, --sarif
+dz report [path] --base main # what a change does to the harness, for a pull request; markdown|json, --sarif, --json
 ```
 
 ## Editing
