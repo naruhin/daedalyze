@@ -111,7 +111,7 @@ export const PART_TOKEN: Record<string, string> = {
   other: "--dz-muted",
 };
 
-function liveColors(el: HTMLElement, ctx: CanvasRenderingContext2D | null): LiveColors {
+export function liveColors(el: HTMLElement, ctx: CanvasRenderingContext2D | null): LiveColors {
   const plain = readColors(el);
   // Tools carry most of the calls: brighter than the grey they have in lists.
   const base = {
@@ -147,7 +147,7 @@ function liveColors(el: HTMLElement, ctx: CanvasRenderingContext2D | null): Live
 }
 
 /** A look with colours of its own keeps those of the components. */
-function dressed(base: LiveColors, look: Look | undefined): LiveColors {
+export function dressed(base: LiveColors, look: Look | undefined): LiveColors {
   const { own } = look ?? {};
   if (!own) return base;
   const kind = (name: string) => (name === "tool" ? own.fg2 : base.kind(name));

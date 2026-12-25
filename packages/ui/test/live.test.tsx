@@ -14,6 +14,7 @@ import { App } from "../src/App.tsx";
 import { LiveFeed } from "../src/screens/live/feed.ts";
 import { nodeText } from "../src/screens/live/LiveCanvas.tsx";
 import { legible } from "../src/screens/live/labels.ts";
+import { LOOKS } from "../src/screens/live/looks/index.ts";
 import {
   agentState,
   contextParts,
@@ -1084,22 +1085,7 @@ describe("Live screen", () => {
     renderWith(<App />, fake);
     const looks = await screen.findByRole("radiogroup", { name: "Look" });
     const names = within(looks).getAllByRole("radio");
-    expect(names.map((n) => n.textContent)).toEqual([
-      "Classic",
-      "Lake",
-      "Space",
-      "Neon",
-      "Circuit",
-      "Blocks",
-      "Metro",
-      "Reef",
-      "Ink",
-      "Isles",
-      "Concert",
-      "Cat",
-      "OIIA",
-      "Frogs",
-    ]);
+    expect(names.map((n) => n.textContent)).toEqual(LOOKS.map((l) => l.label));
     expect(within(looks).getByRole("radio", { checked: true }).textContent).toBe("Blocks");
     fireEvent.click(within(looks).getByRole("radio", { name: "Neon" }));
     expect(within(looks).getByRole("radio", { checked: true }).textContent).toBe("Neon");

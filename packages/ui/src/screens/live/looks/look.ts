@@ -73,6 +73,7 @@ export interface Link {
   /** 1 right after an answer, 0 a few seconds later. */
   warm: number;
   now: number;
+  /** One pixel of the screen, in units of the graph: a line of `2 * px` is as thin at every zoom. */
   px: number;
   /** Reduced motion: nothing may move at all. */
   still: boolean;
@@ -95,6 +96,7 @@ export interface Body {
   /** Milliseconds this node has worked while the canvas was open: stops with the work. */
   spin: number;
   now: number;
+  /** One pixel of the screen, in units of the graph. */
   px: number;
   tones: Tones;
   sun: Point;

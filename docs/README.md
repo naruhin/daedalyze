@@ -5,6 +5,7 @@
 | [`CLI.md`](CLI.md)                           | Every command, common options, exit codes, the screens of the web UI                   |
 | [`TESTING.md`](TESTING.md)                   | Scenarios, graders, rule checks, ablation, coverage over runs, the sandbox             |
 | [`ADAPTERS.md`](ADAPTERS.md)                 | Which files are read for each vendor, known gaps, how to write an adapter              |
+| [`LOOKS.md`](LOOKS.md)                       | How to add a look to the Live screen, by hand or with the skill `/look-create`         |
 | [`PRIVACY.md`](PRIVACY.md)                   | What is read, stored and sent, and where the data lives                                |
 | [`SPEC.md`](SPEC.md)                         | The specification: IR, adapter contract, vendor semantics, CLI, UI, runner, roadmap    |
 | [`PROGRESS.md`](PROGRESS.md)                 | The state of the work by phase, open checks, technical debt                            |
