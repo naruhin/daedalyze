@@ -11,7 +11,7 @@
 
 <p align="center">
   <b>See what your coding agents load, what they actually use, and whether it works.</b><br>
-  DevTools for the harness of Claude Code and Codex: instructions, rules, skills, agents, hooks and MCP servers.
+  DevTools for the harness of Claude Code, Codex and GitHub Copilot CLI: instructions, rules, skills, agents, hooks and MCP servers.
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <a href="https://naruhin.github.io/daedalyze/?route=live&amp;vendor=claude-code&amp;session=demo"><img src="docs/assets/screens/live.gif" alt="The Live screen: calls of a running session fly between the main agent, its tools, skills and subagents, next to a feed with the tokens of each call" width="900"></a>
+  <a href="https://naruhin.github.io/daedalyze/?route=live&amp;vendor=claude-code&amp;session=demo"><img src="docs/assets/screens/live.gif" alt="The Live screen in the look Blocks: the main agent, its tools, skills and a subagent are machines on a map, cargo rides between them while a call runs, next to a feed with the tokens of each call" width="900"></a>
 </p>
 
 <p align="center"><sub>The Live screen on a demo session: click to play with it. All screenshots show demo data.</sub></p>
@@ -56,7 +56,13 @@ dz ui                             # open the web UI in the browser
 dz                                # the start screen again, now with what was used
 ```
 
-Without imported sessions you see the configuration; with them, also what was used.
+Without imported sessions you see the configuration; with them, also what was used. `dz doctor` tells what is
+missing on your machine and what to do about it.
+
+> [!NOTE]
+> This page describes the `main` branch. The released 0.1.3 does not have these parts yet: Copilot CLI, Live for Codex,
+> the looks of Live, `dz optimize` and `dz doctor`. The [changelog](CHANGELOG.md) lists everything that is waiting for
+> the next release; to try it now, run it [from the sources](#development).
 
 ## What you get
 
@@ -68,8 +74,17 @@ first, and the fix queue ranks the rest.
 
 <img src="docs/assets/screens/context.png" alt="The Context screen: what matters now, a bar of the items the main agent loads with a skill marked as dead weight, budget limits and the fix queue" width="900">
 
-In the terminal: `dz budget`, `dz lint`, `dz coverage`; `dz optimize` turns them into a plan of what to remove. **Fix** next to a finding, or `dz lint --fix`, shows the
-change of the files and writes it once you confirm.
+In the terminal: `dz budget`, `dz lint`, `dz coverage`. The screens refresh by themselves when a file of the harness
+changes, and say by how many tokens.
+
+### Fix what you find
+
+- **Fix** next to a finding, or `dz lint --fix`, shows the change of the files and writes it once you confirm.
+- `dz optimize` makes a plan of what to remove so that sessions start with fewer tokens, with the saving, the evidence
+  and the risk of each step. `--apply` writes it once you confirm, `--verify` runs your scenarios with and without it.
+- `dz edit` changes, creates or removes a single component.
+- `dz lint` also looks for [security risks](docs/CLI.md#security-rules): secrets in the config, hooks that run a
+  downloaded script, MCP servers without a pinned version, settings that let the agent run any command.
 
 ### See how the harness is wired
 
@@ -84,7 +99,28 @@ delegate to, and which of those links your sessions used.
 denial, and the tokens each one added. Past sessions can be replayed with pause, rewind and speed.
 It only reads the log and stores nothing.
 
+- **Signals**: a session that waits for you, a call that runs far longer than usual, calls that keep failing.
+  **Notify me** tells you in the browser and in VS Code.
+- **Hints**: files read again, results that fill the context, hooks that block most of their runs. They are on the page
+  of a past session too.
+- **As much as you want to see**: everything, what is in use, what is used a lot, or only the few components that do
+  most of the work.
+- **14 looks**, from a plain graph to a metro, a reef and a concert that you can hear.
+
 In the terminal: `dz live`.
+
+#### Make your own look
+
+A look is one file that draws the graph on a canvas, and one entry in a list. In a clone of this repository, tell Claude
+Code what the world looks like:
+
+```
+/look-create a night city: components are houses, a call is a tram between them
+```
+
+The skill draws the look, shows you pictures and changes it until you like it. [Adding a look to Live](docs/LOOKS.md) has
+the same steps for doing it by hand, with a template to copy and the rules. Looks are part of the code, not a setting:
+to share yours, open a pull request.
 
 <details>
 <summary><b>More screens</b>: usage map, one session, vendors side by side</summary>
@@ -94,11 +130,13 @@ In the terminal: `dz live`.
 
 <img src="docs/assets/screens/usage-map.png" alt="The Usage map: wires from agents to components to sessions, coloured from blue to red by tokens" width="900">
 
-**Session**: key moments, context growth and a lane for every agent.
+**Session**: key moments, context growth and a lane for every agent. Sessions get names made of their files, tools and
+times, and can be renamed and pinned.
 
 <img src="docs/assets/screens/session.png" alt="The page of one session: a summary, key moments and a timeline of the context" width="900">
 
-**Vendors**: what is the same, what has diverged and what is missing between Claude Code and Codex.
+**Vendors**: what is the same, what has diverged and what is missing between the vendors of a repository, here Claude Code
+and Codex.
 In the terminal: `dz drift`.
 
 <img src="docs/assets/screens/vendors.png" alt="The Vendors screen: components of Claude Code and Codex side by side" width="900">
@@ -154,24 +192,30 @@ permissions:
 
 ### Supported agents
 
-|                                            | Claude Code | Codex                            |
-| ------------------------------------------ | ----------- | -------------------------------- |
-| Instructions, rules, skills, agents, hooks | ✅          | ✅                               |
-| MCP servers and plugins                    | ✅          | ✅                               |
-| Import of past sessions                    | ✅          | ✅                               |
-| User layer (`--user`)                      | ✅          | ✅                               |
-| Watching a running session                 | ✅          | ✅, without waits and hook runs  |
-| Scenario runs in Docker                    | ✅          | built, not verified on real runs |
+|                                            | Claude Code | Codex                              | Copilot CLI                        |
+| ------------------------------------------ | ----------- | ---------------------------------- | ---------------------------------- |
+| Instructions, rules, skills, agents, hooks | ✅          | ✅                                 | ✅                                 |
+| MCP servers and plugins                    | ✅          | ✅                                 | ✅                                 |
+| Your personal files, with `--user`         | ✅          | ✅                                 | ✅                                 |
+| Files an organization sets, with `--user`  | ✅          | ✅                                 | ✅                                 |
+| Import of past sessions                    | ✅          | ✅, without hook runs              | ✅                                 |
+| Watching a running session                 | ✅          | ✅, without waits and hook runs    | ✅                                 |
+| Changing the harness                       | ✅          | ✅                                 | ✅                                 |
+| Scenario runs in Docker                    | ✅          | built, not tried with a real model | built, not tried with a real model |
 
-A harness in a layout of your own, such as `.ai/`, can be described in `.daedalyze/config.yaml`: see
-[Custom harness](docs/custom-harness.md).
+Copilot CLI also reads the files of other tools, so it counts as a tool of the repository only when a file is
+written for it, such as `.github/copilot-instructions.md`. Otherwise `dz budget --vendor copilot-cli` shows what it
+would load.
+
+A harness in a layout of your own, such as `.ai/` or `~/.ai`, can be described in `.daedalyze/config.yaml`: see
+[Custom harness](docs/custom-harness.md) and the [example configs](docs/custom-harness-examples.md) for eight layouts.
 The exact files and the known gaps are in [Adapters](docs/ADAPTERS.md).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  config["Harness files<br/>CLAUDE.md, AGENTS.md,<br/>.claude, .codex, .mcp.json"] --> adapters
+  config["Harness files<br/>CLAUDE.md, AGENTS.md,<br/>.claude, .codex, .github, .mcp.json"] --> adapters
   logs["Session logs"] --> adapters
   adapters["Adapters<br/>one per vendor"] --> model["One common model"]
   model --> engine["Engine<br/>tokens, lint, coverage, drift"]
@@ -180,8 +224,8 @@ flowchart LR
   engine --> action["GitHub Action"]
 ```
 
-Adapters only read files. Everything after them is the same for every vendor, so Claude Code and
-Codex can be compared in one repository.
+Adapters read files and run nothing. Everything after them is the same for every vendor, so the tools of one repository can
+be compared.
 
 ## Privacy
 
@@ -190,6 +234,8 @@ Codex can be compared in one repository.
   the harness, and only as you confirmed.
 - **Nothing is executed.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
   `dz run` and `dz optimize --verify`; its MCP servers never run.
+- **Your personal files only when you ask.** `~/.claude`, `~/.codex`, `~/.copilot` and `~/.agents` count with `--user` or the
+  setting of the UI. Files with credentials are never opened.
 - **No prompt text from imported sessions.** Import keeps sizes, digests, names and paths.
 
 Token counts are a local estimate that runs low for Claude. `--tokens api` gives exact numbers and
@@ -205,8 +251,10 @@ before 1.0.
 - [x] Scenarios and rule checks on Claude Code
 - [x] JetBrains plugin, Open VSX
 - [x] Live: running sessions of Claude Code, Codex and Copilot CLI, replay of past ones
-- [x] Changing the harness: fixes of findings, `dz edit`
-- [ ] Scenario runs verified on Codex
+- [x] Changing the harness: fixes of findings, `dz edit`, `dz optimize`
+- [x] GitHub Copilot CLI, custom harnesses in any layout
+- [ ] Scenario runs verified on Codex and Copilot CLI
+- [ ] Cursor
 - [ ] Component library
 - [ ] Harness builder
 
@@ -214,14 +262,16 @@ Changes are in the [changelog](CHANGELOG.md), proposed features in the [backlog]
 
 ## Documentation
 
-| Document                                 | What it holds                                                     |
-| ---------------------------------------- | ----------------------------------------------------------------- |
-| [Commands and screens](docs/CLI.md)      | Every command, common options, exit codes, the screens of the UI  |
-| [Testing a harness](docs/TESTING.md)     | Scenarios, graders, rule checks, ablation, the sandbox            |
-| [Adapters](docs/ADAPTERS.md)             | Which files are read for each vendor, and how to write an adapter |
-| [Custom harness](docs/custom-harness.md) | How to describe a layout of your own in the config                |
-| [Privacy and safety](docs/PRIVACY.md)    | What is read, stored and sent, and where the data lives           |
-| [Specification](docs/SPEC.md)            | The design: model, adapter contract, roadmap                      |
+| Document                                                    | What it holds                                                     |
+| ----------------------------------------------------------- | ----------------------------------------------------------------- |
+| [Commands and screens](docs/CLI.md)                         | Every command, common options, exit codes, the screens of the UI  |
+| [Testing a harness](docs/TESTING.md)                        | Scenarios, graders, rule checks, ablation, the sandbox            |
+| [Adapters](docs/ADAPTERS.md)                                | Which files are read for each vendor, and how to write an adapter |
+| [Custom harness](docs/custom-harness.md)                    | How to describe a layout of your own in the config                |
+| [Custom harness: examples](docs/custom-harness-examples.md) | Ready configs for eight layouts                                   |
+| [Looks of Live](docs/LOOKS.md)                              | How to add a look to the Live screen                              |
+| [Privacy and safety](docs/PRIVACY.md)                       | What is read, stored and sent, and where the data lives           |
+| [Specification](docs/SPEC.md)                               | The design: model, adapter contract, roadmap                      |
 
 ## Development
 
@@ -246,7 +296,7 @@ welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities a
 | `@daedalyze/adapter-kit`         | The `HarnessAdapter` contract, parsing helpers, default context resolution, conformance suites |
 | `@daedalyze/adapter-claude-code` | Config, context, session logs and the headless CLI of Claude Code                              |
 | `@daedalyze/adapter-codex`       | Config, context, rollouts and the headless CLI of Codex                                        |
-| `@daedalyze/adapter-copilot-cli` | Config, context and session logs of GitHub Copilot CLI                                         |
+| `@daedalyze/adapter-copilot-cli` | Config, context, session logs and the headless CLI of GitHub Copilot CLI                       |
 | `@daedalyze/adapter-custom`      | IR from a neutral layout (e.g. `.ai/`) described in `.daedalyze/config.yaml`                   |
 | `@daedalyze/engine`              | Token counting, context budget, lint rules, SARIF, graph export, binding of logs to the config |
 | `@daedalyze/store`               | Imported sessions and run results in SQLite (`node:sqlite`)                                    |
