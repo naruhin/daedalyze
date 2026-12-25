@@ -7,6 +7,8 @@ A harness that no vendor defines, such as a `.ai/` directory of your own, is des
 `dz lint` says what a source leaves out (`sources/*`): a glob without files, metadata that cannot be read,
 a link that is not followed. `dz scan` shows what was found.
 
+Ready configs for eight layouts are in [Examples by layout](custom-harness-examples.md).
+
 ## Markdown files with frontmatter
 
 ```yaml
@@ -91,7 +93,8 @@ not add it to the size at start. A file that a hook prints when a session starts
 the context, so it is counted at start.
 
 `usedBy` limits this to the tools you name. It also tells `dz coverage` in whose sessions to look for a file that
-nobody opened; without it, all sessions count. `dz lint` reports a name that is unknown or has no files here.
+nobody opened; without it, all sessions count. `dz lint` reports a name that is unknown or has no files here. A tool
+without an adapter, such as `usedBy: [cursor]`, may load the files by itself, so they are not called unused.
 
 ## A harness in your home directory
 

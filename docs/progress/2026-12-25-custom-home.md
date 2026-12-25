@@ -12,4 +12,3 @@
 - Advice is milder than for the repository: other repositories may use the same files.
 - Found on the way: drift paired every instruction of the user layer with `~/.claude/CLAUDE.md`; `instructed` ones are
   now matched by their directory.
-- Left: an example config per layout.

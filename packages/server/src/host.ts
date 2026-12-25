@@ -133,7 +133,8 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
     });
   }
   const merged = parts.length > 0 ? mergeIR(parts.map((part) => part.ir)) : emptyIR();
-  const { ir, folded } = foldShared(merged, describedVendors(parts));
+  const { ir: once, folded } = foldShared(merged, describedVendors(parts));
+  const ir = markLoadedElsewhere(once, config);
   diagnostics.push(...sharedFiles(merged, folded), ...(await strangeUsers(repo, config, parts)));
   return {
     repo,
@@ -150,6 +151,32 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
 const describedVendors = (parts: readonly LoadedPart[]): ReadonlySet<string> =>
   new Set(parts.filter((p) => p.adapter.id === custom.id).flatMap((p) => p.ir.vendors));
 
+/** Adapters of products, as `usedBy` may name them. */
+const knownVendors = (): string[] => ADAPTERS.map((a) => a.id).filter((id) => id !== custom.id);
+
+/**
+ * Notes in `ext.loadedElsewhere` which tools use a source when none of them has
+ * an adapter: such a tool may load the files by itself, and nothing here can tell.
+ */
+function markLoadedElsewhere(ir: HarnessIR, config: DaedalyzeConfig): HarnessIR {
+  const known = knownVendors();
+  const elsewhere = new Map(
+    Object.entries(usedBySource({ config })).filter(
+      ([, usedBy]) => !usedBy.some((vendor) => known.includes(vendor)),
+    ),
+  );
+  if (elsewhere.size === 0) return ir;
+  return {
+    ...ir,
+    nodes: ir.nodes.map((node) => {
+      const tools = elsewhere.get(node.vendor);
+      return tools && node.load === "instructed"
+        ? { ...node, ext: { ...node.ext, loadedElsewhere: [...tools] } }
+        : node;
+    }),
+  };
+}
+
 /** Names under `usedBy` that nothing here can answer to. */
 async function strangeUsers(
   repo: RepoRef,
@@ -158,7 +185,7 @@ async function strangeUsers(
 ): Promise<SourceDiagnostic[]> {
   const sources = Object.entries(usedBySource({ config }));
   if (sources.length === 0) return [];
-  const known = ADAPTERS.map((a) => a.id).filter((id) => id !== custom.id);
+  const known = knownVendors();
   const places = await usedByPlaces(repo);
   return sources.flatMap(([id, usedBy]) =>
     usedBy.flatMap((vendor): SourceDiagnostic[] => {
@@ -172,7 +199,7 @@ async function strangeUsers(
             : `custom source ${id}: usedBy names ${vendor}, which is not one of ${known.join(", ")}`,
           recommendation: known.includes(vendor)
             ? "Point at the source from an instruction of that tool, or leave the name out."
-            : "Fix the name. A tool that is not read here can stay; nothing is counted for it.",
+            : "If it is a typo, fix it. A tool without an adapter can stay; nothing is counted for it.",
           source: places.get(id) ?? { file: CONFIG_FILE, range: [1, 1] },
           vendor: id,
         },

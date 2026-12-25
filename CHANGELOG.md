@@ -84,6 +84,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   you ask for your personal files (`--user`); without that `dz lint` says that it was left out. Places of keys, such as
   `~/.ssh`, are refused, and nothing there is changed.
 - Files read as `cat ~/...` in a session count as read.
+- Files of a tool without an adapter (`usedBy: [cursor]`) are no longer called unused: the tool may load them by itself.
+- Example configs for eight layouts of a custom harness: `docs/custom-harness-examples.md`.
 - The hint about a harness that no source describes looks into the packages of a monorepo as well.
 
 ## 0.1.3 (2026-12-24)

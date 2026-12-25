@@ -516,7 +516,7 @@ The `adapter-custom` package builds the IR from a neutral layout (a directory su
 - `root: ~/...` describes a harness in the home directory. It is read only with the user layer, and only because the config names it. Its files are `~/...`, as those of vendors. The home directory as a whole, a path out of it and the places of `isSensitiveHomePath` are a `ConfigError`; links to such places are not followed. What depends on the machine (no such directory, a link out of the home directory) is a finding, not an error, since the config is shared. Its files are never written, and a component nothing points at is informative only: other repositories may use it.
 - Templates (`{{...}}` in the name, a `_templates` directory) are skipped; a file that matches several kinds goes to the first of `agent, skill, command, instruction, document, hook, mcpServer`, unless they read different `entries`.
 
-A custom harness can stand next to any vendor. The layouts the adapter does not cover yet, and the plan for them, are in I10 of [`BACKLOG.md`](BACKLOG.md).
+A custom harness can stand next to any vendor. Each supported layout has an example in [`custom-harness-examples.md`](custom-harness-examples.md). When `usedBy` names only tools without an adapter, the components get `ext.loadedElsewhere`: such a tool may load them by itself, so `dead/unreferenced-instructed` leaves them out.
 
 `linkReferences(ir, repo)` from `adapter-kit` is called after `mergeIR`: in the instruction bodies of all vendors it looks for paths in backticks and in Markdown link targets, and adds a `references` edge if the path (relative to the file or the root) or an unambiguous file name points to the file of exactly one node. If the file holds several, the edges go to those that are `instructed`.
 

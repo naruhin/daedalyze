@@ -443,6 +443,8 @@ export const LINT_RULES: readonly LintRule[] = [
           node.load !== "instructed" ||
           node.kind === "rule" ||
           referenced.has(node.id) ||
+          // A tool that is not read here may load it by itself.
+          node.ext?.loadedElsewhere !== undefined ||
           carried(node)
         )
           return [];

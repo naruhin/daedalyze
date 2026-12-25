@@ -1,0 +1,9 @@
+sources:
+  - adapter: custom
+    id: source # the originals; the copies in .claude/ belong to claude-code
+    root: .ai
+    entities:
+      agent:
+        files: ["agents/*.md"]
+      skill:
+        files: ["skills/*/SKILL.md"]
