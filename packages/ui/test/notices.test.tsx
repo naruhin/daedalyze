@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import type { LiveListParams, LiveSessionInfo, StructureResult } from "@daedalyze/server/protocol";
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
+import type { Alert } from "../src/screens/live/alerts.ts";
 import { LiveFeed } from "../src/screens/live/feed.ts";
 import type { FeedEvent } from "../src/screens/live/model.ts";
-import { noticesBetween, watchStuck } from "../src/shell/notices.ts";
+import { noticesBetween, useSlowNotice, watchStuck } from "../src/shell/notices.ts";
 import { useUi } from "../src/store.ts";
 import { browserNotices, type Notice } from "../src/transport.ts";
 import { fakeTransport, recorded, renderWith, resetUi } from "./fake.tsx";
@@ -116,6 +118,38 @@ describe("watchStuck", () => {
     for (const e of failures(40)) take([e]);
     expect(tell).toHaveBeenCalledTimes(2);
     stop();
+  });
+});
+
+describe("useSlowNotice", () => {
+  it("tells of every slow call once, also while an earlier one is still open", () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    act(() => useUi.setState({ liveNotices: true }));
+    const show = vi.fn();
+    const slow = (id: string): Alert => ({ id, level: "stuck", key: "t:Bash", text: id });
+    let alerts = [slow("a")];
+    // biome-ignore lint/correctness/noComponentHookFactories: only for this test
+    function Probe() {
+      const [, again] = useState(0);
+      useSlowNotice({ vendor: "claude-code", sessionId: "L1" }, alerts);
+      return (
+        <button type="button" onClick={() => again((n) => n + 1)}>
+          again
+        </button>
+      );
+    }
+    const notices = { show, allowed: () => true, allow: async () => true };
+    renderWith(<Probe />, Object.assign(fakeTransport(), { notices }));
+    const next = (list: Alert[]) => {
+      alerts = list;
+      fireEvent.click(screen.getByRole("button", { name: "again" }));
+    };
+    expect(show).toHaveBeenCalledTimes(1);
+    next([slow("a"), slow("b")]);
+    expect(show).toHaveBeenCalledTimes(2);
+    next([slow("b")]);
+    next([slow("a"), slow("b")]);
+    expect(show).toHaveBeenCalledTimes(2);
   });
 });
 

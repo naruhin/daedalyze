@@ -108,7 +108,8 @@ const DEFAULT_LAYERS: LayerSet = ["project", "local"];
  * - Of several components of one name only the strongest loads (see
  *   `overrides.ts`).
  *
- * Not read yet: `CLAUDE_CONFIG_DIR`.
+ * `CLAUDE_CONFIG_DIR` is read for the session logs and the running sessions only
+ * (`sessionsHomeOf` in `trace.ts`); the user layer is still read from `~/.claude`.
  */
 export const adapter: HarnessAdapter = {
   id: VENDOR,

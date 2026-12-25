@@ -3,6 +3,7 @@ import { ErrorView, Loading } from "./components.tsx";
 import { FixDialog } from "./shell/FixDialog.tsx";
 import { useFocusOnMove } from "./shell/focus.ts";
 import { HelpDialog } from "./shell/Help.tsx";
+import { useHostMessages } from "./shell/host.ts";
 import { useShellKeys, useStartRoute } from "./shell/keys.ts";
 import { SubNav } from "./shell/Nav.tsx";
 import { useNotices } from "./shell/notices.ts";
@@ -23,6 +24,7 @@ export function App() {
   useStartRoute();
   useFocusOnMove();
   useNotices();
+  useHostMessages();
   const init = useRpc("initialize");
   const route = useUi((s) => s.route);
   if (init.isPending) return <Loading what="harness" />;

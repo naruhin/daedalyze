@@ -115,6 +115,8 @@ export interface Run {
   returnedAt?: string;
   /** Line of its last reply, until a call follows it. */
   reply?: Row;
+  /** Its first event. */
+  startedAt: string;
   lastAt: string;
 }
 
@@ -598,6 +600,7 @@ export class LiveModel {
         held: new Map(),
         pending: new Set(),
         returned: false,
+        startedAt: e.ts,
         lastAt: e.ts,
       };
       this.runs.set(key, run);

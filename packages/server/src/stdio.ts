@@ -12,6 +12,8 @@ export interface StdioServer {
   connection: MessageConnection;
   /** Resolves when the client closes the streams or calls `exit`. */
   closed: Promise<void>;
+  /** Stops serving, as if the client had called `exit`. */
+  close(): void;
 }
 
 /**
@@ -54,6 +56,7 @@ export function serveStdio(
     service.onChanged((change) => notify("workspace/changed", change)),
     service.onWatch((state) => notify("workspace/watch", state)),
   ];
+  let close = () => {};
   const closed = new Promise<void>((resolve) => {
     let done = false;
     const finish = () => {
@@ -67,9 +70,10 @@ export function serveStdio(
       if (input === process.stdin) stream.destroy?.();
       resolve();
     };
+    close = finish;
     connection.onClose(finish);
     connection.onNotification("exit", finish);
   });
   connection.listen();
-  return { connection, closed };
+  return { connection, closed, close: () => close() };
 }

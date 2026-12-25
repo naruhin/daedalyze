@@ -20,21 +20,27 @@ import {
   shortDateTime,
   vendorLabel,
 } from "../../labels.ts";
-import { useStuckNotice } from "../../shell/notices.ts";
+import { shown, tellHost, useHost } from "../../shell/host.ts";
+import { useSlowNotice, useStuckNotice } from "../../shell/notices.ts";
 import { SessionLabelButtons } from "../../shell/SessionName.tsx";
 import { useUi } from "../../store.ts";
 import {
   Button,
   EmptyState,
   ErrorView,
+  Icon,
   KindIcon,
   Loading,
   OriginTag,
   Segmented,
 } from "../../ui/index.ts";
 import { durationOf, formatDuration } from "../sessions/list.ts";
+import { type Alert, alertsOf, alertsOfWorks } from "./alerts.ts";
+import { AlertPills, DetailLevel, Doors, Finder, Zoom } from "./Controls.tsx";
+import { type Detail, lasting, storeDetail, storedDetail } from "./detail.ts";
 import { useLiveFeed } from "./feed.ts";
-import { LiveCanvas, PART_TOKEN } from "./LiveCanvas.tsx";
+import { LiveCanvas, type Move, PART_TOKEN } from "./LiveCanvas.tsx";
+import { LOOKS, type LookInfo, type LookName, storedLook, storeLook } from "./looks/index.ts";
 import {
   agentState,
   contextParts,
@@ -46,11 +52,11 @@ import {
   openCalls,
   type Row,
   runsAround,
-  shownNodes,
   shownRun,
 } from "./model.ts";
 import { PlayerBar } from "./PlayerBar.tsx";
-import { usePlayer, type View } from "./player.ts";
+import { type Player, usePlayer, type View } from "./player.ts";
+import { useSound } from "./sound/index.ts";
 import {
   callLine,
   callText,
@@ -67,6 +73,7 @@ import {
   untoldText,
   waitText,
 } from "./text.ts";
+import { type Work, worksOf } from "./works.ts";
 import "../graph/graph.css";
 import "./live.css";
 
@@ -157,6 +164,7 @@ function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
   const showLive = useUi((u) => u.showLive);
   const root = useRpc("initialize").data?.root;
   const where = repoPath(s.cwd, root);
+  const { terminal } = useHost();
   const facts = [
     vendorLabel(s.vendor),
     s.name || s.label?.name ? shortId(s.sessionId) : undefined,
@@ -164,7 +172,7 @@ function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
     where !== root?.replaceAll("\\", "/") && where !== s.cwd ? where : undefined,
   ].filter(Boolean);
   return (
-    <li>
+    <li className="lv-session-row">
       <button
         type="button"
         className="lv-session"
@@ -188,7 +196,21 @@ function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
           {s.startedAt && <small>open for {duration(now - Date.parse(s.startedAt))}</small>}
         </span>
       </button>
+      {terminal && <TerminalButton session={s.sessionId} />}
     </li>
+  );
+}
+
+/** The page around this one shows the terminal the session runs in. */
+function TerminalButton({ session }: { session: string }) {
+  return (
+    <Button
+      kind="secondary"
+      title="Shows the terminal this session runs in"
+      onClick={() => tellHost({ type: "live:terminal", session })}
+    >
+      Terminal
+    </Button>
   );
 }
 
@@ -399,9 +421,19 @@ function Session({
   const now = player.clock();
   const [selected, setSelected] = useState<NodeKey>();
   const [side, setSide] = useState<Side>("feed");
-  const [quiet, setQuiet] = useState(true);
-  const [fit, setFit] = useState(0);
+  const [move, setMove] = useState<Move>();
+  const [detail, setDetail] = useState(storedDetail);
+  const [look, setLook] = useState(storedLook);
   const ui = useUi.getState;
+  const host = useHost();
+  const works = worksOf(host.groups, target.sessionId);
+  // What needs the user is a matter of now, not of a moment played again.
+  const needs = player.edge && phase === "following" ? alertsOf(model, session, now) : [];
+  const alerts = [...needs, ...alertsOfWorks(works)];
+  useSlowNotice(target, needs);
+  useHostAlerts(target.sessionId, needs, now);
+  useWantedMoment(player, target.sessionId);
+  const sound = useSound(look, model, session, now, player.frozen);
 
   if (phase === "gone") {
     return (
@@ -425,10 +457,15 @@ function Session({
   }
 
   const node = selected ? model.nodes.get(selected) : undefined;
-  const { hidden } = shownNodes(model, quiet);
-  const unused = [...model.nodes.values()].filter(
-    (n) => !n.main && !n.loaded && n.uses === 0 && !isUntold(n, session),
-  );
+  const choose = (next: Detail) => {
+    setDetail(next);
+    storeDetail(next);
+  };
+  const flyTo = (key: Alert["key"]) => {
+    if (!key.startsWith("w:")) setSelected(key as NodeKey);
+    setMove({ key });
+  };
+  const openWork = (work: Work) => tellHost({ type: "live:open", id: work.id });
   const untold = untoldText(vendorLabel(target.vendor), session?.untold);
   const openPage = (key: NodeKey) => {
     const n = model.nodes.get(key);
@@ -478,6 +515,7 @@ function Session({
               </Button>
             )}
             {feed.phase === "following" && <NoticesButton />}
+            {running && host.terminal && <TerminalButton session={target.sessionId} />}
             <Button kind="secondary" onClick={() => ui().showLive()}>
               Running sessions
             </Button>
@@ -496,39 +534,61 @@ function Session({
       <div className="lv-body">
         <div className="lv-graph">
           <div className="lv-tools">
-            <span className="dz-gactions">
-              <Button kind="secondary" size="sm" onClick={() => setFit((f) => f + 1)}>
-                Fit
-              </Button>
-              {unused.length > 0 && (
-                <Button
-                  kind="secondary"
-                  size="sm"
-                  aria-pressed={quiet}
-                  onClick={() => setQuiet((q) => !q)}
-                >
-                  {quiet ? "Hide unused" : "Show unused"}
-                </Button>
-              )}
-            </span>
-            {unused.length > 0 && (
-              <span className="dz-mcount">
-                {plural(unused.length, "component")} not used yet
-                {quiet && hidden > 0 ? `, ${hidden} of them not drawn` : ""}
-              </span>
+            <Segmented<LookName>
+              label="Look"
+              size="sm"
+              value={look}
+              options={LOOKS}
+              onChange={(name) => {
+                setLook(name);
+                storeLook(name);
+              }}
+            />
+            {sound.has && (
+              <button
+                type="button"
+                className="lv-sound"
+                aria-pressed={sound.on}
+                title="Whoever has a call is heard; no calls, no sound"
+                onClick={() => sound.turn(!sound.on)}
+              >
+                <Icon name={sound.on ? "sound" : "mute"} size={16} />
+                {sound.on ? "Sound on" : "Sound off"}
+              </button>
             )}
           </div>
           {phase === "loading" ? (
             <Loading what="the session" />
           ) : (
-            <LiveCanvas
-              feed={player}
-              selected={node?.key}
-              onSelect={setSelected}
-              onOpen={openPage}
-              quiet={quiet}
-              fit={fit}
-            />
+            <div className="lv-canvas">
+              <LiveCanvas
+                feed={player}
+                selected={node?.key}
+                onSelect={(key) => {
+                  setSelected(key);
+                  const played = key && model.nodes.get(key);
+                  if (played) sound.play(played.key, played.kind);
+                }}
+                onOpen={openPage}
+                move={move}
+                look={look}
+                detail={detail}
+                alerts={alerts}
+                works={works}
+                onWork={openWork}
+              />
+              <div className="lv-over" data-over="top">
+                <Finder model={model} session={session} onFind={flyTo} />
+                <DetailLevel model={model} detail={detail} onChange={choose} />
+              </div>
+              <AlertPills alerts={alerts} onShow={(a) => flyTo(a.key)} />
+              <Zoom onMove={setMove} />
+              <Doors
+                works={works}
+                look={LOOKS.find((l) => l.value === look) as LookInfo}
+                onOpen={openWork}
+              />
+            </div>
           )}
           {phase !== "loading" && <PlayerBar player={player} />}
           <Legend />
@@ -540,6 +600,10 @@ function Session({
               node={node}
               now={now}
               onOpen={() => openPage(node.key)}
+              onHide={() => {
+                setSelected(undefined);
+                choose({ ...detail, off: new Set([...detail.off, lasting(node)]) });
+              }}
               onClose={() => setSelected(undefined)}
             />
           ) : (
@@ -582,6 +646,36 @@ function Session({
       </div>
     </Page>
   );
+}
+
+/**
+ * Tells the page around this one what needs the user, at once and with every half minute.
+ * Nobody watches a session that was left: its alerts are taken back.
+ */
+function useHostAlerts(session: string, alerts: readonly Alert[], now: number): void {
+  const last = useRef(alerts);
+  last.current = alerts;
+  const news = `${alerts.map((a) => a.id).join()} ${alerts.length && Math.floor(now / 30_000)}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only with news
+  useEffect(() => {
+    const list = last.current.map(({ id, level, text }) => ({ id, level, text }));
+    tellHost({ type: "live:alerts", session, alerts: list });
+  }, [session, news]);
+  useEffect(() => () => tellHost({ type: "live:alerts", session, alerts: [] }), [session]);
+}
+
+/** Goes to the moment the page around this one asked for, once the session is here. */
+function useWantedMoment(player: Player, sessionId: string): void {
+  const { wanted } = useHost();
+  const ready = player.phase !== "loading" && !player.feed.partial;
+  useEffect(() => {
+    if (!ready || wanted?.session !== sessionId) return;
+    shown();
+    if (wanted.at) {
+      player.pause();
+      player.seekTime(wanted.at);
+    } else if (player.feed.session?.running) player.toEdge();
+  }, [ready, wanted, sessionId, player]);
 }
 
 /** What the session does now, in words: the same the canvas shows around the main agent. */
@@ -757,12 +851,14 @@ function NodeDetails({
   node,
   now,
   onOpen,
+  onHide,
   onClose,
 }: {
   feed: View;
   node: LiveNode;
   now: number;
   onOpen: () => void;
+  onHide: () => void;
   onClose: () => void;
 }) {
   const { model, session } = feed;
@@ -846,13 +942,27 @@ function NodeDetails({
       </dl>
       {isAgent && <ContextPanel feed={feed} nodeKey={node.key} now={now} />}
       {isAgent && <RunList feed={feed} node={node} now={now} />}
-      {(node.nodeId || node.main) && (
-        <div className="dz-sd-actions">
+      <div className="dz-sd-actions">
+        {(node.nodeId || node.main) && (
           <Button size="sm" onClick={onOpen}>
             {node.main ? "Open its context" : "Open component page"}
           </Button>
-        </div>
-      )}
+        )}
+        {!node.main && (
+          <Button
+            kind="secondary"
+            size="sm"
+            title={
+              isAgent
+                ? "Takes it off the graph, with what only it used"
+                : "Takes it and its links off the graph, in every session"
+            }
+            onClick={onHide}
+          >
+            Hide on the graph
+          </Button>
+        )}
+      </div>
     </section>
   );
 }
@@ -1119,11 +1229,11 @@ function NodeList({
 function Legend() {
   return (
     <div className="dz-mlegend">
+      <span>a link moves only while a call runs on it; a still link = no call now</span>
       <span>size = tokens added to the context; an agent: its context</span>
       <span>✕ failed</span>
       <span>⊘ denied</span>
       <span>dots around an agent = its runs, hollow while a call runs</span>
-      <span>dashed = not used yet</span>
       <span>≈ = estimate until the next reply shows the growth</span>
     </div>
   );

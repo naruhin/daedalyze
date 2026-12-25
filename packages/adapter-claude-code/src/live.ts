@@ -5,7 +5,6 @@ import {
   asObject,
   type FollowBatch,
   type FollowOptions,
-  homeDirOf,
   isPathUnder,
   type JsonLine,
   JsonlTail,
@@ -28,6 +27,7 @@ import {
   projectDirs,
   SessionLinks,
   SessionStart,
+  sessionsHomeOf,
   subagentFiles,
   subagentReader,
   type TextListener,
@@ -74,7 +74,7 @@ async function logOf(
   sessionId: string,
 ): Promise<TraceSource | undefined> {
   const name = `${sessionId}.jsonl`;
-  const projects = join(homeDirOf(repo), ".claude", "projects");
+  const projects = join(sessionsHomeOf(repo), "projects");
   const direct = join(projects, encodeProjectDir(cwd), name);
   if (await isFile(direct)) return { path: direct, sessionId, files: [direct] };
   for (const dir of await projectDirs(repo)) {
@@ -103,7 +103,7 @@ function statusOf(entry: Record<string, unknown>): Pick<LiveSession, "status" | 
  * registry or none of its files can be read; an empty one says that nothing runs.
  */
 async function registry(repo: RepoRef): Promise<Omit<LiveSession, "source">[] | undefined> {
-  const dir = join(homeDirOf(repo), ".claude", "sessions");
+  const dir = join(sessionsHomeOf(repo), "sessions");
   const bootedAt = Date.now() - uptime() * 1000;
   const exists = (await stat(dir).catch(() => null))?.isDirectory() === true;
   let files = 0;
