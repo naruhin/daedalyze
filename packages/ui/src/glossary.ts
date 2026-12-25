@@ -77,8 +77,9 @@ export const GLOSSARY = {
   },
   ablation: {
     term: "Ablation",
-    text: "The same scenarios run with a component and without it. The difference shows whether it helps.",
-    example: "The score falls from 1.00 to 0.75 without a skill: it is needed.",
+    text: "The same scenarios run with a component and without it. A difference that is more than chance shows whether it helps.",
+    example:
+      "The score falls from 1.00 to 0.40 without a skill in 3 scenarios of 5 runs: it helps.",
   },
 } as const satisfies Record<string, GlossaryEntry>;
 

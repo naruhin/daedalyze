@@ -1113,7 +1113,7 @@
                 {
                   "vendor": "codex",
                   "sessionId": "019a0000-0000-7000-8000-000000000001",
-                  "eventIndex": 27
+                  "eventIndex": 28
                 }
               ]
             },
@@ -1175,9 +1175,9 @@
           "to": "2026-12-02T10:00:32.000Z",
           "vendorsWithoutSessions": [],
           "used": 9,
-          "unused": 1,
+          "unused": 0,
           "disabled": 1,
-          "notObservable": 3,
+          "notObservable": 4,
           "unknown": 4
         },
         "drift": {
@@ -1276,7 +1276,7 @@
               {
                 "vendor": "codex",
                 "sessionId": "019a0000-0000-7000-8000-000000000001",
-                "eventIndex": 27
+                "eventIndex": 28
               }
             ]
           },
@@ -1632,10 +1632,10 @@
               "origin": "computed",
               "tokens": 17,
               "usage": {
-                "uses": 1,
+                "uses": 2,
                 "sessions": 1,
                 "observable": true,
-                "lastUsed": "2026-12-02T10:00:23.000Z"
+                "lastUsed": "2026-12-02T10:00:23.700Z"
               }
             },
             {
@@ -1728,10 +1728,10 @@
               "origin": "computed",
               "tokens": 50,
               "usage": {
-                "uses": 1,
+                "uses": 2,
                 "sessions": 1,
                 "observable": true,
-                "lastUsed": "2026-12-02T10:00:23.000Z"
+                "lastUsed": "2026-12-02T10:00:23.700Z"
               }
             },
             {
@@ -1944,8 +1944,8 @@
               "range": [1, 6]
             },
             "sessions": 1,
-            "uses": 1,
-            "lastUsed": "2026-12-02T10:00:23.000Z",
+            "uses": 2,
+            "lastUsed": "2026-12-02T10:00:23.700Z",
             "observable": true
           },
           {
@@ -1961,7 +1961,7 @@
             },
             "sessions": 0,
             "uses": 0,
-            "observable": true
+            "observable": false
           },
           {
             "nodeId": "codex:instruction:project:AGENTS.md",
@@ -2037,7 +2037,7 @@
             "example": {
               "sessionId": "019a0000-0000-7000-8000-000000000001",
               "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-              "line": 31
+              "line": 32
             }
           },
           {
@@ -2105,7 +2105,7 @@
             "recommendation": "It was removed or renamed after those sessions, or it comes from the user's home directory (user settings, skills, plugins), which is not read now: read it too (--user, or the settings of the UI or the IDE) to tell.",
             "sessions": ["019a0000-0000-7000-8000-000000000001"],
             "eventIndex": {
-              "019a0000-0000-7000-8000-000000000001": 27
+              "019a0000-0000-7000-8000-000000000001": 28
             }
           },
           {
@@ -2532,19 +2532,19 @@
             "vendorVersion": "0.175.0",
             "startedAt": "2026-12-02T10:00:00.000Z",
             "endedAt": "2026-12-02T10:00:32.000Z",
-            "events": 31,
-            "importedAt": "2026-12-24T16:47:36.775Z",
-            "importer": "2",
+            "events": 32,
+            "importedAt": "2026-12-25T19:16:50.764Z",
+            "importer": "4",
             "sources": [
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-                "size": 7952,
-                "mtimeMs": 1798130854944
+                "size": 8438,
+                "mtimeMs": 1798226208239
               },
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
-                "size": 1500,
-                "mtimeMs": 1798130854945
+                "size": 2476,
+                "mtimeMs": 1798226208241
               }
             ],
             "summary": {
@@ -2575,18 +2575,18 @@
             "startedAt": "2026-12-01T10:00:01Z",
             "endedAt": "2026-12-01T10:00:34Z",
             "events": 41,
-            "importedAt": "2026-12-24T16:47:36.761Z",
-            "importer": "5",
+            "importedAt": "2026-12-25T19:16:50.741Z",
+            "importer": "6",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
                 "size": 15726,
-                "mtimeMs": 1798130854939
+                "mtimeMs": 1798226208234
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
                 "size": 2010,
-                "mtimeMs": 1798130854937
+                "mtimeMs": 1798226208231
               }
             ],
             "summary": {
@@ -2617,18 +2617,18 @@
             "startedAt": "2026-11-01T09:00:00Z",
             "endedAt": "2026-11-01T09:00:07Z",
             "events": 16,
-            "importedAt": "2026-12-24T16:47:36.766Z",
-            "importer": "5",
+            "importedAt": "2026-12-25T19:16:50.749Z",
+            "importer": "6",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
                 "size": 4011,
-                "mtimeMs": 1798130854940
+                "mtimeMs": 1798226208234
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
                 "size": 513,
-                "mtimeMs": 1798130854935
+                "mtimeMs": 1798226208228
               }
             ],
             "summary": {
@@ -2667,19 +2667,19 @@
           "vendorVersion": "0.175.0",
           "startedAt": "2026-12-02T10:00:00.000Z",
           "endedAt": "2026-12-02T10:00:32.000Z",
-          "events": 31,
-          "importedAt": "2026-12-24T16:47:36.775Z",
-          "importer": "2",
+          "events": 32,
+          "importedAt": "2026-12-25T19:16:50.764Z",
+          "importer": "4",
           "sources": [
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-              "size": 7952,
-              "mtimeMs": 1798130854944
+              "size": 8438,
+              "mtimeMs": 1798226208239
             },
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
-              "size": 1500,
-              "mtimeMs": 1798130854945
+              "size": 2476,
+              "mtimeMs": 1798226208241
             }
           ]
         },
@@ -2704,7 +2704,7 @@
         "agents": {
           "path": ["main"],
           "name": "main",
-          "events": 28,
+          "events": 29,
           "usage": {
             "input": 2000,
             "cached": 7000,
@@ -2754,7 +2754,7 @@
           },
           {
             "ts": "2026-12-02T10:00:25.000Z",
-            "index": 23,
+            "index": 24,
             "agentPath": ["main"],
             "turn": 1,
             "context": 5000,
@@ -2762,7 +2762,7 @@
           },
           {
             "ts": "2026-12-02T10:00:26.000Z",
-            "index": 24,
+            "index": 25,
             "agentPath": ["main"],
             "turn": 1,
             "context": null,
@@ -2779,6 +2779,7 @@
           "skill.invoked": 2,
           "mcp.call": 1,
           "agent.spawned": 1,
+          "agent.returned": 1,
           "context.compacted": 1,
           "error": 1,
           "session.end": 1
@@ -2799,7 +2800,7 @@
         "sessionId": "019a0000-0000-7000-8000-000000000001"
       },
       "result": {
-        "total": 31,
+        "total": 32,
         "events": [
           {
             "ts": "2026-12-02T10:00:00.000Z",
@@ -2908,7 +2909,7 @@
             "type": "tool.call",
             "callId": "call_2",
             "tool": "shell",
-            "inputDigest": "sha256:1645601fb04837f76d26aefe16f58a07a3e12cae2a0f11d0e16f78911b6a4b1e",
+            "inputDigest": "sha256:d12be394481318969fad0d18e02364988e6d18286889521d779846f537955b5f",
             "paths": ["/w/basic/.agents/skills/security-checklist/SKILL.md"],
             "index": 5
           },
@@ -3148,6 +3149,7 @@
             },
             "type": "agent.spawned",
             "agent": "reviewer",
+            "agentId": "019a0000-0000-7000-8000-000000000002",
             "callId": "call_7",
             "index": 18
           },
@@ -3161,7 +3163,7 @@
             "refs": ["codex:instruction:project:AGENTS.md"],
             "source": {
               "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
-              "line": 4
+              "line": 7
             },
             "type": "tool.call",
             "callId": "c_1",
@@ -3180,7 +3182,7 @@
             "refs": [],
             "source": {
               "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
-              "line": 5
+              "line": 8
             },
             "type": "tool.result",
             "callId": "c_1",
@@ -3199,7 +3201,7 @@
             "refs": [],
             "source": {
               "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
-              "line": 6
+              "line": 9
             },
             "type": "model.call",
             "model": "gpt-5.1-codex-mini",
@@ -3207,6 +3209,24 @@
             "outputTokens": 50,
             "cachedTokens": 0,
             "index": 21
+          },
+          {
+            "ts": "2026-12-02T10:00:23.700Z",
+            "sessionId": "019a0000-0000-7000-8000-000000000001",
+            "turn": 1,
+            "agentPath": ["main"],
+            "vendor": "codex",
+            "origin": "observed",
+            "refs": ["codex:agent:project:reviewer"],
+            "source": {
+              "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
+              "line": 10
+            },
+            "type": "agent.returned",
+            "agent": "reviewer",
+            "agentId": "019a0000-0000-7000-8000-000000000002",
+            "durationMs": 500,
+            "index": 22
           },
           {
             "ts": "2026-12-02T10:00:24.000Z",
@@ -3218,14 +3238,14 @@
             "refs": [],
             "source": {
               "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-              "line": 25
+              "line": 26
             },
             "type": "tool.result",
             "callId": "call_7",
             "tool": "multi_agent_v1.spawn_agent",
             "status": "ok",
             "resultBytes": 24,
-            "index": 22
+            "index": 23
           },
           {
             "ts": "2026-12-02T10:00:25.000Z",
@@ -3237,14 +3257,14 @@
             "refs": [],
             "source": {
               "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-              "line": 26
+              "line": 27
             },
             "type": "model.call",
             "model": "gpt-5.1-codex",
             "inputTokens": 1000,
             "outputTokens": 200,
             "cachedTokens": 4000,
-            "index": 23
+            "index": 24
           },
           {
             "ts": "2026-12-02T10:00:26.000Z",
@@ -3256,11 +3276,11 @@
             "refs": [],
             "source": {
               "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-              "line": 27
+              "line": 28
             },
             "type": "context.compacted",
             "tokensBefore": 5000,
-            "index": 24
+            "index": 25
           },
           {
             "ts": "2026-12-02T10:00:29.000Z",
@@ -3272,28 +3292,10 @@
             "refs": [],
             "source": {
               "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-              "line": 30
+              "line": 31
             },
             "type": "prompt.submitted",
             "bytes": 12,
-            "index": 25
-          },
-          {
-            "ts": "2026-12-02T10:00:30.000Z",
-            "sessionId": "019a0000-0000-7000-8000-000000000001",
-            "turn": 2,
-            "agentPath": ["main"],
-            "vendor": "codex",
-            "origin": "observed",
-            "refs": [],
-            "source": {
-              "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-              "line": 31
-            },
-            "type": "tool.call",
-            "callId": "call_8",
-            "tool": "skills.read",
-            "inputDigest": "sha256:541b5dce91223cead0a372eb8821a851ddd9013f925e8ec6daa0a994a79fc343",
             "index": 26
           },
           {
@@ -3306,13 +3308,31 @@
             "refs": [],
             "source": {
               "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-              "line": 31
+              "line": 32
+            },
+            "type": "tool.call",
+            "callId": "call_8",
+            "tool": "skills.read",
+            "inputDigest": "sha256:541b5dce91223cead0a372eb8821a851ddd9013f925e8ec6daa0a994a79fc343",
+            "index": 27
+          },
+          {
+            "ts": "2026-12-02T10:00:30.000Z",
+            "sessionId": "019a0000-0000-7000-8000-000000000001",
+            "turn": 2,
+            "agentPath": ["main"],
+            "vendor": "codex",
+            "origin": "observed",
+            "refs": [],
+            "source": {
+              "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
+              "line": 32
             },
             "type": "skill.invoked",
             "skill": "deploy-prod",
             "by": "model",
             "callId": "call_8",
-            "index": 27
+            "index": 28
           },
           {
             "ts": "2026-12-02T10:00:31.000Z",
@@ -3324,14 +3344,14 @@
             "refs": [],
             "source": {
               "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-              "line": 32
+              "line": 33
             },
             "type": "tool.result",
             "callId": "call_8",
             "tool": "skills.read",
             "status": "ok",
             "resultBytes": 21,
-            "index": 28
+            "index": 29
           },
           {
             "ts": "2026-12-02T10:00:32.000Z",
@@ -3343,12 +3363,12 @@
             "refs": [],
             "source": {
               "file": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
-              "line": 33
+              "line": 34
             },
             "type": "error",
             "errorType": "turn_aborted",
             "message": "interrupted",
-            "index": 29
+            "index": 30
           },
           {
             "ts": "2026-12-02T10:00:32.000Z",
@@ -3358,7 +3378,7 @@
             "origin": "observed",
             "refs": [],
             "type": "session.end",
-            "index": 30
+            "index": 31
           }
         ]
       }
@@ -3370,7 +3390,7 @@
         "sessionId": "019a0000-0000-7000-8000-000000000001"
       },
       "result": {
-        "total": 31,
+        "total": 32,
         "marks": [
           {
             "i": 0,
@@ -3520,59 +3540,66 @@
           },
           {
             "i": 22,
+            "t": 23700,
+            "agentPath": ["main"],
+            "type": "agent.returned",
+            "nodeId": "codex:agent:project:reviewer"
+          },
+          {
+            "i": 23,
             "t": 24000,
             "agentPath": ["main"],
             "type": "tool.result",
             "status": "ok"
           },
           {
-            "i": 23,
+            "i": 24,
             "t": 25000,
             "agentPath": ["main"],
             "type": "model.call",
             "tokens": 5000
           },
           {
-            "i": 24,
+            "i": 25,
             "t": 26000,
             "agentPath": ["main"],
             "type": "context.compacted",
             "tokens": null
           },
           {
-            "i": 25,
+            "i": 26,
             "t": 29000,
             "agentPath": ["main"],
             "type": "prompt.submitted"
           },
           {
-            "i": 26,
+            "i": 27,
             "t": 30000,
             "agentPath": ["main"],
             "type": "tool.call"
           },
           {
-            "i": 27,
+            "i": 28,
             "t": 30000,
             "agentPath": ["main"],
             "type": "skill.invoked"
           },
           {
-            "i": 28,
+            "i": 29,
             "t": 31000,
             "agentPath": ["main"],
             "type": "tool.result",
             "status": "ok"
           },
           {
-            "i": 29,
+            "i": 30,
             "t": 32000,
             "agentPath": ["main"],
             "type": "error",
             "status": "error"
           },
           {
-            "i": 30,
+            "i": 31,
             "t": 32000,
             "agentPath": ["main"],
             "type": "session.end"
@@ -3606,18 +3633,18 @@
           "startedAt": "2026-12-01T10:00:01Z",
           "endedAt": "2026-12-01T10:00:34Z",
           "events": 41,
-          "importedAt": "2026-12-24T16:47:36.761Z",
-          "importer": "5",
+          "importedAt": "2026-12-25T19:16:50.741Z",
+          "importer": "6",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
               "size": 15726,
-              "mtimeMs": 1798130854939
+              "mtimeMs": 1798226208234
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
               "size": 2010,
-              "mtimeMs": 1798130854937
+              "mtimeMs": 1798226208231
             }
           ]
         },
@@ -3882,7 +3909,7 @@
             "type": "tool.call",
             "callId": "tu_read",
             "tool": "Read",
-            "inputDigest": "sha256:7b03d00fd19605ce13664b64e1fd704c739a0fbc1fc0b2244ab7e550d9ff9ce5",
+            "inputDigest": "sha256:f4d01a61d8aaa3aed9e7ff9d1a754e0e06a92bc0d16a4ca344434cf6f5f8950e",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 4
           },
@@ -4264,7 +4291,7 @@
             "type": "tool.call",
             "callId": "tu_edit",
             "tool": "Edit",
-            "inputDigest": "sha256:911a508b41f55eae77795cc12e1fa3d6cf4178ea6fbc8568505f8080532e8deb",
+            "inputDigest": "sha256:17d42beb804ab359766c839403db9b1f69f9316eb57e39b266e6b6e9d889f3cb",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 24
           },
@@ -4504,7 +4531,7 @@
             "type": "tool.call",
             "callId": "tu_grep",
             "tool": "Grep",
-            "inputDigest": "sha256:4921a97cebb0f86e82d088289f39e420e693f7bb3a6a133ea1fb5d4351afd870",
+            "inputDigest": "sha256:42bfc3fcbb127f839014c74b9830b39ad4f54fe8cc7553a2982d1af942f0478d",
             "index": 37
           },
           {
@@ -4872,18 +4899,18 @@
           "startedAt": "2026-11-01T09:00:00Z",
           "endedAt": "2026-11-01T09:00:07Z",
           "events": 16,
-          "importedAt": "2026-12-24T16:47:36.766Z",
-          "importer": "5",
+          "importedAt": "2026-12-25T19:16:50.749Z",
+          "importer": "6",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
               "size": 4011,
-              "mtimeMs": 1798130854940
+              "mtimeMs": 1798226208234
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
               "size": 513,
-              "mtimeMs": 1798130854935
+              "mtimeMs": 1798226208228
             }
           ]
         },
@@ -5140,7 +5167,7 @@
             "type": "tool.call",
             "callId": "tu_ls",
             "tool": "LS",
-            "inputDigest": "sha256:2e492c17aa2fc0e00a1dd01f19997c65b76b96d165ee84b9cfa2b6dff347b017",
+            "inputDigest": "sha256:dd7370fb32c43bd916281ad81397fbd8c29efccf177a4c647dc115f2037025a2",
             "index": 6
           },
           {
@@ -6063,22 +6090,22 @@
         "bodyTokens": 50,
         "usage": {
           "observable": true,
-          "uses": 1,
+          "uses": 2,
           "sessions": 1,
           "vendorSessions": 1,
-          "lastUsed": "2026-12-02T10:00:23.000Z",
+          "lastUsed": "2026-12-02T10:00:23.700Z",
           "bySession": [
             {
               "vendor": "codex",
               "sessionId": "019a0000-0000-7000-8000-000000000001",
               "startedAt": "2026-12-02T10:00:00.000Z",
-              "uses": 1
+              "uses": 2
             }
           ],
           "byAgent": [
             {
               "agent": null,
-              "uses": 1
+              "uses": 2
             }
           ]
         },
@@ -6125,7 +6152,7 @@
         "atStart": [],
         "bodyTokens": null,
         "usage": {
-          "observable": true,
+          "observable": false,
           "uses": 0,
           "sessions": 0,
           "vendorSessions": 1,
@@ -6644,16 +6671,16 @@
             "tokensAtStart": 17,
             "usage": {
               "observable": true,
-              "uses": 1,
+              "uses": 2,
               "sessions": 1,
               "vendorSessions": 1,
-              "lastUsed": "2026-12-02T10:00:23.000Z",
+              "lastUsed": "2026-12-02T10:00:23.700Z",
               "bySession": [
                 {
                   "vendor": "codex",
                   "sessionId": "019a0000-0000-7000-8000-000000000001",
                   "startedAt": "2026-12-02T10:00:00.000Z",
-                  "uses": 1
+                  "uses": 2
                 }
               ]
             }
@@ -6664,7 +6691,7 @@
             "name": "PreToolUse:^Bash$:0.0",
             "vendor": "codex",
             "usage": {
-              "observable": true,
+              "observable": false,
               "uses": 0,
               "sessions": 0,
               "vendorSessions": 1,
@@ -6857,7 +6884,7 @@
           {
             "agent": "codex:main",
             "nodeId": "codex:agent:project:reviewer",
-            "uses": 1,
+            "uses": 2,
             "sessions": 1,
             "atStart": true
           },
@@ -7192,16 +7219,16 @@
             "tokensAtStart": 17,
             "usage": {
               "observable": true,
-              "uses": 1,
+              "uses": 2,
               "sessions": 1,
               "vendorSessions": 1,
-              "lastUsed": "2026-12-02T10:00:23.000Z",
+              "lastUsed": "2026-12-02T10:00:23.700Z",
               "bySession": [
                 {
                   "vendor": "codex",
                   "sessionId": "019a0000-0000-7000-8000-000000000001",
                   "startedAt": "2026-12-02T10:00:00.000Z",
-                  "uses": 1
+                  "uses": 2
                 }
               ]
             }
@@ -7212,7 +7239,7 @@
             "name": "PreToolUse:^Bash$:0.0",
             "vendor": "codex",
             "usage": {
-              "observable": true,
+              "observable": false,
               "uses": 0,
               "sessions": 0,
               "vendorSessions": 1,
@@ -7331,7 +7358,7 @@
           {
             "agent": "codex:main",
             "nodeId": "codex:agent:project:reviewer",
-            "uses": 1,
+            "uses": 2,
             "sessions": 1,
             "atStart": true
           },
@@ -7551,9 +7578,9 @@
             "event": "PreToolUse",
             "matcher": "^Bash$",
             "usage": {
-              "uses": 0,
+              "uses": null,
               "sessions": 0,
-              "observable": true
+              "observable": false
             }
           },
           {
@@ -7649,7 +7676,7 @@
             "reason": "description shown when choosing an agent to spawn",
             "origin": "computed",
             "tokens": 17,
-            "uses": 1
+            "uses": 2
           },
           {
             "type": "canInvoke",
@@ -8451,12 +8478,26 @@
                   "dataset": "default",
                   "scenario": "review",
                   "with": 1,
-                  "without": 0.5
+                  "without": 1,
+                  "use": {
+                    "used": 2,
+                    "runs": 2
+                  }
                 }
               ],
               "with": 1,
-              "without": 0.75,
-              "delta": -0.25,
+              "without": 1,
+              "delta": 0,
+              "use": {
+                "used": 2,
+                "runs": 2
+              },
+              "verdict": {
+                "kind": "not-enough-data",
+                "p": 1,
+                "cases": 2,
+                "runs": 2
+              },
               "label": "agent code-reviewer"
             },
             {
@@ -8479,6 +8520,12 @@
               "with": 1,
               "without": 0.75,
               "delta": -0.25,
+              "verdict": {
+                "kind": "not-enough-data",
+                "p": 0.33313334333283334,
+                "cases": 2,
+                "runs": 2
+              },
               "label": "rule \"Run `npm test` before every commit.\""
             }
           ]

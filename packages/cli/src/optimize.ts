@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import { localCounter } from "@daedalyze/engine";
 import type { IRNode } from "@daedalyze/ir";
-import { compareArms } from "@daedalyze/runner";
+import { type ArmVerdict, compareArms } from "@daedalyze/runner";
 import {
   type OptimizePlan,
   optimizePlan,
@@ -26,6 +26,8 @@ import {
   withCommon,
 } from "./common.ts";
 import {
+  chanceText,
+  missingText,
   outcomeJson,
   type RunHooks,
   type RunOptions,
@@ -347,10 +349,13 @@ interface Verification {
   verdict: ScenarioCheck["verdict"];
   tolerance: number;
   scenarios: ScenarioCheck[];
+  /** By vendor, over all scenarios: whether the difference is more than chance. */
+  chance: { vendor: string; delta: number | null; verdict: ArmVerdict }[];
 }
 
 function verification({ batch }: RunOutcome, tolerance: number): Verification {
-  const scenarios = compareArms(batch.records).flatMap((arm) =>
+  const arms = compareArms(batch.records);
+  const scenarios = arms.flatMap((arm) =>
     arm.scenarios.map((s): ScenarioCheck => {
       const { with: before, without: after, dataset, scenario } = s;
       const verdict =
@@ -372,7 +377,22 @@ function verification({ batch }: RunOutcome, tolerance: number): Verification {
         : "not worse",
     tolerance,
     scenarios,
+    chance: arms.map(({ vendor, delta, verdict }) => ({ vendor, delta, verdict })),
   };
+}
+
+/** The arm has the plan applied: what "helps" is what the plan takes away. */
+function planChance(v: ArmVerdict): string {
+  switch (v.kind) {
+    case "helps":
+      return `the plan lowers the score by more than chance, ${chanceText(v)}`;
+    case "harms":
+      return `the plan raises the score by more than chance, ${chanceText(v)}`;
+    case "no-difference":
+      return `no difference shown over all scenarios, ${chanceText(v)}`;
+    default:
+      return `too little to tell a difference from chance: ${missingText(v)}`;
+  }
 }
 
 function verificationText(check: Verification, ran: RunOutcome): string {
@@ -389,8 +409,9 @@ function verificationText(check: Verification, ran: RunOutcome): string {
       : check.verdict === "unknown"
         ? "not decided: some scenarios have no score to compare"
         : `no scenario is worse with the plan (${plural(check.scenarios.length, "scenario")})`,
-    `cost ${usd(ran.batch.costUsd)}; few runs make small differences noise, raise --runs to trust them`,
   );
+  for (const c of check.chance) out.push(`  ${c.vendor}: ${planChance(c.verdict)}`);
+  out.push(`cost ${usd(ran.batch.costUsd)}`);
   if (ran.batch.stopped) out.push(`partial: ${ran.batch.stopped}`);
   return `${visible(out.join("\n"))}\n`;
 }

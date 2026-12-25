@@ -37,7 +37,7 @@ describe("Tests screen", () => {
     const ablation = screen.getByRole("table", { name: /with each component and without it/ });
     expect(
       within(ablation).getByRole("row", { name: /agent code-reviewer/ }).textContent,
-    ).toContain("-0.25 needed");
+    ).toContain("0.00 not enough data");
     expect(screen.getByText(/daedalyze run \/w\/basic --dry-run/)).toBeTruthy();
 
     fireEvent.click(within(reviewer).getByRole("button", { name: /code-reviewer/ }));
@@ -55,7 +55,8 @@ describe("Tests screen", () => {
     const scenarios = [
       { dataset: "default", scenario: "calls", with: null, without: null, useOnly: true as const },
     ];
-    const arm = { ...first, scenarios, with: null, without: null, delta: null, use };
+    const none = { kind: "not-enough-data", p: null, cases: 0, runs: 0 } as const;
+    const arm = { ...first, scenarios, with: null, without: null, delta: null, use, verdict: none };
     renderWith(
       <TestsScreen />,
       fakeTransport({
@@ -67,6 +68,28 @@ describe("Tests screen", () => {
     expect(row.textContent).toContain("used in 1 of 2 runs");
     expect(row.textContent).toContain("calls: no grader for the result");
     expect(within(row).getByText("not comparable").title).toContain("add a grader for the result");
+  });
+
+  it("names the verdict of a component and how likely chance is", async () => {
+    const tests = recorded<TestsResult>("tests/get");
+    const first = tests.ablation?.arms[0];
+    if (!tests.ablation || !first) throw new Error("no ablation recorded");
+    const arm = (label: string, delta: number, kind: "helps" | "no-difference", p: number) => ({
+      ...first,
+      component: label,
+      label,
+      delta,
+      verdict: { kind, p, cases: 3, runs: 5 },
+    });
+    const arms = [arm("one", -0.6, "helps", 0.004), arm("two", -0.1, "no-difference", 0.7)];
+    renderWith(
+      <TestsScreen />,
+      fakeTransport({ "tests/get": () => ({ ...tests, ablation: { ...tests.ablation, arms } }) }),
+    );
+    expect((await screen.findByText("-0.60 helps")).title).toBe(
+      "Worse without it: chance alone gives such a difference in 0.4% of cases",
+    );
+    expect(screen.getByText("-0.10 no difference").title).toContain("in 70% of cases");
   });
 
   it("says how to start when there are no scenarios", async () => {

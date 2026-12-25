@@ -228,7 +228,8 @@ same. Prompt text is not stored on purpose, so it cannot be the title.
 ### M7. `dz prove`
 
 **State.** Step 1 is done: generated cases have a criterion for the result, and the comparison leaves out whether the
-component was used. Next: the decisions before step 2.
+component was used. Step 2 is done: the verdict ([SPEC](SPEC.md#verdict)), shown by `dz run --ablate`, `dz optimize --verify` and the
+Tests screen. Next: step 3, the command.
 
 **Problem.** To learn whether a skill helps, the user has to write or generate cases, accept them and run
 `dz run --ablate`. The answer is weak even then (checked in the code on 2026-12-25):
@@ -273,7 +274,7 @@ component was used. Next: the decisions before step 2.
 2. The verdict as a pure function over the scores of both arms, used by `dz run --ablate` and `dz optimize --verify` too.
 3. The command: picking the cases, one confirmation for the plan, the output.
 
-**To decide before step 2** (proposals)
+**Decided before step 2** (2026-12-25)
 
 - Runs by default: 5 per case and arm, at least 3 cases. With 4 runs per arm even a complete difference is barely more than
   chance.

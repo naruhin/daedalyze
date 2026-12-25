@@ -46,7 +46,9 @@ score with and without it. A rule whose checks also pass without it is reported 
 Each component doubles the cost of the runs, so pick them one at a time. Give such a scenario a grader for the result
 (`judge`, `regex`, `file_exists`): `skill_invoked` and `agent_spawned` of the component are left out of the comparison,
 because without it their answer is known beforehand. How often it was used is shown apart; a scenario that asks for nothing
-else is "not comparable".
+else is "not comparable". The verdict says whether the difference is more than chance: `helps`, `harms`, `no difference shown`,
+`not used` or `not enough data`. It takes at least 3 scenarios, and 5 runs of each to say that nothing differs. A small effect
+needs more runs than that.
 
 `coverage --source runs` reads the newest batch of baseline runs per scenario and vendor. A
 component is expected when a grader names it (`skill_invoked`, `agent_spawned`, `hook_fired`,

@@ -4,6 +4,7 @@ import { bindEvents } from "@daedalyze/engine";
 import {
   type Ablation,
   type ArmComparison,
+  type ArmVerdict,
   type BatchResult,
   bindRuleChecks,
   compareArms,
@@ -33,6 +34,7 @@ import {
   type ScenarioSummary,
   summarize,
   type UseCount,
+  VERDICT,
   validateDataset,
 } from "@daedalyze/runner";
 import { ADAPTERS, builtinsByVendor } from "@daedalyze/server";
@@ -213,6 +215,34 @@ function planText(
 const useText = ({ used, runs }: UseCount) =>
   `used in ${used} of ${runs} run${runs === 1 ? "" : "s"}`;
 
+/** The chance to see such a difference when the component does nothing. */
+export const chanceText = ({ p }: ArmVerdict): string =>
+  p === null ? "" : p < 0.001 ? "p < 0.001" : `p = ${p.toFixed(p < 0.1 ? 3 : 2)}`;
+
+/** What is missing for a verdict: "1 of 3 scenarios, 3 of 5 runs of each". */
+export function missingText({ cases, runs }: ArmVerdict): string {
+  const parts = [
+    ...(cases < VERDICT.cases ? [`${cases} of ${VERDICT.cases} scenarios`] : []),
+    ...(runs < VERDICT.runs ? [`${runs} of ${VERDICT.runs} runs of each`] : []),
+  ];
+  return parts.join(", ");
+}
+
+function verdictText(v: ArmVerdict): string {
+  switch (v.kind) {
+    case "helps":
+      return `helps: worse without it, ${chanceText(v)}`;
+    case "harms":
+      return `harms: better without it, ${chanceText(v)}`;
+    case "no-difference":
+      return `no difference shown in these scenarios, ${chanceText(v)}`;
+    case "not-used":
+      return "not used in any run: its description may not say when to use it";
+    case "not-enough-data":
+      return `not enough data: ${missingText(v)}`;
+  }
+}
+
 function armText(arms: readonly ArmComparison[], labels: ReadonlyMap<string, string>): string[] {
   if (arms.length === 0) return [];
   const score = (n: number | null) => (n === null ? "-" : n.toFixed(2));
@@ -221,15 +251,11 @@ function armText(arms: readonly ArmComparison[], labels: ReadonlyMap<string, str
     const label = labels.get(a.component) ?? a.component;
     const delta = a.delta === null ? null : Math.round(a.delta * 100) / 100;
     const verdict =
-      delta === null
+      a.delta === null && a.verdict.kind !== "not-used"
         ? a.scenarios.some((s) => s.useOnly)
           ? "not comparable: the scenarios only ask whether it was used; add a grader for the result"
           : "not comparable: no scenario scored both ways"
-        : delta < 0
-          ? "worse without it"
-          : delta > 0
-            ? "better without it"
-            : "no difference in these runs";
+        : verdictText(a.verdict);
     out.push(
       `  ${label} (${a.vendor}): ${score(a.with)} -> ${score(a.without)}${
         delta === null ? "" : ` (${delta > 0 ? "+" : ""}${delta.toFixed(2)})`
@@ -245,7 +271,8 @@ function armText(arms: readonly ArmComparison[], labels: ReadonlyMap<string, str
       );
     }
   }
-  out.push("  few runs per arm make small differences noise; raise --runs to trust them");
+  if (arms.some((a) => a.verdict.kind === "no-difference" || a.verdict.kind === "not-enough-data"))
+    out.push("  a small difference shows only in many runs: raise --runs or add scenarios");
   return out;
 }
 

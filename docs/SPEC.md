@@ -1112,13 +1112,32 @@ Implementation (`runner/src/coverage.ts`, `daedalyze coverage --source runs`):
   the tools of a server); in the run they are "not loaded: removed for ablation". The checks of a
   removed rule are still evaluated and judged: they are what the arm was launched for.
 - The plan shows the number of runs and the edits for each arm. The outcome of `run` is the mean
-  score of each scenario with and without the component, and the difference; with few runs the
-  difference is noise. Graders that only ask whether the skill or agent of the arm was used
+  score of each scenario with and without the component, the difference and a verdict (below). Graders that only ask whether the skill or agent of the arm was used
   (`skill_invoked`, `agent_spawned`, also through `not` or a rule check) are left out of this comparison on both sides:
   without the component their answer is known beforehand. How often it was used with the component there is shown apart. A
   scenario with no other grader is "not comparable". The score of the scenario itself keeps these graders, and so does
   `dz optimize --verify`, whose arm is a plan and not a component. The exit code depends only on the baseline runs. In the store a run of an arm
   has the `ablated` column (version 3).
+
+#### Verdict
+
+`verdictOf` in `packages/runner` turns the scores of both sides into one of five verdicts. It is a pure function: the same
+scores give the same verdict, in whatever order the runs ended.
+
+| Verdict         | When                                                                                               |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| Not used        | Runs with the component asked for its use, and it was used in none of them                         |
+| Not enough data | Fewer than 3 scenarios scored on both sides, or no difference shown with fewer than 5 runs of each |
+| Helps, harms    | p is at most 0.05, and the mean scores differ by at least 0.1                                      |
+| No difference   | Neither of these, with at least 3 scenarios of 5 runs on each side                                 |
+
+- p comes from a two-sided permutation test: the runs of a scenario are dealt out to the two sides at random, 20,000 times with
+  a fixed seed, and p is the share of deals with a difference at least as large as the real one.
+- In a simulation with a component that does nothing, 3 scenarios of 5 runs gave a wrong "helps" or "harms" in about 2 % of cases.
+- "No difference" means "none shown". In the same setting a fall of the success rate from 80 % to 40 % is found in about half of
+  the cases, one from 80 % to 60 % in a tenth; with 10 runs in 84 % and 27 %. So the output says how to see smaller ones.
+- `dz optimize --verify` shows the same test over all scenarios of a vendor, but it does not decide by it: any score
+  lower than `--tolerance` allows is a regression, because the check guards a change and must not let harm pass for lack of runs.
 
 ## Editing, library, blueprints, workflow builder
 

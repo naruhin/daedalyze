@@ -193,7 +193,7 @@ describe("daedalyze rules", () => {
     expect(ran.code).toBe(EXIT.ok);
     expect(ran.stdout).toContain("ablation: mean score with the component and without it");
     expect(ran.stdout).toMatch(
-      /rule "Run `npm test` before every commit\." \(claude-code\): 1\.00 -> 1\.00 \(0\.00\)\s+no difference/,
+      /rule "Run `npm test` before every commit\." \(claude-code\): 1\.00 -> 1\.00 \(0\.00\)\s+not enough data/,
     );
     // The original keeps its files.
     expect(existsSync(join(dir, ".claude/skills/security-checklist/SKILL.md"))).toBe(true);

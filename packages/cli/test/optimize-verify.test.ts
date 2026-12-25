@@ -77,6 +77,10 @@ describe("daedalyze optimize --verify", () => {
     expect(code).toBe(EXIT.findings);
     expect(stdout).toContain("WORSE  default/changelog (claude-code): 1.00 -> 0.00");
     expect(stdout).toContain("regression: 1 of 2 scenarios worse with the plan");
+    // The check stays strict; whether it is more than chance is said next to it.
+    expect(stdout).toContain(
+      "too little to tell a difference from chance: 2 of 3 scenarios, 1 of 5",
+    );
     expect(stderr).toContain("not applied");
     expect(dead()).toBe(true);
 

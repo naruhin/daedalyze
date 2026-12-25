@@ -14,6 +14,7 @@ import {
   ruleCheckLookup,
 } from "./rules.ts";
 import { type Grader, judgeKey, type Scenario } from "./scenario.ts";
+import { type ArmVerdict, type CaseScores, verdictOf } from "./verdict.ts";
 import { prepareWorkspace, type Workspace } from "./workspace.ts";
 
 /**
@@ -568,6 +569,8 @@ export interface ArmComparison {
   delta: number | null;
   /** Over all its scenarios; only where a grader asks for it. */
   use?: UseCount;
+  /** Whether the difference is more than chance. */
+  verdict: ArmVerdict;
 }
 
 const mean = (xs: readonly number[]): number | null =>
@@ -619,6 +622,7 @@ export function compareArms(records: readonly RunRecord[]): ArmComparison[] {
     const first = [...byScenario.values()][0]?.[0] as RunRecord;
     const component = first.ablated as string;
     const before: RunRecord[] = [];
+    const cases: CaseScores[] = [];
     const scenarios = [...byScenario].map(([key, without]): ArmScenario => {
       const own = (base.get(key) ?? []).filter((r) => r.status !== "skipped");
       const other = without.filter((r) => r.status !== "skipped");
@@ -627,14 +631,16 @@ export function compareArms(records: readonly RunRecord[]): ArmComparison[] {
       const graded = [...own, ...other].filter((r) => r.results.length > 0);
       const useOnly =
         graded.length > 0 && graded.every((r) => r.results.every((g) => asksForUse(g, component)));
-      const score = (runs: readonly RunRecord[]) =>
-        useOnly ? null : mean(runs.map((r) => resultScore(r, component)).filter((s) => s !== null));
+      const scores = (runs: readonly RunRecord[]) =>
+        useOnly ? [] : runs.map((r) => resultScore(r, component)).filter((s) => s !== null);
+      const sides = { with: scores(own), without: scores(other) };
+      cases.push(sides);
       const use = useCount(own, component);
       return {
         dataset,
         scenario,
-        with: score(own),
-        without: score(other),
+        with: mean(sides.with),
+        without: mean(sides.without),
         ...(useOnly ? { useOnly } : {}),
         ...(use ? { use } : {}),
       };
@@ -645,6 +651,10 @@ export function compareArms(records: readonly RunRecord[]): ArmComparison[] {
     const withIt = mean(both.map((s) => s.with));
     const withoutIt = mean(both.map((s) => s.without));
     const use = useCount(before, component);
+    // A case that wants it not to be used says nothing by the lack of it.
+    const wanted = before.some((r) =>
+      r.results.some((g) => g.type !== "not" && asksForUse(g, component)),
+    );
     return {
       component,
       vendor: first.vendor,
@@ -653,6 +663,7 @@ export function compareArms(records: readonly RunRecord[]): ArmComparison[] {
       without: withoutIt,
       delta: withIt !== null && withoutIt !== null ? withoutIt - withIt : null,
       ...(use ? { use } : {}),
+      verdict: verdictOf(cases, wanted && use?.used === 0),
     };
   });
 }
