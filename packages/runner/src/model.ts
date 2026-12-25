@@ -1,9 +1,10 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HeadlessModel, HostCommand, ModelCall, ModelReply } from "@daedalyze/adapter-kit";
 import type { z } from "zod";
+import { removeTemp } from "./temp.ts";
 
 /**
  * Model calls of the judge and of `dataset generate`. By default they go
@@ -93,7 +94,7 @@ export function hostModel(spec: HeadlessModel, options: HostModelOptions = {}): 
       });
       return spec.parse(exit);
     } finally {
-      await rm(cwd, { recursive: true, force: true });
+      await removeTemp(cwd);
     }
   };
 }

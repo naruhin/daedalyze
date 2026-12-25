@@ -269,7 +269,7 @@ export function resultText(r: ProofResult): string {
   if (r.broken) {
     out.push(
       "",
-      `${plural(r.broken.runs, "run")} ended in an error and scored 0: ${clipped(r.broken.error, 200)}`,
+      `${plural(r.broken.runs, "run")} ended in an error and did not count: ${clipped(r.broken.error, 200)}`,
     );
   }
   if (r.stopped) out.push("", `partial: ${r.stopped}`);

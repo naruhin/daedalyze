@@ -14,6 +14,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
+import { removeTemp } from "./temp.ts";
 
 /**
  * Working copies of the repository for runs. The working tree is copied as
@@ -174,6 +175,6 @@ export async function prepareWorkspace(
       if (!full) return null;
       return readFile(full, "utf8").catch(() => null);
     },
-    dispose: () => rm(parent, { recursive: true, force: true, maxRetries: 3 }),
+    dispose: () => removeTemp(parent),
   };
 }

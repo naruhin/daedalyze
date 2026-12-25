@@ -401,20 +401,53 @@ async function executeOne(
   }
 }
 
+/** Judge calls in a row that fail before a batch stops: all votes of two graders. */
+const JUDGE_FAILURES = 6;
+
+/** Reports once when the judge does not answer: no login, no credit, no network. */
+function watched(judge: Judge, broken: (reason: string) => void): Judge {
+  let failures = 0;
+  return {
+    ...judge,
+    call: async (call, signal) => {
+      try {
+        const reply = await judge.call(call, signal);
+        failures = 0;
+        return reply;
+      } catch (error) {
+        if (!signal?.aborted) failures += 1;
+        if (failures === JUDGE_FAILURES) broken((error as Error).message);
+        throw error;
+      }
+    },
+  };
+}
+
 /**
  * Executes a plan. Before each run starts, the batch's spent cost is checked
  * against `maxCostUsd` and the scenario's spent cost against its
  * `max_cost_usd`; runs past a limit are recorded as skipped and the batch is
  * partial. Runs already in flight finish, so a parallel batch can overshoot
- * the limit by up to `parallel - 1` runs.
+ * the limit by up to `parallel - 1` runs. A judge that does not answer stops
+ * the batch too: the runs would be paid for and get no score.
  */
-export async function executePlan(plan: Plan, options: ExecuteOptions): Promise<BatchResult> {
+export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<BatchResult> {
   const records: RunRecord[] = new Array(plan.runs.length);
   const perScenario = new Map<string, number>();
   let spent = 0;
   let stopped: string | undefined;
   let next = 0;
   let done = 0;
+  let judgeBroken = false;
+  const options: ExecuteOptions = given.judge
+    ? {
+        ...given,
+        judge: watched(given.judge, (reason) => {
+          judgeBroken = true;
+          stopped ??= `the judge does not answer: ${reason}`;
+        }),
+      }
+    : given;
   const parallel = Math.max(1, options.parallel ?? 1);
 
   const worker = async () => {
@@ -428,6 +461,8 @@ export async function executePlan(plan: Plan, options: ExecuteOptions): Promise<
       if (options.signal?.aborted) {
         stopped ??= "stopped";
         record = skippedRecord(run, "stopped");
+      } else if (judgeBroken) {
+        record = skippedRecord(run, "the judge does not answer");
       } else if (options.maxCostUsd !== undefined && spent >= options.maxCostUsd) {
         stopped ??= `the batch reached --max-cost $${options.maxCostUsd}`;
         record = skippedRecord(run, `batch cost limit $${options.maxCostUsd} reached`);
@@ -581,9 +616,11 @@ const asksForUse = (r: GraderResult, component: string): boolean =>
 
 /** The score of a run over the graders that do not just ask whether the component was used. */
 export function resultScore(r: RunRecord, component: string): number | null {
+  // A lost connection on one side would look like the work of the component.
+  if (r.status === "error") return null;
   const rest = r.results.filter((g) => !asksForUse(g, component));
-  // Nothing left out; or the run ended on an error or a limit, which says it all.
-  if (rest.length === r.results.length || r.status === "error" || r.score === null) return r.score;
+  // Nothing left out, or a run cut off at a limit.
+  if (rest.length === r.results.length || r.score === null) return r.score;
   const weight = (v: Verdict) =>
     rest.filter((g) => g.verdict === v).reduce((n, g) => n + g.weight, 0);
   const passed = weight("pass");
@@ -634,12 +671,8 @@ export function compareArms(records: readonly RunRecord[]): ArmComparison[] {
       const graded = [...own, ...other].filter((r) => r.results.length > 0);
       const useOnly =
         graded.length > 0 && graded.every((r) => r.results.every((g) => asksForUse(g, component)));
-      // No run came to its end on either side: the setup is broken, not the result the same.
-      const broken = [...own, ...other].every((r) => r.status === "error");
       const scores = (runs: readonly RunRecord[]) =>
-        useOnly || broken
-          ? []
-          : runs.map((r) => resultScore(r, component)).filter((s) => s !== null);
+        useOnly ? [] : runs.map((r) => resultScore(r, component)).filter((s) => s !== null);
       const sides = { with: scores(own), without: scores(other) };
       cases.push(sides);
       const use = useCount(own, component);
