@@ -18,7 +18,7 @@ adapter: see [Custom harness](custom-harness.md).
 | User layer    | `~/.claude`: CLAUDE.md, rules, skills, agents, commands, settings                               | `~/.codex`: AGENTS.md, skills, agents, hooks, MCP servers (redacted); `~/.agents/skills`                | `~/.copilot`: `copilot-instructions.md`, `instructions/`, `skills/`, `agents/`, `hooks/`, `settings.json`, `mcp-config.json` (redacted); `~/.agents/skills`                              |
 | Managed layer | with `--user`: CLAUDE.md, skills, agents, `managed-settings.json` and `.d/`, `managed-mcp.json` | with `--user`: `/etc/codex` (config, hooks, agents, skills), `managed_config.toml`, `requirements.toml` | with `--user`: `managed-settings.json` and `policy.d/*.json` of the system directory                                                                                                     |
 | Session logs  | `~/.claude/projects/<repo>/`, with subagent logs                                                | `~/.codex/sessions/`, matched by working directory, with subagent logs                                  | `~/.copilot/session-state/<id>/events.jsonl`, matched by working directory, subagents in the same file                                                                                   |
-| Running now   | `~/.claude/sessions/<pid>.json`                                                                 | held locks in `~/.codex/thread-writer-locks/`                                                           | not read yet                                                                                                                                                                             |
+| Running now   | `~/.claude/sessions/<pid>.json`                                                                 | held locks in `~/.codex/thread-writer-locks/`                                                           | `~/.copilot/session-state/<id>/inuse.<pid>.lock` with a living process                                                                                                                   |
 
 `--launch` decides what loads at start and what on demand. Claude Code loads the configuration of
 the launch directory and its ancestors at start, and `CLAUDE.md`, rules and skills of
@@ -107,6 +107,10 @@ The log of a session is no documented file format; the import is checked with lo
 
 Not covered: servers and hooks in the header of an agent, instructions switched off with `/instructions`, and whether the
 folder is trusted, without which servers and hooks do not start.
+
+A running session of Copilot CLI that crashed is gone from Live at once. Only where no lock file was ever seen does the log
+decide, so a session that was killed there may be listed for up to two minutes. A dialog of an MCP server is not logged:
+such a session reads as busy.
 
 Codex itself does not tell some things, so no adapter can show them: when a running session waits for a permission or an
 answer, when hooks run, and which directory an open session belongs to before its first prompt. Coverage lists hooks of

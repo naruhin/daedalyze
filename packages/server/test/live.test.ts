@@ -277,7 +277,7 @@ describe("live sessions", () => {
       return (await response.json()) as { result?: unknown; error?: { code: number } };
     };
     expect((await call("live/list")).result).toMatchObject({
-      vendors: ["claude-code", "codex"],
+      vendors: ["claude-code", "codex", "copilot-cli"],
     });
     expect((await call("live/events", ref)).result).toMatchObject({ reset: true });
     expect((await call("live/events", { ...ref, waitMs: 60_000 })).error?.code).toBe(

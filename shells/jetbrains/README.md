@@ -19,7 +19,7 @@ session logs of Claude Code and Codex on your machine.
 - **Import Sessions** brings in local Claude Code and Codex sessions: with them you also see what
   was used.
 - **Fix** in the Fix queue (key `F`) shows the change of the files and writes it once you confirm.
-- **Live** follows a running Claude Code session on the graph of its harness, and replays past ones.
+- **Live** follows a running session of Claude Code, Codex or Copilot CLI on the graph of its harness, and replays past ones.
 - `Ctrl+K` (`⌘K`) in the tool window opens its command palette, `?` a glossary and the keys.
 - **Settings → Tools → Daedalyze**: theme, your personal files (`~/.claude`, `~/.codex`), path of Node.js.
 - **Settings → Editor → Inspections → Daedalyze** turns the findings in the editor off.

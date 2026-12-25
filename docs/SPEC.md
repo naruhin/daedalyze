@@ -477,6 +477,19 @@ Codex documents no list of running sessions. This description comes from version
 
 A call reaches the log as soon as the reply with it is complete, 0.00 to 0.02 s after its time stamp.
 
+#### Running Copilot CLI sessions (`liveSessions`)
+
+GitHub documents no list of running sessions. This description comes from version 1.0.129 on Linux and Windows, run against a local stand-in for the model.
+
+- While a session is open, its directory `~/.copilot/session-state/<id>/` has a file `inuse.<pid>.lock`. Copilot removes it at exit; after a crash it stays until Copilot starts again. It counts while the process lives and it is not older than the last system boot. Its time is `startedAt`.
+- `workspace.yaml` next to it names the directory before the first prompt makes the log. The adapter takes `cwd`, `name` and `last_client_name` or `client_name` (`entrypoint`). `name` retells the first prompt: it is shown but not stored.
+- The log says what the session does. `user.message` and `assistant.turn_start` of the main agent: `busy`; `assistant.turn_end`, `abort`, `session.error`, or no log yet: `idle`. `permission.requested` without its `permission.completed`: it waits for a permission, also when a subagent asks. A call of `ask_user` or `exit_plan_mode` without a result: it waits for an answer. A dialog of an MCP server is not logged.
+- `session-state/` stays forbidden for `parse` and for the copy of the home directory in runs.
+- Where no lock was ever seen, a session counts as running when its log changed within the last 2 minutes and does not end with `session.shutdown` (`via: "log"`).
+- One file has the events of all subagents. A later line completes an earlier event three times: the files of `apply_patch`, the size of what a subagent handed back, the branch.
+
+A line reaches the log 0.03 s after its time stamp (median; at most 0.14 s, 1.7 s for the first lines).
+
 ### Codex session logs (`importTrace`)
 
 The description was compiled from the sources of [openai/codex](https://github.com/openai/codex) (`codex-rs`: `RolloutLine`, `SessionMeta`, `ResponseItem`, `rollout/policy.rs`), versions 0.20 to 0.180-alpha, and from the [ccusage guide](https://ccusage.com/guide/codex/). The fixture `fixtures/traces/codex` is synthetic.
@@ -613,6 +626,7 @@ Shows a running or past session on the graph of its harness: which components fi
 | 4a   | Waiting for the user: the status `waiting` of Claude Code and its reason, in the list, on the screen and in the notices | Done     |
 | 4b   | Running Codex sessions                                                                                                  | Done     |
 | 4c   | Hooks if the user opts in: the start of a call before the log has it                                                    | Proposed |
+| 4d   | Running Copilot CLI sessions                                                                                            | Done     |
 
 **Attaching.** To a running session, reading its log from the start; to a new one, by waiting for the next session of the repository. In Claude Code `/clear` starts a new session and ends the earlier one.
 

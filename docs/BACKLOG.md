@@ -474,7 +474,7 @@ what is not supported; the documentation has an example config for each supporte
    API, so the adapter names the checked versions. Done with sessions of 1.0.129 and a stand-in for the model; sessions
    with a real model are not checked.
 4. Headless runs and editing. Done with 1.0.129 and a stand-in for the model; a run with a real model needs a token.
-5. Live.
+5. Live. Done, checked with 1.0.129 on Linux and Windows and a stand-in for the model.
 
 **Requirements**
 

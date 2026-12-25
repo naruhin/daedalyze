@@ -105,6 +105,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   opened.
 - Past sessions of Copilot CLI: `dz trace import` reads them, with tokens, tools, subagents, skills, MCP servers and hooks, and
   `dz coverage` tells which components they used.
+- Live follows running sessions of Copilot CLI too, on the screen and in `dz live`, with their subagents and
+  hooks, and says when one waits for a permission or an answer.
 - `dz run` runs scenarios on Copilot CLI, with a token in `COPILOT_GITHUB_TOKEN`, and its components can be edited, created
   and removed like those of the other tools. Runs are checked with a stand-in for the model, not with a real account yet.
 
