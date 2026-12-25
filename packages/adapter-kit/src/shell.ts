@@ -128,27 +128,34 @@ function filesOf(step: Step): string[] {
   return files;
 }
 
-const isAbsolute = (path: string): boolean => /^(?:[A-Za-z]:)?[/\\]/.test(path);
+/** Absolute, or below the home directory (`~/`). */
+const isAbsolute = (path: string): boolean => /^(?:~|[A-Za-z]:)?[/\\]/.test(path);
+
+/** `$HOME/x` and `${HOME}/x` as `~/x`; other paths as they are. */
+export const homeAsTilde = (path: string): string =>
+  path.replace(/^(?:\$HOME|\$\{HOME\})(?=\/)/, "~");
 
 /**
  * Files a shell command reads with a plain reader (`cat`, `sed -n`, `head`, ...)
  * or writes with one (`cat > file`). A `cd` before it counts; a path with a
  * variable or a wildcard is not a file that can be told, and is left out.
+ * One below the home directory starts with `~/`.
  */
 export function shellReadPaths(command: string): string[] {
   const paths: string[] = [];
   let dir: string | undefined = "";
   for (const step of stepsOf(command)) {
     if (programOf(step) === "cd") {
-      const to: string = step.words[1] ?? "~";
-      if (/^[~-]|[$`*?]/.test(to)) dir = undefined;
+      const to: string = homeAsTilde(step.words[1] ?? "~/");
+      if (/^(?:~(?!\/)|-)|[$`*?]/.test(to)) dir = undefined;
       else if (isAbsolute(to)) dir = to;
       else if (dir !== undefined) dir = posix.join(dir, to);
       continue;
     }
     if (!READERS.has(programOf(step))) continue;
-    for (const path of [...filesOf(step), ...step.into]) {
-      if (/^~|[$`*?]/.test(path) || path === "/dev/null") continue;
+    for (const written of [...filesOf(step), ...step.into]) {
+      const path = homeAsTilde(written);
+      if (/^~(?!\/)|[$`*?]/.test(path) || path === "/dev/null") continue;
       if (isAbsolute(path) || dir === "") paths.push(path);
       else if (dir !== undefined) paths.push(`${dir.replace(/[/\\]+$/, "")}/${path}`);
     }

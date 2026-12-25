@@ -7,8 +7,8 @@ import {
   defaultResolveContext,
   type ExtractedRule,
   type HarnessAdapter,
+  isOutsideRepo,
   type LayerSet,
-  leavesRepo,
   missingHookScripts,
   nodeId,
   normalizeHookEvent,
@@ -38,7 +38,15 @@ import {
 import { dataOf, fieldAt, yamlData } from "./data.ts";
 import { diagnose } from "./diagnose.ts";
 import { type Entity, lifted, readEntities } from "./entities.ts";
-import { type Claimed, collectFiles, rootOf } from "./files.ts";
+import {
+  type Claimed,
+  collectFiles,
+  inHome,
+  isClosed,
+  isRead,
+  readSource,
+  rootOf,
+} from "./files.ts";
 import { MENTION_FIELDS, normalizeKey } from "./mentions.ts";
 import { write } from "./write.ts";
 
@@ -72,12 +80,13 @@ export const adapter: HarnessAdapter = {
   },
   detect,
   parse,
-  async diagnose(repo) {
-    const gaps = await diagnose(repo);
+  async diagnose(repo, layers = ["project"]) {
+    const gaps = await diagnose(repo, layers);
     const roots = new Map(
       customSources(await readConfig(repo.root)).map((source) => [source.id, rootOf(source)]),
     );
-    const { nodes } = await parse(repo);
+    // A hook of the home directory runs no script of the repository.
+    const nodes = (await parse(repo, layers)).nodes.filter((n) => !isOutsideRepo(n.source.file));
     // Nothing says where the hooks of an own layout run.
     const from = ({ vendor, source }: HookNode) => {
       const dir = posix.dirname(source.file);
@@ -89,10 +98,10 @@ export const adapter: HarnessAdapter = {
   resolveContext: defaultResolveContext,
 };
 
-async function detect(repo: RepoRef): Promise<Detection | null> {
+async function detect(repo: RepoRef, layers: LayerSet = ["project"]): Promise<Detection | null> {
   if ((await readText(repo.root, CONFIG_FILE)) === null) return null;
   for (const source of customSources(await readConfig(repo.root))) {
-    if ((await collectFiles(repo, source)).length > 0) {
+    if (isRead(source, layers) && (await collectFiles(repo, source)).length > 0) {
       return { vendor: ADAPTER_ID, files: [CONFIG_FILE] };
     }
   }
@@ -104,13 +113,12 @@ async function parse(repo: RepoRef, layers: LayerSet = ["project"]): Promise<Har
   const nodes: IRNode[] = [];
   const edges: Edge[] = [];
   const vendors: string[] = [];
-  if (layers.includes("project")) {
-    for (const source of customSources(config)) {
-      const part = await parseSource(repo, source, config.rules);
-      vendors.push(source.id);
-      nodes.push(...part.nodes);
-      edges.push(...part.edges);
-    }
+  for (const source of customSources(config)) {
+    if (!isRead(source, layers)) continue;
+    const part = await parseSource(repo, source, config.rules);
+    vendors.push(source.id);
+    nodes.push(...part.nodes);
+    edges.push(...part.edges);
   }
   return sortIR({ schemaVersion: IR_SCHEMA_VERSION, vendors, nodes, edges });
 }
@@ -189,7 +197,7 @@ async function parseSource(
   const items: { entity: Entity; name: string }[] = [];
 
   for (const entry of await collectFiles(repo, source)) {
-    const text = (await readText(repo.root, entry.file)) ?? "";
+    const text = (await readSource(repo, entry.file)) ?? "";
     for (const entity of readEntities(entry, text).entities) {
       items.push({ entity, name: nameOf(entity) });
     }
@@ -217,7 +225,7 @@ async function parseSource(
   const byFile = new Map<string, IRNode[]>();
 
   for (const { entity, name } of items) {
-    const node = buildNode(vendor, entity, name);
+    const node = buildNode(vendor, inHome(source) ? "user" : "project", entity, name);
     nodes.push(node);
     parsed.push({ entity, name, node });
     byFile.set(entity.entry.file, [...(byFile.get(entity.entry.file) ?? []), node]);
@@ -317,14 +325,19 @@ function hookEvent(raw: string): HookEvent {
   return known.success ? known.data : normalizeHookEvent(raw);
 }
 
-function buildNode(vendor: string, entity: Entity, name: string): IRNode {
+function buildNode(
+  vendor: string,
+  layer: "project" | "user",
+  entity: Entity,
+  name: string,
+): IRNode {
   const { entry, data } = entity;
   const field = (ir: LiftedField): unknown => lifted(entity, ir);
   const base = {
-    id: nodeId(vendor, entry.kind, "project", name),
+    id: nodeId(vendor, entry.kind, layer, name),
     name,
     vendor,
-    layer: "project" as const,
+    layer,
     source: { file: entry.file, range: entity.range },
     load: "instructed" as const,
     raw: data,
@@ -420,8 +433,8 @@ async function indexEntries(repo: RepoRef, source: CustomSource): Promise<[strin
   if (!source.index) return [];
   const root = rootOf(source);
   const file = root === "" ? source.index.file : `${root}/${source.index.file}`;
-  if (await leavesRepo(repo.root, file)) return [];
-  const text = await readText(repo.root, file);
+  if (await isClosed(repo, file)) return [];
+  const text = await readSource(repo, file);
   if (text === null) return [];
   const data = dataOf(file, text) ?? yamlData(text);
   const entries = fieldAt(data.value, source.index.entries)?.value;

@@ -205,7 +205,7 @@ function commandOf(name: string, args: Json | undefined, action?: Json): string 
 }
 
 const absolute = (path: string, cwd: string | undefined): string =>
-  /^(?:[A-Za-z]:)?[/\\]/.test(path) || !cwd
+  /^(?:~|[A-Za-z]:)?[/\\]/.test(path) || !cwd
     ? path
     : posix.join(cwd.replace(/\\/g, "/"), path.replace(/\\/g, "/"));
 

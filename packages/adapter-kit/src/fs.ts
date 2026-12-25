@@ -359,12 +359,14 @@ export async function realFile(root: string, rel: string): Promise<string> {
  * Like `walk`, but follows symlinks and junctions that stay inside the
  * repository. Files keep the path they are reached by. Links that lead outside,
  * to nothing, or back to a directory being visited are skipped; `onUnread`
- * hears of the first two.
+ * hears of the first two. `closed` gets the path with its links resolved: what
+ * it accepts is neither entered nor returned.
  */
 export async function walkLinked(
   root: string,
   rel: string,
   onUnread: (path: string, reason: "outside" | "missing") => void = () => {},
+  closed: (path: string) => boolean = () => false,
 ): Promise<string[]> {
   const overlay = overlayOf(root);
   const log = recording.getStore();
@@ -379,6 +381,8 @@ export async function walkLinked(
   // Nothing there yet: it may come.
   if (start === null) log?.dir(root, join(root, rel), [], wants);
   if (realRoot === null || start === null || !contains(realRoot, start)) return [];
+  const isClosed = (real: string) => closed(toPosix(relative(realRoot, real)));
+  if (isClosed(start)) return [];
 
   const found: string[] = [];
   /** `open` holds the real paths of the directories from the start down to this one. */
@@ -403,6 +407,7 @@ export async function walkLinked(
         const linked = target;
         if (isDirectory && open.some((visited) => contains(linked, visited))) continue;
       }
+      if (isClosed(target)) continue;
       if (!isDirectory) found.push(path);
       else if (!IGNORED_DIRS.has(entry.name)) await visit(path, target, [...open, target]);
     }

@@ -536,9 +536,11 @@ export function coverage(
         : `${row.kind} ${row.name} was not used in any of ${pool} sessions${row.load === "always" ? ", but is in context at every start" : ""}`,
       recommendation: hook
         ? "Check its event and matcher: a hook that never matches does nothing."
-        : linked
-          ? "Say in an instruction when to read it, or remove it if the work no longer needs it."
-          : "Check its description and triggers, or remove it if the work no longer needs it.",
+        : linked && row.layer === "user"
+          ? "Sessions of other repositories are not counted here. If this one needs it, say in an instruction when to read it."
+          : linked
+            ? "Say in an instruction when to read it, or remove it if the work no longer needs it."
+            : "Check its description and triggers, or remove it if the work no longer needs it.",
       nodeId: row.nodeId,
       source: row.source,
       sessions: [],

@@ -10,8 +10,10 @@ describe("files a shell command reads", () => {
     ["cat a.md 2>&1 | grep 'x;y'", ["a.md"]],
     ["cat src\\a.ts", ["src\\a.ts"]],
     ["cd sub && cat a.md; cd /abs/x && head -n 5 b.md", ["sub/a.md", "/abs/x/b.md"]],
-    ["cd ~/x && cat a.md", []],
-    ['cat "$DIR/a.md" docs/*.md ~/b.md', []],
+    ["cd ~/x && cat a.md", ["~/x/a.md"]],
+    ["cd && cat x/a.md; cat $HOME/b.md", ["~/x/a.md", "~/b.md"]],
+    ["cd ~bob/x && cat a.md ~bob/b.md", []],
+    ['cat "$DIR/a.md" docs/*.md ~/b.md', ["~/b.md"]],
     ["rg foo src && npm test", []],
     // The text of a heredoc is no command; the file it goes to is touched.
     ["cat <<'EOF' > a/b.md\nmore info/x.md\nEOF\ncat c.md", ["a/b.md", "c.md"]],
@@ -50,7 +52,7 @@ it("finds paths in plain text, but not addresses and patterns", () => {
   expect(
     plainPathsInText(
       "See .ai/a.md, @.ai/b.md and (.ai/c/d.md). Not https://x.y/.ai/a.md, ~/z/q.md, /abs/f.md, " +
-        ".ai/agents/*.md or and/or. The roles are in .ai/agents/.",
+        ".ai/agents/*.md or and/or. The roles are in .ai/agents/. Mine: @$HOME/.ai/r/, ~/.ai/r/*.md.",
     ),
-  ).toEqual([".ai/a.md", ".ai/b.md", ".ai/c/d.md", ".ai/agents/"]);
+  ).toEqual([".ai/a.md", ".ai/b.md", ".ai/c/d.md", ".ai/agents/", "~/z/q.md", "~/.ai/r/"]);
 });

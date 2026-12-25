@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { IRPatchOp } from "@daedalyze/adapter-kit";
+import { type HarnessIR, IR_SCHEMA_VERSION } from "@daedalyze/ir";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { adapter } from "../src/index.ts";
 import { relinkFrontmatter } from "../src/write.ts";
@@ -50,6 +51,31 @@ describe("a renamed reference in frontmatter", () => {
     ["broken metadata", "skills: [old"],
   ])("refuses %s", (_, before) => {
     expect(relink(before)).toHaveProperty("cannot");
+  });
+});
+
+it("does not write in the home directory", async () => {
+  const source = { file: "~/.ai/agents/a.md", range: [1, 3] as [number, number] };
+  const node = {
+    id: "mine:agent:user:a",
+    kind: "agent" as const,
+    name: "a",
+    vendor: "mine",
+    layer: "user" as const,
+    load: "instructed" as const,
+    source,
+    raw: {},
+    ext: { unresolved: { skills: ["old"] }, unresolvedKinds: { skills: ["skill"] } },
+  };
+  const ir: HarnessIR = {
+    schemaVersion: IR_SCHEMA_VERSION,
+    vendors: ["mine"],
+    nodes: [node],
+    edges: [],
+  };
+  const op = { op: "relink" as const, id: node.id, field: "skills", from: "old", to: "new" };
+  expect(await adapter.write?.(ir, { ops: [op] }, { root: tmpdir() })).toMatchObject({
+    refused: [{ op: 0, reason: expect.stringContaining("outside the repository") }],
   });
 });
 

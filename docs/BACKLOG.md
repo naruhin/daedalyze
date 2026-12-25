@@ -415,7 +415,7 @@ wrong or empty result without saying so.
 | A second `.ai/` in a package of a monorepo, not in the config  | No hint                                                           | Reported |
 | A component of the source that no session opened               | Missing from coverage                                             | Fixed    |
 | Budget of a custom source                                      | Not counted, and nothing says so                                  | Fixed    |
-| A shared harness in `~/.ai`                                    | Cannot be described                                               | Open     |
+| A shared harness in `~/.ai`                                    | Cannot be described                                               | Fixed    |
 | Several `.ai/` directories in a monorepo, one source with `**` | Works, names are told apart by path                               | —        |
 
 **Steps**
@@ -432,7 +432,7 @@ wrong or empty result without saying so.
      longer calls the original unused. Left: content brought in by a hook, the user layer, a launch from a
      nested directory, coverage on real logs. Ablation of custom components is refused with a reason.
      State on 2026-12-25. Also done: content brought in by a hook, launch from a nested directory, files shared with
-     a vendor, coverage of components no session opened. Left: the user layer.
+     a vendor, coverage of components no session opened, a harness in the home directory.
 2. Done on 2026-12-23. Fix the defects: names from the directory for `SKILL.md`, BOM, linked directories,
    relative paths and objects in edge lists, a `root` that leaves the repository.
    Also done: what is lost silently is a finding (`sources/*`): empty globs, broken YAML, links that are
@@ -442,6 +442,9 @@ wrong or empty result without saying so.
 4. Done on 2026-12-25. Say which vendors use a source (`usedBy`) and how its files reach them: by a link, or printed by a
    hook. `dz budget` shows both for every vendor.
 5. Done on 2026-12-24. `dz doctor` (I9) proposes a `custom` entry when it sees a likely directory without one.
+6. Done on 2026-12-25. A harness in the home directory (`root: ~/.ai`), only when the config names it and the user
+   layer is read.
+7. Open. An example config for each supported layout.
 
 **Requirements**
 

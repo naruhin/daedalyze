@@ -165,7 +165,7 @@ function toolPaths(input: Json | undefined): string[] | undefined {
 function shellPaths(input: Json | undefined, cwd: string | undefined): string[] | undefined {
   const paths = shellReadPaths(str(input?.command) ?? "").map((written) => {
     const path = written.replace(/\\/g, "/");
-    if (/^[A-Za-z]:\//.test(path) || !cwd) return path;
+    if (/^(?:~|[A-Za-z]:)\//.test(path) || !cwd) return path;
     if (!path.startsWith("/")) return posix.join(cwd.replace(/\\/g, "/"), path);
     const drive = /^[A-Za-z]:/.test(cwd) && /^\/([A-Za-z])\/(.*)$/.exec(path);
     return drive ? `${drive[1]?.toUpperCase()}:/${drive[2]}` : path;

@@ -27,6 +27,7 @@
 - Fixed: hooks of Codex counted as never run, although Codex does not log their runs. They are now "not observable".
 - Context shows the files of a custom harness that the agent reads only by following a link, with their size. What a hook
   prints when a session starts is counted at start.
+- With the setting for personal files on, a custom harness in the home directory (`root: ~/.ai` in the config) is read too.
 
 ## 0.1.3 (2026-12-24)
 

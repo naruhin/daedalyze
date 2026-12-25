@@ -80,6 +80,10 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - `usedBy` in a custom source names the tools that work with it, for the budget and for coverage.
 - `dz coverage` lists the agents, skills and commands of a custom source that no session opened, and no longer calls a
   file unused that a hook prints or a vendor has a copy of.
+- A custom source can be a directory in your home directory (`root: ~/.ai`). It is read only when the config names it and
+  you ask for your personal files (`--user`); without that `dz lint` says that it was left out. Places of keys, such as
+  `~/.ssh`, are refused, and nothing there is changed.
+- Files read as `cat ~/...` in a session count as read.
 - The hint about a harness that no source describes looks into the packages of a monorepo as well.
 
 ## 0.1.3 (2026-12-24)

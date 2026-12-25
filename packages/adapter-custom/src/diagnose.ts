@@ -1,7 +1,7 @@
 import { posix } from "node:path";
 import {
   CONFIG_FILE,
-  leavesRepo,
+  type LayerSet,
   lineAt,
   type RepoRef,
   readConfig,
@@ -14,16 +14,38 @@ import { type Document, isNode, parseDocument } from "yaml";
 import { type CustomSource, customSources, ENTITY_KINDS } from "./config.ts";
 import { dataOf, fieldAt, yamlData } from "./data.ts";
 import { readEntities } from "./entities.ts";
-import { type Claimed, claimFiles, isTemplate, rootOf, sourceFiles } from "./files.ts";
+import {
+  type Claimed,
+  claimFiles,
+  inHome,
+  isClosed,
+  isRead,
+  isTemplate,
+  readSource,
+  rootOf,
+  sourceFiles,
+} from "./files.ts";
 
 /** What the sources of the config silently leave out. */
-export async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
+export async function diagnose(repo: RepoRef, layers: LayerSet): Promise<SourceDiagnostic[]> {
   const sources = customSources(await readConfig(repo.root));
   const config = new ConfigLines((await readText(repo.root, CONFIG_FILE)) ?? "");
   const found: SourceDiagnostic[] = [];
   const read = new Set<string>();
   for (const [index, source] of sources.entries()) {
     const at = config.sourcePath(index);
+    if (!isRead(source, layers)) {
+      if (inHome(source))
+        found.push({
+          code: "home-not-read",
+          vendor: source.id,
+          message: `custom source ${source.id}: ${rootOf(source)} is in the home directory and is not read now`,
+          recommendation:
+            "Read it too with --user, or with the setting for personal files in the UI or the IDE.",
+          source: config.at([...at, "root"]),
+        });
+      continue;
+    }
     const unread: { path: string; reason: "outside" | "missing" }[] = [];
     const all = await sourceFiles(repo, source, (path, reason) => unread.push({ path, reason }));
     const claimed = claimFiles(all, source);
@@ -36,7 +58,7 @@ export async function diagnose(repo: RepoRef): Promise<SourceDiagnostic[]> {
     );
     for (const entry of claimed) {
       const { file } = entry;
-      const { problems } = readEntities(entry, (await readText(repo.root, file)) ?? "");
+      const { problems } = readEntities(entry, (await readSource(repo, file)) ?? "");
       for (const { code, reason, line } of problems) {
         const report =
           code === "invalid-metadata"
@@ -111,6 +133,18 @@ function unmatched(
   at: YamlPath,
 ): SourceDiagnostic[] {
   const base = { code: "nothing-matched" as const, vendor: source.id };
+  if (all.length === 0 && inHome(source)) {
+    return [
+      {
+        ...base,
+        level: "info",
+        message: `custom source ${source.id}: ${rootOf(source)} has no files that can be read on this machine`,
+        recommendation:
+          "If this machine is not meant to have them, there is nothing to do. Otherwise fix the root.",
+        source: config.at([...at, "root"]),
+      },
+    ];
+  }
   if (all.length === 0) {
     return [
       {
@@ -163,6 +197,7 @@ function unreadLink(
   reason: "outside" | "missing",
 ): SourceDiagnostic[] {
   const root = rootOf(source);
+  const place = inHome(source) ? "home directory" : "repository";
   const rel = root === "" ? path : path.slice(root.length + 1);
   const within = (dir: string, inner: string) => inner === dir || inner.startsWith(`${dir}/`);
   const reachable = Object.values(source.entities)
@@ -179,18 +214,18 @@ function unreadLink(
         return base === "" || within(base, rel) || within(rel, base);
       });
     });
-  if (!reachable || isTemplate(rel)) return [];
+  if (path !== root && (!reachable || isTemplate(rel))) return [];
   return [
     {
       code: "unread-link",
       vendor: source.id,
       message:
         reason === "outside"
-          ? `link ${path} leads outside the repository and is not read`
+          ? `link ${path} leads outside the ${place} and is not read`
           : `link ${path} leads to nothing`,
       recommendation:
         reason === "outside"
-          ? "Keep the files in the repository, or exclude the link from the source."
+          ? `Keep the files in the ${place}, or exclude the link from the source.`
           : "Restore the target, or remove the link.",
       source: at1(path),
     },
@@ -207,18 +242,18 @@ async function indexGaps(
   if (!source.index) return [];
   const file = posix.normalize(posix.join(rootOf(source), source.index.file));
   const base = { vendor: source.id };
-  if (await leavesRepo(repo.root, file)) {
+  if (await isClosed(repo, file)) {
     return [
       {
         ...base,
         code: "unread-link",
-        message: `index ${file} is a link that leads outside the repository and is not read`,
-        recommendation: "Keep the index in the repository.",
+        message: `index ${file} is a link to a place that is not read`,
+        recommendation: `Keep the index in the ${inHome(source) ? "home directory" : "repository"}.`,
         source: config.at([...at, "index", "file"]),
       },
     ];
   }
-  const text = await readText(repo.root, file);
+  const text = await readSource(repo, file);
   if (text === null) {
     return [
       {

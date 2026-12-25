@@ -13,7 +13,7 @@ a link that is not followed. `dz scan` shows what was found.
 sources:
   - adapter: custom
     id: team
-    root: .ai # globs are relative to it; it has to be inside the repository
+    root: .ai # globs are relative to it; inside the repository, or `~/...` (see below)
     entities:
       agent:
         files: ["agents/*.md"]
@@ -93,10 +93,34 @@ the context, so it is counted at start.
 `usedBy` limits this to the tools you name. It also tells `dz coverage` in whose sessions to look for a file that
 nobody opened; without it, all sessions count. `dz lint` reports a name that is unknown or has no files here.
 
+## A harness in your home directory
+
+```yaml
+- adapter: custom
+  id: mine
+  root: ~/.ai
+  entities:
+    agent: { files: ["agents/*.md"] }
+    instruction: { files: ["policies/*.md"] }
+```
+
+It is read only when both are true: the config names it, and your personal files are read too (`--user`, or the
+setting in the UI and the IDE). Without that `dz lint` says that it was left out (`sources/home-not-read`). A `~/.ai`
+that no config names is never looked at.
+
+- `root` names a directory in the home directory, not the home directory itself. Places of keys and private data
+  (`~/.ssh`, `~/.aws`, `~/.codex/sessions`, ...) are refused, also behind a link.
+- A path to it counts when it is written as `~/.ai/...` or `$HOME/.ai/...`: in the repository, in your own
+  `~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md`, or in a hook.
+- The config is shared and your home directory is not. On a machine without `~/.ai` you get a note, not an error.
+- Other repositories may use it as well, so a component that nothing points at here is a note. Nothing in the home
+  directory is ever changed.
+
 ## Limits
 
 - A harness written in code (LangGraph, an agent SDK) cannot be described.
-- `root` and links that lead outside the repository are not read; there is no user layer.
+- `root` and links that lead outside the repository are not read, except for a declared `~/...`. The same holds for
+  the home directory: `~/.ai` as a link to another disk is not followed.
 - A file that a vendor has in its own layout too, as with `root: .claude`, is counted once, as the vendor's.
   `dz lint` says so (`sources/shared-files`). A file that `CLAUDE.md` only imports with `@` stays in the source.
 - What a hook prints is told from its command: `cat .ai/policies/style.md` points at the file. What a script prints

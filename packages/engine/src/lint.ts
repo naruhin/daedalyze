@@ -446,6 +446,17 @@ export const LINT_RULES: readonly LintRule[] = [
           carried(node)
         )
           return [];
+        // Shared by all repositories of the user: this one need not use all of it.
+        if (isOutsideRepo(node.source.file))
+          return [
+            {
+              ...at(node),
+              level: "info" as const,
+              message: `no file read here points at ${node.kind} ${node.name} of the home directory`,
+              recommendation:
+                "If it is for other repositories, there is nothing to do. Otherwise link it from an instruction or from the agents that need it.",
+            },
+          ];
         const { file, range } = unclear?.source ?? {};
         return [
           unclear
@@ -519,6 +530,11 @@ export const LINT_RULES: readonly LintRule[] = [
   sourceRule("invalid-metadata", "warn", "The metadata of a file cannot be parsed."),
   sourceRule("unread-link", "warn", "A link leads outside the repository or to nothing."),
   sourceRule("undeclared-directory", "info", "A directory looks like a harness, but is not read."),
+  sourceRule(
+    "home-not-read",
+    "info",
+    "A source is in the home directory, which is read only when asked.",
+  ),
   sourceRule("shared-files", "info", "A source describes files that a vendor reads itself."),
 ];
 

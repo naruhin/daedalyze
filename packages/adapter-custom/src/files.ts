@@ -2,40 +2,91 @@ import { posix } from "node:path";
 import {
   CONFIG_FILE,
   ConfigError,
+  HOME_PREFIX,
+  homeDirOf,
+  isSensitiveHomePath,
+  type LayerSet,
   leavesRepo,
   type RepoRef,
+  readHomeText,
+  readText,
+  realFile,
   walkLinked,
 } from "@daedalyze/adapter-kit";
 import picomatch from "picomatch";
-import { type CustomSource, ENTITY_KINDS, type EntityKind, type EntitySpec } from "./config.ts";
+import {
+  type CustomSource,
+  ENTITY_KINDS,
+  type EntityKind,
+  type EntitySpec,
+  isHomeRoot,
+} from "./config.ts";
 import { entriesOf } from "./entities.ts";
 
 export interface Claimed {
   kind: EntityKind;
   spec: EntitySpec;
-  /** Repo-relative path. */
+  /** Repo-relative path, or `~/...` for a source in the home directory. */
   file: string;
   /** Path relative to the source root. */
   rel: string;
 }
 
+export const inHome = (source: CustomSource): boolean => isHomeRoot(source.root);
+
+/** The home directory is looked at only when its layer is asked for. */
+export const isRead = (source: CustomSource, layers: LayerSet): boolean =>
+  layers.includes(inHome(source) ? "user" : "project");
+
 export const rootOf = (source: CustomSource): string =>
   posix
-    .normalize(source.root)
+    .normalize(inHome(source) ? source.root.replace(/\\/g, "/") : source.root)
     .replace(/^\.\/?$/, "")
     .replace(/\/$/, "");
+
+/** Whether a file is not to be read: a link on the way leads outside, or to what stays private. */
+export async function isClosed(repo: RepoRef, file: string): Promise<boolean> {
+  if (!file.startsWith(HOME_PREFIX)) return leavesRepo(repo.root, file);
+  const [home, rel] = [homeDirOf(repo), file.slice(HOME_PREFIX.length)];
+  return (
+    isSensitiveHomePath(rel) ||
+    (await leavesRepo(home, rel)) ||
+    isSensitiveHomePath(await realFile(home, rel))
+  );
+}
+
+/** Text of a file of a source, wherever the source is. */
+export const readSource = (repo: RepoRef, file: string): Promise<string | null> =>
+  file.startsWith(HOME_PREFIX)
+    ? readHomeText(repo, file.slice(HOME_PREFIX.length))
+    : readText(repo.root, file);
 
 /** Template files (`{{name}}.md`, `_templates/`) describe entities, they are not entities. */
 export const isTemplate = (rel: string): boolean =>
   rel.split("/").some((segment) => segment.includes("{{") || segment === "_templates");
 
-/** Every file below the source root, as repo-relative paths. */
+/** Every file below the source root, as paths of the IR. */
 export async function sourceFiles(
   repo: RepoRef,
   source: CustomSource,
   onUnread?: (path: string, reason: "outside" | "missing") => void,
 ): Promise<string[]> {
   const root = rootOf(source);
+  if (inHome(source)) {
+    // The config is shared, the home directory is not: what is wrong with one is told, not thrown.
+    const [home, rel] = [homeDirOf(repo), root.slice(HOME_PREFIX.length)];
+    if (await leavesRepo(home, rel)) {
+      onUnread?.(root, "outside");
+      return [];
+    }
+    const files = await walkLinked(
+      home,
+      rel,
+      (path, reason) => onUnread?.(HOME_PREFIX + path, reason),
+      isSensitiveHomePath,
+    );
+    return files.map((file) => HOME_PREFIX + file);
+  }
   if (await leavesRepo(repo.root, root)) {
     throw new ConfigError(
       CONFIG_FILE,
