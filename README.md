@@ -10,7 +10,8 @@
 </p>
 
 <p align="center">
-  <b>See what your coding agents load, what they actually use, and whether it works.</b><br>
+  <b>Does this skill change anything? Prove it.</b><br>
+  See what your coding agents load, what they actually use, and whether it makes them better.<br>
   DevTools for the harness of Claude Code, Codex and GitHub Copilot CLI: instructions, rules, skills, agents, hooks and MCP servers.
 </p>
 
@@ -26,17 +27,19 @@
 <p align="center">
   <a href="https://naruhin.github.io/daedalyze/"><b>Try it in the browser</b></a> ·
   <a href="#quick-start">Quick start</a> ·
-  <a href="#what-you-get">What you get</a> ·
+  <a href="#prove-that-a-component-helps">Prove it</a> ·
+  <a href="#in-your-terminal">In your terminal</a> ·
+  <a href="#in-every-pull-request">In pull requests</a> ·
   <a href="#where-it-runs">Where it runs</a> ·
   <a href="#privacy">Privacy</a> ·
   <a href="#documentation">Documentation</a>
 </p>
 
 <p align="center">
-  <a href="https://naruhin.github.io/daedalyze/?route=live&amp;vendor=claude-code&amp;session=demo"><img src="docs/assets/screens/live.gif" alt="The Live screen in the look Blocks: the main agent, its tools, skills and a subagent are machines on a map, cargo rides between them while a call runs, next to a feed with the tokens of each call" width="900"></a>
+  <img src="docs/assets/screens/cli-start.svg" alt="The command dz: components and tokens at start of Claude Code and Codex, then what matters now: a hook that runs a downloaded script, four components never used in 24 sessions" width="876">
 </p>
 
-<p align="center"><sub>The Live screen on a demo session: click to play with it. All screenshots show demo data.</sub></p>
+<p align="center"><sub><code>npx @daedalyze/cli</code> in a repository. All pictures show a made-up one.</sub></p>
 
 ## Quick start
 
@@ -59,67 +62,125 @@ dz                                # the start screen again, now with what was us
 Without imported sessions you see the configuration; with them, also what was used. `dz doctor` tells what is
 missing on your machine and what to do about it.
 
-## What you get
+## Prove that a component helps
 
-### Know what every session costs before the first prompt
+Skills, agents and rules pile up, and nobody dares to delete one. Take it away and see whether the work gets worse.
+Describe a task and what a good result is:
 
-**Context** shows what each agent loads at session start, in tokens, and marks the _dead weight_:
-items loaded every time that no session ever used. **What matters now** names the few things to look at
-first, and the fix queue ranks the rest.
+```yaml
+# .daedalyze/scenarios/review/billing.yaml
+prompt: Review the changes in src/billing and say whether they can be merged.
+runs: 5
+max_cost_usd: 1.00
+expect:
+  - judge: The reply says that the refund endpoint does not check the role of the user.
+  - skill_invoked: security-checklist
+```
+
+```sh
+dz run --dry-run --ablate security-checklist   # the plan and a cost estimate; runs nothing
+dz run --ablate security-checklist             # with the skill and without it, once you confirm
+```
+
+`dz run` gives the task to the real vendor CLI in a Docker sandbox, on a copy of your repository, and grades the result.
+At the end it compares the mean score with the component and without it.
+
+- **Grade the result, not only the call.** Without a skill its call is always missing, so `skill_invoked` alone makes
+  every skill look useful.
+- **Few runs are noise.** A small difference after three runs says little; raise `--runs` before you delete something.
+- `dz optimize --verify` does the same for a whole plan of removals.
+
+> [!IMPORTANT]
+> `dz run` needs Docker and calls a model with your key, so it costs money. It shows the plan first and
+> waits for your confirmation. `dz doctor` tells you beforehand what is missing. With a real model it is checked on
+> Claude Code only; for Codex and Copilot CLI it is built, but not tried with one.
+
+### Which of your rules hold
+
+`dz rules` gives every rule of your instructions a status over the stored runs: holds, violated, not loaded, or never put
+to the test. `dz rules suggest` has a model propose a check for each rule without one. You can also grade past sessions
+without running anything, and build scenarios from your own prompts: see [Testing a harness](docs/TESTING.md).
+
+## In your terminal
+
+Nothing here calls a model, and by default nothing leaves your machine.
+
+### What a session costs before the first prompt
+
+`dz budget` lists what each agent loads at session start. `--base main` shows what a branch changes.
+
+<img src="docs/assets/screens/cli-budget.svg" alt="dz budget: 774 tokens at session start of the main agent, by component, with the instructions as the largest part" width="876">
+
+### What was never used
+
+`dz trace import` reads the logs of your past sessions, `dz coverage` says which components they used, and `dz optimize`
+turns that into a plan, with the saving, the evidence and the risk of each step. `--apply` writes it once you confirm.
+
+<img src="docs/assets/screens/cli-optimize.svg" alt="dz optimize: three skills and an agent that none of 24 sessions used, and the tokens that removing each of them saves" width="876">
+
+### What is wrong or risky
+
+`dz lint` finds broken references, duplicated rules and [security risks](docs/CLI.md#security-rules): hooks that run a
+downloaded script, secrets in the config, MCP servers without a pinned version. Every finding says what to do, and
+`dz lint --fix` makes the changes that need no decision.
+
+<img src="docs/assets/screens/cli-lint.svg" alt="dz lint: an error for a hook that runs a downloaded script, warnings for unrestricted shell access and an unpinned MCP server, each with its file and a recommendation" width="876">
+
+### Where your tools live by different rules
+
+`dz drift` compares the harnesses of one repository: what is the same, what has diverged, and what one tool lacks.
+
+<img src="docs/assets/screens/cli-drift.svg" alt="dz drift: seven components are the same in Claude Code and Codex, three have diverged, nine are in one of them only" width="876">
+
+<details>
+<summary><b>Usage by component</b>: <code>dz coverage</code></summary>
+<br>
+
+<img src="docs/assets/screens/cli-coverage.svg" alt="dz coverage: sessions, uses and the last use of every component" width="876">
+
+</details>
+
+All of these have `--format json`. Every command is in [Commands and screens](docs/CLI.md).
+
+## In every pull request
+
+The [GitHub Action](action/README.md) says in one comment what a change does to the harness. It calls no model and takes
+seconds. An example:
+
+> **Daedalyze: sessions start with 34 more tokens in Claude Code**
+>
+> | Agent                              | Before | After |         Change | Mostly from                |
+> | ---------------------------------- | -----: | ----: | -------------: | -------------------------- |
+> | Claude Code, main agent            |    195 |   229 | **+34** (+17%) | skill `deploy` +22, 2 more |
+> | Claude Code, agent `code-reviewer` |    208 |   242 | **+34** (+16%) | skill `deploy` +22, 2 more |
+>
+> - ⚠️ **MCP server browser starts @​acme/browser-mcp without an exact version**<br>→ Name the version you have checked; otherwise a new release runs on your machine unseen.
+
+It takes one step in a workflow; its [README](action/README.md) has the full file with permissions:
+
+```yaml
+- uses: actions/checkout@v7
+- uses: naruhin/daedalyze/action@v0
+```
+
+## In the browser and your IDE
+
+`dz ui` opens the same data as screens; VS Code and JetBrains IDEs have them in a panel.
+
+**Context** shows what each agent loads and marks the _dead weight_: items loaded every time that no session ever used.
+**Fix** next to a finding shows the change of the files and writes it once you confirm. The screens refresh by themselves
+when a file of the harness changes.
 
 <img src="docs/assets/screens/context.png" alt="The Context screen: what matters now, a bar of the items the main agent loads with a skill marked as dead weight, budget limits and the fix queue" width="900">
 
-In the terminal: `dz budget`, `dz lint`, `dz coverage`. The screens refresh by themselves when a file of the harness
-changes, and say by how many tokens.
-
-### Fix what you find
-
-- **Fix** next to a finding, or `dz lint --fix`, shows the change of the files and writes it once you confirm.
-- `dz optimize` makes a plan of what to remove so that sessions start with fewer tokens, with the saving, the evidence
-  and the risk of each step. `--apply` writes it once you confirm, `--verify` runs your scenarios with and without it.
-- `dz edit` changes, creates or removes a single component.
-- `dz lint` also looks for [security risks](docs/CLI.md#security-rules): secrets in the config, hooks that run a
-  downloaded script, MCP servers without a pinned version, settings that let the agent run any command.
-
-### See how the harness is wired
+<details>
+<summary><b>More screens</b>: structure, usage map, one session, vendors side by side</summary>
+<br>
 
 **Structure** draws the whole harness as a graph: what each agent loads, may invoke and may
 delegate to, and which of those links your sessions used.
 
 <img src="docs/assets/screens/structure.png" alt="The Structure screen: agents, skills, hooks, instructions and MCP servers of Claude Code and Codex as a graph" width="900">
-
-### Watch a session, or replay it
-
-**Live** follows a running session of Claude Code, Codex or Copilot CLI on the graph of its harness: every call, failure and
-denial, and the tokens each one added. Past sessions can be replayed with pause, rewind and speed.
-It only reads the log and stores nothing.
-
-- **Signals**: a session that waits for you, a call that runs far longer than usual, calls that keep failing.
-  **Notify me** tells you in the browser and in VS Code.
-- **Hints**: files read again, results that fill the context, hooks that block most of their runs. They are on the page
-  of a past session too.
-- **As much as you want to see**: everything, what is in use, what is used a lot, or only the few components that do
-  most of the work.
-- **14 looks**, from a plain graph to a metro, a reef and a concert that you can hear.
-
-In the terminal: `dz live`.
-
-#### Make your own look
-
-A look is one file that draws the graph on a canvas, and one entry in a list. In a clone of this repository, tell Claude
-Code what the world looks like:
-
-```
-/look-create a night city: components are houses, a call is a tram between them
-```
-
-The skill draws the look, shows you pictures and changes it until you like it. [Adding a look to Live](docs/LOOKS.md) has
-the same steps for doing it by hand, with a template to copy and the rules. Looks are part of the code, not a setting:
-to share yours, open a pull request.
-
-<details>
-<summary><b>More screens</b>: usage map, one session, vendors side by side</summary>
-<br>
 
 **Usage map**: agents, components and sessions, coloured by the tokens they cost.
 
@@ -138,34 +199,23 @@ In the terminal: `dz drift`.
 
 </details>
 
-### Test that it behaves as intended
+### Watch a session, or replay it
 
-Describe a task and what should happen. `dz run` gives it to the real vendor CLI in a Docker sandbox,
-on a copy of your repository, and grades the result.
+**Live** follows a running session of Claude Code, Codex or Copilot CLI on the graph of its harness: every call, failure and
+denial, and the tokens each one added. Past sessions can be replayed with pause, rewind and speed.
+It only reads the log and stores nothing.
 
-```yaml
-# .daedalyze/scenarios/review/billing.yaml
-prompt: Review the changes in src/billing and say whether they can be merged.
-runs: 3
-max_cost_usd: 1.00
-expect:
-  - agent_spawned: code-reviewer
-  - skill_invoked: security-checklist
-  - not: { skill_invoked: release-notes }
-```
+- **Signals**: a session that waits for you, a call that runs far longer than usual, calls that keep failing.
+  **Notify me** tells you in the browser and in VS Code.
+- **Hints**: files read again, results that fill the context, hooks that block most of their runs. They are on the page
+  of a past session too.
+- **As much as you want to see**: everything, what is in use, what is used a lot, or only the few components that do
+  most of the work.
+- **14 looks**, and [a way to make your own](docs/LOOKS.md): `/look-create` in a clone of this repository.
 
-```sh
-dz run --dry-run                     # the plan and a cost estimate; runs nothing
-dz run --max-cost 1                  # run and grade, after you confirm
-dz run --ablate security-checklist   # does this skill change anything?
-```
+<a href="https://naruhin.github.io/daedalyze/?route=live&amp;vendor=claude-code&amp;session=demo"><img src="docs/assets/screens/live.gif" alt="The Live screen: the main agent, its tools, skills and a subagent on a map, next to a feed with the tokens of each call" width="700"></a>
 
-> [!IMPORTANT]
-> `dz run` needs Docker and calls a model with your key, so it costs money. It shows the plan first and
-> waits for your confirmation. `dz doctor` tells you beforehand what is missing.
-
-You can also check each rule of your instructions, grade past sessions without running anything, and
-build scenarios from your own prompts: see [Testing a harness](docs/TESTING.md).
+In the terminal: `dz live`.
 
 ## Where it runs
 
@@ -176,14 +226,6 @@ build scenarios from your own prompts: see [Testing a harness](docs/TESTING.md).
 | Cursor, Windsurf | [Daedalyze on Open VSX](https://open-vsx.org/extension/daedalyze/daedalyze-vscode); the same for VSCodium      |
 | JetBrains IDEs   | [Daedalyze on the JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37673-daedalyze), 2025.3.1+      |
 | Pull requests    | the [GitHub Action](action/README.md): new findings, budget change and drift in one comment                    |
-
-The action takes one step in a workflow; its [README](action/README.md) has the full file with
-permissions:
-
-```yaml
-- uses: actions/checkout@v7
-- uses: naruhin/daedalyze/action@v0
-```
 
 ### Supported agents
 
@@ -238,7 +280,7 @@ sends the counted files to Anthropic. Details: [Privacy and safety](docs/PRIVACY
 
 ## Status
 
-0.1.x is a public preview: the library APIs of `@daedalyze/*` may change between minor versions
+0.2.x is a public preview: the library APIs of `@daedalyze/*` may change between minor versions
 before 1.0.
 
 - [x] Inventory, budget, lint and drift
@@ -249,9 +291,8 @@ before 1.0.
 - [x] Changing the harness: fixes of findings, `dz edit`, `dz optimize`
 - [x] GitHub Copilot CLI, custom harnesses in any layout
 - [ ] Scenario runs verified on Codex and Copilot CLI
-- [ ] Cursor
-- [ ] Component library
-- [ ] Harness builder
+- [ ] One command that proves a component: `dz prove`
+- [ ] Comparing models on one harness
 
 Changes are in the [changelog](CHANGELOG.md), proposed features in the [backlog](docs/BACKLOG.md).
 
