@@ -7,7 +7,9 @@
  *   ?route=live   ?route=live&session=new   ?route=live&vendor=claude-code&session=demo
  *   ?route=live&vendor=claude-code&session=demo-past
  *   ?route=vendors   ?route=map   ?route=firstrun   ?route=notfound&missing=x
- * Live plays a made-up session (demoLive.ts).
+ *   ?route=look&look=frogs   the sheet of a look (demoLook.ts)
+ * Live plays a made-up session (demoLive.ts); `?look=frogs` chooses its look,
+ * `?level=all|used|often|main` how much of the graph is shown.
  * (old `?tab=…` links still open). `?theme=ide|light|dark|daedalyze` picks the theme, else
  * the one saved by the switch. `?palette=<text>` opens the command palette
  * with that text (`?palette=1`: empty); `?queue=open` opens the fix queue
@@ -28,9 +30,12 @@ import { App } from "./App.tsx";
 import { createQueryClient, TransportContext } from "./api.ts";
 import { type DemoMode, demoAnswer, type Lookup } from "./demoData.ts";
 import { demoLive } from "./demoLive.ts";
+import { showSheet } from "./demoLook.ts";
 import { useHelp } from "./help.ts";
 import { syncBrowserHistory } from "./history.ts";
 import { formatPlace, parsePlace } from "./location.ts";
+import { LEVELS, storeDetail, storedDetail } from "./screens/live/detail.ts";
+import { LOOKS, storeLook } from "./screens/live/looks/index.ts";
 import { listPage } from "./screens/sessions/list.ts";
 import { useQueueState } from "./shell/queueState.ts";
 import { useUi } from "./store.ts";
@@ -152,8 +157,14 @@ if (help === "glossary" || help === "keys") useHelp.getState().show(help);
 if (query.get("commands") === "on") useUi.setState({ liveCommands: true });
 if (query.get("rail") === "open") useUi.getState().setRailOpen(true);
 
+const look = LOOKS.find((l) => l.value === query.get("look"));
+if (look) storeLook(look.value);
+const level = LEVELS.find((l) => l.value === query.get("level"));
+if (level) storeDetail({ ...storedDetail(), level: level.value });
+
 const root = document.getElementById("root");
-if (root) {
+if (root && query.get("route") === "look") showSheet(root, query.get("look") ?? "template");
+else if (root) {
   createRoot(root).render(
     <StrictMode>
       <TransportContext.Provider value={transport}>

@@ -15,6 +15,7 @@ import {
   pieceWay,
   signals,
 } from "../src/screens/live/looks/look.ts";
+import { Template } from "../src/screens/live/looks/template.ts";
 import type { Call, LiveNode } from "../src/screens/live/model.ts";
 
 /** Everything a canvas was told, in order. */
@@ -60,11 +61,14 @@ function body(look: Look, change: Partial<Body>): string {
   return told.join("\n");
 }
 
-const drawn = LOOKS.map((l) => l.value).filter((name) => name !== "classic");
+/** The template is not on the screen, but what is copied from it has to be right. */
+const drawn: [name: string, look: Look][] = [["template", new Template()]];
+for (const { value } of LOOKS) {
+  const look = makeLook(value);
+  if (look) drawn.push([value, look]);
+}
 
-describe.each(drawn)("The look %s", (name) => {
-  const look = makeLook(name) as Look;
-
+describe.each(drawn)("The look %s", (_, look) => {
   it("moves a link only while a call runs on it", () => {
     expect(link(look, { now: 400 })).toBe(link(look, { now: 9000 }));
     expect(link(look, { open: true, now: 400 })).not.toBe(link(look, { open: true, now: 9000 }));

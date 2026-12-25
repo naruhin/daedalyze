@@ -17,4 +17,5 @@ and `docs/` for the specification before changing the IR or the adapter contract
 - Keep vendor semantics out of `ir` and `adapter-kit`. Anything true for one vendor only belongs
   in that vendor's adapter.
 - Log a finished step as a new file in `docs/progress/` (see its `README.md`), not in `docs/PROGRESS.md`.
+- A new look of the Live screen follows `docs/LOOKS.md`.
 - Relative imports carry the `.ts` extension.
