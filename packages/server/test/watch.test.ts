@@ -23,6 +23,17 @@ const suite = process.platform === "darwin" ? describe : describe.concurrent;
 /** Shared: each one loads its tables for most of a second, with everything else standing still. */
 const counter = localCounter();
 
+/** Called after a file was read, by its path. One hook for all cases, which run side by side. */
+const afterRead = new Map<string, () => void>();
+const noteFile = ReadLog.prototype.file;
+ReadLog.prototype.file = function (root, path, text) {
+  noteFile.call(this, root, path, text);
+  if (typeof text === "string") afterRead.get(path)?.();
+};
+afterAll(() => {
+  ReadLog.prototype.file = noteFile;
+});
+
 function put(root: string, files: Record<string, string>) {
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -183,18 +194,13 @@ suite.each([
   it("names the file in every note when it changes in the middle of a reading", async () => {
     const { root, service, notes } = await start(BASIC, mode);
     const file = join(root, "CLAUDE.md");
-    const note = ReadLog.prototype.file;
-    onTestFinished(() => {
-      ReadLog.prototype.file = note;
-    });
+    onTestFinished(() => void afterRead.delete(file));
     // Several adapters read the file: written after the first, the second, ... of them.
     for (const turn of [1, 2, 3, 4, 5]) {
       let reads = 0;
-      ReadLog.prototype.file = function (dir, path, text) {
-        note.call(this, dir, path, text);
-        if (path === file && typeof text === "string" && ++reads === turn)
-          writeFileSync(file, `# Rules\n${"\nBe brief.\n".repeat(turn + 1)}`);
-      };
+      afterRead.set(file, () => {
+        if (++reads === turn) writeFileSync(file, `# Rules\n${"\nBe brief.\n".repeat(turn + 1)}`);
+      });
       notes.length = 0;
       put(root, { "CLAUDE.md": `# Turn ${turn}\n` });
       // One note, or two when the first text was read as well; none about nothing.

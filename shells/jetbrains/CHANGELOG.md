@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- New sessions can be imported in the background when a project opens. It is off until you agree, with **Import New Sessions on Opening** in the Daedalyze menu or
+  after an import by hand, and holds for that project only.
+- A harness file saved while the harness was being read could bring two notes of one change, the first with the old
+  number of tokens.
+
 ## 0.2.0 (2026-12-25)
 
 - The plugin introduces itself once, in the first project with a harness.

@@ -5,6 +5,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 ## Unreleased
 
+- `dz ui` and the IDE shells can import new sessions when they open a repository. It is off until you agree, in the
+  settings menu or after the first import, and holds for one repository.
+- An import that finds nothing new no longer loads every screen again.
 - The pull request comment of the GitHub Action and `dz report` say first what the change does: more or fewer tokens at
   start, and where they come from. New: the components that were added, removed or edited, also when that costs nothing at
   session start; what to do about each new finding; which agent is over its budget and by how much. What was there before

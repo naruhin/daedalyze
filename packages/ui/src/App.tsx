@@ -1,4 +1,4 @@
-import { useRpc, useWorkspaceChanges } from "./api.ts";
+import { useAutoImport, useRpc, useWorkspaceChanges } from "./api.ts";
 import { ErrorView, Loading } from "./components.tsx";
 import { FixDialog } from "./shell/FixDialog.tsx";
 import { useFocusOnMove } from "./shell/focus.ts";
@@ -20,6 +20,7 @@ import { ROUTE_TITLES, useUi } from "./store.ts";
  */
 export function App() {
   useWorkspaceChanges();
+  useAutoImport();
   useShellKeys();
   useStartRoute();
   useFocusOnMove();

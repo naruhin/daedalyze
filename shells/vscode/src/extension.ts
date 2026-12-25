@@ -19,6 +19,8 @@ import { debounce, HARNESS_GLOB, isHarnessFile } from "./watch.ts";
 const SECTION = "daedalyze";
 const CANCELLED = -32800;
 const BUSY = -32003;
+/** The server went away: that is reported by itself. */
+const UNAVAILABLE = -32099;
 
 const SEVERITY: Record<DiagnosticSeverity, vscode.DiagnosticSeverity> = {
   error: vscode.DiagnosticSeverity.Error,
@@ -225,6 +227,7 @@ export function activate(context: vscode.ExtensionContext): void {
             refreshAll();
             // The UI drops what it cached from the previous process.
             if (restarted) HarnessPanel.notify("workspace/changed", { reason: "reload" });
+            void importOnOpening();
             return;
           case "failed":
             // What the last server reported may be fixed already: show nothing stale.
@@ -335,11 +338,13 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       const parts = [`${result.imported} imported`, `${result.unchanged} unchanged`];
       if (result.failed.length > 0) parts.push(`${result.failed.length} failed (see the output)`);
+      const always = "Import New Ones on Opening";
       const choice = await vscode.window.showInformationMessage(
         `Daedalyze: sessions ${parts.join(", ")}.`,
-        "Open Sessions",
+        ...["Open Sessions", ...(autoImport() ? [] : [always])],
       );
-      if (choice) showPanel({ type: "focus", route: "sessions" });
+      if (choice === always) await setAutoImport(true);
+      else if (choice) showPanel({ type: "focus", route: "sessions" });
     } catch (error) {
       const { code, message } = errorPayload(error);
       if (code === CANCELLED) return;
@@ -353,11 +358,48 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   }
 
+  /**
+   * Whether new sessions are imported when this folder opens. Not a setting: the repository
+   * could bring one along in `.vscode/settings.json`, and the consent is the user's.
+   */
+  const autoImportKey = () => `autoImport:${folder()?.uri.toString() ?? ""}`;
+  const autoImport = () => context.workspaceState.get<boolean>(autoImportKey()) ?? false;
+  const showAutoImport = () => setContext("autoImport", autoImport());
+  async function setAutoImport(on: boolean): Promise<void> {
+    await context.workspaceState.update(autoImportKey(), on || undefined);
+    showAutoImport();
+  }
+
+  /** The folder whose opening was dealt with: a restart of the server is none. */
+  let opened: string | undefined;
+  async function importOnOpening(): Promise<void> {
+    const root = folder()?.uri.toString();
+    if (root === opened) return;
+    opened = root;
+    if (!autoImport()) return;
+    try {
+      const { imported, failed } = (await send("trace/import", undefined)) as ImportResultMessage;
+      for (const failure of failed) {
+        output.appendLine(`Import of ${failure.session} failed: ${failure.error}`);
+      }
+      if (imported === 0) return;
+      const text = `Daedalyze: imported ${imported} ${imported === 1 ? "session" : "sessions"}`;
+      vscode.window.setStatusBarMessage(text, 8000);
+    } catch (error) {
+      const { code, message } = errorPayload(error);
+      if (code === CANCELLED || code === BUSY || code === UNAVAILABLE) return;
+      void vscode.window.showErrorMessage(`Daedalyze: import failed: ${message}`);
+    }
+  }
+  showAutoImport();
+
   context.subscriptions.push(
     vscode.commands.registerCommand("daedalyze.open", () => {
       showPanel();
     }),
     vscode.commands.registerCommand("daedalyze.import", () => importLogs()),
+    vscode.commands.registerCommand("daedalyze.autoImportOn", () => setAutoImport(true)),
+    vscode.commands.registerCommand("daedalyze.autoImportOff", () => setAutoImport(false)),
     vscode.commands.registerCommand("daedalyze.gettingStarted", () =>
       vscode.commands.executeCommand(
         "workbench.action.openWalkthrough",
@@ -407,6 +449,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const root = folder()?.uri.toString();
       if (root === serverRoot) return;
       serverRoot = root;
+      showAutoImport();
       diagnostics.clear();
       watch();
       void server.restart();

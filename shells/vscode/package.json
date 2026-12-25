@@ -72,6 +72,16 @@
         "category": "Daedalyze"
       },
       {
+        "command": "daedalyze.autoImportOn",
+        "title": "Turn On Import of New Sessions on Opening",
+        "category": "Daedalyze"
+      },
+      {
+        "command": "daedalyze.autoImportOff",
+        "title": "Turn Off Import of New Sessions on Opening",
+        "category": "Daedalyze"
+      },
+      {
         "command": "daedalyze.reload",
         "title": "Reload",
         "category": "Daedalyze",
@@ -96,6 +106,14 @@
     "menus": {
       "commandPalette": [
         {
+          "command": "daedalyze.autoImportOn",
+          "when": "workspaceFolderCount > 0 && !daedalyze.autoImport"
+        },
+        {
+          "command": "daedalyze.autoImportOff",
+          "when": "workspaceFolderCount > 0 && daedalyze.autoImport"
+        },
+        {
           "command": "daedalyze.showInGraph",
           "when": "false"
         },
@@ -117,6 +135,14 @@
         {
           "command": "daedalyze.import",
           "when": "view == daedalyze.components"
+        },
+        {
+          "command": "daedalyze.autoImportOn",
+          "when": "view == daedalyze.components && !daedalyze.autoImport"
+        },
+        {
+          "command": "daedalyze.autoImportOff",
+          "when": "view == daedalyze.components && daedalyze.autoImport"
         },
         {
           "command": "daedalyze.gettingStarted",

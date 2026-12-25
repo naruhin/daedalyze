@@ -42,11 +42,14 @@
       <add-to-group group-id="ToolsMenu" anchor="last"/>
       <action id="Daedalyze.Open" class="io.github.naruhin.daedalyze.OpenAction" text="Open Daedalyze"/>
       <action id="Daedalyze.Import" class="io.github.naruhin.daedalyze.ImportAction" text="Import Sessions"/>
+      <action id="Daedalyze.AutoImport" class="io.github.naruhin.daedalyze.AutoImportAction" text="Import New Sessions on Opening"
+              description="Import new sessions of this project in the background when it opens"/>
       <action id="Daedalyze.Reload" class="io.github.naruhin.daedalyze.ReloadAction" text="Reload Harness"
               description="Read the harness of the project again" icon="AllIcons.Actions.Refresh"/>
     </group>
     <group id="Daedalyze.Gear">
       <reference ref="Daedalyze.Import"/>
+      <reference ref="Daedalyze.AutoImport"/>
       <action id="Daedalyze.Settings" class="io.github.naruhin.daedalyze.SettingsAction" text="Daedalyze Settings"/>
     </group>
   </actions>

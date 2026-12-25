@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 /** What package.json promises: links, commands, context keys and pictures that exist. */
 const file = (path: string) => new URL(`../${path}`, import.meta.url);
 const manifest = JSON.parse(readFileSync(file("package.json"), "utf8"));
-const { commands, viewsWelcome, walkthroughs, configuration } = manifest.contributes;
+const { commands, viewsWelcome, walkthroughs, configuration, menus } = manifest.contributes;
+const menuItems = Object.values(menus).flat() as { when?: string }[];
 const source = readFileSync(file("src/extension.ts"), "utf8");
 
 interface Step {
@@ -50,11 +51,13 @@ describe("manifest", () => {
   });
 
   it("uses context keys the extension sets, and ticks steps by real events", () => {
-    const whens = [...viewsWelcome, ...steps].map((x: { when?: string }) => x.when ?? "");
+    const whens = [...viewsWelcome, ...steps, ...menuItems].map(
+      (x: { when?: string }) => x.when ?? "",
+    );
     const events = steps.flatMap((s) => s.completionEvents);
     for (const [, key] of [...whens, ...events]
       .join(" ")
-      .matchAll(/daedalyze\.(noNode|ready|fixed)\b/g)) {
+      .matchAll(/daedalyze\.(noNode|ready|fixed|autoImport)\b/g)) {
       expect(source).toContain(`setContext("${key}"`);
     }
     for (const event of events) {

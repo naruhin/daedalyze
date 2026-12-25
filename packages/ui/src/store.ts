@@ -171,6 +171,8 @@ export interface UiState extends Place {
   liveNotices: boolean;
   /** "Getting started" shows on Context until its steps are done; it can be hidden. */
   guide: boolean;
+  /** Browser: new session logs are imported when the page opens; off until switched on. */
+  autoImport: boolean;
   /** Browser: the editor whose links open files; `none` copies the path. */
   editor: EditorName;
   /** The place was set by the user or a link: the start rule (first run) no longer applies. */
@@ -209,6 +211,7 @@ export interface UiState extends Place {
   setLiveCommands(on: boolean): void;
   setLiveNotices(on: boolean): void;
   setGuide(on: boolean): void;
+  setAutoImport(on: boolean): void;
   setEditor(editor: EditorName): void;
 
   /** @deprecated Old screens: a tab name of the four-tab UI, mapped to a route. */
@@ -244,6 +247,8 @@ const SHORTCUTS_KEY = "daedalyze.shortcuts";
 const LIVE_COMMANDS_KEY = "daedalyze.live.commands";
 const LIVE_NOTICES_KEY = "daedalyze.live.notices";
 const GUIDE_KEY = "daedalyze.guide";
+/** One origin per repository (`uiPort` of the CLI), so the consent holds for one repository. */
+const AUTO_IMPORT_KEY = "daedalyze.import.auto";
 
 function storedSwitch(key: string, standard: boolean): boolean {
   try {
@@ -294,6 +299,7 @@ export const useUi = create<UiState>((set, get) => {
     liveCommands: storedSwitch(LIVE_COMMANDS_KEY, false),
     liveNotices: storedSwitch(LIVE_NOTICES_KEY, false),
     guide: storedSwitch(GUIDE_KEY, true),
+    autoImport: storedSwitch(AUTO_IMPORT_KEY, false),
     editor: storedEditor(),
     placed: false,
     navigate: go,
@@ -344,6 +350,10 @@ export const useUi = create<UiState>((set, get) => {
     setLiveNotices: (liveNotices) => {
       storeSwitch(LIVE_NOTICES_KEY, liveNotices);
       set({ liveNotices });
+    },
+    setAutoImport: (autoImport) => {
+      storeSwitch(AUTO_IMPORT_KEY, autoImport);
+      set({ autoImport });
     },
     setGuide: (guide) => {
       storeSwitch(GUIDE_KEY, guide);

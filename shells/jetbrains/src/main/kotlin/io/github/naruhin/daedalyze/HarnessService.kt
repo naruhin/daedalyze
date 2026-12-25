@@ -1,5 +1,6 @@
 package io.github.naruhin.daedalyze
 
+import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
@@ -38,6 +39,7 @@ import java.util.concurrent.CompletionException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 const val TOOL_WINDOW = "Daedalyze"
@@ -60,6 +62,9 @@ class HarnessService(private val project: Project) : Disposable {
     private val reload = Alarm(Alarm.ThreadToUse.POOLED_THREAD, this)
     private val importing = AtomicInteger()
     private val findingsRun = AtomicInteger()
+
+    /** The opening of the project was dealt with: a restart of the server is none. */
+    private val opened = AtomicBoolean()
 
     @Volatile
     private var findings: Map<String, List<FileFinding>> = emptyMap()
@@ -114,6 +119,7 @@ class HarnessService(private val project: Project) : Disposable {
                 lastFailure = null
                 refreshFindings()
                 introduce()
+                if (opened.compareAndSet(false, true) && AutoImport.isOn(project)) importOnOpening()
             }
             is ServerState.Failed -> {
                 // What the last server reported may be fixed already: show nothing stale.
@@ -263,6 +269,28 @@ class HarnessService(private val project: Project) : Disposable {
         }.queue()
     }
 
+    /** In the background, and quiet unless it brings something or fails as a whole. */
+    private fun importOnOpening() {
+        server.request("trace/import").result.whenComplete { result, error ->
+            if (disposed) return@whenComplete
+            if (error != null) {
+                val cause = rpcError(error)
+                if (AutoImport.isNews(cause)) notification("Import failed: ${cause.message}", NotificationType.ERROR).notify(project)
+                return@whenComplete
+            }
+            val answer = result.asJsonObject
+            logFailed(answer.getAsJsonArray("failed"))
+            AutoImport.message(answer.get("imported").asInt)?.let { text ->
+                notification(text, NotificationType.INFORMATION).addAction(openSessions()).notify(project)
+            }
+        }
+    }
+
+    private fun logFailed(failed: JsonArray) =
+        failed.map { it.asJsonObject }.forEach { log.info("Import of ${it.get("session")} failed: ${it.get("error")}") }
+
+    private fun openSessions() = NotificationAction.createSimpleExpiring("Open sessions") { showPanel("sessions") }
+
     private fun runImport(indicator: ProgressIndicator) {
         val progress = { method: String, params: JsonElement? ->
             if (method == "trace/progress" && params is JsonObject) {
@@ -278,12 +306,14 @@ class HarnessService(private val project: Project) : Disposable {
         try {
             val result = await(call, indicator).asJsonObject
             val failed = result.getAsJsonArray("failed")
-            failed.map { it.asJsonObject }.forEach { log.info("Import of ${it.get("session")} failed: ${it.get("error")}") }
+            logFailed(failed)
             val text = "Sessions: ${result.get("imported").asInt} imported, ${result.get("unchanged").asInt} unchanged" +
                 if (failed.isEmpty) "." else ", ${failed.size()} failed (see the IDE log)."
-            notification(text, NotificationType.INFORMATION)
-                .addAction(NotificationAction.createSimpleExpiring("Open sessions") { showPanel("sessions") })
-                .notify(project)
+            val done = notification(text, NotificationType.INFORMATION).addAction(openSessions())
+            if (!AutoImport.isOn(project)) {
+                done.addAction(NotificationAction.createSimpleExpiring("Import new ones on opening") { AutoImport.set(project, true) })
+            }
+            done.notify(project)
         } catch (error: RpcException) {
             if (error.code == RpcCodes.CANCELLED) return
             val text = if (error.code == RpcCodes.BUSY) "An import is already running." else "Import failed: ${error.message}"

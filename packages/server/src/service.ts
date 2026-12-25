@@ -295,6 +295,8 @@ export class HarnessService {
   private failures = 0;
   private retry?: ReturnType<typeof setTimeout>;
   private importing = false;
+  /** The imported sessions as the clients may know them: at the start or the last `import` note. */
+  private announced?: string;
   private writing: Promise<unknown> = Promise.resolve();
   private readonly live: LiveSessions;
   readonly counter: TokenCounter;
@@ -366,7 +368,13 @@ export class HarnessService {
 
   private openStore(): Promise<TraceStore> {
     if (!this.store) {
-      const opening = TraceStore.open(this.options.store ?? defaultStoreFile());
+      const opening = TraceStore.open(this.options.store ?? defaultStoreFile()).then(
+        async (store) => {
+          const harness = await this.load().catch(() => undefined);
+          if (harness) this.announced ??= stampOf(store, harness.repo.root);
+          return store;
+        },
+      );
       this.store = opening;
       opening.catch(() => {
         if (this.store === opening) this.store = undefined;
@@ -423,12 +431,7 @@ export class HarnessService {
    */
   private async checkStore(): Promise<void> {
     const harness = await this.load();
-    const store = await this.openStore();
-    const hash = createHash("sha256");
-    for (const s of store.sessions({ under: harness.repo.root })) {
-      hash.update(`${s.vendor}\u0000${s.sessionId}\u0000${s.importedAt}\u0000`);
-    }
-    const stamp = hash.digest("hex");
+    const stamp = stampOf(await this.openStore(), harness.repo.root);
     if (stamp !== this.stamp) {
       this.stamp = stamp;
       this.coverageCache.clear();
@@ -1471,23 +1474,40 @@ export class HarnessService {
     }
     this.importing = true;
     try {
-      const harness = await this.load();
+      const { root } = (await this.load()).repo;
       const store = await this.openStore();
-      const result = await importTraces(
-        harness.repo.root,
-        store,
-        {
-          ...(params.vendor ? { vendor: params.vendor } : {}),
-          ...(this.options.logsHome ? { home: this.options.logsHome } : {}),
-        },
-        hooks,
-      );
-      return result;
+      try {
+        return await importTraces(
+          root,
+          store,
+          {
+            ...(params.vendor ? { vendor: params.vendor } : {}),
+            ...(this.options.logsHome ? { home: this.options.logsHome } : {}),
+          },
+          hooks,
+        );
+      } finally {
+        // Also when it broke off halfway, or another program has imported sessions meanwhile.
+        // Without a new one the screens stay as they are.
+        const now = stampOf(store, root);
+        if (now !== this.announced) {
+          this.announced = now;
+          this.changed("import");
+        }
+      }
     } finally {
       this.importing = false;
-      this.changed("import");
     }
   }
+}
+
+/** Tells whether the imported sessions of a repository are still the same. */
+function stampOf(store: TraceStore, root: string): string {
+  const hash = createHash("sha256");
+  for (const s of store.sessions({ under: root })) {
+    hash.update(`${s.vendor}\u0000${s.sessionId}\u0000${s.importedAt}\u0000`);
+  }
+  return hash.digest("hex");
 }
 
 /** The agent node a budget report is for; none for the main agent. */

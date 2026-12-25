@@ -47,7 +47,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I14 | Comparing models                      | Important    | M    | New                  | —          | Not started |
 | I15 | Scenarios in CI by a label            | Important    | M    | Partly (CI)          | —          | Not started |
 | N1  | Trends over time                      | Nice to have | M    | New                  | —          | Not started |
-| N2  | Automatic import of new logs          | Nice to have | S    | New                  | —          | Not started |
+| N2  | Automatic import of new logs          | Nice to have | S    | New                  | —          | Done        |
 | N3  | Explanations of terms in place        | Nice to have | S    | Specified            | —          | Done        |
 | N4  | Token counts with a sense of scale    | Nice to have | S    | New                  | —          | Not started |
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |

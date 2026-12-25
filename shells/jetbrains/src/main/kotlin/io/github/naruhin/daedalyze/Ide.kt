@@ -11,6 +11,7 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareAction
+import com.intellij.openapi.project.DumbAwareToggleAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.util.TextRange
@@ -89,5 +90,20 @@ abstract class HarnessAction(private val run: (HarnessService) -> Unit) : DumbAw
 
 class OpenAction : HarnessAction({ it.showPanel() })
 class ImportAction : HarnessAction({ it.importLogs() })
+
+/** New sessions of this project are imported when it opens. */
+class AutoImportAction : DumbAwareToggleAction() {
+    override fun getActionUpdateThread() = ActionUpdateThread.BGT
+    override fun update(event: AnActionEvent) {
+        super.update(event)
+        event.presentation.isEnabledAndVisible = event.project != null
+    }
+
+    override fun isSelected(event: AnActionEvent) = event.project?.let(AutoImport::isOn) ?: false
+    override fun setSelected(event: AnActionEvent, on: Boolean) {
+        event.project?.let { AutoImport.set(it, on) }
+    }
+}
+
 class ReloadAction : HarnessAction({ it.reloadNow() })
 class SettingsAction : HarnessAction({ it.openSettings() })

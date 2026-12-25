@@ -1,7 +1,15 @@
 import type { ImportResultMessage } from "@daedalyze/server/protocol";
 import { DropdownMenu } from "radix-ui";
 import { type ReactNode, useEffect, useState } from "react";
-import { useActivity, useImport, useImporting, useReload, useRpc, useTransport } from "../api.ts";
+import {
+  useActivity,
+  useHasAutoImport,
+  useImport,
+  useImporting,
+  useReload,
+  useRpc,
+  useTransport,
+} from "../api.ts";
 import { Button } from "../components.tsx";
 import { EDITOR_LABELS, EDITORS, isEditor } from "../editor.ts";
 import { plural } from "../format.ts";
@@ -65,6 +73,8 @@ function Progress() {
  * panel at the bottom of the window (the toast of the concept). Success goes
  * away by itself; a failure stays with its Retry. After them come the note about
  * a change of the harness files and what keeps the server from watching them.
+ * The import at the opening of the page speaks up only with new sessions or when it fails
+ * as a whole: a log that cannot be read would be news at every opening.
  */
 function ActivityStatus() {
   const activity = useActivity();
@@ -72,9 +82,13 @@ function ActivityStatus() {
   const importing = useImport();
   const [hidden, setHidden] = useState<number>();
   const failed =
-    activity?.kind === "import" && activity.status === "success"
+    activity?.kind === "import" && activity.status === "success" && !activity.auto
       ? (activity.data as ImportResultMessage).failed
       : [];
+  const quiet =
+    activity?.auto &&
+    (activity.status === "pending" ||
+      (activity.status === "success" && (activity.data as ImportResultMessage).imported === 0));
   const settled = activity?.status === "success" && failed.length === 0;
   const at = activity?.submittedAt;
   useEffect(() => {
@@ -105,7 +119,7 @@ function ActivityStatus() {
 
   let content: ReactNode = null;
   let tone = "";
-  if (activity && hidden !== activity.submittedAt) {
+  if (activity && !quiet && hidden !== activity.submittedAt) {
     if (activity.kind === "reload") {
       if (activity.status === "pending") content = "Reloading…";
       else if (activity.status === "error") {
@@ -220,6 +234,9 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
   const setEditor = useUi((s) => s.setEditor);
   const userLayer = useUserLayer();
   const setUserLayer = useSetUserLayer();
+  const hasAutoImport = useHasAutoImport();
+  const autoImport = useUi((s) => s.autoImport);
+  const setAutoImport = useUi((s) => s.setAutoImport);
   const root = init.data?.root ?? "";
   const vscode = transport.host === "vscode";
   return (
@@ -330,6 +347,19 @@ function SettingsMenu({ tokens, traces }: { tokens: ReactNode; traces: boolean }
               <Icon name="import" size={14} />
               {busy ? "Importing…" : "Import sessions"}
             </DropdownMenu.Item>
+          )}
+          {traces && hasAutoImport && (
+            <DropdownMenu.CheckboxItem
+              className="dz-menu-item"
+              checked={autoImport}
+              onCheckedChange={(on) => setAutoImport(on === true)}
+            >
+              <span className="dz-menu-check" aria-hidden="true">
+                <DropdownMenu.ItemIndicator>✓</DropdownMenu.ItemIndicator>
+              </span>
+              Import new sessions on opening
+              <small>this repository</small>
+            </DropdownMenu.CheckboxItem>
           )}
           <DropdownMenu.Item
             className="dz-menu-item"
