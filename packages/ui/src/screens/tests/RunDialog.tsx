@@ -1,4 +1,4 @@
-import { ErrorCodes, type RunParams, type RunPlan } from "@daedalyze/server/protocol";
+import { ErrorCodes, type RunParams, type RunPlan, usd } from "@daedalyze/server/protocol";
 import { visible } from "@daedalyze/server/visible";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
@@ -10,7 +10,6 @@ import { vendorLabel } from "../../labels.ts";
 import { VendorPicker } from "../../shell/VendorPicker.tsx";
 import { Problem, WriteDialog } from "../../shell/writing.tsx";
 import { inEditor, RpcError } from "../../transport.ts";
-import { dollars } from "./RunPanel.tsx";
 import { useRuns } from "./runState.ts";
 
 /**
@@ -167,7 +166,7 @@ function Body({ scenarios, onStarted }: { scenarios: string[]; onStarted: () => 
           {start.isPending
             ? "Starting…"
             : ready
-              ? `Start ${plural(ready.runs, "run")}, limit ${dollars(ready.maxCostUsd)}`
+              ? `Start ${plural(ready.runs, "run")}, limit ${usd(ready.maxCostUsd)}`
               : "Start"}
         </Button>
       </footer>
@@ -188,7 +187,7 @@ function estimateText({ estimate, runs }: RunPlan): string {
       ? [`${plural(estimate.fromOtherModels, "run")} by runs on other models`]
       : []),
   ];
-  return `about ${dollars(estimate.expected)}, going by past runs${guessed.length > 0 ? ` (${guessed.join(", ")})` : ""}`;
+  return `about ${usd(estimate.expected)}, going by past runs${guessed.length > 0 ? ` (${guessed.join(", ")})` : ""}`;
 }
 
 function Plan({ plan }: { plan: RunPlan }) {
@@ -251,12 +250,12 @@ function Plan({ plan }: { plan: RunPlan }) {
           <dd>
             {estimateText(plan)}
             {plan.estimate.ceiling !== null &&
-              `. The limits of the scenarios allow ${dollars(plan.estimate.ceiling)} at most.`}
+              `. The limits of the scenarios allow ${usd(plan.estimate.ceiling)} at most.`}
           </dd>
         </div>
         <div>
           <dt>Limit</dt>
-          <dd>{dollars(plan.maxCostUsd)}. Once it is spent, no other run starts.</dd>
+          <dd>{usd(plan.maxCostUsd)}. Once it is spent, no other run starts.</dd>
         </div>
         {judge && (
           <div>

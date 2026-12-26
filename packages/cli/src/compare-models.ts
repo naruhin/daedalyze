@@ -205,6 +205,11 @@ export function modelsText(r: ModelReport): string {
         `  ${m.model}: ${plural(m.broken, "run")} ended on an error and count for nothing here`,
       );
   }
+  for (const m of r.models)
+    if (m.unpriced)
+      out.push(
+        `  ${m.model}: the cost of ${plural(m.unpriced, "run")} is not known and not in its average`,
+      );
   if (r.left.length > 0 && r.compared > 0)
     out.push(`  left out, without a score on every model: ${few(r.left)}`);
   for (const change of r.changes) out.push(...changeLines(change, r.reference));

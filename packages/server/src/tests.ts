@@ -81,6 +81,7 @@ export async function testsResult(
       status: b.status,
       ...(b.stopped ? { stopped: b.stopped } : {}),
       costUsd: b.costUsd,
+      ...(b.unpriced ? { unpriced: b.unpriced } : {}),
       runs: b.runs,
       ...(Array.isArray(b.options.ablate) ? { ablated: b.options.ablate.map(String) } : {}),
       ...(Array.isArray(b.options.models) ? { models: b.options.models.map(String) } : {}),

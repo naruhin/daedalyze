@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { RunOutcome, RunRequest } from "@daedalyze/adapter-kit";
 import type { HarnessIR, TraceEvent } from "@daedalyze/ir";
 import { type Ablation, applyAblation } from "./ablation.ts";
+import { CostGuess, runTokens, type Spent, spentOn } from "./cost.ts";
 import { type LoadedScenario, mcpServersOf } from "./dataset.ts";
 import {
   type ChangedFile,
@@ -172,6 +173,11 @@ export interface RunRecord {
   startedAt: string;
   durationMs: number;
   costUsd?: number;
+  /**
+   * The vendor did not tell the cost, or only that of one of two attempts:
+   * `costUsd`, when it is there, is then too low.
+   */
+  costUnknown?: true;
   /** What the judge's votes on the `llm` graders cost; counted toward the cost limits. */
   judgeCostUsd?: number;
   score: number | null;
@@ -196,6 +202,13 @@ export interface ExecuteOptions {
   rules?: ReadonlyMap<string, RuleCheck>;
   /** Stops starting runs once the batch has cost this much. */
   maxCostUsd?: number;
+  /**
+   * Vendors that never tell a cost: their runs count for nothing in the
+   * limits. A run of another vendor without one counts by an estimate.
+   */
+  neverPriced?: ReadonlySet<string>;
+  /** For that estimate, when the batch has no run to learn from. */
+  history?: CostHistory;
   /** Runs at once; default 1. */
   parallel?: number;
   signal?: AbortSignal;
@@ -213,11 +226,10 @@ export interface ExecuteOptions {
   onRun?: (record: RunRecord, done: number, total: number) => void;
 }
 
-export interface BatchResult {
+export interface BatchResult extends Spent {
   status: "completed" | "partial";
   /** Why the batch stopped early. */
   stopped?: string;
-  costUsd: number;
   records: RunRecord[];
 }
 
@@ -439,7 +451,11 @@ async function executeOne(
       ...(outcome.error ? { error: outcome.error } : {}),
       startedAt: startedAt.toISOString(),
       durationMs: Date.now() - startedAt.getTime(),
-      ...(outcome.costUsd !== undefined ? { costUsd: outcome.costUsd } : {}),
+      ...(outcome.costUsd !== undefined
+        ? { costUsd: outcome.costUsd }
+        : wasPaidFor(outcome)
+          ? { costUnknown: true as const }
+          : {}),
       ...(judgeCostUsd !== undefined ? { judgeCostUsd } : {}),
       ...score,
       ...(rules ? { rules } : {}),
@@ -450,6 +466,10 @@ async function executeOne(
     await ws.dispose();
   }
 }
+
+/** Whether a run that told no cost had one: a CLI that never came to the model had none. */
+const wasPaidFor = (outcome: RunOutcome): boolean =>
+  outcome.status !== "error" || stoppedByUser(outcome) || runTokens(outcome.events) !== null;
 
 /**
  * A connection that broke, in the words of Node, of Docker and of the vendor
@@ -491,12 +511,19 @@ function watched(judge: Judge, broken: (reason: string) => void): Judge {
  * partial. Runs already in flight finish, so a parallel batch can overshoot
  * the limit by up to `parallel - 1` runs. A judge that does not answer stops
  * the batch too: the runs would be paid for and get no score. A run that lost
- * its connection is started once more, when the limits leave room for it.
+ * its connection is started once more, when the limits leave room for it. A run
+ * that ended without telling its cost counts by an estimate (`CostGuess`).
  */
 export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<BatchResult> {
   const records: RunRecord[] = new Array(plan.runs.length);
   const perScenario = new Map<string, number>();
+  /** What counts toward the limits, with the estimates. */
   let spent = 0;
+  const guess = new CostGuess();
+  let guessed = 0;
+  let guessedRuns = 0;
+  const reached = (limit: string) =>
+    `${limit}${guessedRuns > 0 ? `, with $${guessed.toFixed(2)} assumed for ${guessedRuns} run${guessedRuns === 1 ? "" : "s"} that ended without telling a cost` : ""}`;
   let stopped: string | undefined;
   let next = 0;
   let done = 0;
@@ -530,10 +557,25 @@ export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<Ba
         if (ended.status === "budget") {
           stopped ??=
             options.maxCostUsd !== undefined && limit === options.maxCostUsd - spent
-              ? `the batch reached --max-cost $${options.maxCostUsd}`
-              : `scenario ${run.scenario.scenario.name} reached max_cost_usd $${cap}`;
+              ? reached(`the batch reached --max-cost $${options.maxCostUsd}`)
+              : reached(`scenario ${run.scenario.scenario.name} reached max_cost_usd $${cap}`);
         }
-        const cost = (ended.costUsd ?? 0) + (ended.judgeCostUsd ?? 0);
+        let cost = (ended.costUsd ?? 0) + (ended.judgeCostUsd ?? 0);
+        if (ended.costUsd !== undefined) guess.learn(run.vendor, ended.costUsd, ended.events);
+        else if (
+          ended.costUnknown &&
+          limit !== undefined &&
+          !options.neverPriced?.has(run.vendor)
+        ) {
+          const { name } = run.scenario.scenario;
+          const average =
+            (run.model ? options.history?.average(run.vendor, name, run.model) : undefined) ??
+            options.history?.average(run.vendor, name);
+          const assumed = guess.of(run.vendor, ended.events, average, Math.max(0, limit));
+          guessed += assumed;
+          guessedRuns += 1;
+          cost += assumed;
+        }
         spent += cost;
         perScenario.set(key, (perScenario.get(key) ?? 0) + cost);
         return ended;
@@ -548,10 +590,10 @@ export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<Ba
       } else if (judgeBroken) {
         record = skippedRecord(run, "the judge does not answer");
       } else if (options.maxCostUsd !== undefined && spent >= options.maxCostUsd) {
-        stopped ??= `the batch reached --max-cost $${options.maxCostUsd}`;
+        stopped ??= reached(`the batch reached --max-cost $${options.maxCostUsd}`);
         record = skippedRecord(run, `batch cost limit $${options.maxCostUsd} reached`);
       } else if (cap !== undefined && (perScenario.get(key) ?? 0) >= cap) {
-        stopped ??= `scenario ${run.scenario.scenario.name} reached max_cost_usd $${cap}`;
+        stopped ??= reached(`scenario ${run.scenario.scenario.name} reached max_cost_usd $${cap}`);
         record = skippedRecord(run, `scenario cost limit $${cap} reached`);
       } else {
         options.onStart?.(run);
@@ -564,6 +606,7 @@ export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<Ba
             ...again,
             retried: lost.error as string,
             ...(costUsd > 0 ? { costUsd } : {}),
+            ...(lost.costUnknown ? { costUnknown: true as const } : {}),
           };
         }
       }
@@ -576,7 +619,7 @@ export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<Ba
   return {
     status: stopped ? "partial" : "completed",
     ...(stopped ? { stopped } : {}),
-    costUsd: spent,
+    ...spentOn(records),
     records,
   };
 }
@@ -591,7 +634,7 @@ export interface GraderSummary {
   unknown: number;
 }
 
-export interface ScenarioSummary {
+export interface ScenarioSummary extends Spent {
   scenario: string;
   dataset: string;
   file: string;
@@ -605,7 +648,6 @@ export interface ScenarioSummary {
   /** Mean of the run scores that could be computed; null when none. */
   score: number | null;
   passed: boolean | null;
-  costUsd: number;
   graders: GraderSummary[];
 }
 
@@ -651,7 +693,7 @@ export function summarize(records: readonly RunRecord[], threshold = 1): Scenari
       score,
       // 1e-9: a mean of thirds must still meet a threshold of 1.
       passed: score === null ? null : score + 1e-9 >= threshold,
-      costUsd: ran.reduce((sum, r) => sum + (r.costUsd ?? 0) + (r.judgeCostUsd ?? 0), 0),
+      ...spentOn(ran),
       graders: [...graders.values()],
     };
   });

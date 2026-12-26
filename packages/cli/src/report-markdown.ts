@@ -18,7 +18,7 @@ import {
   lostText,
   scoreText,
 } from "./compare-base.ts";
-import { usd } from "./model.ts";
+import { spentText, usd } from "./model.ts";
 import { count, kindName, plural, vendorName } from "./page.ts";
 import type { CrossedLimit, Report } from "./report.ts";
 import { basisText, fewText } from "./usage.ts";
@@ -162,7 +162,7 @@ function scenarioLines(r: BeforeAfter): string[] {
     ),
     ...caveats(r).map((line) => `- ${text(line)}`),
     "",
-    `<sub>Mean scores from 0 to 1 · ${plural(r.runs, "run")} on ${r.models.map(code).join(", ")} · ${usd(r.costUsd)}${r.maxCostUsd === undefined ? "" : ` of at most ${usd(r.maxCostUsd)}`} · before: ${code(r.base.commit.slice(0, 10))}</sub>`,
+    `<sub>Mean scores from 0 to 1 · ${plural(r.runs, "run")} on ${r.models.map(code).join(", ")} · ${spentText(r)}${r.maxCostUsd === undefined ? "" : ` of at most ${usd(r.maxCostUsd)}`} · before: ${code(r.base.commit.slice(0, 10))}</sub>`,
     "",
   ];
 }

@@ -36,7 +36,7 @@ import {
 } from "./dataset-run.ts";
 import { previewAndWrite } from "./edit.ts";
 import { type Harness, type HarnessOptions, loadHarness, UsageError } from "./harness.ts";
-import { usd } from "./model.ts";
+import { spentText } from "./model.ts";
 import { type Cell, count, kindName, Page, plural, program, vendorName } from "./page.ts";
 import { basisText, fewText, usageOption } from "./usage.ts";
 import { chanceText, missingText } from "./verdict-text.ts";
@@ -429,7 +429,7 @@ function verificationText(check: Verification, ran: RunOutcome): string {
         : `no scenario is worse with the plan (${plural(check.scenarios.length, "scenario")})`,
   );
   for (const c of check.chance) out.push(`  ${c.vendor}: ${planChance(c.verdict)}`);
-  out.push(`cost ${usd(ran.batch.costUsd)}`);
+  out.push(`cost ${spentText(ran.batch)}`);
   if (ran.batch.stopped) out.push(`partial: ${ran.batch.stopped}`);
   return `${visible(out.join("\n"))}\n`;
 }

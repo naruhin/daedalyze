@@ -1,4 +1,5 @@
 import type { HarnessIR, IRNode, SourceRef, TraceEvent } from "@daedalyze/ir";
+import { type Spent, spentOn } from "./cost.ts";
 import type { LoadedScenario } from "./dataset.ts";
 import { expects, nodeLoaded } from "./grade.ts";
 import { stoppedByUser } from "./run.ts";
@@ -35,6 +36,7 @@ export interface CoverageRun {
   error?: string;
   score: number | null;
   costUsd?: number;
+  costUnknown?: true;
   events: readonly TraceEvent[];
 }
 
@@ -75,12 +77,11 @@ export interface ComponentCoverage {
   cells: CoverageCell[];
 }
 
-export interface ScenarioResult {
+export interface ScenarioResult extends Spent {
   vendor: string;
   runs: number;
   /** Mean score of the runs that could be scored; null when none. */
   score: number | null;
-  costUsd: number;
   batchId: string;
   startedAt: string;
 }
@@ -166,7 +167,7 @@ export function runCoverage(
               vendor,
               runs: rs.length,
               score: scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : null,
-              costUsd: rs.reduce((sum, r) => sum + (r.costUsd ?? 0), 0),
+              ...spentOn(rs),
               batchId: (rs[0] as CoverageRun).batchId,
               startedAt: (rs[0] as CoverageRun).batchStartedAt,
             };

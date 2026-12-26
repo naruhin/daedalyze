@@ -1,6 +1,13 @@
 import { createInterface } from "node:readline/promises";
 
-export { DEFAULT_VIA, type ResolvedModel, resolveModel } from "@daedalyze/server";
+export {
+  DEFAULT_VIA,
+  type ResolvedModel,
+  resolveModel,
+  spentShort,
+  spentText,
+  usd,
+} from "@daedalyze/server";
 
 export async function confirm(question: string): Promise<boolean> {
   if (!process.stdin.isTTY) return false;
@@ -11,5 +18,3 @@ export async function confirm(question: string): Promise<boolean> {
     rl.close();
   }
 }
-
-export const usd = (n: number) => `$${n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2)}`;

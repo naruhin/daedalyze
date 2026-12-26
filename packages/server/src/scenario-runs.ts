@@ -22,6 +22,8 @@ import {
   type RuleCheck,
   type RunRecord,
   ruleNodes,
+  type Spent,
+  spentOn,
   stoppedByUser,
   summarize,
   validateDataset,
@@ -138,6 +140,11 @@ export const costHistory = (store: RunStore): CostHistory => ({
   vendorAverage: (vendor) => store.averageCost(vendor),
 });
 
+/** Vendors whose CLI never tells what a run cost, so that no limit can stop them. */
+const neverPriced: ReadonlySet<string> = new Set(
+  ADAPTERS.filter((a) => a.headless && !a.headless.supports.reportsCost).map((a) => a.id),
+);
+
 /** Stands in a batch until it has ended: seen later, it says that the program went away before. */
 const UNFINISHED = "the program ended before the batch did";
 
@@ -169,7 +176,8 @@ export async function runBatch(work: BatchWork): Promise<{ batchId: string; batc
   const batchId = work.batchId ?? randomUUID();
   const startedAt = new Date().toISOString();
   const builtins = builtinsByVendor();
-  let spent = 0;
+  const ended: RunRecord[] = [];
+  const spent = (): Spent => spentOn(ended);
   const put = (
     result: Pick<BatchInput, "status" | "stopped" | "costUsd">,
     records: readonly RunRecord[],
@@ -187,7 +195,7 @@ export async function runBatch(work: BatchWork): Promise<{ batchId: string; batc
       },
       records.map((r) => ({ ...r, batchId })),
     );
-  const unfinished = (stopped: string) => ({ status: "partial" as const, stopped, costUsd: spent });
+  const unfinished = (stopped: string) => ({ status: "partial" as const, stopped, ...spent() });
   let batch: BatchResult;
   try {
     batch = await executePlan(work.plan, {
@@ -201,11 +209,13 @@ export async function runBatch(work: BatchWork): Promise<{ batchId: string; batc
       bind: (events, workdir, ir) =>
         bindEvents(ir ?? harness.ir, events, { root: workdir, builtins }).events,
       ...(maxCostUsd !== undefined ? { maxCostUsd } : {}),
+      neverPriced,
+      history: costHistory(store),
       parallel: work.parallel ?? 1,
       signal: work.signal,
       ...(work.onStart ? { onStart: work.onStart } : {}),
       onRun: (record, done, total) => {
-        spent += (record.costUsd ?? 0) + (record.judgeCostUsd ?? 0);
+        ended.push(record);
         if (record.status !== "skipped") {
           try {
             put(unfinished(UNFINISHED), [record]);
@@ -217,7 +227,7 @@ export async function runBatch(work: BatchWork): Promise<{ batchId: string; batc
       },
     });
   } catch (error) {
-    if (spent > 0) put(unfinished((error as Error).message), []);
+    if (spent().costUsd > 0) put(unfinished((error as Error).message), []);
     throw error;
   }
   put(batch, batch.records);
@@ -522,7 +532,7 @@ export class ScenarioRuns {
           batch.ended = ended;
           const row = rows.get(keyOf(record));
           if (row) take(row, record, records);
-          batch.costUsd = batch.scenarios.reduce((sum, s) => sum + s.costUsd, 0);
+          Object.assign(batch, spentOn(records));
         },
       });
       if (result.stopped) batch.stopped = result.stopped;
@@ -549,6 +559,7 @@ function take(row: RunScenario, record: RunRecord, all: readonly RunRecord[]): v
   if (sum) {
     row.score = sum.score;
     row.costUsd = sum.costUsd;
+    if (sum.unpriced) row.unpriced = sum.unpriced;
     row.failed = sum.graders
       .filter((g) => g.fail > 0)
       .map((g) => ({ label: g.label, fail: g.fail, runs: g.pass + g.fail }));

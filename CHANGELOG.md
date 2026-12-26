@@ -3,6 +3,13 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
+## Unreleased
+
+- Fixed: a scenario run that ended on a timeout counted as free, so a series of them could go past `--max-cost` and `max_cost_usd`. It
+  counts now by its tokens, by past runs, or by all that was left of the limit.
+- `dz run`, `dz runs`, `dz prove`, `dz optimize --verify`, the pull request comment and the Tests screen say when the cost of a run is not known,
+  instead of showing $0.00: "at least $0.40, not known for 2 runs". In JSON it is `unpriced`.
+
 ## 0.4.1 (2026-12-26)
 
 - The comment of the GitHub Action, `dz report --scenarios` and `dz run --base` name the expectations that were met in fewer runs after the change,

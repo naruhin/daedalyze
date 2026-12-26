@@ -9,12 +9,13 @@ import {
   type BatchResult,
   compareArms,
   type Plan,
+  type Spent,
   summarize,
 } from "@daedalyze/runner";
 import { ADAPTERS } from "@daedalyze/server";
 import { type BaseCopy, baseCopy } from "./base-copy.ts";
 import { type Harness, UsageError } from "./harness.ts";
-import { usd } from "./model.ts";
+import { spentText } from "./model.ts";
 import { plural } from "./page.ts";
 import { chanceText, missingText } from "./verdict-text.ts";
 
@@ -36,13 +37,12 @@ export interface ScenarioChange {
   lost?: ExpectationChange[];
 }
 
-export interface BeforeAfter {
+export interface BeforeAfter extends Spent {
   base: { ref: string; commit: string };
   /** Files that differ between the two versions. */
   changed: string[];
   status: BatchResult["status"];
   stopped?: string;
-  costUsd: number;
   maxCostUsd?: number;
   models: string[];
   /** Runs that ran, on both versions. */
@@ -199,6 +199,7 @@ export function beforeAfter(
     status: batch.status,
     ...(batch.stopped ? { stopped: batch.stopped } : {}),
     costUsd: batch.costUsd,
+    ...(batch.unpriced ? { unpriced: batch.unpriced } : {}),
     ...(plan.maxCostUsd !== undefined ? { maxCostUsd: plan.maxCostUsd } : {}),
     models: [...plan.models],
     runs: ran.length,
@@ -275,7 +276,7 @@ export function beforeAfterText(r: BeforeAfter): string {
   out.push("");
   for (const v of r.vendors) out.push(`${v.vendor}: ${changeVerdict(v.verdict)}`);
   out.push(...caveats(r));
-  out.push(`${plural(r.runs, "run")} on ${r.models.join(", ")}; cost ${usd(r.costUsd)}`);
+  out.push(`${plural(r.runs, "run")} on ${r.models.join(", ")}; cost ${spentText(r)}`);
   return `${out.join("\n")}\n`;
 }
 

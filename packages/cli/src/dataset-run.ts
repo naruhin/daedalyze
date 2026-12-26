@@ -65,7 +65,7 @@ import {
   replacedModels,
 } from "./compare-models.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
-import { confirm, resolveModel, usd } from "./model.ts";
+import { confirm, resolveModel, spentShort, spentText, usd } from "./model.ts";
 import { program } from "./page.ts";
 import { chanceText, missingText } from "./verdict-text.ts";
 
@@ -239,7 +239,7 @@ function resultText(
     const verdict = s.passed === null ? "unknown" : s.passed ? "pass" : "FAIL";
     const score = s.score === null ? "  -  " : s.score.toFixed(2);
     out.push(
-      `${pad(verdict, 8)} ${pad(name(s), width)} ${pad(side(s), sideWidth)} ${score}  ${s.ran}/${s.runs} runs  ${usd(s.costUsd)}`,
+      `${pad(verdict, 8)} ${pad(name(s), width)} ${pad(side(s), sideWidth)} ${score}  ${s.ran}/${s.runs} runs  ${spentShort(s)}`,
     );
     for (const g of s.graders) {
       if (g.fail === 0 && g.unknown === 0) continue;
@@ -268,8 +268,8 @@ function resultText(
             const on = summaries.filter((s) => s.model === m);
             return `${on.filter((s) => s.passed !== false).length} of ${on.length} on ${m ?? "the default model"}`;
           })
-          .join(", ")}; cost ${usd(batch.costUsd)}`
-      : `${summaries.length - failing} of ${summaries.length} scenarios at or above ${threshold}; cost ${usd(batch.costUsd)}`,
+          .join(", ")}; cost ${spentText(batch)}`
+      : `${summaries.length - failing} of ${summaries.length} scenarios at or above ${threshold}; cost ${spentText(batch)}`,
   );
   if (batch.stopped) out.push(`partial: ${batch.stopped}`);
   return `${out.join("\n")}\n`;
@@ -339,6 +339,7 @@ export const outcomeJson = ({ batchId, batch, threshold, replaced }: RunOutcome)
   status: batch.status,
   ...(batch.stopped ? { stopped: batch.stopped } : {}),
   costUsd: batch.costUsd,
+  ...(batch.unpriced ? { unpriced: batch.unpriced } : {}),
   threshold,
   ...(replaced.length > 0 ? { replacedModels: replaced } : {}),
 });
@@ -568,8 +569,11 @@ export async function runScenarios(
       onRun: (r, done, total) => {
         const score = r.score === null ? "-" : r.score.toFixed(2);
         const cost =
-          (r.costUsd !== undefined ? ` ${usd(r.costUsd)}` : "") +
-          (r.judgeCostUsd !== undefined ? ` + judge ${usd(r.judgeCostUsd)}` : "");
+          (r.costUnknown
+            ? ` cost ${r.costUsd !== undefined ? `at least ${usd(r.costUsd)}` : "not known"}`
+            : r.costUsd !== undefined
+              ? ` ${usd(r.costUsd)}`
+              : "") + (r.judgeCostUsd !== undefined ? ` + judge ${usd(r.judgeCostUsd)}` : "");
         const why = r.status === "completed" ? "" : ` ${r.status}${r.error ? `: ${r.error}` : ""}`;
         const arm = r.ablated
           ? ` ${variant?.arm ?? `without ${labels.get(r.ablated) ?? r.ablated}`}`
