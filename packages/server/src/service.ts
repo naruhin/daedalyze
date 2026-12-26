@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { isBuiltin, ReadLog } from "@daedalyze/adapter-kit";
+import { isBuiltin, ReadLog, readOnce } from "@daedalyze/adapter-kit";
 import {
   bindEvents,
   type CoverageRow,
@@ -845,11 +845,13 @@ export class HarnessService {
     return "refused" in plan ? plan : plan.change;
   }
 
-  async editPreview(params: EditParams): Promise<EditResult> {
-    const change = await this.changeOf(params);
-    if ("refused" in change)
-      return { refused: change.refused.map(({ reason }) => ({ op: 0, reason })) };
-    return previewEdit(this.options, change, this.counter);
+  editPreview(params: EditParams): Promise<EditResult> {
+    return readOnce(async () => {
+      const change = await this.changeOf(params);
+      if ("refused" in change)
+        return { refused: change.refused.map(({ reason }) => ({ op: 0, reason })) };
+      return previewEdit(this.options, change, this.counter);
+    });
   }
 
   /** Writes to the repository: the only method that does. One call at a time. */

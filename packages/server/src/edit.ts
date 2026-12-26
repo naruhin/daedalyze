@@ -7,6 +7,7 @@ import {
   type IRPatch,
   type IRPatchOp,
   isOutsideRepo,
+  readOnce,
   resolveEdits,
   WriteError,
   type WriteRefusal,
@@ -214,7 +215,13 @@ async function findingsOf(harness: Harness): Promise<EditFinding[]> {
 }
 
 /** What a patch would do. Nothing is written. */
-export async function previewEdit(
+export const previewEdit = (
+  options: HarnessOptions,
+  patch: Change,
+  counter: TokenCounter,
+): Promise<EditResult> => readOnce(() => preview(options, patch, counter));
+
+async function preview(
   options: HarnessOptions,
   patch: Change,
   counter: TokenCounter,
@@ -262,7 +269,7 @@ export async function previewEdit(
   // Not only those that are new: a hook may take the place, and with it the id, of another.
   const stopped = stoppedBy(runs, after.findings);
   const { entries } = budgetDelta(before.budget, after.budget);
-  const preview: EditPreview = {
+  const shown: EditPreview = {
     id: changesDigest(changes),
     ...(runs.length > 0 ? { runs } : {}),
     ...(stopped.length > 0 ? { stopped } : {}),
@@ -281,7 +288,7 @@ export async function previewEdit(
         .map(({ vendor, agent, base, head, delta }) => ({ vendor, agent, base, head, delta })),
     },
   };
-  return { preview };
+  return { preview: shown };
 }
 
 /**

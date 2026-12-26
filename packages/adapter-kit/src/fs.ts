@@ -169,8 +169,10 @@ export class ReadLog {
 class Recording {
   readonly texts = new Map<string, Promise<string | null>>();
   readonly entries = new Map<string, Promise<Entry[]>>();
-  readonly log: ReadLog;
-  constructor(log: ReadLog) {
+  readonly reals = new Map<string, Promise<string | null>>();
+  readonly links = new Map<string, Promise<boolean>>();
+  readonly log: ReadLog | undefined;
+  constructor(log?: ReadLog) {
     this.log = log;
   }
 }
@@ -184,6 +186,15 @@ const recording = new AsyncLocalStorage<Recording>();
  */
 export function recordReads<T>(log: ReadLog, work: () => Promise<T>): Promise<T> {
   return recording.run(new Recording(log), work);
+}
+
+/**
+ * Runs `work`, which may read the same files many times over, as one reading: a
+ * plan loads the harness anew for every change it tries. Not for work that writes
+ * and then reads what it wrote. Within another reading it is a part of that one.
+ */
+export function readOnce<T>(work: () => Promise<T>): Promise<T> {
+  return recording.getStore() ? work() : recording.run(new Recording(), work);
 }
 
 /** The value kept under `path`, made on the first call. */
@@ -292,7 +303,7 @@ async function list(
   wants: DirRead["wants"][number],
 ): Promise<{ name: string; isDirectory: boolean }[]> {
   let entries = await entriesOf(join(root, rel));
-  recording.getStore()?.log.dir(root, join(root, rel), entries, wants);
+  recording.getStore()?.log?.dir(root, join(root, rel), entries, wants);
   const overlay = overlayOf(root);
   if (overlay) {
     const place = await overlay.place(rel);
@@ -336,7 +347,11 @@ const contains = (dir: string, path: string): boolean => {
 };
 
 /** The real path behind symlinks and junctions, or null when there is none to read. */
-async function realOf(path: string): Promise<string | null> {
+function realOf(path: string): Promise<string | null> {
+  return once(recording.getStore()?.reals, path, () => realOnDisk(path));
+}
+
+async function realOnDisk(path: string): Promise<string | null> {
   try {
     return await realpath(path);
   } catch (error) {
@@ -371,8 +386,11 @@ export async function linkTarget(root: string, rel: string): Promise<LinkTarget 
 
 async function linkOnDisk(root: string, rel: string): Promise<LinkTarget | null> {
   const path = join(root, rel);
-  const entry = await lstat(path).catch(() => null);
-  if (!entry?.isSymbolicLink()) return null;
+  const isLink = await once(recording.getStore()?.links, path, async () => {
+    const entry = await lstat(path).catch(() => null);
+    return entry?.isSymbolicLink() === true;
+  });
+  if (!isLink) return null;
   const [realRoot, real] = [await realOf(root), await realOf(path)];
   if (realRoot === null || real === null) return "missing";
   if (!contains(realRoot, real)) return "outside";
