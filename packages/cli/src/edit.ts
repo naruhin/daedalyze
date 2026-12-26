@@ -59,7 +59,7 @@ function runsText({ runs = [] }: EditPreview): string[] {
   return out;
 }
 
-function previewText(preview: EditPreview): string {
+export function previewText(preview: EditPreview): string {
   const out = runsText(preview);
   for (const f of preview.files) {
     if (f.target) out.push(`${f.file} is a link to ${f.target}, which is edited`);
@@ -143,6 +143,16 @@ function fieldOps(id: string, options: EditOptions): IRPatchOp[] {
   return ops;
 }
 
+/** A patch from a file with JSON; `-` reads standard input. */
+export async function readPatch(file: string): Promise<IRPatch> {
+  const text = await readInput(file);
+  try {
+    return parsePatch(JSON.parse(text));
+  } catch (error) {
+    throw new UsageError(`${file} is not a patch: ${(error as Error).message}`);
+  }
+}
+
 async function patchOf(
   component: string | undefined,
   path: string,
@@ -151,12 +161,7 @@ async function patchOf(
   const single = options.remove || options.set.length + options.unset.length > 0 || options.text;
   if (options.patch !== undefined) {
     if (single) throw new UsageError("--patch cannot be combined with --remove, --set or --text");
-    const text = await readInput(options.patch);
-    try {
-      return parsePatch(JSON.parse(text));
-    } catch (error) {
-      throw new UsageError(`${options.patch} is not a patch: ${(error as Error).message}`);
-    }
+    return readPatch(options.patch);
   }
   if (!component || !single)
     throw new UsageError("say what to do: --remove, --set, --unset, --text or --patch");

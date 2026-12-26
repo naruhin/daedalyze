@@ -57,7 +57,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | D3  | Creating hooks and MCP servers        | Important    | M    | Specified            | D1         | Done        |
 | D4  | Workflows on the Structure screen     | Important    | L    | Specified            | D3         | Done        |
 | L1  | `dz launch`                           | Important    | M    | Specified            | I9         | Done        |
-| L2  | A trial session                       | Important    | M    | New                  | L1         | Not started |
+| L2  | A trial session                       | Important    | M    | Specified            | L1         | Done        |
 | N1  | Trends over time                      | Nice to have | M    | New                  | —          | Not started |
 | N2  | Automatic import of new logs          | Nice to have | S    | New                  | —          | Done        |
 | N3  | Explanations of terms in place        | Nice to have | S    | Specified            | —          | Done        |
@@ -65,7 +65,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): L2, then I14 → I8 → I16 → I17 → I18 → I12. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order** (since 2026-12-26): I14 → I8 → I16 → I17 → I18 → I12. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -78,14 +78,14 @@ Not planned: rankings of developers and costs by person. A tool that watches peo
 
 The README promises six things. Every one needs a command that does it.
 
-| Word    | What it means here                                                                 | Done                                             | Open           |
-| ------- | ---------------------------------------------------------------------------------- | ------------------------------------------------ | -------------- |
-| Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure     | Rest of canvas |
-| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `report`   | N1, I16, N6    |
-| Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`        | I8, I14        |
-| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                    | Export to OTLP |
-| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources    | I12            |
-| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`; `report` and the Action check a change | L2             |
+| Word    | What it means here                                                                 | Done                                            | Open           |
+| ------- | ---------------------------------------------------------------------------------- | ----------------------------------------------- | -------------- |
+| Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure    | Rest of canvas |
+| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `report`  | N1, I16, N6    |
+| Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`       | I8, I14        |
+| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                   | Export to OTLP |
+| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources   | I12            |
+| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action | —              |
 
 Launch is not hosting or deployment of agents: that stays a non-goal of `SPEC.md`.
 
@@ -997,7 +997,8 @@ end the tool shows what the session changed and leaves the worktree to the user.
 - The repository itself is not touched. Files not in git are named, since the worktree does not have them.
 - Nothing is deleted without asking.
 
-**To decide.** Whether the change goes into the repository from there, or by `dz edit` as always.
+**Decided** (2026-12-26). The change goes into the repository by `dz edit` as always; the end of a trial names the command. Two ways of
+writing would mean two previews.
 
 ---
 
