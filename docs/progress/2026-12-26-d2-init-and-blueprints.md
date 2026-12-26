@@ -13,4 +13,5 @@
 - Decision: the names have a prefix (`chain-`, `refine-`), so that they do not meet a `reviewer` that is there already.
 - Checked: tests; by hand in empty directories for Claude Code, Codex and Copilot CLI: no finding of `lint`, `drift` calls all of it the
   same, `dataset validate` without warnings, a second vendor added later.
-- Left: the scenarios have not run with a real model. Not in the web UI yet.
+- Checked with a real model: all four scenarios on Claude Code in the Docker sandbox, one run each, score 1.00, $0.28 together.
+- Left: no real run on Codex or Copilot CLI. One run each says that the way works, not how reliably. Not in the web UI yet.

@@ -898,8 +898,8 @@ same, and Copilot CLI got no copy of its own.
 
 **Problem.** Who starts from nothing gets one example file. How to divide work between agents has to be learnt elsewhere.
 
-**State.** Built: `dz init` and the blueprints `chain` and `evaluator`. Their scenarios are valid for Claude Code and Codex, but have not
-passed in a real run yet: that needs Docker and a key.
+**State.** Done: `dz init` and the blueprints `chain` and `evaluator`. No finding for Claude Code and Codex; all four scenarios passed in a
+real run on Claude Code. The other blueprints of `SPEC.md` and a form in the web UI are not built.
 
 **Scope**
 
