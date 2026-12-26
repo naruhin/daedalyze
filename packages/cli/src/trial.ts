@@ -33,8 +33,6 @@ export interface Trial {
   path: string;
   /** What is different there: the commit, the change, and what is missing. */
   about: string;
-  /** The change adds a hook or an MCP server. */
-  addsRuns: boolean;
   /** The command that removes the worktree. */
   removal: string;
   /** Before the start: the worktree has nothing but what was put there. */
@@ -178,7 +176,6 @@ export async function openTrial(request: TrialRequest): Promise<Trial> {
       path,
       about: `${visible(about.join("\n"))}\n${previewText(preview)}\n`,
       removal,
-      addsRuns: (preview.runs ?? []).length > 0,
       discard,
       report: () => reportOf({ dir, commit, written, request, removal }),
     };

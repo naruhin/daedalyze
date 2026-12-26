@@ -1,5 +1,6 @@
 export * from "./budget.ts";
 export * from "./content.ts";
+export { digest, lf } from "./digest.ts";
 export * from "./drift.ts";
 export * from "./fixes.ts";
 export * from "./graph.ts";

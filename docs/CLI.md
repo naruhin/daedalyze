@@ -196,7 +196,9 @@ your login and its own questions: nothing is added to its context and no permiss
   start and says why; `--force` starts anyway. Errors in files of another vendor do not count. `--check` stops after them, with
   `--format json` for scripts.
 - **This is no sandbox.** The hooks and MCP servers of the repository run on your machine, as they do when you start the CLI
-  yourself. Before the first start in a repository the command lists them and asks; `--yes` skips the question for one start.
+  yourself. Before the first start of a vendor in a repository the command lists them and asks, with other commands of the settings such as
+  `statusLine` and `apiKeyHelper`. It asks again when one is new or has changed, also when a script of the repository that a hook
+  or server names has changed, and says which. What such a script loads itself is not looked at. `--yes` skips the question for one start.
 - Without a vendor it starts the only one the repository has a harness for. `claude`, `codex` and `copilot` work as names too.
 - `--launch <dir>` is the directory the CLI starts in. What is after `--` goes to the CLI as it is.
 - `--live` opens the [Live](#screens-of-the-web-ui) screen in the browser. It follows the session as soon as the vendor lists it and

@@ -2,7 +2,8 @@
  * `dz launch`: checks the harness, then starts the CLI of the vendor in this
  * terminal. It is the CLI the user has, with its own login and questions;
  * nothing is added to it. The one command that lets the hooks and MCP servers
- * of a repository run outside a sandbox, so it asks before the first start.
+ * of a repository run outside a sandbox, so it asks before they run for the
+ * first time or changed.
  */
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
@@ -16,18 +17,17 @@ import {
   type CommonOptions,
   EXIT,
   harnessOptions,
-  hookLabel,
   type IO,
   json,
   pad,
   type Terminal,
 } from "./common.ts";
+import { agree, type Question, questionFor, type SessionRun, sessionRuns } from "./consent.ts";
 import { findCommand, type Machine } from "./doctor.ts";
 import { collect, readPatch } from "./edit.ts";
 import { ADAPTERS, type Harness, loadHarness, UsageError } from "./harness.ts";
 import { confirm } from "./model.ts";
 import { count, type Level, Page, plural, program, vendorName } from "./page.ts";
-import { repoNotes } from "./repo-notes.ts";
 import { cliCommand, defaultUiDir, listen, openInBrowser } from "./serve.ts";
 import { plainText } from "./style.ts";
 import { openTrial, type Trial } from "./trial.ts";
@@ -211,52 +211,53 @@ function checksText(checks: readonly LaunchCheck[], title: string, terminal?: Te
   return `${lines.join("\n")}\n`;
 }
 
-// ---------- consent, once for each repository ----------
+// ---------- consent, for each repository and vendor ----------
 
-const consents = repoNotes("launched.json");
+const SHOWN = 20;
 
-function remember(root: string, io: IO): void {
+/** What will run on this machine, as far as the files of the repository say. */
+function warning(
+  question: Question,
+  runs: readonly SessionRun[],
+  adapter: HarnessAdapter,
+  root: string,
+): string {
+  const vendor = vendorName(adapter.id);
+  const more = (n: number) => (n > SHOWN ? [`${n - SHOWN} more`] : []);
+  const list = (title: string, what: SessionRun["what"]) => {
+    const labels = runs.filter((run) => run.what === what).map((run) => plainText(run.label));
+    return labels.length === 0
+      ? []
+      : [`  ${title}: ${[...labels.slice(0, SHOWN), ...more(labels.length)].join(", ")}`];
+  };
+  const listed = question.first
+    ? [
+        ...list("hooks", "hook"),
+        ...list("MCP servers", "MCP server"),
+        ...list("other commands", "command"),
+      ]
+    : [...question.changes.slice(0, SHOWN), ...more(question.changes.length)].map(
+        (change) => `  ${plainText(change)}`,
+      );
+  return [
+    question.first
+      ? `First start of ${vendor} in ${plainText(root)}`
+      : `What ${vendor} runs in ${plainText(root)} is no longer what you agreed to`,
+    `This is no sandbox: ${vendor} runs the hooks and MCP servers of the repository on your`,
+    "machine, with your rights, as it does when you start it yourself.",
+    ...(listed.length > 0 ? listed : ["  none are configured in the files read here"]),
+    "",
+  ].join("\n");
+}
+
+function keep(answer: () => void, io: IO): void {
   try {
-    consents.set(root, new Date().toISOString());
+    answer();
   } catch (error) {
     io.stderr(
       `the answer could not be kept, you will be asked again: ${(error as Error).message}\n`,
     );
   }
-}
-
-const SHOWN = 5;
-
-/** What will run on this machine, as far as the files of the repository say. */
-function warning(harness: Harness, adapter: HarnessAdapter, root: string): string {
-  const nodes = [...harness.parts, ...harness.apart]
-    .filter((p) => p.adapter === adapter)
-    .flatMap((p) => p.ir.nodes)
-    // The `load` of a hook is about the context, which it never enters.
-    .filter((n) => n.ext?.notLoaded === undefined);
-  const list = (title: string, names: string[]) =>
-    names.length === 0
-      ? []
-      : [
-          `  ${title}: ${names.slice(0, SHOWN).map(plainText).join(", ")}${names.length > SHOWN ? `, ${names.length - SHOWN} more` : ""}`,
-        ];
-  const runs = [
-    ...list(
-      "hooks",
-      nodes.filter((n) => n.kind === "hook").map((n) => hookLabel(n, n.id)),
-    ),
-    ...list(
-      "MCP servers",
-      nodes.filter((n) => n.kind === "mcpServer").map((n) => n.name),
-    ),
-  ];
-  return [
-    `First start in ${plainText(root)}`,
-    `This is no sandbox: ${vendorName(adapter.id)} runs the hooks and MCP servers of the repository on your`,
-    "machine, with your rights, as it does when you start it yourself.",
-    ...(runs.length > 0 ? runs : ["  none are configured in the files read here"]),
-    "",
-  ].join("\n");
 }
 
 // ---------- the start ----------
@@ -383,7 +384,7 @@ export function registerLaunchCommand(
       collect,
       [] as string[],
     )
-    .option("--yes", "do not ask before the first start in a repository")
+    .option("--yes", "do not ask before a start that runs something you have not agreed to")
     .option("--launch <dir>", "directory the CLI is started in, relative to the repository")
     .option("--user", "let the checks count the user layer and the managed layer too")
     .option("--home <dir>", "home directory for the user layer of the checks and for Live")
@@ -477,12 +478,16 @@ export function registerLaunchCommand(
         }
 
         const place = realpathSync.native(original.repo.root);
-        // What a trial adds to run was never agreed to.
-        if (!options.yes && (consents.get(place) === undefined || trial?.addsRuns)) {
-          io.stderr(warning(harness, adapter, trial ? harness.repo.root : place));
-          if (!(await hooks.confirm(`start ${vendorName(adapter.id)} here? [y/N] `)))
-            throw new UsageError("not started: answer y, or confirm with --yes");
-          remember(place, io);
+        if (!options.yes) {
+          const runs = await sessionRuns(harness, adapter);
+          const question = questionFor(place, adapter.id, runs);
+          if (question) {
+            io.stderr(warning(question, runs, adapter, trial ? harness.repo.root : place));
+            if (!(await hooks.confirm(`start ${vendorName(adapter.id)} here? [y/N] `)))
+              throw new UsageError("not started: answer y, or confirm with --yes");
+            // The harness of a trial is not that of the repository: the answer is for this session.
+            if (!trial) keep(() => agree(place, adapter.id, runs), io);
+          }
         }
 
         const live = options.live ? await openLive(where, options, counter, hooks) : undefined;

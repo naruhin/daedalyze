@@ -137,6 +137,15 @@ export interface ForbiddenGrant {
   nodeId?: string;
 }
 
+/** Something the vendor runs on the machine that the IR has no node for. */
+export interface OtherRun {
+  /** The setting, or the component whose metadata brings it. */
+  name: string;
+  /** As configured. May hold a token: for a digest and to find files in it, not to be shown. */
+  value: unknown;
+  source: SourceRef;
+}
+
 /** Stands for a permission rule that must not be shown; the same for the same text. */
 export const ruleDigest = (rule: string): string =>
   `sha256:${createHash("sha256").update(rule.trim()).digest("hex").slice(0, 16)}`;
@@ -764,6 +773,11 @@ export interface HarnessAdapter {
     layers: LayerSet,
     denied: readonly string[],
   ): Promise<ForbiddenGrants>;
+  /**
+   * What a session runs by the files of the repository besides the hooks and
+   * MCP servers of the IR, such as a command for the status line. Only reads.
+   */
+  otherRuns?(ir: HarnessIR, repo: RepoRef): Promise<OtherRun[]>;
   /** Vendor loading semantics: what is in context at the given point. */
   resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[];
 
