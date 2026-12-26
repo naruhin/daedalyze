@@ -18,6 +18,7 @@ dz new skill my-skill   # create a skill, agent, command or instruction for the 
 dz edit <component>     # change or remove a component: shows the change, writes it once you confirm
 dz trace import         # import local session logs (sizes and digests only, never prompt text)
 dz coverage             # which components the sessions used, and which never
+dz launch --live        # check the harness, start claude, codex or copilot in this terminal, open Live next to it
 dz live                 # follow a running session: calls, agents and tokens as they come
 dz report --base main   # lint, budget change and drift for a pull request (Markdown, JSON, SARIF)
 dz ui                   # the web UI in your browser, on 127.0.0.1
@@ -35,7 +36,8 @@ Anthropic count-tokens endpoint.
 
 Only `dz new`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, Fix and New component in the web UI change the harness: they show
 the change and write it once you confirm. Apart from these runs, Daedalyze never runs the hooks of the repository it analyses, and it
-never runs its MCP servers. Imported sessions stay in your user cache directory, run results in
+never runs its MCP servers. The exception is `dz launch`: it starts the vendor CLI on your machine, as you would, and asks
+before the first start in a repository. Imported sessions stay in your user cache directory, run results in
 your user data directory.
 
 Source, issues and documentation: <https://github.com/naruhin/daedalyze>.

@@ -305,6 +305,7 @@ interface HarnessAdapter {
   followTrace?(source: TraceSource, options?: { texts?: boolean; ended?: boolean }): TraceFollower; // events of a growing log; with `texts`, the text of a call next to its event
   traceVersion?: number; // raised when an import fix changes the events of unchanged logs
   run?(scenario: Scenario, sandbox: Sandbox, limits: RunLimits): AsyncIterable<TraceEvent>;
+  cli?: { command: string }; // the CLI a person works in, for `dz launch`
   write?(ir: HarnessIR, patch: IRPatch, repo: RepoRef): Promise<WriteResult>; // file edits, or why the patch is refused
   entitySchemas?(): Record<NodeKind, JSONSchema>; // editor forms
 }
@@ -1299,7 +1300,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 | `daedalyze drift`                                          | Differences between vendors                                                                       | no                 |
 | `daedalyze edit <component>`                               | Preview of a change; writes it after a confirmation or with `--confirm <id>`                      | no                 |
 | `daedalyze new <kind> <name>`                              | Creates a skill, agent, command or instruction for the vendors here, through the same preview     | no                 |
-| `daedalyze launch [vendor]`                                | Checks the harness, then starts the vendor's CLI in this terminal (planned)                       | yes                |
+| `daedalyze launch [vendor]`                                | Checks the harness, then starts the vendor's CLI in this terminal                                 | yes                |
 | `daedalyze optimize`                                       | What to change so that sessions start with fewer tokens; `--apply` writes it after a confirmation | no                 |
 | `daedalyze report`                                         | `lint`, `budget` and `drift` against the base branch: a pull request report                       | no                 |
 | `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                                                    | no                 |
@@ -1347,12 +1348,13 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 
 ### Launch
 
-Planned as L1 in [`BACKLOG.md`](BACKLOG.md). `dz launch [vendor]` brings the harness to work: checks first, then the CLI of the vendor in the same terminal.
+`dz launch [vendor]` brings the harness to work: checks first, then the CLI of the vendor in the same terminal. Without a vendor it is the only one with files of its own here.
 
-- **Checks.** Errors of `lint`, thresholds of `budget`, and what `doctor` says of the CLI. One of them stops the start, with the reason; `--force` starts anyway, `--check` stops after them.
-- **The start.** The CLI the user has, in the launch directory, with its own login and questions. Nothing is added to its context and no permission is widened. Arguments after `--` are passed on, and its exit code is given back.
-- **No runtime of our own.** The session is the vendor's; the tool only watches its log, with `--live`, as Live always does.
-- **No sandbox.** Hooks and MCP servers of the repository run, as they would without the tool. It is the one command that lets them run outside the sandbox. It says so and asks before the first start in a repository. Runs of scenarios stay in the sandbox.
+- **Checks.** Errors of `lint`, `fail` thresholds of `budget`, and whether the CLI is on `PATH`. One of them stops the start, with the reason; `--force` starts anyway, `--check` stops after them (exit code 1, `--format json` with `vendor`, `ready` and `checks`). Findings about the files of another vendor do not count: they are not part of the session. A missing CLI cannot be forced.
+- **The start.** The CLI the user has, in the launch directory, with its own login and questions. Nothing is added to its context and no permission is widened. Arguments after `--` are passed on, and its exit code is given back (128 and the number of the signal when a signal ended it). The name of the command is `cli.command` of the adapter.
+- **Without a shell.** The program is looked for on `PATH`, relative entries left out, and started by its full path, so a file of the repository is never taken for it. On Windows npm and pnpm install a `.cmd`, which only a shell can start, and a shell would read the arguments a second time. The tool takes from it the program it names and starts that; a script of another form is refused.
+- **No runtime of our own.** The session is the vendor's; the tool only watches its log, with `--live`, as Live always does. The server of `--live` ends with the CLI. The page gets the moment of the start (`#/live/new?since=<ms>`), because the session may be there before the page is.
+- **No sandbox.** Hooks and MCP servers of the repository run, as they would without the tool. It is the one command that lets them run outside the sandbox. It says so, lists the hooks and MCP servers it has read, and asks before the first start in a repository. The answer is kept with the path of the repository in `launched.json` in the user data directory; `--yes` answers for one start and is not kept. Runs of scenarios stay in the sandbox.
 
 ### Output in a terminal
 
@@ -1544,13 +1546,13 @@ HTTP and WebSocket protection:
 
 The tool reads other people's configs and logs that contain code and secrets, and it starts agents, so the boundaries are set explicitly for each of the three actions.
 
-| Action           | Risk                                              | Measure                                                                                                                                                                |
-| ---------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Config parsing   | Execution of code from the repository             | `parse` only reads files. Hooks, plugins and MCP servers are not started                                                                                               |
-| Trace import     | Logs contain code, prompts, secrets               | Sizes and digests are stored, not the content. When prompts are extracted into a dataset, secrets are redacted by patterns and a person confirms the list              |
-| Watching live    | The same logs, and the vendor's list of processes | The same reductions, nothing is stored. Only `<pid>.json` is read from `~/.claude/sessions`, not the keys next to it. Of the locks of Codex only whether they are held |
-| Launch (planned) | The harness runs on the user's machine            | It is started only by the user, with the vendor's own permissions and questions, after the checks; the tool asks before the first start in a repository                |
-| Scenario runs    | The agent executes commands and harness hooks     | Sandbox, a copy of the repository, closed network, a list of allowed tools, MCP on mocks, explicit confirmation of trust in the repository before the first run        |
+| Action         | Risk                                              | Measure                                                                                                                                                                |
+| -------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Config parsing | Execution of code from the repository             | `parse` only reads files. Hooks, plugins and MCP servers are not started                                                                                               |
+| Trace import   | Logs contain code, prompts, secrets               | Sizes and digests are stored, not the content. When prompts are extracted into a dataset, secrets are redacted by patterns and a person confirms the list              |
+| Watching live  | The same logs, and the vendor's list of processes | The same reductions, nothing is stored. Only `<pid>.json` is read from `~/.claude/sessions`, not the keys next to it. Of the locks of Codex only whether they are held |
+| Launch         | The harness runs on the user's machine            | It is started only by the user, with the vendor's own permissions and questions, after the checks; the tool asks before the first start in a repository                |
+| Scenario runs  | The agent executes commands and harness hooks     | Sandbox, a copy of the repository, closed network, a list of allowed tools, MCP on mocks, explicit confirmation of trust in the repository before the first run        |
 
 ### Other rules
 

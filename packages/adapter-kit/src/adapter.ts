@@ -672,6 +672,8 @@ export interface HarnessAdapter {
   headless?: HeadlessCli;
   /** The vendor CLI as a plain model on the host; see `HeadlessModel`. */
   model?: HeadlessModel;
+  /** The CLI a person works in, for `daedalyze launch`: its command, as typed in a terminal. */
+  cli?: { command: string };
   /**
    * Turns a patch of the IR into file edits; reads the files, writes none.
    * Throws when the adapter cannot express an operation.

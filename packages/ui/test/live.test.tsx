@@ -1167,6 +1167,15 @@ describe("Live screen", () => {
     expect(useUi.getState().history).toHaveLength(before);
   });
 
+  it("takes a session started since the given moment, though it was there first", async () => {
+    const old = session({ sessionId: "old", startedAt: "2026-12-20T10:00:00.000Z" });
+    const { fake } = transport([session({ startedAt: "2026-12-20T12:00:01.000Z" }), old]);
+    const since = Date.parse("2026-12-20T12:00:00.000Z");
+    useUi.getState().restore({ route: "live", live: "new", since });
+    renderWith(<App />, fake);
+    await waitFor(() => expect(useUi.getState().live).toEqual({ vendor: VENDOR, sessionId: "L1" }));
+  });
+
   it("says when nothing runs and when the session is gone", async () => {
     const fake = fakeTransport({
       "live/limits": () => ({ limits: [{ model: "m", tokens: 100_000, compactions: 7 }] }),

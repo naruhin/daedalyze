@@ -114,6 +114,7 @@ const DEFAULT_LAYERS: LayerSet = ["project", "local"];
 export const adapter: HarnessAdapter = {
   id: VENDOR,
   upstream: ">=2.1.0",
+  cli: { command: "claude" },
   kinds: ["instruction", "rule", "skill", "agent", "command", "hook", "mcpServer", "plugin"],
   capabilities: {
     // Session-start loads are not in the transcript; only lazy nested CLAUDE.md loads are.

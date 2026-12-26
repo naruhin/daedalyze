@@ -40,6 +40,7 @@ import { registerDriftCommand } from "./drift.ts";
 import { previewAndWrite, registerEditCommand } from "./edit.ts";
 import { baseTree } from "./git.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
+import { type LaunchHooks, registerLaunchCommand } from "./launch.ts";
 import { mechanicalFixes } from "./lint-fix.ts";
 import { registerLiveCommand } from "./live.ts";
 import { registerNewCommand } from "./new.ts";
@@ -224,6 +225,8 @@ export interface ProgramHooks {
   sandbox?: SandboxHooks;
   /** Answers judge and generation calls instead of a vendor CLI on the host. */
   model?: ModelFn;
+  /** The machine, the questions and the start of `launch`. */
+  launch?: Partial<LaunchHooks>;
 }
 
 export function program(
@@ -404,6 +407,13 @@ export function program(
   registerTraceCommands(root, io, onExit);
   registerServeCommand(root, io, onExit, { counter: counterFor, saveCounter, ...serve });
   registerLiveCommand(root, io, onExit, { stopped: serve.stopped ?? signals });
+  registerLaunchCommand(
+    root,
+    io,
+    onExit,
+    { counter: () => counterFor({ tokens: "local", cache: true }), save: saveCounter },
+    hooks.launch,
+  );
   registerDriftCommand(root, io, onExit);
   registerNewCommand(root, io, onExit);
   registerEditCommand(root, io, onExit);

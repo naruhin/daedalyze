@@ -67,6 +67,7 @@ const USER_AGENT_DIR = ".copilot/agents";
 export const adapter: HarnessAdapter = {
   id: VENDOR,
   upstream: ">=1.0.129",
+  cli: { command: "copilot" },
   kinds: ["instruction", "rule", "skill", "agent", "command", "hook", "mcpServer", "plugin"],
   capabilities: {
     instructionLoad: "computed",

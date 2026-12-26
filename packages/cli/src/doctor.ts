@@ -5,7 +5,7 @@
  * of a key it says whether it is set, never its value.
  */
 import { accessSync, constants, existsSync, statSync } from "node:fs";
-import { delimiter, join, resolve } from "node:path";
+import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { customSources } from "@daedalyze/adapter-custom";
 import {
   CONFIG_FILE,
@@ -324,6 +324,7 @@ async function logsCheck(root: string, file: string, home?: string): Promise<Che
 /**
  * Where the command is, by the same rules as a start without a shell: on
  * Windows only `.com` and `.exe` count, so a `.cmd` of npm is told apart.
+ * A relative directory of PATH does not count: it may lie in the repository.
  */
 export function findCommand(
   name: string,
@@ -336,7 +337,7 @@ export function findCommand(
   const dirs = (path ?? "")
     .split(delimiter)
     .map((dir) => dir.replace(/^"(.*)"$/, "$1"))
-    .filter(Boolean);
+    .filter((dir) => isAbsolute(dir));
   const search = (endings: readonly string[]) => {
     for (const dir of dirs)
       for (const ending of endings) {
