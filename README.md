@@ -269,7 +269,14 @@ It only reads the log and stores nothing.
 
 <a href="https://naruhin.github.io/daedalyze/demo/?route=live&amp;vendor=claude-code&amp;session=demo"><img src="docs/assets/screens/live.gif" alt="The Live screen: the main agent, its tools, skills and a subagent on a map, next to a feed with the tokens of each call" width="700"></a>
 
-In the terminal: `dz live`.
+In the terminal: `dz live`. Or start the session with it:
+
+```sh
+dz launch claude-code --live      # checks the harness, starts Claude Code here and opens Live next to it
+```
+
+`dz launch` stops when `lint` finds an error or a token budget is crossed, before the session has begun. It is your own CLI,
+with your login: `claude`, `codex` or `copilot`.
 
 ## Where it runs
 
@@ -324,7 +331,8 @@ be compared.
 - **Nothing is written unasked.** Only `dz new`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, **Fix** and **New component** in the web UI change
   the harness, and only as you confirmed.
 - **Nothing is executed.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
-  `dz run`, `dz prove` and `dz optimize --verify`; its MCP servers never run.
+  `dz run`, `dz prove` and `dz optimize --verify`; its MCP servers never run. The one exception is `dz launch`, which starts
+  the CLI of the vendor for you, and asks first.
 - **Your personal files only when you ask.** `~/.claude`, `~/.codex`, `~/.copilot` and `~/.agents` count with `--user` or the
   setting of the UI. Files with credentials are never opened.
 - **No prompt text from imported sessions.** Import keeps sizes, digests, names and paths.
@@ -343,6 +351,7 @@ before 1.0.
 - [x] JetBrains plugin, Open VSX
 - [x] Live: running sessions of Claude Code, Codex and Copilot CLI, replay of past ones
 - [x] Changing the harness: fixes of findings, `dz new`, `dz edit`, `dz optimize`
+- [x] Starting a session on a checked harness: `dz launch`
 - [x] GitHub Copilot CLI, custom harnesses in any layout
 - [x] One command that proves a component: `dz prove`
 - [ ] Scenario runs verified on Codex and Copilot CLI

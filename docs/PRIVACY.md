@@ -7,6 +7,10 @@
 - Adapters only read files. Hooks and plugins of the analysed repository run only inside the
   Docker sandbox of `daedalyze run`, which is what that command tests. Its MCP servers never run:
   mocks replace them.
+- `dz launch` is the exception: it starts the CLI of the vendor on your machine, without a sandbox, as you would yourself. The
+  hooks and MCP servers of the repository run then. It starts nothing else, passes on only what you put after `--`, and asks before
+  the first start in a repository. The answer is kept in `launched.json` in the user data directory: the path of the
+  repository and the date.
 - Your personal files (`~/.claude`, `~/.codex`, `~/.agents`) are read only when you ask: `--user` on the command
   line, **Count personal settings** in the browser (until `dz ui` stops), or the setting of the IDE. Files with
   credentials are never opened.

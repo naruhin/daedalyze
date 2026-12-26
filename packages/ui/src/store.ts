@@ -138,6 +138,8 @@ export interface Place {
   event?: number;
   /** `live`: the running session followed, or `new` to wait for the next one; absent: the list. */
   live?: SessionRef | "new";
+  /** `live` with `new`: a session started since this moment (ms) is the one waited for, also if it is there already. */
+  since?: number;
   /** `notfound`: what was asked for (the id, or the link), for the page to name it. */
   missing?: string;
 }
@@ -231,6 +233,7 @@ export const placeOf = (s: Place): Place => ({
   ...(s.session !== undefined ? { session: s.session } : {}),
   ...(s.event !== undefined ? { event: s.event } : {}),
   ...(s.live !== undefined ? { live: s.live } : {}),
+  ...(s.live === "new" && s.since !== undefined ? { since: s.since } : {}),
   ...(s.missing !== undefined ? { missing: s.missing } : {}),
 });
 
@@ -308,7 +311,7 @@ export const useUi = create<UiState>((set, get) => {
         ...(place.context !== undefined ? { context: place.context } : {}),
         ...(place.session !== undefined ? { session: place.session } : {}),
         // Live without a session is its list; other screens leave the followed one as it is.
-        ...(place.route === "live" ? { live: place.live } : {}),
+        ...(place.route === "live" ? { live: place.live, since: place.since } : {}),
       };
       const same = subjectOf({ ...s, ...next } as Place) === subjectOf(s);
       return same ? next : { ...next, history: [...s.history, placeOf(s)].slice(-HISTORY_LIMIT) };
@@ -351,6 +354,7 @@ export const useUi = create<UiState>((set, get) => {
         context: undefined,
         session: undefined,
         live: undefined,
+        since: undefined,
         event: undefined,
         missing: undefined,
         placed: true,

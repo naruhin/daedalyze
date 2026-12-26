@@ -21,6 +21,11 @@ dz new skill <name> [path] -d "When to use it"      # for every vendor of the re
 dz new skill <name> [path] -d "..." --text text.md  # with a text; - reads standard input
 dz new instruction CLAUDE.md [path]                 # the path says for which vendor it is
 
+# Work
+dz launch [vendor] [path]                  # checks the harness, then starts claude, codex or copilot in this terminal
+dz launch claude-code -- --continue        # what is after -- goes to that CLI; --live opens the Live screen next to it
+dz launch [vendor] [path] --check          # only the checks, for scripts: 1 when one would stop the start
+
 # Change
 dz optimize [path]                  # what to change so that sessions start with fewer tokens; --all, --only, --skip
 dz optimize [path] --verify         # runs the scenarios with and without it, after a question; a lower score exits with 1
@@ -81,6 +86,23 @@ at session start, and writes once you confirm, as [`dz edit`](#editing) does.
 - An instruction is named by its path: `CLAUDE.md`, `AGENTS.md`, `.claude/rules/api.md`. This works in a repository without
   a harness too; there the other kinds need `--vendor`. `--local` is for `CLAUDE.local.md`.
 - In the web UI and the IDEs the same is a form: **+** in the top bar, or "New component" in the palette (`Ctrl+K`).
+
+## Launching
+
+`dz launch [vendor]` checks the harness and then starts the CLI of the vendor in this terminal. It is the CLI you have, with
+your login and its own questions: nothing is added to its context and no permission is changed.
+
+- **The checks**: errors of `dz lint`, `fail` thresholds of `dz budget`, and whether the CLI is there. One of them stops the
+  start and says why; `--force` starts anyway. Errors in files of another vendor do not count. `--check` stops after them, with
+  `--format json` for scripts.
+- **This is no sandbox.** The hooks and MCP servers of the repository run on your machine, as they do when you start the CLI
+  yourself. Before the first start in a repository the command lists them and asks; `--yes` skips the question for one start.
+- Without a vendor it starts the only one the repository has a harness for. `claude`, `codex` and `copilot` work as names too.
+- `--launch <dir>` is the directory the CLI starts in. What is after `--` goes to the CLI as it is.
+- `--live` opens the [Live](#screens-of-the-web-ui) screen in the browser. It follows the session as soon as the vendor lists it and
+  closes with the CLI. Codex and Copilot CLI are listed once their log is written, which may take until the first prompt.
+- The exit code is that of the CLI. Before the start it is 1 when a check stopped it, 3 when you did not agree.
+- The checks are printed on stderr, so that the output of the CLI can go to a file.
 
 ## Editing
 
@@ -220,6 +242,8 @@ logs, the CLI that answers model calls, Docker with the sandbox image, and the c
 | 1    | findings or failing scenarios                    |
 | 2    | a partial run: a cost limit or Ctrl+C stopped it |
 | 3    | configuration or usage error                     |
+
+`dz launch` gives back the exit code of the CLI it started.
 
 ## Screens of the web UI
 

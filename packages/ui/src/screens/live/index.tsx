@@ -374,19 +374,21 @@ function Waiting() {
   const list = useLiveList();
   const attach = useUi((s) => s.attachLive);
   const showLive = useUi((s) => s.showLive);
+  const since = useUi((s) => s.since);
   const known = useRef<Set<string> | undefined>(undefined);
   const sessions = list.data?.sessions;
   // A list read before this screen opened is no start line.
   const fresh = list.isFetchedAfterMount;
   useEffect(() => {
     if (!sessions || !fresh) return;
-    if (!known.current) {
-      known.current = new Set(sessions.map(keyOf));
-      return;
-    }
+    known.current ??= new Set(
+      sessions
+        .filter((s) => since === undefined || !(Date.parse(s.startedAt ?? "") >= since))
+        .map(keyOf),
+    );
     const next = sessions.find((s) => !known.current?.has(keyOf(s)));
     if (next) attach({ vendor: next.vendor, sessionId: next.sessionId });
-  }, [sessions, fresh, attach]);
+  }, [sessions, fresh, since, attach]);
   const vendors = (list.data?.vendors ?? []).map(vendorLabel).join(" or ");
   return (
     <Page>

@@ -4,7 +4,14 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TokenCounter } from "@daedalyze/engine";
-import { HarnessService, isLocalOrigin, serveHttp, serveStdio } from "@daedalyze/server";
+import {
+  HarnessService,
+  type HttpOptions,
+  type HttpServer,
+  isLocalOrigin,
+  serveHttp,
+  serveStdio,
+} from "@daedalyze/server";
 import { type Command, Option } from "commander";
 import { compactBanner } from "./banner.ts";
 import { EXIT, type IO, type Terminal } from "./common.ts";
@@ -104,6 +111,26 @@ export function uiPort(root: string): number {
   return UI_PORTS.from + (digest.readUInt32BE(0) % UI_PORTS.count);
 }
 
+/** Listens on the port of the repository, or on a free one when that is taken; `port` is no wish but a must. */
+export async function listen(
+  service: HarnessService,
+  root: string,
+  options: HttpOptions,
+): Promise<HttpServer> {
+  const open = (at: number) =>
+    serveHttp(service, { ...options, port: at }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "EADDRINUSE" || error.code === "EACCES") {
+        // Not asked for, only preferred: another one does as well.
+        if (options.port === undefined && at !== 0) return undefined;
+        throw new UsageError(`cannot listen on 127.0.0.1:${at}: ${error.code}`);
+      }
+      throw error;
+    });
+  const server = (await open(options.port ?? uiPort(root))) ?? (await open(0));
+  if (!server) throw new UsageError("cannot listen on 127.0.0.1");
+  return server;
+}
+
 /**
  * How to start the CLI from a terminal: an IDE runs the copy it brings, and
  * `npx` leaves none behind, so there `daedalyze` alone may not be found.
@@ -201,22 +228,12 @@ export function registerServeCommand(
         server.close();
       } else {
         const uiDir = hooks.uiDir ?? defaultUiDir();
-        const listen = (at: number) =>
-          serveHttp(service, {
-            port: at,
-            ...(uiDir ? { uiDir } : {}),
-            ...(frameAncestor ? { frameAncestor } : {}),
-          }).catch((error: NodeJS.ErrnoException) => {
-            if (error.code === "EADDRINUSE" || error.code === "EACCES") {
-              // Not asked for, only preferred: another one does as well.
-              if (options.port === undefined && at !== 0) return undefined;
-              throw new UsageError(`cannot listen on 127.0.0.1:${at}: ${error.code}`);
-            }
-            throw error;
-          });
-        const own = options.open && options.port === undefined ? uiPort(resolve(path)) : port;
-        const server = (await listen(own)) ?? (await listen(0));
-        if (!server) throw new UsageError("cannot listen on 127.0.0.1");
+        const server = await listen(service, resolve(path), {
+          // `dz ui` without a port keeps the one of the repository.
+          ...(options.open && options.port === undefined ? {} : { port }),
+          ...(uiDir ? { uiDir } : {}),
+          ...(frameAncestor ? { frameAncestor } : {}),
+        });
         io.stdout(
           options.open && io.terminal
             ? uiText(server.url, io.terminal, watching)

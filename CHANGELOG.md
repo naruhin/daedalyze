@@ -11,6 +11,10 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - **+** in the top bar of the web UI and the IDE panels is the same as a form. In a repository without a harness it creates the
   first file.
 - `dz` in a repository without a harness names the command that makes a first file.
+- `dz launch [vendor]` checks the harness and starts Claude Code, Codex or Copilot CLI in this terminal: your own CLI, with your
+  login. An error of `lint` or a crossed budget stops the start, `--force` starts anyway, `--check` only checks. `--live` opens
+  the Live screen for this session, and what is after `--` goes to the CLI. It is no sandbox, so it lists the hooks and
+  MCP servers of the repository and asks before the first start there.
 
 ## 0.3.0 (2026-12-26)
 

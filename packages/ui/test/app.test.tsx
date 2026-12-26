@@ -685,6 +685,7 @@ describe("places", () => {
       { route: "structure" },
       { route: "live" },
       { route: "live", live: "new" },
+      { route: "live", live: "new", since: 1_766_750_400_000 },
       { route: "live", live: { vendor: "claude-code", sessionId: "S1" } },
       { route: "firstrun" },
       { route: "notfound", missing: "item/x" },

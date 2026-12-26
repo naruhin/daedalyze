@@ -103,6 +103,7 @@ const DEFAULT_LAYERS: LayerSet = ["project"];
 export const adapter: HarnessAdapter = {
   id: VENDOR,
   upstream: ">=0.1.0",
+  cli: { command: "codex" },
   kinds: ["instruction", "rule", "skill", "agent", "hook", "mcpServer", "plugin"],
   capabilities: {
     instructionLoad: "computed",
