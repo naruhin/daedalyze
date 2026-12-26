@@ -9,3 +9,4 @@ export { unpinnedPackages } from "./mcp.ts";
 export * from "./sarif.ts";
 export * from "./tokens.ts";
 export * from "./trace.ts";
+export * from "./usage.ts";

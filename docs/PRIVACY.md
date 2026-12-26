@@ -20,6 +20,10 @@
 - Live (`dz live` and the Live screen) reads the log of a running session and stores nothing. **Show commands**,
   off by default, shows the command, search pattern or URL of each call, with known kinds of secrets and home
   paths cut out.
+- `dz usage export` shows how often you used each component of the repository, and with `--out` writes these counts to a file for your team: ids of the
+  components, sessions, uses, days, and a random id that is kept in `usage-ids.json` in the user data directory. It has no prompts, commands or session
+  ids, and no name of you or the machine; your own components are left out. It still describes the work of one person, so commit only the
+  file of `dz usage merge`, which has no ids. Nothing is sent: you pass the file on yourself.
 - `dataset mine` reads prompt text from the vendor logs, redacts keys, tokens, credentials and
   e-mail addresses, and writes proposals to `.daedalyze/proposals/` with a `.gitignore` next to
   them. Nothing enters a dataset until you accept it.

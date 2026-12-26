@@ -38,6 +38,7 @@ import { previewAndWrite } from "./edit.ts";
 import { type Harness, type HarnessOptions, loadHarness, UsageError } from "./harness.ts";
 import { usd } from "./model.ts";
 import { type Cell, count, kindName, Page, plural, program, vendorName } from "./page.ts";
+import { basisText, fewText, usageOption } from "./usage.ts";
 import { chanceText, missingText } from "./verdict-text.ts";
 
 interface OptimizeOptions extends RunOptions {
@@ -49,6 +50,7 @@ interface OptimizeOptions extends RunOptions {
   tolerance?: string;
   all?: boolean;
   store?: string;
+  usage?: string;
   describe: string[];
 }
 
@@ -99,6 +101,10 @@ const contextName = (c: { vendor: string; agent: string | null }) =>
 function planText(plan: OptimizePlan, nodes: Nodes): string {
   const out: string[] = [];
   const n = plan.proposals.filter((p) => !p.optional).length;
+  if (plan.usage) {
+    const few = fewText(plan.usage);
+    out.push(`judged by ${basisText(plan.usage)}`, ...(few ? [few] : []));
+  }
   out.push(n === 0 ? "nothing to propose" : `${plural(n, "proposal")}: ${savingText(plan.total)}`);
   for (const c of plan.total.contexts)
     out.push(`  ${contextName(c)}: ${c.base} -> ${c.head} tokens (${c.delta})`);
@@ -140,7 +146,12 @@ export function planView(
     if (description) page.beside(indent, label.length, `Description: ${description}`, "dim");
   };
   const sessions = Object.values(plan.sessions).reduce((sum, n) => sum + n, 0);
-  page.heading(`Optimize ${basename(about.root) || about.root} · ${plural(sessions, "session")}`);
+  const { usage } = plan;
+  page.heading(
+    `Optimize ${basename(about.root) || about.root} · ${usage ? basisText(usage) : plural(sessions, "session")}`,
+  );
+  const few = usage && fewText(usage);
+  if (few) page.level("warn", few);
   if (proposals.length === 0) page.level("ok", "Nothing to propose.");
   else {
     page.beside("", 0, `${plural(proposals.length, "proposal")}: ${savingText(total)}`, "bold");
@@ -482,6 +493,10 @@ export function registerOptimizeCommand(
     .option("--dry-run", "with --verify: show the runs and their cost, run nothing")
     .option("--yes", "with --verify: start the runs without asking")
     .option("--run-store <file>", "with --verify: run results database")
+    .option(
+      "--usage <file>",
+      "judge by the counts of a team (`usage merge`) instead of the sessions of this machine",
+    )
     .option("--all", "list everything that is not proposed")
     .option("--store <file>", "session store (default: the user cache directory)")
     .action(async (path: string, options: OptimizeOptions) => {
@@ -495,13 +510,17 @@ export function registerOptimizeCommand(
       const target = harnessOptions(path, options);
       const harness = await loadHarness(target);
       const counter = localCounter();
-      const store = await TraceStore.open(options.store ?? defaultStoreFile());
       let plan: OptimizePlan;
-      try {
-        const sessions = repositorySessions(store, harness.repo.root);
-        plan = await optimizePlan(target, sessions, counter, harness);
-      } finally {
-        store.close();
+      if (options.usage)
+        plan = await optimizePlan(target, [], counter, harness, usageOption(options.usage));
+      else {
+        const store = await TraceStore.open(options.store ?? defaultStoreFile());
+        try {
+          const sessions = repositorySessions(store, harness.repo.root);
+          plan = await optimizePlan(target, sessions, counter, harness);
+        } finally {
+          store.close();
+        }
       }
       plan = describe(plan, options.describe);
       if (options.only.length + options.skip.length > 0) {

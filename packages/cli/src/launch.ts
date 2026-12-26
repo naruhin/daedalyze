@@ -5,20 +5,12 @@
  * of a repository run outside a sandbox, so it asks before the first start.
  */
 import { spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { constants } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import type { HarnessAdapter } from "@daedalyze/adapter-kit";
 import { type LintFinding, lint, lintConfig, type TokenCounter } from "@daedalyze/engine";
 import { budgetReports, HarnessService } from "@daedalyze/server";
-import { dataDir } from "@daedalyze/store";
 import { type Command, Option } from "commander";
 import {
   type CommonOptions,
@@ -35,6 +27,7 @@ import { collect, readPatch } from "./edit.ts";
 import { ADAPTERS, type Harness, loadHarness, UsageError } from "./harness.ts";
 import { confirm } from "./model.ts";
 import { count, type Level, Page, plural, program, vendorName } from "./page.ts";
+import { repoNotes } from "./repo-notes.ts";
 import { cliCommand, defaultUiDir, listen, openInBrowser } from "./serve.ts";
 import { plainText } from "./style.ts";
 import { openTrial, type Trial } from "./trial.ts";
@@ -220,25 +213,11 @@ function checksText(checks: readonly LaunchCheck[], title: string, terminal?: Te
 
 // ---------- consent, once for each repository ----------
 
-const consentFile = (): string => join(dataDir(), "launched.json");
-
-function consents(): Record<string, string> {
-  try {
-    const { repositories } = JSON.parse(readFileSync(consentFile(), "utf8"));
-    return repositories !== null && typeof repositories === "object" ? { ...repositories } : {};
-  } catch {
-    // None yet, or damaged: then it is asked again.
-    return {};
-  }
-}
+const consents = repoNotes("launched.json");
 
 function remember(root: string, io: IO): void {
-  const file = consentFile();
   try {
-    mkdirSync(dirname(file), { recursive: true });
-    const repositories = { ...consents(), [root]: new Date().toISOString() };
-    writeFileSync(`${file}.tmp`, `${JSON.stringify({ version: 1, repositories }, null, 2)}\n`);
-    renameSync(`${file}.tmp`, file);
+    consents.set(root, new Date().toISOString());
   } catch (error) {
     io.stderr(
       `the answer could not be kept, you will be asked again: ${(error as Error).message}\n`,
@@ -499,7 +478,7 @@ export function registerLaunchCommand(
 
         const place = realpathSync.native(original.repo.root);
         // What a trial adds to run was never agreed to.
-        if (!options.yes && (consents()[place] === undefined || trial?.addsRuns)) {
+        if (!options.yes && (consents.get(place) === undefined || trial?.addsRuns)) {
           io.stderr(warning(harness, adapter, trial ? harness.repo.root : place));
           if (!(await hooks.confirm(`start ${vendorName(adapter.id)} here? [y/N] `)))
             throw new UsageError("not started: answer y, or confirm with --yes");

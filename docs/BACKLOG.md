@@ -49,7 +49,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I13 | Grok adapter                          | Important    | L    | New                  | M1         | Deferred    |
 | I14 | Comparing models                      | Important    | M    | Specified            | —          | Done        |
 | I15 | Scenarios in CI by a label            | Important    | M    | Specified            | —          | In progress |
-| I16 | Usage counted for the whole team      | Important    | M    | New                  | —          | Not started |
+| I16 | Usage counted for the whole team      | Important    | M    | Specified            | —          | Done        |
 | I17 | Team policy                           | Important    | L    | Partly (Static lint) | —          | Not started |
 | I18 | Comparing two machines                | Important    | M    | New                  | I9         | Not started |
 | D1  | `dz new`: creating components         | Important    | M    | Specified            | M1         | Done        |
@@ -65,7 +65,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): I16 → I17 → I18 → I12. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order** (since 2026-12-26): I17 → I18 → I12. I7 and I11 wait for keys and can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -81,7 +81,7 @@ The README promises six things. Every one needs a command that does it.
 | Word    | What it means here                                                                 | Done                                                            | Open           |
 | ------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------- |
 | Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure                    | Rest of canvas |
-| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `report`                  | N1, I16, N6    |
+| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `usage`, `report`         | N1, N6         |
 | Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model`, Tests | —              |
 | Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                                   | Export to OTLP |
 | Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                   | I12            |
@@ -786,14 +786,18 @@ propose to remove a skill that a colleague uses every day, and the GitHub Action
 3. `--usage` in `coverage` and `optimize`.
 4. `--usage` in `report` and an input of the GitHub Action.
 
-**To decide before step 1** (proposals)
+**Decided on 2026-12-26**
 
-- Merged numbers from fewer than three exports: show them with a warning, because one can guess who is behind them.
+- Principle 2 is loosened for counts in a file that people pass on themselves.
+- Merged numbers from fewer than three exports: shown with a warning, because one can guess who is behind them.
 - Where the merged file lives: `.daedalyze/usage.json`, committed by hand.
 
 **Done when.** With two exports, where only one uses a skill, `dz optimize --usage` does not propose to remove it, and
 merging one of them twice changes nothing. A test checks that the file has no absolute paths,
 session ids or personal components.
+
+**State.** Done on 2026-12-26: "Usage of a team" in `SPEC.md`. A merged file cannot be merged again, since it no longer tells whose sessions it
+has. Not tried yet with the exports of several real people.
 
 ### I17. Team policy
 

@@ -61,6 +61,7 @@ import { registerServeCommand, type ServeHooks, signals } from "./serve.ts";
 import { printSummary } from "./summary.ts";
 import { registerTraceCommands } from "./trace.ts";
 import { registerTransferCommand } from "./transfer.ts";
+import { registerUsageCommands } from "./usage.ts";
 import { budgetDeltaView, budgetView, linkedTokens, lintView, scanView } from "./views.ts";
 
 export { loadHarness, UsageError } from "./harness.ts";
@@ -414,6 +415,7 @@ export function program(
 
   registerDoctorCommand(root, io, onExit, hooks.sandbox);
   registerTraceCommands(root, io, onExit);
+  registerUsageCommands(root, io, onExit);
   registerServeCommand(root, io, onExit, { counter: counterFor, saveCounter, ...serve });
   registerLiveCommand(root, io, onExit, { stopped: serve.stopped ?? signals });
   registerLaunchCommand(

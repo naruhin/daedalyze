@@ -47,6 +47,9 @@ dz trace import [path]       # import Claude Code, Codex and Copilot CLI session
 dz trace list [path]         # imported sessions by name; pinned first, then newest first
 dz trace show <id> [path]    # timeline of one session, then what in it is worth a second look
 dz coverage [path]           # which components the sessions used; unknown components
+dz usage export [path] --out ann.json   # these counts as a file for your team; shows them first
+dz usage merge <files or directories...> --out .daedalyze/usage.json   # add the exports of everyone up
+dz optimize [path] --usage .daedalyze/usage.json   # judge by the whole team; also in coverage and report
 
 # Running sessions (Claude Code, Codex, Copilot CLI)
 dz live [path] --list        # sessions running now in the repository
@@ -81,6 +84,20 @@ dz ui [path]                 # the same server, opens the web UI
 dz report [path] --base main # what a change does to the harness, for a pull request; markdown|json, --sarif, --json
 dz report [path] --base main --scenarios result.json   # with the scores of `dz run --base main --format json`
 ```
+
+## Usage of a team
+
+"Never used" in your own sessions says nothing about your colleagues. To judge by everybody's work:
+
+1. Each one runs `dz trace import` and then `dz usage export --out <name>.json`. The command shows the counts and writes them once you confirm.
+   `--since 2026-11-01` leaves older sessions out.
+2. One person collects the files and runs `dz usage merge <directory> --out .daedalyze/usage.json`. Commit this file, not the exports.
+3. `dz coverage`, `dz optimize` and `dz report` take it with `--usage .daedalyze/usage.json`. The [GitHub Action](../action/README.md) has the
+   input `usage`: its comment then says in how many sessions a removed or edited component was used.
+
+- To renew the counts, everybody exports again and all of it is merged anew. Two exports of one person never count twice; a merged file cannot be
+  merged again.
+- What is in the files, and what is not: [Privacy](PRIVACY.md).
 
 ## Starting
 

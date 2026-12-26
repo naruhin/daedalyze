@@ -20,6 +20,7 @@ import {
 import { usd } from "./model.ts";
 import { count, kindName, plural, vendorName } from "./page.ts";
 import type { CrossedLimit, Report } from "./report.ts";
+import { basisText, fewText } from "./usage.ts";
 
 /** First line of the Markdown report; a CI bot finds its earlier comment by it. */
 export const REPORT_MARKER = "<!-- daedalyze-report -->";
@@ -349,12 +350,39 @@ export function reportMarkdown(report: Report, options: { linkBase?: string } = 
         ? count(c.head)
         : `${count(c.base)} → ${count(c.head)} (${signed(c.head - c.base)})`;
     };
+    const uses = new Map(report.usage?.components.map((u) => [u.nodeId, u]));
+    const used = (c: ComponentChange): string => {
+      if (c.change === "added") return "–";
+      const u = uses.get(c.nodeId);
+      if (u && !u.observable && u.uses === 0) return "not logged";
+      // Uses may be known of sessions whose logs are not complete.
+      const of = u ? Math.max(u.searched, u.sessions) : 0;
+      if (!u || of === 0) return "not counted";
+      return `${u.partial ? "at least " : ""}${count(u.sessions)} of ${plural(of, "session")}`;
+    };
+    const few = report.usage && fewText(report.usage.basis) ? ", too few to speak for a team" : "";
     out.push(
       "#### Components this change touches",
       "",
       ...table(
-        ["", "Component", ...(vendors.length > 1 ? ["Tool"] : []), "What", "Tokens", "Loaded"],
-        ["---", "---", ...(vendors.length > 1 ? ["---"] : []), "---", "---:", "---"],
+        [
+          "",
+          "Component",
+          ...(vendors.length > 1 ? ["Tool"] : []),
+          "What",
+          "Tokens",
+          "Loaded",
+          ...(report.usage ? ["Used"] : []),
+        ],
+        [
+          "---",
+          "---",
+          ...(vendors.length > 1 ? ["---"] : []),
+          "---",
+          "---:",
+          "---",
+          ...(report.usage ? ["---"] : []),
+        ],
         changes
           .slice(0, MAX_LISTED)
           .map((c) => [
@@ -364,9 +392,13 @@ export function reportMarkdown(report: Report, options: { linkBase?: string } = 
             c.fields.map(text).join(", ") || "–",
             size(c),
             LOADED[c.load],
+            ...(report.usage ? [used(c)] : []),
           ]),
       ),
       ...(changes.length > MAX_LISTED ? ["", `_…and ${changes.length - MAX_LISTED} more._`] : []),
+      ...(report.usage
+        ? ["", `<sub>Used: counted over ${basisText(report.usage.basis)}${few}.</sub>`]
+        : []),
       "",
     );
   }

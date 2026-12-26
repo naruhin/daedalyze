@@ -1,6 +1,11 @@
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { type CoverageReport, relativeToRepo } from "@daedalyze/engine";
+import {
+  type CoverageReport,
+  relativeToRepo,
+  type UsageCoverage,
+  usageCoverage,
+} from "@daedalyze/engine";
 import type { IRNode, TraceEvent } from "@daedalyze/ir";
 import {
   bindSession,
@@ -40,6 +45,7 @@ import {
 import { loadHarness, UsageError } from "./harness.ts";
 import { runCoverageReport, runCoverageText } from "./run-coverage.ts";
 import { plainText } from "./style.ts";
+import { basisText, fewText, idsText, usageOption } from "./usage.ts";
 import { coverageView, sessionsView } from "./views.ts";
 
 interface StoreOptions {
@@ -200,6 +206,20 @@ function coverageText(report: CoverageReport, options: CoverageTextOptions): str
     );
   }
   return `${out.join("\n")}\n`;
+}
+
+/** What the counts of a team rest on, and where they and the harness do not meet. */
+function teamText({ basis, gone, notCounted }: UsageCoverage): string {
+  const few = fewText(basis);
+  return `${[
+    "",
+    `counted over ${basisText(basis)}; your own components are not in such a file`,
+    ...(few ? [few] : []),
+    ...(notCounted.length > 0
+      ? [`in no export, e.g. newer than they are: ${idsText(notCounted)}`]
+      : []),
+    ...(gone.length > 0 ? [`counted, but no longer in the harness: ${idsText(gone)}`] : []),
+  ].join("\n")}\n`;
 }
 
 export function registerTraceCommands(root: Command, io: IO, onExit: (code: number) => void): void {
@@ -378,6 +398,10 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
       "sessions needed before a component is reported as never used",
       "5",
     )
+    .option(
+      "--usage <file>",
+      "the counts of a team (`usage merge`) instead of the sessions of this machine",
+    )
     .option("--batches <n>", "with --source runs: runs of the last n batches", "20")
     .addOption(
       new Option(
@@ -394,8 +418,11 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
             source: "sessions" | "runs";
             batches: string;
             runStore?: string;
+            usage?: string;
           },
       ) => {
+        if (options.usage && options.source === "runs")
+          throw new UsageError("--usage has counts of sessions; it does not go with --source runs");
         const harness = await loadHarness(harnessOptions(path, options));
         if (options.source === "runs") {
           const batches = Number(options.batches);
@@ -420,15 +447,19 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
           onExit(EXIT.ok);
           return;
         }
-        const store = await openStore(options);
-        let report: CoverageReport;
-        try {
-          report = coverageReport(harness, repositorySessions(store, harness.repo.root), {
-            minSessions: Number(options.minSessions) || 5,
-          });
-        } finally {
-          store.close();
-        }
+        const limits = { minSessions: Number(options.minSessions) || 5 };
+        const team = options.usage
+          ? usageCoverage(harness.ir, usageOption(options.usage), limits)
+          : undefined;
+        const imported = async (): Promise<CoverageReport> => {
+          const store = await openStore(options);
+          try {
+            return coverageReport(harness, repositorySessions(store, harness.repo.root), limits);
+          } finally {
+            store.close();
+          }
+        };
+        const report = team ?? (await imported());
         const about = {
           nodes: new Map(harness.ir.nodes.map((n) => [n.id, n])),
           userLayer: harness.layers.includes("user"),
@@ -436,6 +467,7 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
         if (options.format === "json") io.stdout(json(report));
         else if (io.terminal) io.stdout(coverageView(report, about, io.terminal));
         else io.stdout(coverageText(report, about));
+        if (team && options.format !== "json") io.stdout(teamText(team));
         onExit(report.findings.some((f) => f.level === "error") ? EXIT.findings : EXIT.ok);
       },
     );

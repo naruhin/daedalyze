@@ -11,6 +11,9 @@ import {
   removalObstacle,
   type TokenCounter,
   type TraceSession,
+  type UsageBasis,
+  type UsageFile,
+  usageCoverage,
 } from "@daedalyze/engine";
 import type { HarnessIR, IRNode, NodeKind, Origin, SourceRef } from "@daedalyze/ir";
 import { budgetDelta } from "./delta.ts";
@@ -117,8 +120,10 @@ export interface Undecided {
 
 export interface OptimizePlan {
   counter: VendorReport["report"]["counter"] | null;
-  /** Imported sessions by vendor. */
+  /** Sessions by vendor: the imported ones, or those behind the usage file. */
   sessions: Record<string, number>;
+  /** Set when it judges by a usage file instead of the sessions of this machine. */
+  usage?: UsageBasis;
   /** Largest saving first, those that cannot be counted last; then the optional ones, likewise. */
   proposals: Proposal[];
   /** All proposals applied together, except the optional ones. */
@@ -200,6 +205,8 @@ function startCosts(reports: readonly VendorReport[]): Map<string, number | null
   return costs;
 }
 
+export const exportsText = (n: number): string => `${n} export${n === 1 ? "" : "s"}`;
+
 interface Candidate {
   proposal: Omit<Proposal, "saving">;
   finding: FixableFinding;
@@ -227,12 +234,15 @@ export async function optimizePlan(
   sessions: readonly TraceSession[],
   counter: TokenCounter,
   loaded?: Harness,
+  /** Judges by these counts; `sessions` are then those of nobody and should be empty. */
+  usage?: UsageFile,
 ): Promise<OptimizePlan> {
   const harness = loaded ?? (await loadHarness(options));
   const { ir } = harness;
   const byId = new Map(ir.nodes.map((n) => [n.id, n]));
   const perVendor: Record<string, number> = {};
   for (const { vendor } of sessions) perVendor[vendor] = (perVendor[vendor] ?? 0) + 1;
+  for (const [vendor, of] of Object.entries(usage?.vendors ?? {})) perVendor[vendor] = of.sessions;
 
   const [before, realFile, fixesOf] = await Promise.all([
     budgetReports(harness, {}, counter, true),
@@ -240,7 +250,9 @@ export async function optimizePlan(
     fixesFor(harness),
   ]);
   const cost = startCosts(before);
-  const coverage = coverageReport(harness, sessions, { minSessions: REMOVAL_SESSIONS });
+  const merged = usage && usageCoverage(ir, usage, { minSessions: REMOVAL_SESSIONS });
+  const coverage = merged ?? coverageReport(harness, sessions, { minSessions: REMOVAL_SESSIONS });
+  const counted = merged ? `, counted over ${exportsText(merged.basis.exports)}` : "";
   const undecided = new Map<string, Undecided>();
   const undecide = (node: IRNode, reason: UndecidedReason, searched: number) => {
     const tokens = node.kind === "hook" ? 0 : (cost.get(node.id) ?? null);
@@ -284,7 +296,8 @@ export async function optimizePlan(
     if (node.kind !== "hook" && !cost.has(node.id)) continue;
     const row = rows.get(node.id);
     if ((row?.uses ?? 0) > 0) continue;
-    const searched = perVendor[node.vendor] ?? 0;
+    // A component that no export knows was looked for by nobody.
+    const searched = merged ? (row?.searched ?? 0) : (perVendor[node.vendor] ?? 0);
     const finding = neverUsed.get(node.id);
     if (finding) {
       const [fix] = await fixesOf(finding);
@@ -292,7 +305,7 @@ export async function optimizePlan(
         add("remove-unused", node, fix, finding, {
           evidence: {
             origin: "observed",
-            text: `not used in any of ${finding.searched} sessions`,
+            text: `not used in any of ${finding.searched} sessions${counted}`,
             sessions: finding.searched ?? 0,
           },
           risk: { level: "medium", text: "work that these sessions did not include may need it" },
@@ -415,6 +428,7 @@ export async function optimizePlan(
   return {
     counter: before[0]?.report.counter ?? null,
     sessions: perVendor,
+    ...(merged ? { usage: merged.basis } : {}),
     proposals: [...chosen.map((c) => c.proposal), ...optional],
     total: together?.saving ?? savingOf([], []),
     patch,
