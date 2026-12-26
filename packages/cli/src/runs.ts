@@ -12,10 +12,10 @@ import {
   withCommon,
 } from "./common.ts";
 import { loadHarness, UsageError } from "./harness.ts";
+import { spentShort } from "./model.ts";
 
 const day = (ts: string) => ts.replace("T", " ").slice(0, 16);
 const short = (id: string) => id.slice(0, 8);
-const usd = (n: number) => `$${n.toFixed(2)}`;
 const score = (n: number | null | undefined) => (n == null ? "-" : n.toFixed(2));
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "-" : "±"}${Math.abs(n).toFixed(2)}`;
 
@@ -85,7 +85,7 @@ export function registerRunsCommands(root: Command, io: IO, onExit: (code: numbe
             .filter(Boolean)
             .join("; ");
           io.stdout(
-            `${day(b.startedAt)}  ${short(b.batchId)}  ${pad(b.status, 9)} ${padStart(b.runs, 4)} runs  ${padStart(usd(b.costUsd), 7)}  ${note}`.trimEnd() +
+            `${day(b.startedAt)}  ${short(b.batchId)}  ${pad(b.status, 9)} ${padStart(b.runs, 4)} runs  ${padStart(spentShort(b), 7)}  ${note}`.trimEnd() +
               "\n",
           );
         }
@@ -148,6 +148,7 @@ export function registerRunsCommands(root: Command, io: IO, onExit: (code: numbe
             startedAt: x.startedAt,
             runs: x.runs,
             costUsd: x.costUsd,
+            ...(x.unpriced ? { unpriced: x.unpriced } : {}),
           });
           if (options.format === "json") {
             io.stdout(json({ a: head(a), b: head(b), ...report }));

@@ -28,7 +28,13 @@ import type {
   TraceEvent,
   TraceEventType,
 } from "@daedalyze/ir";
-import type { ArmComparison, Estimate, RuleStatusRow, RunCoverageReport } from "@daedalyze/runner";
+import type {
+  ArmComparison,
+  Estimate,
+  RuleStatusRow,
+  RunCoverageReport,
+  Spent,
+} from "@daedalyze/runner";
 import type { LabelChange, SessionLabel, SessionSummary } from "@daedalyze/store";
 import type { BlueprintName } from "./blueprints.ts";
 import type { HintKind, HintLimits } from "./hints.ts";
@@ -994,12 +1000,25 @@ export interface ScenarioInfo {
   graders: string[];
 }
 
-export interface BatchInfo {
+/** Money for people, always in one form. */
+export const usd = (n: number): string => `$${n > 0 && n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`;
+
+/** The cost of runs in a table: `≥$0.12` and `?` where the vendor did not tell all of it. */
+export const spentShort = ({ costUsd, unpriced }: Spent): string =>
+  !unpriced ? usd(costUsd) : costUsd > 0 ? `≥${usd(costUsd)}` : "?";
+
+/** The same in a sentence. */
+export function spentText({ costUsd, unpriced }: Spent): string {
+  if (!unpriced) return usd(costUsd);
+  const runs = `${unpriced} run${unpriced === 1 ? "" : "s"}`;
+  return costUsd > 0 ? `at least ${usd(costUsd)}, not known for ${runs}` : `not known for ${runs}`;
+}
+
+export interface BatchInfo extends Spent {
   batchId: string;
   startedAt: string;
   status: "completed" | "partial";
   stopped?: string;
-  costUsd: number;
   runs: number;
   /** Components it ran without, for ablation. */
   ablated?: string[];
@@ -1092,6 +1111,7 @@ export interface RunScenario {
   score: number | null;
   /** With the judge. */
   costUsd: number;
+  unpriced?: number;
   /** Graders that failed in some run. */
   failed: { label: string; fail: number; runs: number }[];
   /** Errors, second tries and blocked addresses, each once. */
@@ -1099,7 +1119,7 @@ export interface RunScenario {
 }
 
 /** The batch the server runs, or the last one it ran. */
-export interface RunBatch {
+export interface RunBatch extends Spent {
   batchId: string;
   /** `building`: the sandbox image. `stopping`: the containers are being stopped. */
   phase: "building" | "running" | "stopping" | "ended";
@@ -1108,7 +1128,6 @@ export interface RunBatch {
   runs: number;
   /** Runs that are over, with those that never started. */
   ended: number;
-  costUsd: number;
   maxCostUsd: number;
   scenarios: RunScenario[];
   /** Why it ended before all its runs. */

@@ -44,6 +44,8 @@ export interface RunInput {
   startedAt: string;
   durationMs: number;
   costUsd?: number;
+  /** The vendor did not tell the cost, or only a part of it. */
+  costUnknown?: true;
   /** What the judge's votes cost. */
   judgeCostUsd?: number;
   score: number | null;
@@ -59,11 +61,15 @@ export interface RunInput {
   events: TraceEvent[];
 }
 
-export type BatchSummary = BatchInput & { runs: number };
+export type BatchSummary = BatchInput & {
+  runs: number;
+  /** Runs whose cost is not in `costUsd`, since the vendor did not tell it. */
+  unpriced?: number;
+};
 export type RunSummary = Omit<RunInput, "events">;
 
-/** 2: `judge_cost_usd` and `rules` columns. 3: `ablated`. 4: `blocked`. 5: `model`. */
-export const RUNS_VERSION = 5;
+/** 2: `judge_cost_usd` and `rules` columns. 3: `ablated`. 4: `blocked`. 5: `model`. 6: `cost_unknown`. */
+export const RUNS_VERSION = 6;
 
 /** Columns added after version 1, with their types; added in place to an older database. */
 const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
@@ -72,7 +78,15 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["runs", "ablated", "TEXT"],
   ["runs", "blocked", "TEXT"],
   ["runs", "model", "TEXT"],
+  ["runs", "cost_unknown", "INTEGER"],
 ];
+
+/**
+ * Whether the cost of a run `r` is not known. Before version 6 this was not kept:
+ * there a run without a cost that did not end on an error of its own is one.
+ */
+const COST_UNKNOWN = `coalesce(r.cost_unknown, r.cost_usd IS NULL AND
+  (r.status NOT IN ('skipped', 'error') OR (r.status = 'error' AND r.error = 'stopped')))`;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS batches (
@@ -178,8 +192,8 @@ export class RunStore {
         `INSERT OR REPLACE INTO runs
          (run_id, batch_id, scenario, dataset, file, vendor, idx, status, error, started_at,
           duration_ms, cost_usd, score, passed, failed, unknown, results, judge_cost_usd, rules,
-          ablated, blocked, model)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ablated, blocked, model, cost_unknown)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       const event = this.db.prepare(
         "INSERT OR REPLACE INTO run_events (run_id, seq, data) VALUES (?, ?, ?)",
@@ -208,6 +222,7 @@ export class RunStore {
           r.ablated ?? null,
           r.blocked && r.blocked.length > 0 ? JSON.stringify(r.blocked) : null,
           r.model ?? null,
+          r.costUnknown ? 1 : 0,
         );
         r.events.forEach((e, seq) => {
           event.run(r.runId, seq, JSON.stringify(e));
@@ -224,7 +239,8 @@ export class RunStore {
   batches(root: string, limit = 20): BatchSummary[] {
     const rows = this.db
       .prepare(
-        `SELECT b.*, (SELECT count(*) FROM runs r WHERE r.batch_id = b.batch_id) AS runs
+        `SELECT b.*, (SELECT count(*) FROM runs r WHERE r.batch_id = b.batch_id) AS runs,
+           (SELECT count(*) FROM runs r WHERE r.batch_id = b.batch_id AND ${COST_UNKNOWN}) AS unpriced
          FROM batches b WHERE root = ? ORDER BY started_at DESC LIMIT ?`,
       )
       .all(rootKey(root), Math.trunc(limit)) as Record<string, unknown>[];
@@ -238,6 +254,7 @@ export class RunStore {
       costUsd: Number(row.cost_usd),
       options: JSON.parse(String(row.options)) as Record<string, unknown>,
       runs: Number(row.runs),
+      ...(Number(row.unpriced) > 0 ? { unpriced: Number(row.unpriced) } : {}),
     }));
   }
 
@@ -245,7 +262,8 @@ export class RunStore {
   runs(batchId: string): RunSummary[] {
     const rows = this.db
       .prepare(
-        "SELECT * FROM runs WHERE batch_id = ? ORDER BY dataset, scenario, vendor, model, idx",
+        `SELECT r.*, ${COST_UNKNOWN} AS no_cost FROM runs r WHERE batch_id = ?
+         ORDER BY dataset, scenario, vendor, model, idx`,
       )
       .all(batchId) as Record<string, unknown>[];
     return rows.map((row) => ({
@@ -263,6 +281,7 @@ export class RunStore {
       startedAt: String(row.started_at),
       durationMs: Number(row.duration_ms),
       ...(row.cost_usd !== null ? { costUsd: Number(row.cost_usd) } : {}),
+      ...(row.no_cost ? { costUnknown: true as const } : {}),
       score: row.score === null ? null : Number(row.score),
       passed: Number(row.passed),
       failed: Number(row.failed),
@@ -318,11 +337,13 @@ export class RunStore {
     error?: string;
     score: number | null;
     costUsd?: number;
+    costUnknown?: true;
   }[] {
     const rows = this.db
       .prepare(
         `SELECT r.run_id, r.batch_id, b.started_at AS batch_started_at, r.dataset, r.scenario,
-                r.vendor, r.status, r.error, r.score, r.cost_usd, r.judge_cost_usd
+                r.vendor, r.status, r.error, r.score, r.cost_usd, r.judge_cost_usd,
+                ${COST_UNKNOWN} AS no_cost
          FROM runs r JOIN batches b USING (batch_id)
          WHERE r.ablated IS NULL AND r.batch_id IN (
            SELECT batch_id FROM batches WHERE root = ? ORDER BY started_at DESC LIMIT ?)
@@ -345,6 +366,7 @@ export class RunStore {
         ...(row.error ? { error: String(row.error) } : {}),
         score: row.score === null ? null : Number(row.score),
         ...(cost !== undefined ? { costUsd: cost } : {}),
+        ...(row.no_cost ? { costUnknown: true as const } : {}),
       };
     });
   }
@@ -357,14 +379,14 @@ export class RunStore {
   }
 
   /**
-   * Mean cost of runs that reported one, with what their judge cost: of a
+   * Mean cost of runs that reported all of it, with what their judge cost: of a
    * scenario on a vendor, or of every scenario; with `model` only on that one.
    */
   averageCost(vendor: string, scenario?: string, model?: string): number | undefined {
     const row = this.db
       .prepare(
-        `SELECT avg(cost_usd + coalesce(judge_cost_usd, 0)) AS avg FROM runs
-         WHERE vendor = ? AND cost_usd IS NOT NULL AND status != 'skipped'
+        `SELECT avg(cost_usd + coalesce(judge_cost_usd, 0)) AS avg FROM runs r
+         WHERE vendor = ? AND cost_usd IS NOT NULL AND status != 'skipped' AND NOT ${COST_UNKNOWN}
          AND (? IS NULL OR scenario = ?) AND (? IS NULL OR model = ?)`,
       )
       .get(vendor, scenario ?? null, scenario ?? null, model ?? null, model ?? null) as {

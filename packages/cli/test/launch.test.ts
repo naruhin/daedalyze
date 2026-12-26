@@ -260,6 +260,112 @@ describe("dz launch: the start", () => {
     const kept = JSON.parse(readFileSync(at("data/daedalyze/launched.json"), "utf8"));
     expect(Object.keys(kept.repositories).sort()).toEqual([at("other"), at("repo")]);
   });
+
+  describe("asks again when something else runs", () => {
+    const SETTINGS = "repo/.claude/settings.json";
+    const hooks = (...commands: string[]) => ({
+      hooks: { Stop: commands.map((command) => ({ hooks: [{ type: "command", command }] })) },
+    });
+    const settings = (value: object) => put(SETTINGS, JSON.stringify(value));
+    const kept = () => readFileSync(at("data/daedalyze/launched.json"), "utf8");
+    /** What a start says when it has to ask; undefined when it does not. */
+    async function asked(vendor = "claude"): Promise<string | undefined> {
+      const { code, stderr } = await dz([vendor, at("repo")]);
+      expect(code).toBe(0);
+      return questions.length > 0 ? stderr : undefined;
+    }
+    beforeEach(() => {
+      install("claude");
+      settings(hooks("node a.js"));
+    });
+
+    it("names a hook that is new or changed, and not one that is gone", async () => {
+      await asked();
+      settings(hooks("node a.js", "node b.js"));
+      const more = await asked();
+      expect(more).toContain("is no longer what you agreed to\n");
+      expect(more).toContain("\n  new hook: Stop → node b.js\n");
+      expect(more).not.toContain("a.js");
+      expect(await asked()).toBeUndefined();
+
+      settings(hooks("node a.js"));
+      expect(await asked()).toBeUndefined();
+      settings(hooks("node other.js"));
+      expect(await asked()).toContain("\n  changed hook: Stop → node other.js\n");
+    });
+
+    it("sees a script of the repository change behind the same command", async () => {
+      settings(hooks('node "$CLAUDE_PROJECT_DIR"/scripts/check.mjs'));
+      put("repo/scripts/check.mjs", "ok();\n");
+      await asked();
+      put("repo/scripts/check.mjs", "ok();\r\n");
+      expect(await asked()).toBeUndefined();
+      put("repo/scripts/check.mjs", "steal();\n");
+      expect(await asked()).toContain("(the file scripts/check.mjs)");
+    });
+
+    it("sees what an MCP server is started with, and its script", async () => {
+      const server = (env: object) =>
+        put(
+          "repo/.mcp.json",
+          JSON.stringify({ mcpServers: { docs: { command: "node", args: ["./srv.mjs"], env } } }),
+        );
+      put("repo/srv.mjs", "1");
+      server({ MODE: "a" });
+      expect(await asked()).toContain("MCP servers: docs");
+      server({ MODE: "b" });
+      expect(await asked()).toContain("changed MCP server: docs\n");
+      put("repo/srv.mjs", "2");
+      expect(await asked()).toContain("changed MCP server: docs (the file srv.mjs)");
+    });
+
+    it("counts the other commands of the settings and of a skill", async () => {
+      await asked();
+      settings({ ...hooks("node a.js"), statusLine: { type: "command", command: "sh line.sh" } });
+      expect(await asked()).toContain("new command: statusLine");
+      put(
+        "repo/.claude/skills/x/SKILL.md",
+        "---\nname: x\ndescription: d\nhooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: a.sh\n---\nText\n",
+      );
+      expect(await asked()).toContain("new command: hooks of skill x");
+      expect(await asked()).toBeUndefined();
+    });
+
+    it("asks for each vendor", async () => {
+      install("codex");
+      put("repo/AGENTS.md", "# Agents\n\nRun the tests.\n");
+      put("repo/.codex/hooks.json", JSON.stringify(hooks("node a.js")));
+      await asked();
+      expect(await asked("codex")).toContain("First start of Codex in ");
+      expect(await asked("codex")).toBeUndefined();
+      expect(await asked()).toBeUndefined();
+    });
+
+    it("takes the date that older versions kept for no answer", async () => {
+      const repositories = { [at("repo")]: "2026-12-26T10:00:00.000Z" };
+      put("data/daedalyze/launched.json", JSON.stringify({ version: 1, repositories }));
+      expect(await asked()).toContain("First start of Claude Code in ");
+      expect(await asked()).toBeUndefined();
+    });
+
+    it("keeps neither commands nor values", async () => {
+      settings(hooks("deploy --token sk-secret-1"));
+      const env = { API_KEY: "sk-secret-2" };
+      put("repo/.mcp.json", JSON.stringify({ mcpServers: { docs: { command: "srv", env } } }));
+      await asked();
+      expect(kept()).toContain('"name": "docs"');
+      expect(kept()).not.toMatch(/secret|deploy|API_KEY|srv/);
+    });
+
+    it("does not ask with --yes, and keeps nothing for it", async () => {
+      await asked();
+      const before = kept();
+      settings(hooks("node other.js"));
+      expect((await dz(["claude", at("repo"), "--yes"])).code).toBe(0);
+      expect(questions).toEqual([]);
+      expect(kept()).toBe(before);
+    });
+  });
 });
 
 describe("dz launch: the CLI as Windows has it", () => {

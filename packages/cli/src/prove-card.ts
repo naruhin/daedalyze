@@ -7,7 +7,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { UsageError } from "./harness.ts";
-import { usd } from "./model.ts";
+import { spentShort } from "./model.ts";
 import { vendorName } from "./page.ts";
 import {
   deltaText,
@@ -154,7 +154,7 @@ function facts(r: ProofResult): [string, string][] {
           ? `in ${unwanted.used} of ${unwanted.runs} that should not`
           : "not known",
     ],
-    ["Cost", usd(r.costUsd + (r.written?.costUsd ?? 0))],
+    ["Cost", spentShort({ ...r, costUsd: r.costUsd + (r.written?.costUsd ?? 0) })],
     ["Date", r.date],
     ["Model", models ?? "not reported"],
     ["Agent", r.cli ?? vendorName(r.arm.vendor)],

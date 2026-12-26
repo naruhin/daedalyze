@@ -191,6 +191,39 @@ describe("run store", () => {
     }
   });
 
+  it("tells a cost that is not known from no cost, also in an older database", async () => {
+    const store = await RunStore.open(":memory:");
+    const batch = (batchId: string) => ({
+      batchId,
+      root: "/w/repo",
+      startedAt: "2026-01-01T00:00:00Z",
+      endedAt: "2026-01-01T00:00:00Z",
+      status: "completed" as const,
+      costUsd: 0.3,
+      options: {},
+    });
+    store.putBatch(batch("b1"), [
+      run("r1", "a", 0.2),
+      // A second try after one whose cost was lost.
+      { ...run("r2", "a", 0.1), costUnknown: true },
+      { ...run("r3", "a"), status: "timeout", costUnknown: true },
+      { ...run("r4", "a"), status: "error", error: "no image" },
+      { ...run("r5", "a"), status: "skipped" },
+    ]);
+    const unknown = () => store.runs("b1").flatMap((r) => (r.costUnknown ? [r.runId] : []));
+    expect(store.batches("/w/repo")[0]).toMatchObject({ runs: 5, unpriced: 2 });
+    expect(unknown()).toEqual(["r2", "r3"]);
+    expect(store.baselineRuns("/w/repo").filter((r) => r.costUnknown)).toHaveLength(2);
+    // A lower bound is no cost to learn from.
+    expect(store.averageCost("claude-code", "a")).toBeCloseTo(0.2);
+    // As stored before version 6.
+    (store as unknown as { db: { exec(sql: string): void } }).db.exec(
+      "UPDATE runs SET cost_unknown = NULL",
+    );
+    expect(unknown()).toEqual(["r3"]);
+    store.close();
+  });
+
   it("adds the newer columns to an older database and keeps rule results and arms", async () => {
     const dir = mkdtempSync(join(tmpdir(), "dz-runs-"));
     try {

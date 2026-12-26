@@ -1,4 +1,10 @@
-import type { RunBatch, RunScenario } from "@daedalyze/server/protocol";
+import {
+  type RunBatch,
+  type RunScenario,
+  spentShort,
+  spentText,
+  usd,
+} from "@daedalyze/server/protocol";
 import { visible } from "@daedalyze/server/visible";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
@@ -9,8 +15,6 @@ import { vendorLabel } from "../../labels.ts";
 import { inEditor } from "../../transport.ts";
 import { LevelTag, Panel, SectionHeader } from "../../ui/index.ts";
 import { isActive, useRunBatch, useRuns } from "./runState.ts";
-
-export const dollars = (n: number): string => `$${n > 0 && n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`;
 
 const TITLE: Record<RunBatch["phase"], string> = {
   building: "Building the sandbox",
@@ -52,7 +56,7 @@ export function RunPanel() {
     <Panel className="tx-batch">
       <SectionHeader
         title={TITLE[batch.phase]}
-        aside={`${dollars(batch.costUsd)} of at most ${dollars(batch.maxCostUsd)}`}
+        aside={`${spentText(batch)}, of at most ${usd(batch.maxCostUsd)}`}
         actions={
           active ? (
             <Button
@@ -135,7 +139,7 @@ function Row({ run, over }: { run: RunScenario; over: boolean }) {
           >
             {score === null ? "–" : score.toFixed(2)}
           </span>
-          <span className="tx-muted">{dollars(run.costUsd)}</span>
+          <span className="tx-muted">{spentShort(run)}</span>
         </span>
       </div>
       {run.failed.map((g) => (

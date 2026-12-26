@@ -202,6 +202,9 @@ describe("dz launch --patch and --without", () => {
   it("asks again for what the change adds to run", async () => {
     await dz(["--without", "deploy"]);
     expect(questions[0]).toBe("start Claude Code here? [y/N] ");
+    // That answer was for the trial; one for the repository holds in a trial too.
+    await dz([]);
+    expect(questions).toEqual(["start Claude Code here? [y/N] "]);
     await dz(["--without", "deploy"]);
     expect(questions).toEqual(["remove the worktree of the trial? [y/N] "]);
     const hook = {
@@ -214,7 +217,7 @@ describe("dz launch --patch and --without", () => {
     const added = patch([{ ...hook, command: "node a.js" }]);
     const no = await dz(["--patch", added], () => {}, false);
     expect(no.code).toBe(EXIT.config);
-    expect(no.stderr).toContain("hooks: Stop → node a.js");
+    expect(no.stderr).toContain("new hook: Stop → node a.js");
     expect(trials()).toEqual([]);
   });
 

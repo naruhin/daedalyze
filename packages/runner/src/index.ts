@@ -1,4 +1,5 @@
 export * from "./ablation.ts";
+export * from "./cost.ts";
 export * from "./coverage.ts";
 export * from "./dataset.ts";
 export * from "./diff.ts";

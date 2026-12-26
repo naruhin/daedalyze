@@ -12,7 +12,7 @@ import {
   VERDICT,
 } from "@daedalyze/runner";
 import { alwaysText, type RunOutcome } from "./dataset-run.ts";
-import { usd } from "./model.ts";
+import { spentText, usd } from "./model.ts";
 import { plural } from "./page.ts";
 import { chanceText, missingText } from "./verdict-text.ts";
 
@@ -35,6 +35,8 @@ export interface ProofResult {
   broken: { runs: number; error: string } | null;
   stopped?: string;
   costUsd: number;
+  /** Runs whose cost is not known; absent when there are none. */
+  unpriced?: number;
   /** Cases a model wrote for this proof, and what that cost. */
   written: { cases: number; costUsd: number } | null;
   /** Models the runs called, as the vendor names them. */
@@ -148,7 +150,7 @@ export function proofResult(
   cases: readonly ProofCase[],
   about: Pick<ProofResult, "written" | "command"> & { cli?: string | undefined },
 ): ProofResult {
-  const { records, stopped, costUsd } = ran.batch;
+  const { records, stopped, costUsd, unpriced } = ran.batch;
   const started = records.filter((r) => r.status !== "skipped");
   const broken = records.filter((r) => r.status === "error");
   const { cli, ...rest } = about;
@@ -165,6 +167,7 @@ export function proofResult(
         : null,
     ...(stopped ? { stopped } : {}),
     costUsd,
+    ...(unpriced ? { unpriced } : {}),
     models: modelsOf(started),
     ...(cli ? { cli } : {}),
     date: (started[0]?.startedAt ?? new Date().toISOString()).slice(0, 10),
@@ -267,8 +270,8 @@ export const casesText = ({ arm, written }: ProofResult): string =>
     written ? `; ${written.cases} written by a model` : ""
   }`;
 
-export const costText = ({ costUsd, written }: ProofResult): string =>
-  `${usd(costUsd)}${written ? ` and ${usd(written.costUsd)} for writing the cases` : ""}`;
+export const costText = ({ written, ...spent }: ProofResult): string =>
+  `${spentText(spent)}${written ? ` and ${usd(written.costUsd)} for writing the cases` : ""}`;
 
 export const thresholdText = `a difference counts at ${VERDICT.alpha} or less and from ${VERDICT.minDelta} up`;
 

@@ -298,6 +298,7 @@ interface HarnessAdapter {
     layers: LayerSet,
     denied: string[],
   ): Promise<ForbiddenGrants>; // for the policy
+  otherRuns?(ir: HarnessIR, repo: RepoRef): Promise<OtherRun[]>; // for the question of `dz launch`
   resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[];
   builtins?: {
     agents?: BuiltinName[];
@@ -1080,6 +1081,12 @@ Generated and mined scenarios enter the dataset only after a human confirms them
 - Before the start a cost estimate is shown: scenarios × runs × ablation arms × average spend from history. The `--max-cost` cap stops the run and gives a partial result. So does a judge that fails six calls in a row: runs without a score would be paid for in vain.
 - The average spend, with the cost of the judge, is taken from past runs of the same scenario on the same vendor, otherwise from the vendor's average. If there is no history, the estimate is "unknown", and the upper bound is calculated from the scenarios' `max_cost_usd`.
 - The cost of a run is the number its CLI reports. A CLI prices a model it does not know like another one: Claude Code 2.1.288 reported Haiku 5.5 at the price of Sonnet. So the pinned version is raised when a new model comes out.
+- Claude Code reports the cost in its last line, so a run that was killed (a timeout, a stop) has none. Such a cost is not
+  known, which is not zero: the record has `costUnknown`, and totals have `unpriced`, the number of such runs, and are shown as "at least $X".
+  In the limits it counts by an estimate: the tokens in the log of the run at the highest price per token of the runs of the
+  batch on the same model; else the average of past runs of the scenario; else all that was left. Never more than that, since the
+  CLI has the rest of the limit as its own. The batch may stop too early, not too late. Codex and Copilot CLI never report a cost: their
+  runs count for nothing, and the plan warns of it.
 - Starting requires confirmation: the answer `y` in the terminal or the `--yes` flag.
 - Limits are checked before the start of each run: `--max-cost` for the whole launch and `max_cost_usd` per scenario. Runs over the limit are recorded as skipped, and the launch is marked partial (exit code 2). Runs already in progress finish, so with `--parallel N` an overspend of N − 1 runs is possible. Ctrl+C aborts the runs in progress and starts no new ones.
 - A stop (`Ctrl+C`, or **Stop** in the UI) kills the containers of the runs in progress. They are recorded as `error: stopped` without a score, like a run cut off at its cost limit: they say nothing about the harness. Every run is stored as it ends, so an interrupted program loses none that was paid for.
@@ -1542,7 +1549,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 - **The start.** The CLI the user has, in the launch directory, with its own login and questions. Nothing is added to its context and no permission is widened. Arguments after `--` are passed on, and its exit code is given back (128 and the number of the signal when a signal ended it). The name of the command is `cli.command` of the adapter.
 - **Without a shell.** The program is looked for on `PATH`, relative entries left out, and started by its full path, so a file of the repository is never taken for it. On Windows npm and pnpm install a `.cmd`, which only a shell can start, and a shell would read the arguments a second time. The tool takes from it the program it names and starts that; a script of another form is refused.
 - **No runtime of our own.** The session is the vendor's; the tool only watches its log, with `--live`, as Live always does. The server of `--live` ends with the CLI. The page gets the moment of the start (`#/live/new?since=<ms>`), because the session may be there before the page is.
-- **No sandbox.** Hooks and MCP servers of the repository run, as they would without the tool. It is the one command that lets them run outside the sandbox. It says so, lists the hooks and MCP servers it has read, and asks before the first start in a repository. The answer is kept with the path of the repository in `launched.json` in the user data directory; `--yes` answers for one start and is not kept. Runs of scenarios stay in the sandbox.
+- **No sandbox.** Hooks and MCP servers of the repository run, as they would without the tool. It is the one command that lets them run outside the sandbox. It says so, lists the hooks, the MCP servers and what else the vendor runs by these files (`otherRuns` of the adapter: `statusLine`, `apiKeyHelper` and the like, hooks and servers in the header of a component), and asks. The answer holds for one vendor in one repository and for exactly these commands (`packages/cli/src/consent.ts`): each is kept as a digest of its configuration, values of variables included, and digests of the files of the repository its command names, in `launched.json` in the user data directory. Something new or changed is named and asked about; what is gone is not. Not followed: what a script loads itself, package scripts (`npm run x`), and packages from a registry. The user's own hooks and servers are left out: they come with every session. `--yes` answers for one start and is not kept. Runs of scenarios stay in the sandbox.
 
 ### Trial sessions
 
@@ -1550,7 +1557,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 
 - **Where.** A git worktree of the last commit, detached, in `trials/` of the user data directory: not a temporary directory, since work may stay in it. The change is made there by the adapters, with the preview of `dz edit` on stderr. The working copy is only read; git keeps an entry for the worktree.
 - **What is missing** is named first: changes not committed, files not in git, files git ignores, and which of them are parts of the harness of this vendor. Nothing is copied over.
-- **Checks and consent** are those of `dz launch`, on the changed harness. A change that adds a hook or an MCP server is asked about even where the user agreed before. A trial is no sandbox either.
+- **Checks and consent** are those of `dz launch`, on the changed harness. What the user agreed to in the repository holds in the trial, and what the change adds is asked about. An answer given for a trial is not kept: its harness is not that of the repository. A trial is no sandbox either.
 - **At the end** the tool lists what the session changed, apart from the change of the trial: edited, new and deleted files, files git ignores, and the number of commits. The exit code stays that of the CLI. The change itself goes into the repository by `dz edit`, and the command for it is shown.
 - **Deleting.** A trial that never started leaves nothing. After a session a worktree without any work is removed when the user says so; one with work is not even asked about, the command to remove it is shown.
 - It needs git and a commit. It does not go with `--check`, nor with a patch from standard input, which belongs to the CLI. Hooks of the repository do not run when the worktree is made; filters of the user's git configuration (LFS) do, as in any checkout.
@@ -1793,14 +1800,14 @@ HTTP and WebSocket protection:
 
 The tool reads other people's configs and logs that contain code and secrets, and it starts agents, so the boundaries are set explicitly for each of the three actions.
 
-| Action         | Risk                                              | Measure                                                                                                                                                                |
-| -------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Config parsing | Execution of code from the repository             | `parse` only reads files. Hooks, plugins and MCP servers are not started                                                                                               |
-| Shared config  | It comes from another repository                  | Only a full commit, loaded by an explicit command over https, ssh or file, without hooks or a checkout; read as data, shown as a diff before it is written             |
-| Trace import   | Logs contain code, prompts, secrets               | Sizes and digests are stored, not the content. When prompts are extracted into a dataset, secrets are redacted by patterns and a person confirms the list              |
-| Watching live  | The same logs, and the vendor's list of processes | The same reductions, nothing is stored. Only `<pid>.json` is read from `~/.claude/sessions`, not the keys next to it. Of the locks of Codex only whether they are held |
-| Launch         | The harness runs on the user's machine            | It is started only by the user, with the vendor's own permissions and questions, after the checks; the tool asks before the first start in a repository                |
-| Scenario runs  | The agent executes commands and harness hooks     | Sandbox, a copy of the repository, closed network, a list of allowed tools, MCP on mocks, explicit confirmation of trust in the repository before the first run        |
+| Action         | Risk                                              | Measure                                                                                                                                                                                      |
+| -------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Config parsing | Execution of code from the repository             | `parse` only reads files. Hooks, plugins and MCP servers are not started                                                                                                                     |
+| Shared config  | It comes from another repository                  | Only a full commit, loaded by an explicit command over https, ssh or file, without hooks or a checkout; read as data, shown as a diff before it is written                                   |
+| Trace import   | Logs contain code, prompts, secrets               | Sizes and digests are stored, not the content. When prompts are extracted into a dataset, secrets are redacted by patterns and a person confirms the list                                    |
+| Watching live  | The same logs, and the vendor's list of processes | The same reductions, nothing is stored. Only `<pid>.json` is read from `~/.claude/sessions`, not the keys next to it. Of the locks of Codex only whether they are held                       |
+| Launch         | The harness runs on the user's machine            | It is started only by the user, with the vendor's own permissions and questions, after the checks; the tool asks before the first start in a repository and when what runs there has changed |
+| Scenario runs  | The agent executes commands and harness hooks     | Sandbox, a copy of the repository, closed network, a list of allowed tools, MCP on mocks, explicit confirmation of trust in the repository before the first run                              |
 
 ### Other rules
 
