@@ -25,6 +25,9 @@
 - No telemetry. Network use is opt-in: `--tokens api` (sends the counted files to the Anthropic
   count-tokens endpoint), the agent runs and judge votes of `daedalyze run`,
   `dataset generate` and `rules suggest`. Each says what it sends and asks first.
+- The GitHub Action calls no model unless you set `run-label` and the label is on a pull request from your own repository. It
+  then runs the scenarios in the Docker sandbox with the key you gave it. The comment has scores, cost and names of
+  scenarios, no replies and no error texts of runs.
 - The local server listens on loopback only and requires a one-time session token.
 
 Token counts are local by default (`o200k_base`, an approximation that runs low for Claude).

@@ -1,5 +1,5 @@
 /** The result of `dz prove` as GitHub-flavoured Markdown, for a pull request or a README. */
-import { chanceText } from "./dataset-run.ts";
+
 import { plural, vendorName } from "./page.ts";
 import {
   casesText,
@@ -16,6 +16,7 @@ import {
   verdictWord,
 } from "./prove-result.ts";
 import { code, folded, table, text } from "./report-markdown.ts";
+import { chanceText } from "./verdict-text.ts";
 
 export function resultMarkdown(r: ProofResult): string {
   const { arm } = r;

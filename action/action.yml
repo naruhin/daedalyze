@@ -1,5 +1,5 @@
 name: Daedalyze
-description: Lint the agent harness of a pull request and report how it changes what agents load at start. No model calls.
+description: Lint the agent harness of a pull request and report how it changes what agents load at start. Calls a model only if you set a label for it.
 author: Daedalyze
 branding:
   icon: shield
@@ -24,6 +24,27 @@ inputs:
   sarif:
     description: Upload the lint findings to GitHub code scanning.
     default: "true"
+  run-label:
+    description: Setting this label on a pull request runs the scenarios on the version before and after it. They call a model and cost money. Empty, nothing runs. Never for pull requests from forks.
+    default: ""
+  dataset:
+    description: "With run-label: the dataset of scenarios to run; empty for all."
+    default: ""
+  vendor:
+    description: "With run-label: the vendor to run on, e.g. claude-code; empty for those the scenarios name."
+    default: ""
+  model:
+    description: "With run-label: full id of the model of the runs. Needed unless every scenario names one."
+    default: ""
+  max-cost:
+    description: "With run-label: limit in US dollars. Without it nothing starts."
+    default: ""
+  runs:
+    description: "With run-label: runs of each scenario on each version, instead of the number it names."
+    default: ""
+  judge:
+    description: "With run-label: have a model judge the answers. Needs the claude CLI on the runner."
+    default: "false"
   token:
     description: Token for the comment. Needs pull-requests write.
     default: ${{ github.token }}
@@ -72,6 +93,59 @@ runs:
         fi
         echo "ref=$base" >> "$GITHUB_OUTPUT"
 
+    # On `pull_request` GitHub gives a fork no secrets; the last condition holds even where
+    # a repository is set up to send them. A push is another event, so it starts nothing.
+    - name: Run the scenarios before and after the change
+      id: scenarios
+      if: >-
+        inputs.run-label != ''
+        && github.event_name == 'pull_request'
+        && github.event.action == 'labeled'
+        && github.event.label.name == inputs.run-label
+        && github.event.pull_request.head.repo.full_name == github.repository
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_DATASET: ${{ inputs.dataset }}
+        INPUT_VENDOR: ${{ inputs.vendor }}
+        INPUT_MODEL: ${{ inputs.model }}
+        INPUT_MAX_COST: ${{ inputs.max-cost }}
+        INPUT_RUNS: ${{ inputs.runs }}
+        INPUT_JUDGE: ${{ inputs.judge }}
+        BASE: ${{ steps.base.outputs.ref }}
+      run: |
+        out="$RUNNER_TEMP/daedalyze"
+        mkdir -p "$out"
+        args=(run "$INPUT_PATH" --yes --format json --run-store "$out/runs.sqlite")
+        [ -n "$INPUT_DATASET" ] && args+=(--dataset "$INPUT_DATASET")
+        [ -n "$INPUT_VENDOR" ] && args+=(--vendor "$INPUT_VENDOR")
+        [ -n "$INPUT_MODEL" ] && args+=(--model "$INPUT_MODEL")
+        [ -n "$INPUT_MAX_COST" ] && args+=(--max-cost "$INPUT_MAX_COST")
+        [ -n "$INPUT_RUNS" ] && args+=(--runs "$INPUT_RUNS")
+        [ "$INPUT_JUDGE" = "true" ] || args+=(--no-judge)
+        code=3
+        if [ -n "$BASE" ]; then
+          set +e
+          # The progress goes to the log as it comes, the result to the file.
+          node "$GITHUB_ACTION_PATH/dist/daedalyze.mjs" "${args[@]}" --base "$BASE" \
+            2>&1 > "$out/scenarios.json" | tee "$out/scenarios.txt"
+          code=${PIPESTATUS[0]}
+          set -e
+        else
+          echo "daedalyze: no base commit to compare with" | tee "$out/scenarios.txt"
+        fi
+        # 0, 1 and 2 have scores: all passed, some below the threshold, stopped at the limit.
+        if [ "$code" -gt 2 ] || [ ! -s "$out/scenarios.json" ]; then
+          node -e '
+            const { readFileSync, writeFileSync } = require("node:fs");
+            const log = readFileSync(process.argv[1], "utf8");
+            const at = log.lastIndexOf("daedalyze: ");
+            const error = at < 0 ? "see the log of this step" : log.slice(at + 11).trim();
+            writeFileSync(process.argv[2], JSON.stringify({ error }));
+          ' "$out/scenarios.txt" "$out/scenarios.json"
+        fi
+        echo "json=$out/scenarios.json" >> "$GITHUB_OUTPUT"
+
     - name: Report
       id: report
       shell: bash
@@ -80,6 +154,7 @@ runs:
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
         INPUT_FAIL_SCOPE: ${{ inputs.fail-scope }}
         BASE: ${{ steps.base.outputs.ref }}
+        SCENARIOS: ${{ steps.scenarios.outputs.json }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       run: |
         out="$RUNNER_TEMP/daedalyze"
@@ -89,6 +164,7 @@ runs:
         args=(report "$INPUT_PATH" --fail-on "$INPUT_FAIL_ON" --fail-scope "$INPUT_FAIL_SCOPE"
           --sarif "$out/daedalyze.sarif" --json "$out/report.json" --link-base "$link")
         [ -n "$BASE" ] && args+=(--base "$BASE")
+        [ -n "$SCENARIOS" ] && args+=(--scenarios "$SCENARIOS")
         set +e
         node "$GITHUB_ACTION_PATH/dist/daedalyze.mjs" "${args[@]}" > "$out/report.md" 2> "$out/errors.txt"
         code=$?

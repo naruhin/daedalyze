@@ -1,10 +1,18 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { REPORT_MARKER } from "@daedalyze/cli";
+import { REPORT_MARKER, SCENARIOS_END, SCENARIOS_START } from "@daedalyze/cli";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { fitBody, issueOf, MARKER, MAX_BODY, upsertComment } from "../src/comment.ts";
+import {
+  fitBody,
+  issueOf,
+  keepScenarios,
+  MARKER,
+  MAX_BODY,
+  SCENARIOS,
+  upsertComment,
+} from "../src/comment.ts";
 import { annotations, finish, type ReportJson } from "../src/result.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -57,6 +65,24 @@ describe("pull request comment", () => {
       method: "PATCH",
       url: "https://api.github.test/repos/o/r/issues/comments/7",
     });
+  });
+
+  it("keeps the scores of an earlier run, marked once as such, until there are new ones", async () => {
+    expect(SCENARIOS).toEqual([SCENARIOS_START, SCENARIOS_END]);
+    const scores = (text: string) => `${SCENARIOS_START}\n${text}\n${SCENARIOS_END}`;
+    const old = `${MARKER}\nold\n${scores("1.00 → 0.33")}\nmore\n`;
+    const { calls, fetchImpl } = github([[{ id: 7, body: old }]]);
+    await upsertComment(target, `${MARKER}\nnew\n`, fetchImpl);
+    const { body } = JSON.parse(calls.at(-1)?.body ?? "{}") as { body: string };
+    expect(body).toMatch(/^<!-- daedalyze-report -->\nnew\n/);
+    expect(body).toContain("1.00 → 0.33");
+    expect(body).not.toContain("more");
+    expect(body.match(/From an earlier run/g)).toHaveLength(1);
+
+    expect(keepScenarios("next", body).match(/From an earlier run/g)).toHaveLength(1);
+    const fresh = `${MARKER}\n${scores("0.33 → 1.00")}\n`;
+    expect(keepScenarios(fresh, body)).toBe(fresh);
+    expect(keepScenarios("next", `${MARKER}\n${SCENARIOS_START} cut`)).toBe("next");
   });
 
   it("skips without failing when the token cannot write", async () => {
@@ -144,7 +170,10 @@ describe("action.yml", () => {
   const action = parse(readFileSync(join(here, "..", "action.yml"), "utf8")) as {
     inputs: Record<string, { default?: string }>;
     outputs: Record<string, { value: string }>;
-    runs: { using: string; steps: { id?: string; run?: string; uses?: string; env?: object }[] };
+    runs: {
+      using: string;
+      steps: { id?: string; if?: string; run?: string; uses?: string; env?: object }[];
+    };
   };
   const steps = action.runs.steps;
 
@@ -171,6 +200,21 @@ describe("action.yml", () => {
       const writer = steps.find((s) => s.id === id);
       expect(writer?.run ?? "").toContain(`${name}=`);
     }
+  });
+
+  it("runs scenarios only for the label, never for a fork or on another event", () => {
+    const paid = steps.filter((s) => s.run?.includes("args=(run "));
+    expect(paid.map((s) => s.id)).toEqual(["scenarios"]);
+    const conditions = paid[0]?.if?.split("&&").map((c) => c.trim());
+    expect(conditions).toEqual([
+      "inputs.run-label != ''",
+      "github.event_name == 'pull_request'",
+      "github.event.action == 'labeled'",
+      "github.event.label.name == inputs.run-label",
+      "github.event.pull_request.head.repo.full_name == github.repository",
+    ]);
+    for (const name of ["run-label", "max-cost", "model"])
+      expect(action.inputs[name]?.default).toBe("");
   });
 
   it("defaults to failing on new errors only", () => {

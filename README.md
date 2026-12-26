@@ -210,7 +210,7 @@ seconds. An example:
 >
 > - ⚠️ **MCP server browser starts @​acme/browser-mcp without an exact version**<br>→ Name the version you have checked; otherwise a new release runs on your machine unseen.
 
-It takes one step in a workflow; its [README](action/README.md) has the full file with permissions:
+With a label of your choice it can also run your scenarios before and after the change; this calls a model and is off by default. It takes one step in a workflow; its [README](action/README.md) has the full file with permissions:
 
 ```yaml
 - uses: actions/checkout@v7

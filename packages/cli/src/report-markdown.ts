@@ -9,11 +9,24 @@ import type { DriftFinding, LintFinding } from "@daedalyze/engine";
 import type { LoadMode } from "@daedalyze/ir";
 import type { ComponentChange, DeltaEntry } from "@daedalyze/server";
 import { LEVELS } from "./common.ts";
+import {
+  type BeforeAfter,
+  caveats,
+  changeVerdict,
+  isHigher,
+  isLower,
+  scoreText,
+} from "./compare-base.ts";
+import { usd } from "./model.ts";
 import { count, kindName, plural, vendorName } from "./page.ts";
 import type { CrossedLimit, Report } from "./report.ts";
 
 /** First line of the Markdown report; a CI bot finds its earlier comment by it. */
 export const REPORT_MARKER = "<!-- daedalyze-report -->";
+
+/** Around the scores: the comment keeps them when a later report has none. */
+export const SCENARIOS_START = "<!-- daedalyze-scenarios -->";
+export const SCENARIOS_END = "<!-- /daedalyze-scenarios -->";
 
 type Finding = LintFinding | DriftFinding;
 
@@ -85,6 +98,51 @@ const and = (parts: readonly string[]): string =>
     ? (parts[0] ?? "")
     : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 
+/** Scores of the scenarios on the version before the change and on the one after it. */
+function scenarioLines(r: BeforeAfter): string[] {
+  const vendors = [...new Set(r.scenarios.map((s) => s.vendor))];
+  const datasets = new Set(r.scenarios.map((s) => s.dataset));
+  const tools = vendors.length > 1;
+  const word = (s: BeforeAfter["scenarios"][number]) =>
+    isLower(s)
+      ? "🔻 lower"
+      : isHigher(s)
+        ? "🟢 higher"
+        : s.before === null || s.after === null
+          ? "not compared"
+          : "same";
+  // What got worse comes first.
+  const rank = (s: BeforeAfter["scenarios"][number]) => (isLower(s) ? 0 : isHigher(s) ? 1 : 2);
+  const rows = [...r.scenarios].sort((a, b) => rank(a) - rank(b));
+  return [
+    "#### Scenarios before and after this change",
+    "",
+    ...table(
+      ["Scenario", ...(tools ? ["Tool"] : []), "Before", "After", ""],
+      ["---", ...(tools ? ["---"] : []), "---:", "---:", "---"],
+      rows
+        .slice(0, MAX_LISTED)
+        .map((s) => [
+          code(datasets.size > 1 ? `${s.dataset}/${s.scenario}` : s.scenario),
+          ...(tools ? [text(vendorName(s.vendor))] : []),
+          scoreText(s.before),
+          scoreText(s.after),
+          word(s),
+        ]),
+    ),
+    ...(rows.length > MAX_LISTED ? ["", `_…and ${rows.length - MAX_LISTED} more._`] : []),
+    "",
+    ...r.vendors.map(
+      (v) =>
+        `- ${tools ? `${text(vendorName(v.vendor))}: ` : ""}${text(changeVerdict(v.verdict))}.`,
+    ),
+    ...caveats(r).map((line) => `- ${text(line)}`),
+    "",
+    `<sub>Mean scores from 0 to 1 · ${plural(r.runs, "run")} on ${r.models.map(code).join(", ")} · ${usd(r.costUsd)}${r.maxCostUsd === undefined ? "" : ` of at most ${usd(r.maxCostUsd)}`} · before: ${code(r.base.commit.slice(0, 10))}</sub>`,
+    "",
+  ];
+}
+
 export function reportMarkdown(report: Report, options: { linkBase?: string } = {}): string {
   const { linkBase } = options;
   const vendors = [...new Set(report.budget.reports.map((r) => r.vendor))];
@@ -145,12 +203,17 @@ export function reportMarkdown(report: Report, options: { linkBase?: string } = 
   const fixed: Finding[] = [...report.lint.fixed, ...report.drift.findings.fixed];
   const old = report.lint.kept;
   const failed = report.failures.length > 0;
+  const { scenarios } = report;
+  const scores = scenarios && !("error" in scenarios) ? scenarios : null;
+  const lower = scores?.scenarios.filter(isLower).length ?? 0;
   const quiet =
     report.base !== null &&
     entries.length + changes.length + added.length + fixed.length === 0 &&
     crossed.length === 0;
 
   const title = (): string => {
+    if (scores && lower > 0)
+      return `${lower} of ${plural(scores.scenarios.length, "scenario")} score${lower === 1 ? "s" : ""} lower than before`;
     if (!delta) return "what the agents of this repository load";
     const mains = entries.filter((e) => e.agent === null && e.delta !== 0);
     if (mains.length > 0) {
@@ -170,12 +233,16 @@ export function reportMarkdown(report: Report, options: { linkBase?: string } = 
   // ---------- verdict ----------
 
   const verdict: string[] = [];
+  if (scores && lower > 0)
+    verdict.push(
+      `${plural(lower, "scenario")} score${lower === 1 ? "s" : ""} lower than before this change.`,
+    );
   if (added.length > 0) verdict.push(`${plural(added.length, "new finding")}: ${levels(added)}.`);
   for (const c of crossed) verdict.push(`Context budget: ${limitText(c)}.`);
   if (fixed.length > 0) verdict.push(`${plural(fixed.length, "finding")} fixed: ${levels(fixed)}.`);
   const alert = failed
     ? "CAUTION"
-    : added.some((f) => f.level !== "info") || crossed.length > 0
+    : added.some((f) => f.level !== "info") || crossed.length > 0 || lower > 0
       ? "WARNING"
       : fixed.length > 0 && added.length === 0
         ? "TIP"
@@ -187,6 +254,27 @@ export function reportMarkdown(report: Report, options: { linkBase?: string } = 
     if (failed) out.push(`> **The check failed:** ${report.failures.join("; ")}.`, ">");
     out.push(...verdict.map((line) => `> - ${line}`), "");
   }
+
+  // ---------- scenarios ----------
+
+  if (scenarios)
+    out.push(
+      SCENARIOS_START,
+      ...(scores
+        ? scenarioLines(scores)
+        : [
+            "#### Scenarios before and after this change",
+            "",
+            "They did not run, so there are no scores. The message:",
+            "",
+            "```text",
+            ("error" in scenarios ? scenarios.error : "").slice(0, 2000).replace(/`/g, "'"),
+            "```",
+            "",
+          ]),
+      SCENARIOS_END,
+      "",
+    );
 
   // ---------- context ----------
 
@@ -357,7 +445,7 @@ export function reportMarkdown(report: Report, options: { linkBase?: string } = 
             : `token counts from ${method.id}`,
         ]
       : []),
-    "no model was called",
+    ...(scores ? [] : ["no model was called"]),
     `on your machine: ${code(`npx @daedalyze/cli report${report.base ? ` --base ${report.base.commit.slice(0, 10)}` : ""}`)}`,
   ];
   out.push(`<sub>${notes.join(" · ")}</sub>`);

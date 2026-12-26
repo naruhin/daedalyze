@@ -36,7 +36,6 @@ import {
   type ScenarioSummary,
   summarize,
   type UseCount,
-  VERDICT,
   validateDataset,
 } from "@daedalyze/runner";
 import { ADAPTERS, builtinsByVendor } from "@daedalyze/server";
@@ -51,9 +50,17 @@ import {
   pad,
   withCommon,
 } from "./common.ts";
+import {
+  type BaseArms,
+  baseArms,
+  beforeAfter,
+  beforeAfterText,
+  startRefusals,
+} from "./compare-base.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
 import { confirm, type ResolvedModel, resolveModel, usd } from "./model.ts";
 import { program } from "./page.ts";
+import { chanceText, missingText } from "./verdict-text.ts";
 
 const askDoctor = () => `${program()} doctor checks all that a run needs.`;
 
@@ -200,7 +207,7 @@ function sandboxText(sandbox: Sandbox): string {
 function planText(
   plan: Plan,
   estimate: Estimate,
-  options: { maxCost?: number; ablations?: readonly Ablation[]; variant?: boolean },
+  options: { maxCost?: number; ablations?: readonly Ablation[]; variant?: Variant | undefined },
 ): string {
   const scenarios = new Set(
     plan.runs.map((r) => `${r.scenario.dataset}/${r.scenario.scenario.name}`),
@@ -210,20 +217,22 @@ function planText(
   const out = [
     `${plan.runs.length} runs: ${scenarios.size} scenarios on ${vendors.join(", ") || "no vendor"}${
       arms > 0
-        ? ` (${arms} of them ${options.variant ? "with the plan applied" : "without a component, for ablation"})`
+        ? ` (${arms} of them ${options.variant?.share ?? "without a component, for ablation"})`
         : ""
     }`,
   ];
   for (const a of options.ablations ?? []) {
     const runs = plan.runs.filter((r) => r.ablate === a.id).length;
+    if (options.variant && runs === 0) continue;
     const what = [
       ...a.edits.slice(0, 3).map(describeEdit),
       ...(a.edits.length > 3 ? [`${a.edits.length - 3} more files`] : []),
       ...(a.mcpOff.length > 0 ? [`no mock for ${a.mcpOff.join(", ")}`] : []),
+      ...(options.variant?.differs ? [options.variant.differs] : []),
     ];
     const also = a.removed.size > 1 ? `; takes ${a.removed.size - 1} more nodes with it` : "";
     out.push(
-      `  ${options.variant ? "with" : "without"} ${a.label} on ${a.vendor}: ${runs} runs; ${what.join(", ") || "no edits"}${also}`,
+      `  ${options.variant?.arm ?? `without ${a.label}`} on ${a.vendor}: ${runs} runs; ${what.join(", ") || "no edits"}${also}`,
     );
   }
   for (const s of plan.skipped) out.push(`  skipped ${s.scenario} on ${s.vendor}: ${s.reason}`);
@@ -241,27 +250,9 @@ function planText(
 const useText = ({ used, runs }: UseCount) =>
   `used in ${used} of ${runs} run${runs === 1 ? "" : "s"}`;
 
-/** The chance to see such a difference when the component does nothing. */
-export const chanceText = ({ p }: ArmVerdict): string =>
-  p === null ? "" : p < 0.001 ? "p < 0.001" : `p = ${p.toFixed(p < 0.1 ? 3 : 2)}`;
-
 /** Marks a scenario whose runs all ended alike: it shows no difference. */
 export const alwaysText = ({ always }: ArmScenario): string =>
   always ? `, ${always} in every run` : "";
-
-/** What is missing for a verdict: "1 of 3 scenarios, 3 of 5 runs of each". */
-export function missingText({ cases, runs, failed = 0 }: ArmVerdict): string {
-  const telling = cases - failed;
-  const parts = [
-    ...(cases < VERDICT.cases
-      ? [`${cases} of ${VERDICT.cases} scenarios`]
-      : telling < VERDICT.cases
-        ? [`${telling} of ${VERDICT.cases} scenarios that do not always fail`]
-        : []),
-    ...(runs < VERDICT.runs ? [`${runs} of ${VERDICT.runs} runs of each`] : []),
-  ];
-  return parts.join(", ");
-}
 
 /** Skills and agents are picked by their description; hooks, files and servers are not. */
 const pickedByDescription = (id: string) => /^[^:]+:(skill|agent):/.test(id);
@@ -320,7 +311,8 @@ function resultText(
   batch: BatchResult,
   all: ScenarioSummary[],
   threshold: number,
-  labels: ReadonlyMap<string, string>,
+  /** The part about the arms, one line each. */
+  arms: readonly string[],
 ): string {
   const summaries = all.filter((s) => !s.ablated);
   const out: string[] = [""];
@@ -338,7 +330,7 @@ function resultText(
       out.push(`           ${g.label}: ${parts.join(", ")}`);
     }
   }
-  out.push(...armText(compareArms(batch.records), labels));
+  out.push(...arms);
   const blocked = new Map<string, number>();
   for (const r of batch.records)
     for (const target of r.blocked ?? []) blocked.set(target, (blocked.get(target) ?? 0) + 1);
@@ -413,6 +405,8 @@ export interface RunOptions extends CommonOptions {
   scenario?: string[];
   dataset?: string;
   vendor?: string;
+  /** The model of every run, instead of the one its scenario names. */
+  model?: string;
   runs?: string;
   ablate?: string[];
   maxCost?: string;
@@ -432,11 +426,19 @@ export interface RunHooks {
   model?: ModelFn | undefined;
 }
 
-/** A changed harness to run next to the one as it is, one arm per vendor. */
+/** Another version to run next to the harness as it is, one arm per vendor. */
 export interface Variant {
   arms: readonly Ablation[];
-  /** What is changed, for the stored batch. */
-  proposals: readonly string[];
+  /** Its runs in the plan: "with the plan applied". */
+  share: string;
+  /** One run of it: "with the plan". */
+  arm: string;
+  /** What makes the difference, where the arms have no edits to tell. */
+  differs?: string;
+  /** Goes to the options of the stored batch. */
+  stored: Record<string, unknown>;
+  /** Why the runs must not start; the plan is shown all the same. */
+  refusals?: (plan: Plan, maxCost: number | undefined) => string[];
 }
 
 export interface RunOutcome {
@@ -446,6 +448,8 @@ export interface RunOutcome {
   threshold: number;
   labels: ReadonlyMap<string, string>;
   arms: boolean;
+  /** Models the scenarios name, or the one of `--model`. */
+  models: string[];
 }
 
 export const outcomeJson = ({ batchId, batch, threshold }: RunOutcome) => ({
@@ -520,6 +524,9 @@ export async function runScenarios(
     );
   }
   if (scenarios.length === 0) throw new UsageError("no scenarios to run");
+  const { model } = options;
+  if (model !== undefined)
+    scenarios = scenarios.map((s) => ({ ...s, scenario: { ...s.scenario, model } }));
 
   const vendors = runVendors(harness, options.vendor);
   const ablations = new Map<string, Ablation>();
@@ -548,6 +555,12 @@ export async function runScenarios(
     ...(runs !== undefined ? { runs } : {}),
     ablate: [...ablations.values()].map((a) => ({ id: a.id, vendor: a.vendor })),
   });
+  const planned = [...new Set(plan.runs.map((r) => r.vendor))];
+  if (model !== undefined && planned.length > 1)
+    throw new UsageError(
+      `--model names the model of one vendor; choose it with --vendor ${planned.join(" or ")}`,
+    );
+  const refusals = variant?.refusals?.(plan, maxCost) ?? [];
   const judged = judgeSummary(plan);
   const judgedRules = ruleSummary(plan, harness.ir, dataset.rules).judged;
   const judge =
@@ -569,7 +582,7 @@ export async function runScenarios(
         planText(plan, estimate, {
           ...(maxCost !== undefined ? { maxCost } : {}),
           ablations: [...ablations.values()],
-          variant: variant !== undefined,
+          variant,
         }),
       );
       io.stderr(mcpText(mcp));
@@ -581,6 +594,7 @@ export async function runScenarios(
       if (missing.length > 0) {
         io.stderr(`no headless driver yet for ${missing.join(", ")}\n`);
       }
+      for (const why of refusals) io.stderr(`would not start: ${why}\n`);
       return {
         dryRun: {
           plan: plan.runs.map((r) => ({
@@ -625,6 +639,7 @@ export async function runScenarios(
       };
     }
     if (plan.runs.length === 0) throw new UsageError("the plan has no runs");
+    if (refusals.length > 0) throw new UsageError(refusals.join("\n"));
     if (missing.length > 0) {
       throw new UsageError(
         `no headless driver yet for ${missing.join(", ")}; use --vendor, or --dry-run for the plan`,
@@ -667,7 +682,7 @@ export async function runScenarios(
           const why =
             r.status === "completed" ? "" : ` ${r.status}${r.error ? `: ${r.error}` : ""}`;
           const arm = r.ablated
-            ? ` ${variant ? "with" : "without"} ${labels.get(r.ablated) ?? r.ablated}`
+            ? ` ${variant?.arm ?? `without ${labels.get(r.ablated) ?? r.ablated}`}`
             : "";
           const again = r.retried ? `; second try, the first ended with: ${r.retried}` : "";
           const blocked = r.blocked ? `; sandbox blocked ${r.blocked.join(", ")}` : "";
@@ -698,8 +713,9 @@ export async function runScenarios(
           ...(options.dataset ? { dataset: options.dataset } : {}),
           ...(judge ? { judge: judge.pinned.model } : {}),
           ...(options.scenario ? { scenario: options.scenario } : {}),
+          ...(model !== undefined ? { model } : {}),
           ...(variant
-            ? { optimize: variant.proposals }
+            ? variant.stored
             : ablations.size > 0
               ? { ablate: [...ablations.keys()] }
               : {}),
@@ -708,7 +724,8 @@ export async function runScenarios(
       batch.records.map((r) => ({ ...r, batchId })),
     );
     const summaries = summarize(batch.records, threshold);
-    return { batchId, batch, summaries, threshold, labels, arms: ablations.size > 0 };
+    const models = [...new Set(plan.runs.flatMap((r) => r.scenario.scenario.model ?? []))];
+    return { batchId, batch, summaries, threshold, labels, arms: ablations.size > 0, models };
   } finally {
     store.close();
   }
@@ -731,6 +748,11 @@ export function registerRunCommand(
     .option("--scenario <names...>", "only these scenarios (name or dataset/name)")
     .option("--dataset <name>", "only this dataset")
     .option("--vendor <id>", "only this vendor")
+    .option("--model <id>", "model of the runs, instead of the one each scenario names")
+    .option(
+      "--base <ref>",
+      "also run every scenario on the version of a git ref, e.g. origin/main; needs --max-cost and a model",
+    )
     .option("--runs <n>", "runs per scenario and vendor, instead of each scenario's runs")
     .option(
       "--ablate <components...>",
@@ -754,29 +776,71 @@ export function registerRunCommand(
         "run results database (default: in the user data directory)",
       ),
     )
-    .action(async (path: string, options: RunOptions) => {
+    .action(async (path: string, options: RunOptions & { base?: string }) => {
       const harness = await loadHarness(harnessOptions(path, options));
-      const ran = await runScenarios(harness, options, io, hooks);
-      if ("dryRun" in ran) {
-        if (options.format === "json") io.stdout(json(ran.dryRun));
-        onExit(EXIT.ok);
-        return;
-      }
-      const { batch, summaries, threshold, labels } = ran;
-      if (options.format === "json") {
-        io.stdout(
-          json({
-            ...outcomeJson(ran),
-            scenarios: summaries,
-            ...(ran.arms ? { arms: compareArms(batch.records) } : {}),
-            runs: batch.records.map(({ events, ...r }) => ({ ...r, events: events.length })),
-          }),
+      if (options.base && options.ablate)
+        throw new UsageError("--base and --ablate are two comparisons; run them one by one");
+      let base: BaseArms | undefined;
+      try {
+        if (options.base)
+          base = await baseArms(harness, options.base, runVendors(harness, options.vendor), (dir) =>
+            loadHarness(harnessOptions(dir, options)),
+          );
+        const ran = await runScenarios(
+          harness,
+          options,
+          io,
+          hooks,
+          base && baseVariant(base, options.yes === true),
         );
-      } else {
-        io.stdout(resultText(batch, summaries, threshold, labels));
+        if ("dryRun" in ran) {
+          if (options.format === "json") io.stdout(json(ran.dryRun));
+          onExit(EXIT.ok);
+          return;
+        }
+        const { batch, summaries, threshold, labels } = ran;
+        const maxCostUsd = numberOption(options.maxCost, "max-cost", 0);
+        const comparison =
+          base &&
+          beforeAfter(batch, base.copy, {
+            models: ran.models,
+            ...(maxCostUsd !== undefined ? { maxCostUsd } : {}),
+          });
+        if (options.format === "json") {
+          io.stdout(
+            json({
+              ...outcomeJson(ran),
+              ...(comparison ? { comparison } : {}),
+              scenarios: summaries,
+              ...(ran.arms && !comparison ? { arms: compareArms(batch.records) } : {}),
+              runs: batch.records.map(({ events, ...r }) => ({ ...r, events: events.length })),
+            }),
+          );
+        } else {
+          const arms = comparison
+            ? beforeAfterText(comparison).trimEnd().split("\n")
+            : armText(compareArms(batch.records), labels);
+          io.stdout(resultText(batch, summaries, threshold, arms));
+        }
+        // Arms are expected to do worse; only the harness as it is decides the exit code.
+        const failing = summaries.some((s) => !s.ablated && s.passed === false);
+        onExit(failing ? EXIT.findings : batch.status === "partial" ? EXIT.partial : EXIT.ok);
+      } finally {
+        await base?.copy.cleanup();
       }
-      // Arms are expected to do worse; only the harness as it is decides the exit code.
-      const failing = summaries.some((s) => !s.ablated && s.passed === false);
-      onExit(failing ? EXIT.findings : batch.status === "partial" ? EXIT.partial : EXIT.ok);
     });
+}
+
+/** The version of the base next to the present one. */
+function baseVariant({ copy, arms }: BaseArms, unasked: boolean): Variant {
+  const { ref, commit, changed, left } = copy;
+  const more = changed.length > 3 ? ` and ${changed.length - 3} more` : "";
+  return {
+    arms,
+    share: `on the version of ${ref}, ${commit.slice(0, 10)}`,
+    arm: `before the change`,
+    differs: `other in ${changed.slice(0, 3).join(", ")}${more}${left.length > 0 ? `; as now, since git LFS holds them: ${left.join(", ")}` : ""}`,
+    stored: { base: { ref, commit } },
+    refusals: (plan, maxCost) => startRefusals(plan, maxCost, !unasked),
+  };
 }

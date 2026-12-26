@@ -48,7 +48,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I12 | Cursor adapter                        | Important    | L    | Partly (vendors)     | M1         | Deferred    |
 | I13 | Grok adapter                          | Important    | L    | New                  | M1         | Deferred    |
 | I14 | Comparing models                      | Important    | M    | New                  | —          | Not started |
-| I15 | Scenarios in CI by a label            | Important    | M    | Partly (CI)          | —          | Not started |
+| I15 | Scenarios in CI by a label            | Important    | M    | Specified            | —          | In progress |
 | I16 | Usage counted for the whole team      | Important    | M    | New                  | —          | Not started |
 | I17 | Team policy                           | Important    | L    | Partly (Static lint) | —          | Not started |
 | I18 | Comparing two machines                | Important    | M    | New                  | I9         | Not started |
@@ -64,7 +64,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): I15 → D3 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order** (since 2026-12-26): D3 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -84,7 +84,7 @@ The README promises six things. Every one needs a command that does it.
 | Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`        | I8, I14        |
 | Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                    | Export to OTLP |
 | Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources    | I12            |
-| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`; `report` and the Action check a change | L2, I15        |
+| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`; `report` and the Action check a change | L2             |
 
 Launch is not hosting or deployment of agents: that stays a non-goal of `SPEC.md`.
 
@@ -736,6 +736,9 @@ expensive loop, but no task covers it.
   `pull_request_target`.
 - A new push does not start the runs again by itself; the label is set anew.
 - The model is pinned, so that a new one does not look like a regression of the harness.
+
+**State.** Built on 2026-12-26: `dz run --base <ref>`, `dz report --scenarios <file>` and `run-label` of the Action ([SPEC](SPEC.md#ci),
+[how to set it up](../action/README.md#scenarios-on-a-label)). Open: the test in a real repository, below.
 
 **Done when.** In a test repository a pull request that breaks a skill gets a comment with the lower score, and one from a
 fork starts no scenario.

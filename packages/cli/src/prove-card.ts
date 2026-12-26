@@ -6,7 +6,6 @@
  */
 import { readFile, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { chanceText } from "./dataset-run.ts";
 import { UsageError } from "./harness.ts";
 import { usd } from "./model.ts";
 import { vendorName } from "./page.ts";
@@ -20,6 +19,7 @@ import {
   verdictWord,
 } from "./prove-result.ts";
 import { cut, plainText, wrap } from "./style.ts";
+import { chanceText } from "./verdict-text.ts";
 
 /** In every card; a file without it is not overwritten. */
 const MARK = "daedalyze-card";

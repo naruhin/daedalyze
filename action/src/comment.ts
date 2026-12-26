@@ -13,6 +13,11 @@ import { readFileSync } from "node:fs";
 /** First line of the report, as `REPORT_MARKER` of the CLI writes it. */
 export const MARKER = "<!-- daedalyze-report -->";
 
+/** Around the scores of the scenarios, as the CLI writes them. */
+export const SCENARIOS = ["<!-- daedalyze-scenarios -->", "<!-- /daedalyze-scenarios -->"] as const;
+const OUTDATED =
+  "_From an earlier run: a later push is not in these scores. To run the scenarios again, remove the label and set it again._";
+
 /** GitHub rejects comment bodies longer than this. */
 export const MAX_BODY = 65536;
 
@@ -36,6 +41,25 @@ export function fitBody(body: string): string {
   return body.slice(0, MAX_BODY - note.length) + note;
 }
 
+function scenariosOf(body: string): string | undefined {
+  const start = body.indexOf(SCENARIOS[0]);
+  const end = body.indexOf(SCENARIOS[1], start);
+  return start < 0 || end < 0 ? undefined : body.slice(start, end + SCENARIOS[1].length);
+}
+
+/**
+ * The scenarios cost money and run only when somebody asks, the report runs on
+ * every push: scores of an earlier version stay in the comment, marked as such.
+ */
+export function keepScenarios(body: string, earlier: string): string {
+  const old = scenariosOf(earlier);
+  if (old === undefined || scenariosOf(body) !== undefined) return body;
+  const block = old.includes(OUTDATED)
+    ? old
+    : old.replace(SCENARIOS[0], () => `${SCENARIOS[0]}\n${OUTDATED}\n`);
+  return `${body.trimEnd()}\n\n${block}\n`;
+}
+
 /** The pull request number of a `pull_request` or `pull_request_target` event payload. */
 export function issueOf(event: unknown): number | undefined {
   if (typeof event !== "object" || event === null) return undefined;
@@ -57,9 +81,8 @@ export async function upsertComment(
     "user-agent": "daedalyze-action",
   };
   const base = `${target.api.replace(/\/$/, "")}/repos/${target.repository}`;
-  const text = fitBody(body);
 
-  let existing: number | undefined;
+  let existing: { id: number; body?: string } | undefined;
   for (let page = 1; page <= 50 && existing === undefined; page++) {
     const res = await fetchImpl(
       `${base}/issues/${target.issue}/comments?per_page=100&page=${page}`,
@@ -67,10 +90,11 @@ export async function upsertComment(
     );
     if (!res.ok) return skipped(res, "list comments");
     const comments = (await res.json()) as { id: number; body?: string }[];
-    existing = comments.find((c) => c.body?.startsWith(MARKER))?.id;
+    existing = comments.find((c) => c.body?.startsWith(MARKER));
     if (comments.length < 100) break;
   }
 
+  const text = fitBody(keepScenarios(body, existing?.body ?? ""));
   const res =
     existing === undefined
       ? await fetchImpl(`${base}/issues/${target.issue}/comments`, {
@@ -78,7 +102,7 @@ export async function upsertComment(
           headers,
           body: JSON.stringify({ body: text }),
         })
-      : await fetchImpl(`${base}/issues/comments/${existing}`, {
+      : await fetchImpl(`${base}/issues/comments/${existing.id}`, {
           method: "PATCH",
           headers,
           body: JSON.stringify({ body: text }),
