@@ -20,7 +20,7 @@ session logs of Claude Code, Codex and GitHub Copilot CLI on your machine.
   was used. With **Import New Sessions on Opening** in the same menu the plugin does it by itself from then on, in
   the background, whenever this project opens. It is off until you turn it on, and the choice is not shared with
   the project.
-- **+** at the top creates a skill, an agent, a command or an instruction, and shows the files before writing them.
+- **+** at the top creates a skill, an agent, a command, an instruction or a workflow of several agents, and shows the files before writing them.
 - **Fix** in the Fix queue (key `F`) shows the change of the files and writes it once you confirm.
 - **Live** follows a running session of Claude Code, Codex or Copilot CLI on the graph of its harness, and replays past ones. **Notify me** tells when a session waits for you, ended, may be stuck or is close to a compaction.
 - `Ctrl+K` (`⌘K`) in the tool window opens its command palette, `?` a glossary and the keys.

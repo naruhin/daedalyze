@@ -71,26 +71,26 @@ export function WriteDialog({
 
 /** The preview of a patch and the writing of exactly that preview. */
 export function useChange({
-  ops,
+  change,
   ready,
   onWritten,
 }: {
-  ops: EditParams["ops"];
+  change: EditParams;
   /** The patch is complete. */
   ready: boolean;
   onWritten: (files: string[], preview: EditPreview | undefined) => void;
 }) {
   const transport = useTransport();
   const write = useMutation({
-    mutationFn: (id: string) => transport.request("edit/apply", { ops, id }),
+    mutationFn: (id: string) => transport.request("edit/apply", { ...change, id }),
     onError: (error) => {
       if ("code" in error && error.code === ErrorCodes.Stale) void preview.refetch();
     },
     onSuccess: ({ files }): void => onWritten(files, shown),
   });
   const preview = useQuery({
-    queryKey: ["edit/preview", ops],
-    queryFn: ({ signal }) => transport.request("edit/preview", { ops }, signal),
+    queryKey: ["edit/preview", change],
+    queryFn: ({ signal }) => transport.request("edit/preview", change, signal),
     // While it is written the files change by our own hand.
     enabled: ready && !write.isPending && !write.isSuccess,
     staleTime: 0,
@@ -101,7 +101,7 @@ export function useChange({
   const shown = result && "preview" in result ? result.preview : undefined;
 
   // A preview made again, because a file changed meanwhile, has to be read again.
-  const subject = JSON.stringify(ops);
+  const subject = JSON.stringify(change);
   const first = useRef<{ subject: string; id: string } | undefined>(undefined);
   useEffect(() => {
     if (shown && first.current?.subject !== subject) first.current = { subject, id: shown.id };

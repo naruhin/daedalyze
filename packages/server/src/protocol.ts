@@ -7,6 +7,7 @@
  * Versioning: new methods and new optional fields keep `PROTOCOL_VERSION`;
  * renames and removals bump it.
  */
+
 import type { EditField, EditValue, IRPatchOp } from "@daedalyze/adapter-kit";
 import type {
   BudgetFinding,
@@ -27,6 +28,7 @@ import type {
 } from "@daedalyze/ir";
 import type { ArmComparison, RuleStatusRow, RunCoverageReport } from "@daedalyze/runner";
 import type { LabelChange, SessionLabel, SessionSummary } from "@daedalyze/store";
+import type { BlueprintName } from "./blueprints.ts";
 import type { HintKind, HintLimits } from "./hints.ts";
 
 export const PROTOCOL_VERSION = 1;
@@ -79,6 +81,8 @@ export interface InitializeResult {
   tokens: { method: "local" | "api"; id: string };
   /** Vendors `create/plan` can create something for. */
   creates: Creates[];
+  /** Workflows `init/plan` can start with. */
+  blueprints: BlueprintInfo[];
   watch: WatchState;
 }
 
@@ -966,6 +970,7 @@ export interface Methods {
   "rules/get": [RulesParams | undefined, RulesResult];
   "create/plan": [NewComponent, CreatePlan];
   "transfer/plan": [TransferParams, TransferPlan];
+  "init/plan": [InitParams, InitPlanResult];
   "edit/preview": [EditParams, EditResult];
   "edit/apply": [EditApplyParams, EditApplied];
 }
@@ -976,15 +981,17 @@ export type ResultOf<M extends Method> = Methods[M][1];
 
 // ---------- edits ----------
 
-/** A patch of the harness; see `IRPatchOp` of the adapter contract. */
-export interface EditParams {
-  ops: IRPatchOp[];
-}
+/**
+ * A patch of the harness, see `IRPatchOp` of the adapter contract; or what
+ * `init/plan` creates, which the server works out itself: it brings scenario
+ * files, and a client cannot write those with contents of its own.
+ */
+export type EditParams = { ops: IRPatchOp[] } | { init: InitParams };
 
-export interface EditApplyParams extends EditParams {
+export type EditApplyParams = EditParams & {
   /** `EditPreview.id` of the preview the user confirmed. */
   id: string;
-}
+};
 
 /** The preview, or why the patch cannot be written; `op` is an index in `ops`. */
 export type EditResult = { preview: EditPreview } | { refused: { op: number; reason: string }[] };
@@ -1094,6 +1101,43 @@ export type TransferPlan =
       /** It can be done once this is given. */
       needs?: "description";
     };
+
+/** A workflow of several agents to start with, for people to choose from. */
+export interface BlueprintInfo {
+  name: BlueprintName;
+  summary: string;
+  /** The skill that starts it and hands on the work. */
+  skill: string;
+  /** `chain`: one agent after the other. `loop`: they take turns until it is right. */
+  order: "chain" | "loop";
+  agents: { name: string; description: string; readOnly: boolean }[];
+}
+
+/** `init/plan`: what a workflow would create here. */
+export interface InitParams {
+  blueprint: BlueprintName;
+  /** Default: the vendors that have files of their own here. */
+  vendors?: readonly string[];
+}
+
+/** What to know before the files; the files are shown by `edit/preview` with the same `init`. */
+export interface InitFacts {
+  /** The vendors it is for. */
+  vendors: string[];
+  /** Who needs no file, and what stays as it is. */
+  notes: string[];
+  /** What a vendor has no place for. */
+  losses: (TransferLoss & { vendor: string })[];
+  /** The skill that starts a blueprint, and what only the texts ask for. */
+  start?: string;
+  asked: string[];
+  /** What the vendors hold themselves to, by the list of tools of an agent. */
+  held: string[];
+  /** The dataset of the scenarios. */
+  dataset?: string;
+}
+
+export type InitPlanResult = InitFacts | { refused: CreateRefusal[] };
 
 /** A vendor something can be created for. */
 export interface Creates {

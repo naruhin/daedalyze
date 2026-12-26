@@ -95,6 +95,7 @@ scenarios to test it. Both show the files first and write once you confirm. File
 - Start the skill by its name (`/feature-chain` in Claude Code, `$feature-chain` in Codex), or describe a task it is meant for.
 - `dz run --dataset chain --dry-run` shows what a test of it does and costs; see [Testing a harness](TESTING.md). A run calls several
   agents, so each case has a limit of its own, 1 to 3 dollars.
+- In the web UI and the IDEs the same is **Workflow** in the form behind **+**, or "New workflow" in the palette (`Ctrl+K`).
 - The texts are a start. Change the names, steps and criteria to what your project needs.
 
 ## Creating

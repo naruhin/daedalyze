@@ -1,3 +1,5 @@
+import type { BlueprintInfo } from "./protocol.ts";
+
 /**
  * Harnesses to start from, in terms of the IR: an adapter turns them into the
  * files of its vendor. The skill is what the user or the model starts; it hands
@@ -6,6 +8,8 @@
 export interface Blueprint {
   /** What it does, in one sentence. */
   summary: string;
+  /** One agent after the other, or in turns until it is right. */
+  order: BlueprintInfo["order"];
   skill: { name: string; description: string; text: string };
   agents: {
     name: string;
@@ -33,6 +37,7 @@ const notFor = (skill: string, agent: string) => ({
 });
 
 const chain: Blueprint = {
+  order: "chain",
   summary: "a change goes through three agents, one after the other: plan, build, review",
   skill: {
     name: "feature-chain",
@@ -143,6 +148,7 @@ Report only what you can show in the code. Matters of taste are no problems.
 };
 
 const evaluator: Blueprint = {
+  order: "loop",
   summary: "one agent does the work, another checks it, until it is right or three rounds are over",
   skill: {
     name: "refine-loop",
@@ -235,3 +241,19 @@ One line for each criterion: \`PASS\` or \`FAIL\`, the file and line that show i
 export const BLUEPRINTS = { chain, evaluator } satisfies Record<string, Blueprint>;
 export type BlueprintName = keyof typeof BLUEPRINTS;
 export const BLUEPRINT_NAMES = Object.keys(BLUEPRINTS) as BlueprintName[];
+
+export const blueprintInfos = (): BlueprintInfo[] =>
+  BLUEPRINT_NAMES.map((name) => {
+    const { summary, order, skill, agents }: Blueprint = BLUEPRINTS[name];
+    return {
+      name,
+      summary,
+      skill: skill.name,
+      order,
+      agents: agents.map((a) => ({
+        name: a.name,
+        description: a.description,
+        readOnly: a.readOnly === true,
+      })),
+    };
+  });

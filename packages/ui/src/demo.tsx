@@ -108,6 +108,7 @@ const WRITES = new Set([
   "workspace/layers",
   "create/plan",
   "transfer/plan",
+  "init/plan",
   "edit/apply",
   "sessions/label",
 ]);

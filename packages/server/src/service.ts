@@ -32,8 +32,16 @@ import {
   type SessionSummary,
   TraceStore,
 } from "@daedalyze/store";
+import { blueprintInfos } from "./blueprints.ts";
 import { createPlan, createsOf } from "./create.ts";
-import { applyEdit, type FixesOf, fixesFor, previewEdit, StalePreviewError } from "./edit.ts";
+import {
+  applyEdit,
+  type Change,
+  type FixesOf,
+  fixesFor,
+  previewEdit,
+  StalePreviewError,
+} from "./edit.ts";
 import { matchesSearch, searchWords } from "./event-search.ts";
 import { hintConfig } from "./hint-config.ts";
 import {
@@ -55,6 +63,7 @@ import {
   UsageError,
   type VendorReport,
 } from "./host.ts";
+import { initPlan } from "./init.ts";
 import { LiveSessions } from "./live.ts";
 import {
   type AgentRun,
@@ -72,6 +81,7 @@ import {
   type CoverageParams,
   type CoverageResult,
   type CreatePlan,
+  type CreateRefusal,
   type DriftPair,
   type DriftResult,
   type EditApplied,
@@ -88,6 +98,8 @@ import {
   type ImportProgressNotification,
   type ImportResultMessage,
   type InitializeResult,
+  type InitParams,
+  type InitPlanResult,
   type IrParams,
   type LabelParams,
   type LayersParams,
@@ -601,6 +613,7 @@ export class HarnessService {
       })),
       tokens: { method: this.counter.method === "api" ? "api" : "local", id: this.counter.id },
       creates: createsOf(harness),
+      blueprints: blueprintInfos(),
       watch: this.watching,
     };
   }
@@ -758,15 +771,36 @@ export class HarnessService {
     return transferPlan(this.options, params);
   }
 
-  editPreview(params: EditParams): Promise<EditResult> {
-    return previewEdit(this.options, { ops: params.ops }, this.counter);
+  /** What a workflow of several agents would create here. Writes nothing. */
+  async initPlan(params: InitParams): Promise<InitPlanResult> {
+    const plan = await initPlan(this.options, params);
+    if ("refused" in plan) return plan;
+    const { change: _, ...facts } = plan;
+    return facts;
+  }
+
+  /** The files of a workflow come from the server alone, never from a client. */
+  private async changeOf(params: EditParams): Promise<Change | { refused: CreateRefusal[] }> {
+    if ("ops" in params) return { ops: params.ops };
+    const plan = await initPlan(this.options, params.init);
+    return "refused" in plan ? plan : plan.change;
+  }
+
+  async editPreview(params: EditParams): Promise<EditResult> {
+    const change = await this.changeOf(params);
+    if ("refused" in change)
+      return { refused: change.refused.map(({ reason }) => ({ op: 0, reason })) };
+    return previewEdit(this.options, change, this.counter);
   }
 
   /** Writes to the repository: the only method that does. One call at a time. */
   editApply(params: EditApplyParams): Promise<EditApplied> {
     const work = this.writing.then(async () => {
       try {
-        const files = await applyEdit(this.options, { ops: params.ops }, params.id);
+        const change = await this.changeOf(params);
+        if ("refused" in change)
+          throw new StalePreviewError(change.refused.map((r) => r.reason).join("; "));
+        const files = await applyEdit(this.options, change, params.id);
         if (files.length > 0) await this.reload();
         return { files };
       } catch (error) {

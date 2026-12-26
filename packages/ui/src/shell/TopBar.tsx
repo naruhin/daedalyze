@@ -445,7 +445,7 @@ export function TopBar() {
         className="dz-iconbtn"
         onClick={() => useNew.getState().open()}
         aria-label="New component"
-        title="New component: a skill, an agent, a command or an instruction"
+        title="New component or workflow: a skill, an agent, a command, an instruction, or several agents that work together"
       >
         <Icon name="plus" size={16} />
       </button>

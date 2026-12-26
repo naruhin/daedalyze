@@ -55,6 +55,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | D1  | `dz new`: creating components         | Important    | M    | Specified            | M1         | Done        |
 | D2  | `dz init` and blueprints              | Important    | L    | Partly (Blueprints)  | D1, I1     | Done        |
 | D3  | Creating hooks and MCP servers        | Important    | M    | Partly (Editing)     | D1         | Not started |
+| D4  | Workflows on the Structure screen     | Important    | L    | Partly (Builder)     | D3         | Not started |
 | L1  | `dz launch`                           | Important    | M    | Specified            | I9         | Done        |
 | L2  | A trial session                       | Important    | M    | New                  | L1         | Not started |
 | N1  | Trends over time                      | Nice to have | M    | New                  | —          | Not started |
@@ -64,14 +65,14 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): D3 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order** (since 2026-12-26): D3 → D4 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
 Not planned: rankings of developers and costs by person. A tool that watches people gets no data from them.
 
-**Not now:** the workflow canvas, the component library, I13 (Grok), N5 (OpenCode) and new looks of Live. They are much
-work, and Design does not need them: D1 to D3 create a harness without them.
+**Not now:** the component library, I13 (Grok), N5 (OpenCode) and new looks of Live. The workflow canvas is planned again since
+2026-12-26, with a first part in D4.
 
 ### Six words
 
@@ -79,7 +80,7 @@ The README promises six things. Every one needs a command that does it.
 
 | Word    | What it means here                                                                 | Done                                             | Open           |
 | ------- | ---------------------------------------------------------------------------------- | ------------------------------------------------ | -------------- |
-| Design  | Make a harness, or a part of it, that does not exist yet                           | What-if, `dz new` and its form, `dz init`        | D3             |
+| Design  | Make a harness, or a part of it, that does not exist yet                           | What-if, `dz new`, `dz init` and their form      | D3, D4         |
 | Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `report`   | N1, I16, N6    |
 | Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`        | I8, I14        |
 | Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                    | Export to OTLP |
@@ -902,7 +903,8 @@ same, and Copilot CLI got no copy of its own.
 **Problem.** Who starts from nothing gets one example file. How to divide work between agents has to be learnt elsewhere.
 
 **State.** Done: `dz init` and the blueprints `chain` and `evaluator`. No finding for Claude Code and Codex; all four scenarios passed in a
-real run on Claude Code. The other blueprints of `SPEC.md` and a form in the web UI are not built.
+real run on Claude Code. In the web UI they are **Workflow** in the form of D1. The other
+blueprints of `SPEC.md` are not built.
 
 **Scope**
 
@@ -932,6 +934,25 @@ real run on Claude Code. The other blueprints of `SPEC.md` and a form in the web
 - Nothing is started to try it.
 
 **Done when.** A hook and a server can be created for Claude Code and Codex, and a server without a version is refused.
+
+### D4. Workflows on the Structure screen
+
+**Problem.** The two workflows of D2 are ready-made. Whoever wants another order of agents writes the files by hand, and Structure
+shows the links but changes none.
+
+**Scope.** The first part of the workflow builder of `SPEC.md`: on Structure, add an agent or a skill, say who hands work to whom, and
+take such a link away. Dragging from a palette, hooks and MCP servers as nodes and a saved layout come later.
+
+**Requirements**
+
+- Every change goes through the preview: files, findings, tokens, then **Write**.
+- A link says what holds it: a list of the vendor (who may start whom), or only a text, which the model can leave out. A line on a
+  screen must not look like a promise.
+- What a vendor has no place for is named before the files.
+- All of it works with the keyboard; the list next to the graph can do the same.
+
+**Done when.** A chain of three agents is built on the screen for Claude Code and Codex without editing a file, `dz lint` gives no
+`error` for it, and it is clear which links are only asked for.
 
 ### L1. `dz launch`
 
@@ -1029,7 +1050,7 @@ end the tool shows what the session changed and leaves the worktree to the user.
 Planned in `SPEC.md`, but not before the must-have tier is finished and users ask for them:
 
 - The component library and registries, editor forms for every field of every entity (phase 3).
-- The workflow canvas (phase 4).
+- The rest of the workflow canvas (phase 4), after D4.
 - Antigravity CLI, the successor of Gemini CLI. Windsurf, Cline and Amazon Q: through a `custom` source or
   a contributed adapter.
 

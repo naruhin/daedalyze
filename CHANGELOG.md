@@ -13,6 +13,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - `dz init` starts a harness for the vendors you name, with as few files as they need. `dz init --blueprint chain` adds agents that
   plan, build and review a change, `--blueprint evaluator` one agent that does a task and one that checks it. Each comes with scenarios for
   `dz run`. The output says what a vendor has no place for, and what only the texts ask for.
+- **+** in the web UI and the IDE panels makes these workflows too: choose **Workflow**, see who does what and what nothing enforces, then the
+  files.
 - `dz` in a repository without a harness names the command that makes a first file.
 - `dz launch [vendor]` checks the harness and starts Claude Code, Codex or Copilot CLI in this terminal: your own CLI, with your
   login. An error of `lint` or a crossed budget stops the start, `--force` starts anyway, `--check` only checks. `--live` opens

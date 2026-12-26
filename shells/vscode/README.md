@@ -27,7 +27,8 @@ Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS
   denials as they happen, and the tokens each of them added. It only watches. **Notify me** tells when a
   session waits for you, ended, may be stuck or is close to a compaction; you choose which. Past sessions can be replayed on the same graph.
 - **New component.** **+** at the top creates a skill, an agent, a command or an instruction for the vendors of the
-  repository, and shows the files before anything is written.
+  repository, and shows the files before anything is written. **Workflow** in
+  the same form makes several agents that share a task.
 - **Vendors.** What differs between the vendors, such as Claude Code and Codex, in the same repository. A component one of them
   lacks can be copied to it; what is lost on the way is named first.
 - **Components view** in the activity bar: components by vendor and kind with token counts

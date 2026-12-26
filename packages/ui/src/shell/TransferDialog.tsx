@@ -52,7 +52,7 @@ function TransferBody({
   const asks = refused?.needs === "description" || plan.variables;
   const dirty = Boolean(asks) && plan.variables !== wanted;
   const change = useChange({
-    ops: planned?.patch.ops ?? [],
+    change: { ops: planned?.patch.ops ?? [] },
     ready: planned !== undefined,
     onWritten: (files) => {
       onWritten(`Written: ${files.join(", ")}`);

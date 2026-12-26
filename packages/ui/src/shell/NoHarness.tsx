@@ -43,6 +43,9 @@ export function NoHarness() {
           actions={
             <>
               <Button onClick={() => useNew.getState().open(FIRST)}>Create it here</Button>
+              <Button kind="secondary" onClick={() => useNew.getState().open({ kind: "workflow" })}>
+                Start with a workflow
+              </Button>
               {clipboard && (
                 <Button
                   kind="secondary"
