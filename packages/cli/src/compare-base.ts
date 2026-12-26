@@ -116,15 +116,13 @@ export function startRefusals(
   const out: string[] = [];
   if (maxCost === undefined)
     out.push("--base runs every scenario twice: set a limit with --max-cost <usd>");
-  const scenarios = [...new Map(plan.runs.map((r) => [r.scenario.file, r.scenario.scenario]))];
-  const open = scenarios.filter(([, s]) => s.model === undefined).map(([, s]) => s.name);
+  const scenarios = [...new Map(plan.runs.map((r) => [r.scenario.file, r])).values()];
+  const open = scenarios.filter((r) => r.model === undefined).map((r) => r.scenario.scenario.name);
   if (open.length > 0)
     out.push(
       `name the model with --model <id>, or as \`model\` in ${open.slice(0, 3).join(", ")}${open.length > 3 ? ` and ${open.length - 3} more` : ""}: scores of two models cannot be compared`,
     );
-  const moving = new Set(
-    scenarios.flatMap(([, s]) => (s.model && movesOn(s.model) ? s.model : [])),
-  );
+  const moving = new Set(scenarios.flatMap((r) => (r.model && movesOn(r.model) ? r.model : [])));
   for (const model of moving)
     out.push(`${model} stands for a new model now and then: give the full id of one version`);
   if (!asked) {
@@ -190,14 +188,19 @@ export function beforeAfter(
 
 export const scoreText = (n: number | null): string => (n === null ? "-" : n.toFixed(2));
 
-/** Whether the difference is more than chance. In the comparison "with" is the version after. */
-export function changeVerdict(v: ArmVerdict): string {
+/**
+ * Whether the difference is more than chance. In the comparison "with" is the
+ * version after; with `than`, "without" is the one judged against it.
+ */
+export function changeVerdict(v: ArmVerdict, than?: string): string {
   const only = v.onlyIn ? `, but only in one scenario (${v.onlyIn})` : "";
+  const better = `better than ${than ?? "before"}`;
+  const worse = `worse than ${than ?? "before"}`;
   switch (v.kind) {
     case "helps":
-      return `better than before by more than chance, ${chanceText(v)}${only}`;
+      return `${than ? worse : better} by more than chance, ${chanceText(v)}${only}`;
     case "harms":
-      return `worse than before by more than chance, ${chanceText(v)}${only}`;
+      return `${than ? better : worse} by more than chance, ${chanceText(v)}${only}`;
     case "no-difference":
       return `no difference shown in these scenarios, ${chanceText(v)}`;
     default:

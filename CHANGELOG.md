@@ -37,7 +37,11 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - `dz run --base <ref>` runs your scenarios before and after a change, on the version of a git ref and on the present one, and shows both
   scores and whether the difference is more than chance. It needs `--max-cost` and a fixed model. `--model` sets the model of
   the runs.
-- The GitHub Action can do this on a pull request: name a label in `run-label`, and setting it runs the scenarios and puts the scores into
+- `dz run --model <id> --model <id>` runs every scenario on several models and shows whether your harness works with another one: score,
+  cost, tokens and time of each, the scenarios that got worse, the rules that were followed less often, and whether the difference is
+  more than chance. The plan says first how many times the cost grows, and names the scenarios whose own `model` it replaces.
+- `dz runs compare` no longer takes runs on another model for a repeat.
+- The GitHub Action can run the scenarios before and after a change on a pull request: name a label in `run-label`, and setting it runs the scenarios and puts the scores into
   the comment (`dz report --scenarios`). Off by default, and never for pull requests from forks.
 - Fixed: checkboxes and radio buttons of the web UI did not follow the theme in browsers that draw their own, such as Opera GX.
 - Fixed: `dz drift` compared the whole TOML file of a Codex agent, so an agent with the same instructions in Claude Code and Codex

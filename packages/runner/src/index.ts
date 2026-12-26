@@ -12,6 +12,7 @@ export * from "./judge.ts";
 export * from "./mine.ts";
 export * from "./mocks.ts";
 export * from "./model.ts";
+export * from "./models.ts";
 export * from "./prove.ts";
 export * from "./repeat.ts";
 export * from "./rules.ts";

@@ -37,6 +37,8 @@ export interface RunInput {
   index: number;
   /** Ablation arm: id of the component taken out of the run's copy. */
   ablated?: string;
+  /** The model asked for; absent: the vendor's default, or stored before version 5. */
+  model?: string;
   status: string;
   error?: string;
   startedAt: string;
@@ -60,8 +62,8 @@ export interface RunInput {
 export type BatchSummary = BatchInput & { runs: number };
 export type RunSummary = Omit<RunInput, "events">;
 
-/** 2: `judge_cost_usd` and `rules` columns. 3: `ablated`. 4: `blocked`. */
-export const RUNS_VERSION = 4;
+/** 2: `judge_cost_usd` and `rules` columns. 3: `ablated`. 4: `blocked`. 5: `model`. */
+export const RUNS_VERSION = 5;
 
 /** Columns added after version 1, with their types; added in place to an older database. */
 const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
@@ -69,6 +71,7 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["runs", "rules", "TEXT"],
   ["runs", "ablated", "TEXT"],
   ["runs", "blocked", "TEXT"],
+  ["runs", "model", "TEXT"],
 ];
 
 const SCHEMA = `
@@ -175,8 +178,8 @@ export class RunStore {
         `INSERT OR REPLACE INTO runs
          (run_id, batch_id, scenario, dataset, file, vendor, idx, status, error, started_at,
           duration_ms, cost_usd, score, passed, failed, unknown, results, judge_cost_usd, rules,
-          ablated, blocked)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ablated, blocked, model)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       const event = this.db.prepare(
         "INSERT OR REPLACE INTO run_events (run_id, seq, data) VALUES (?, ?, ?)",
@@ -204,6 +207,7 @@ export class RunStore {
           r.rules ? JSON.stringify(r.rules) : null,
           r.ablated ?? null,
           r.blocked && r.blocked.length > 0 ? JSON.stringify(r.blocked) : null,
+          r.model ?? null,
         );
         r.events.forEach((e, seq) => {
           event.run(r.runId, seq, JSON.stringify(e));
@@ -240,7 +244,9 @@ export class RunStore {
   /** Runs of a batch in plan order. */
   runs(batchId: string): RunSummary[] {
     const rows = this.db
-      .prepare("SELECT * FROM runs WHERE batch_id = ? ORDER BY dataset, scenario, vendor, idx")
+      .prepare(
+        "SELECT * FROM runs WHERE batch_id = ? ORDER BY dataset, scenario, vendor, model, idx",
+      )
       .all(batchId) as Record<string, unknown>[];
     return rows.map((row) => ({
       runId: String(row.run_id),
@@ -251,6 +257,7 @@ export class RunStore {
       vendor: String(row.vendor),
       index: Number(row.idx),
       ...(typeof row.ablated === "string" ? { ablated: row.ablated } : {}),
+      ...(typeof row.model === "string" ? { model: row.model } : {}),
       status: String(row.status),
       ...(row.error ? { error: String(row.error) } : {}),
       startedAt: String(row.started_at),
@@ -349,15 +356,18 @@ export class RunStore {
 
   /**
    * Mean cost of runs that reported one, with what their judge cost: of a
-   * scenario on a vendor, or of every scenario.
+   * scenario on a vendor, or of every scenario; with `model` only on that one.
    */
-  averageCost(vendor: string, scenario?: string): number | undefined {
+  averageCost(vendor: string, scenario?: string, model?: string): number | undefined {
     const row = this.db
       .prepare(
         `SELECT avg(cost_usd + coalesce(judge_cost_usd, 0)) AS avg FROM runs
-         WHERE vendor = ? AND cost_usd IS NOT NULL AND status != 'skipped'${scenario !== undefined ? " AND scenario = ?" : ""}`,
+         WHERE vendor = ? AND cost_usd IS NOT NULL AND status != 'skipped'
+         AND (? IS NULL OR scenario = ?) AND (? IS NULL OR model = ?)`,
       )
-      .get(...(scenario !== undefined ? [vendor, scenario] : [vendor])) as { avg: number | null };
+      .get(vendor, scenario ?? null, scenario ?? null, model ?? null, model ?? null) as {
+      avg: number | null;
+    };
     return row.avg ?? undefined;
   }
 }

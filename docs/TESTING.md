@@ -69,6 +69,19 @@ submodules and contents held by git LFS stay as they are now. It starts only wit
 A lower score in a few runs can be chance; the verdict under the table says so. For pull requests the
 [GitHub Action](../action/README.md#scenarios-on-a-label) does this on a label.
 
+`run --model <id> --model <id>` answers whether the harness works with another model as well. Every scenario runs on every model,
+with the same harness, fixtures and judge; the first model is the one the others are measured by.
+
+- The plan says how many times the runs and the cost grow, before you confirm. The cost comes from past runs of these scenarios
+  on each model; without them it goes by the number of runs.
+- `--model` wins over the `model` of a scenario, and the plan names the scenarios where it does. A model belongs to one vendor, so
+  in a repository with several `--vendor` is needed. An agent whose file names a model may keep it; the plan names these too.
+- The result has, for each model, the score, and the cost, tokens and time of an average run. Then come the scenarios that got
+  worse, the rules that were followed less often, and whether the difference is more than chance.
+- A rule counts only with a check in `.daedalyze/rules/` that applied on both models. The output says of how many rules nothing is
+  known; `rules suggest` proposes checks.
+- A scenario below `--threshold` on any of the models gives the exit code 1.
+
 `coverage --source runs` reads the newest batch of baseline runs per scenario and vendor. A
 component is expected when a grader names it (`skill_invoked`, `agent_spawned`, `hook_fired`,
 `instruction_loaded`, `tool_used` of an MCP server's tool); the report says, for each, whether it

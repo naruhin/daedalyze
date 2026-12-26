@@ -84,6 +84,7 @@ export async function testsResult(
       costUsd: b.costUsd,
       runs: b.runs,
       ...(Array.isArray(b.options.ablate) ? { ablated: b.options.ablate.map(String) } : {}),
+      ...(Array.isArray(b.options.models) ? { models: b.options.models.map(String) } : {}),
     })),
     coverage,
     ...(ablation ? { ablation } : {}),

@@ -67,6 +67,7 @@ dz run [path] --dry-run              # plan, cost estimate and sandbox check; ru
 dz run [path] --runs 1 --max-cost 1  # run scenarios in Docker and grade them
 dz run [path] --ablate <component>   # also run them without a skill, rule, agent, hook...
 dz run [path] --base main --model <id> --max-cost 5   # also run them on main: did your change make it better?
+dz run [path] --model <id> --model <id>   # on two models: does your harness still work with the new one?
 dz prove <component> [path]          # does it help? 6 cases, 5 runs each with it and without it, and a verdict
 dz prove <component> [path] --dry-run   # the cases, the plan and the cost; calls and runs nothing
 dz prove <component> --card result.svg   # also as a picture; --format markdown for a pull request

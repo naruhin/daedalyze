@@ -140,6 +140,7 @@ expect:
 ```sh
 dz run --dry-run --ablate security-checklist   # the plan and a cost estimate; runs nothing
 dz run --ablate security-checklist             # your scenarios with the skill and without it
+dz run --model <old> --model <new>             # does the harness still work with a new model?
 ```
 
 - **Grade the result, not only the call.** Without a skill its call is always missing, so `skill_invoked` alone makes

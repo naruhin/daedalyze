@@ -3,6 +3,7 @@ import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import {
   type ArmComparison,
   componentLabel,
+  modelsOf,
   type ProofCase,
   type RunRecord,
   resolveComponents,
@@ -91,14 +92,6 @@ export function useOfCases(arm: ArmComparison, cases: readonly ProofCase[]): Pro
         };
   };
   return { wanted: sum("positive"), unwanted: sum("negative") };
-}
-
-/** Models of the main agent; a subagent may run on another one. */
-export function modelsOf(records: readonly RunRecord[]): string[] {
-  const models = records.flatMap((r) =>
-    r.events.flatMap((e) => (e.type === "model.call" && e.agentPath.length <= 1 ? [e.model] : [])),
-  );
-  return [...new Set(models)].sort();
 }
 
 export const cliText = (cli: HeadlessCli): string => `${cli.install.npm}@${cli.install.version}`;

@@ -244,6 +244,14 @@ describe("run store", () => {
         expect(store.runs("b1")[0]).not.toHaveProperty("ablated");
         expect(store.runs("b1")[0]).not.toHaveProperty("blocked");
         expect(store.ruleRuns("/w/repo", 1).map((r) => r.rules)).toEqual([[]]);
+        // A run of an older version has no model; the cost of a model counts its own runs only.
+        store.putBatch(batch("b3", "2026-01-03T00:00:00Z"), [
+          { ...run("r4", "a", 0.5), batchId: "b3", model: "m2" },
+        ]);
+        expect(store.runs("b3")[0]).toMatchObject({ model: "m2" });
+        expect(store.runs("b1")[0]).not.toHaveProperty("model");
+        expect(store.averageCost("claude-code", "a", "m2")).toBeCloseTo(0.5);
+        expect(store.averageCost("claude-code", "a", "m1")).toBeUndefined();
       } finally {
         store.close();
       }

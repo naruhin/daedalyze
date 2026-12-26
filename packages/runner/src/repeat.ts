@@ -1,7 +1,8 @@
 /**
  * Repeat runs: does running the same dataset again give the same scores?
  * Compares two batches per scenario, vendor and ablation arm, and reports the
- * spread of run scores inside each batch.
+ * spread of run scores inside each batch. Scores of two models are no repeat, so
+ * a row has one model.
  */
 
 /** What a comparison needs of a stored run. */
@@ -10,6 +11,8 @@ export interface RepeatRun {
   scenario: string;
   vendor: string;
   ablated?: string;
+  /** The model asked for; absent: the vendor's default, or a run of an older version. */
+  model?: string;
   status: string;
   score: number | null;
 }
@@ -30,6 +33,7 @@ export interface RepeatRow {
   scenario: string;
   vendor: string;
   ablated?: string;
+  model?: string;
   a: RepeatSide | null;
   b: RepeatSide | null;
   /** b − a; null when either side has no score. */
@@ -49,7 +53,8 @@ export interface RepeatReport {
   maxDelta: number | null;
 }
 
-const keyOf = (r: RepeatRun) => `${r.dataset}\0${r.scenario}\0${r.vendor}\0${r.ablated ?? ""}`;
+const keyOf = (r: RepeatRun) =>
+  [r.dataset, r.scenario, r.vendor, r.ablated ?? "", r.model ?? ""].join("\0");
 
 function side(runs: readonly RepeatRun[]): RepeatSide {
   const ran = runs.filter((r) => r.status !== "skipped");
@@ -94,6 +99,7 @@ export function compareBatches(
       scenario: first.scenario,
       vendor: first.vendor,
       ...(first.ablated ? { ablated: first.ablated } : {}),
+      ...(first.model ? { model: first.model } : {}),
       a: sa,
       b: sb,
       delta,
@@ -111,7 +117,7 @@ export function compareBatches(
   };
 }
 
-/** Whether two batches ran at least one scenario on the same vendor and arm. */
+/** Whether two batches ran at least one scenario on the same vendor, model and arm. */
 export function sharesScenarios(a: readonly RepeatRun[], b: readonly RepeatRun[]): boolean {
   const keys = new Set(a.map(keyOf));
   return b.some((r) => keys.has(keyOf(r)));
