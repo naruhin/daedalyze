@@ -1,0 +1,3 @@
+# Docs
+
+- Write short sentences.

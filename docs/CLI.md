@@ -11,6 +11,7 @@ dz lint   [path] --fix       # the fixes that need no decision: shows the change
 dz budget [path]             # context at session start for the main agent and every agent
 dz budget [path] --base main # change against a git ref, per vendor, agent and component
 dz drift  [path]             # components that differ between the vendors; --all, --fail-on
+dz overview <paths...>       # several repositories in one table; components of the same name that differ
 dz graph  [path]             # --format json|dot|mermaid, --rules to include rule nodes
 
 # Check the setup
@@ -403,6 +404,27 @@ vendor on its own. Below are the commits that changed its harness. `--weeks` tak
 - A merge counts as one commit, at the time of the merge. Changes you did not commit and your personal files leave no mark.
 - Import new sessions first with `dz trace import`. Sessions of Cursor are not read, so it has no trends.
 
+## Several repositories
+
+`dz overview ~/work/shop ~/work/billing` shows a line for each repository: the tools it is set up for, tokens at start and findings by level. Below it are crossed
+budgets, and components of the same kind and name whose content differs:
+
+```
+skill deploy: text
+  A  shop (.claude/skills/deploy/SKILL.md)
+  A  docs (.agents/skills/deploy/SKILL.md)
+  B  billing (.claude/skills/deploy/SKILL.md)
+```
+
+- It says that copies differ, not which one is right or older. The same name may also be two different things.
+- It takes directories on this machine and clones nothing. For all in a directory: `dz overview ~/work/*/`, in PowerShell `dz overview C:\work\*`.
+- Each repository is judged by its own `.daedalyze/config.yaml`, so the numbers are those of `dz lint` and `dz budget` there.
+- Compared are the text, the files next to a `SKILL.md` and the settings; of environment variables and headers only the names. Repositories for
+  different tools are compared by text alone, because each tool has its own format of settings.
+- Not compared: `CLAUDE.md`, `AGENTS.md` and the like, which every repository writes for itself, hooks, which have no names, and personal files.
+- A repository that cannot be read gets a line with the reason. The others are shown, and the exit code is 2. Findings do not change the exit code.
+- `--format json` gives the same for a dashboard of your own.
+
 ## Doctor
 
 `dz doctor` checks what the other commands need: Node.js, `.daedalyze/config.yaml`, the harness, the stores, the session
@@ -447,12 +469,12 @@ Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.3.0). 2 differences
 
 ## Exit codes
 
-| Code | Meaning                                          |
-| ---- | ------------------------------------------------ |
-| 0    | ok                                               |
-| 1    | findings or failing scenarios                    |
-| 2    | a partial run: a cost limit or Ctrl+C stopped it |
-| 3    | configuration or usage error                     |
+| Code | Meaning                                                                       |
+| ---- | ----------------------------------------------------------------------------- |
+| 0    | ok                                                                            |
+| 1    | findings or failing scenarios                                                 |
+| 2    | partial: a cost limit or Ctrl+C stopped a run, or something could not be read |
+| 3    | configuration or usage error                                                  |
 
 `dz launch` gives back the exit code of the CLI it started.
 

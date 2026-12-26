@@ -1459,6 +1459,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 | `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                                                            | no                 |
 | `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works                                    | no                 |
 | `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs                                           | no                 |
+| `daedalyze overview <paths...>`                            | Several repositories in one table, and components of the same name that differ                            | no                 |
 | `daedalyze trends`                                         | Past sessions by week, and before and after a commit that changed the harness                             | no                 |
 | `daedalyze usage export`, `merge`                          | Counts of use of a team, passed on as files                                                               | no                 |
 | `daedalyze policy update`                                  | Copies the config that `extends` names, after a preview                                                   | no                 |
@@ -1517,6 +1518,18 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 - **The launch directory** is that of the file. With another `--launch` the command stops: what loads would differ for that reason alone.
 - A difference is stated as a fact, not as the cause of what an agent did. Permissions and the model are not compared: they are not components of the IR.
 - The exit code is 1 with differences and 0 without. `--format json` gives `repository`, `against`, `differences` with a `text` each, and `notes`.
+
+### Several repositories
+
+`dz overview <paths...>` shows a line for each repository and the components of the same kind and name whose content differs (`packages/engine/src/overview.ts`, `packages/cli/src/overview.ts`).
+
+- **Input.** Local directories; nothing is cloned and no network is used. The same directory twice counts once. `dir/*` that the shell did not expand stands for the directories in `dir` without hidden ones.
+- **A line.** The vendors with files of their own, tokens at start of the main agent, and the findings of `lint` by level. Budgets that are crossed are listed below, those of agents too. Each repository is judged by its own config, so the numbers are those of the single commands there.
+- **Which components.** Instructions, documents, skills, agents, commands, MCP servers and plugins that are in the repository for everyone and are loaded. Left out are files each repository writes for itself (`CLAUDE.md`, `AGENTS.md`, `README.md`, `copilot-instructions.md`, `.cursorrules`), hooks, whose name is their place in a file, rules, which have no name, and permissions.
+- **Content.** Digests of the text, of the files next to a `SKILL.md`, and of the settings, as in a snapshot: line endings and secrets make no difference. No digest is in the output.
+- **Comparing.** Copies for the same vendor are compared. Two repositories without a common vendor are compared by the text alone, since settings have the format of the vendor. Copies that differ inside one repository are the matter of `drift`, and one more copy on a side is no difference.
+- **Words.** The same name is no proof of the same origin, so the output says "different", never "outdated". Copies that are the same share a letter, the most frequent first.
+- **Failures.** A repository that cannot be read has `error` instead of its values and does not stop the others; the exit code is 2. Findings leave it at 0: `lint` and `report` are the gates.
 
 ### Launch
 

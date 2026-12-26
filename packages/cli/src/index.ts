@@ -53,6 +53,7 @@ import { mechanicalFixes } from "./lint-fix.ts";
 import { registerLiveCommand } from "./live.ts";
 import { registerNewCommand } from "./new.ts";
 import { registerOptimizeCommand } from "./optimize.ts";
+import { registerOverviewCommand } from "./overview.ts";
 import { registerPolicyCommands } from "./policy.ts";
 import { registerProveCommand } from "./prove.ts";
 import { registerReportCommand } from "./report.ts";
@@ -447,6 +448,13 @@ export function program(
     hooks.launch,
   );
   registerDriftCommand(root, io, onExit);
+  registerOverviewCommand(
+    root,
+    io,
+    onExit,
+    () => counterFor({ tokens: "local", cache: true }),
+    saveCounter,
+  );
   registerInitCommand(root, io, onExit);
   registerNewCommand(root, io, onExit);
   registerEditCommand(root, io, onExit);

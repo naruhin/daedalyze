@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
 import { isOutsideRepo, type RepoRef } from "@daedalyze/adapter-kit";
 import type { HarnessIR, IRNode, LoadMode } from "@daedalyze/ir";
 import { z } from "zod";
 import { nodeText, SourceReader } from "./content.ts";
+import { digest, lf } from "./digest.ts";
 import { isSecretName, secretShape } from "./secrets.ts";
 import type { TokenCounter } from "./tokens.ts";
 
@@ -71,10 +71,6 @@ export interface Snapshot {
 
 // ---------- making one ----------
 
-const digest = (text: string): string =>
-  createHash("sha256").update(text).digest("hex").slice(0, 16);
-const lf = (text: string): string => text.replace(/\r\n?/g, "\n");
-
 /** Of these only the names count: the values are secrets, or differ from person to person. */
 const NAMES_ONLY = new Set(["env", "headers", "http_headers", "env_http_headers"]);
 
@@ -102,7 +98,8 @@ function canonical(value: unknown, clean: (text: string) => string, key = ""): u
     .map(([name, item]) => [name, canonical(item, clean, name)]);
 }
 
-function settingsOf(node: IRNode, clean: (text: string) => string): string {
+/** A digest of the settings of a component, without values that are or may be secret. */
+export function settingsOf(node: IRNode, clean: (text: string) => string): string {
   const { raw } = node;
   const settings = node.kind === "hook" ? { event: node.rawEvent, on: node.matcher, raw } : { raw };
   return digest(JSON.stringify(canonical(settings, clean)));
