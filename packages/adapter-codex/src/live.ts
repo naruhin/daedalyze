@@ -5,7 +5,7 @@ import {
   type FollowBatch,
   type FollowOptions,
   firstJsonLine,
-  homeDirOf,
+  homeDiskPath,
   isPathUnder,
   JsonlTail,
   type JsonObject,
@@ -53,7 +53,7 @@ const DAY_MS = 24 * 60 * 60_000;
 const text = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined;
 
-const sessionsDir = (repo: RepoRef) => join(homeDirOf(repo), ".codex", "sessions");
+const sessionsDir = (repo: RepoRef) => homeDiskPath(repo, ".codex/sessions");
 
 // ---------- which threads are open ----------
 
@@ -87,7 +87,7 @@ interface OpenThread {
 
 /** Threads with a lock; `undefined` when this Codex keeps none. */
 async function openThreads(repo: RepoRef): Promise<OpenThread[] | undefined> {
-  const dir = join(homeDirOf(repo), ".codex", "thread-writer-locks");
+  const dir = homeDiskPath(repo, ".codex/thread-writer-locks");
   const names = await readdir(dir).catch(() => undefined);
   if (!names) return undefined;
   const locks =

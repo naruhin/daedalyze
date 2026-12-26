@@ -29,10 +29,33 @@ export interface RepoRef {
    */
   homeDir?: string;
   /**
+   * What vendors keep elsewhere than in the home directory, by its path there
+   * (`.codex`). Source files keep that path (`~/.codex/config.toml`), so a moved
+   * directory gives the same IR and the same private places as one in the home.
+   * See `HarnessAdapter.homeVariable`.
+   */
+  movedHome?: Readonly<Record<string, MovedHome>>;
+  /**
    * Per vendor id, the system directory its managed layer is read from. A
    * vendor without an entry has no managed layer. See `HarnessAdapter.managedDir`.
    */
   managedDirs?: Readonly<Record<string, string>>;
+}
+
+export interface MovedHome {
+  /** Absolute path. */
+  path: string;
+  /** It is a file, not a directory. */
+  file?: true;
+}
+
+/** An environment variable that names another place for the directory of a vendor. */
+export interface HomeVariable {
+  name: string;
+  /** The directory it stands for, relative to the home: `.codex`. */
+  directory: string;
+  /** Files next to that directory which move into it. */
+  files?: readonly string[];
 }
 
 /** Layers to read. Adapters read `project` and `local` by default; `user` and `managed` on request. */
@@ -119,6 +142,8 @@ export interface ForbiddenGrants {
   grants: ForbiddenGrant[];
   /** Patterns that mean nothing to this vendor, so nothing can be said of them. */
   unread: string[];
+  /** Patterns the vendor knows and the files do not settle, each with the reason. */
+  unsure?: { denied: string; reason: string; recommendation: string }[];
 }
 
 export interface ForbiddenGrant {
@@ -135,6 +160,8 @@ export interface ForbiddenGrant {
   source?: SourceRef;
   /** The component that brings the rule, when it is not the settings. */
   nodeId?: string;
+  /** What in the shared files settles it with this vendor; else a deny rule for it does. */
+  settledBy?: string;
 }
 
 /** Something the vendor runs on the machine that the IR has no node for. */
@@ -741,6 +768,9 @@ export interface HarnessAdapter {
    * the vendor; a stale entry only makes such a finding disappear.
    */
   builtins?: VendorBuiltins;
+
+  /** How the user moves the vendor's directory out of the home; for `RepoRef.movedHome`. */
+  homeVariable?: HomeVariable;
 
   /**
    * System directory an organization deploys configuration to, for

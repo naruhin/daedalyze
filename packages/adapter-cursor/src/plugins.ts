@@ -216,7 +216,7 @@ async function ofClaude(
         ? { ...user, layer: "user" }
         : null;
     const path = asString((here ?? mine)?.installPath);
-    const dir = from && path ? inside(home.root, path) : null;
+    const dir = from && path ? home.within(path) : null;
     if (!from || !dir) continue;
     const { file, text } = from.at.source;
     const range = rangeOfJson(text, ["enabledPlugins", id]);

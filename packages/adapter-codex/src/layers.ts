@@ -5,9 +5,10 @@ import {
   countLines,
   groupNodes,
   HOME_PREFIX,
-  homeDirOf,
+  homeDiskPath,
+  homeSpot,
   hooksFromEventMap,
-  isSensitiveHomePath,
+  isClosedHomePath,
   type LayerSet,
   leavesRepo,
   lineAt,
@@ -97,13 +98,13 @@ async function projectDir(root: string, owner: string, trusted: boolean): Promis
   };
 }
 
-/** `~/.codex/`. Files the kit calls sensitive, such as `auth.json`, stay closed. */
+/** `~/.codex/`, or where `CODEX_HOME` leads. Files the kit calls sensitive, such as `auth.json`, stay closed. */
 async function userDir(repo: RepoRef): Promise<ConfigDir> {
   const dir = `${HOME_PREFIX}.codex`;
   const file = `${dir}/config.toml`;
   const inHome = (path: string) => path.slice(HOME_PREFIX.length);
   const closed = (path: string) =>
-    !path.startsWith(HOME_PREFIX) || isSensitiveHomePath(inHome(path));
+    !path.startsWith(HOME_PREFIX) || isClosedHomePath(repo, inHome(path));
   const read = async (path: string) => (closed(path) ? null : readHomeText(repo, inHome(path)));
   const text = await read(file);
   return {
@@ -115,8 +116,12 @@ async function userDir(repo: RepoRef): Promise<ConfigDir> {
     read,
     walk: async (path, match) =>
       (await walkHome(repo, inHome(path), match)).map((found) => `${HOME_PREFIX}${found}`),
-    outside: async (path) => closed(path) || leavesRepo(homeDirOf(repo), inHome(path)),
-    absolute: (path) => join(homeDirOf(repo), inHome(path)),
+    outside: async (path) => {
+      if (closed(path)) return true;
+      const at = homeSpot(repo, inHome(path));
+      return leavesRepo(at.root, at.rel);
+    },
+    absolute: (path) => homeDiskPath(repo, inHome(path)),
   };
 }
 

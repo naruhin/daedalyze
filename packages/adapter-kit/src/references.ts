@@ -8,7 +8,7 @@ import { hookOutput } from "./hook-output.ts";
 import { isOutsideRepo, MANAGED_PREFIX, readManagedText } from "./managed.ts";
 import { sortIR } from "./normalize.ts";
 import { AT_DIR, homeAsTilde } from "./shell.ts";
-import { HOME_PREFIX, isSensitiveHomePath, readHomeText } from "./workspace.ts";
+import { HOME_PREFIX, isClosedHomePath, readHomeText } from "./workspace.ts";
 
 /** Inline code spans and Markdown link targets: the places a file path is written. */
 const CODE_SPAN = /`([^`\n]+)`/g;
@@ -199,7 +199,7 @@ const isInHome = (file: string): boolean => file.startsWith(HOME_PREFIX);
 async function textOf(repo: RepoRef, file: string): Promise<string | null> {
   if (isInHome(file)) {
     const rel = file.slice(HOME_PREFIX.length);
-    return isSensitiveHomePath(rel) ? null : readHomeText(repo, rel);
+    return isClosedHomePath(repo, rel) ? null : readHomeText(repo, rel);
   }
   if (!file.startsWith(MANAGED_PREFIX)) return readText(repo.root, file);
   const [vendor = "", ...rel] = file.slice(MANAGED_PREFIX.length).split("/");

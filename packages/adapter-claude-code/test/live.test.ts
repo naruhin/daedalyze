@@ -2,8 +2,9 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type { RepoRef } from "@daedalyze/adapter-kit";
 import type { TraceEvent } from "@daedalyze/ir";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { encodeProjectDir, followTrace, liveSessions } from "../src/index.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "dz-live-"));
@@ -56,10 +57,8 @@ const result = (id: string, fields: object = {}, extra: object = {}) =>
     ...extra,
   });
 
-describe("CLAUDE_CONFIG_DIR", () => {
-  afterEach(() => vi.unstubAllEnvs());
-
-  it("names the sessions of the user's own home, and of no other home", async () => {
+describe("a directory of the user elsewhere than in the home", () => {
+  it("has the sessions, and the usual one does not count", async () => {
     const own = setup();
     own.register(process.pid, { sessionId: "default-profile" });
     const work = join(own.homeDir, ".claude-work");
@@ -76,17 +75,13 @@ describe("CLAUDE_CONFIG_DIR", () => {
     );
     const log = join(work, "projects", encodeProjectDir(own.root), "work-profile.jsonl");
     own.write(log, line("user", { message: { content: "hi" } }));
-    const ids = async (repo: typeof own.repo) =>
+    const ids = async (repo: RepoRef) =>
       (await liveSessions(repo)).map((s) => [s.sessionId, s.source?.path]);
 
-    vi.stubEnv("CLAUDE_CONFIG_DIR", work);
     expect((await ids(own.repo)).map(([id]) => id)).toEqual(["default-profile"]);
-    // os.homedir() reads USERPROFILE on Windows and HOME elsewhere.
-    vi.stubEnv("USERPROFILE", own.homeDir);
-    vi.stubEnv("HOME", own.homeDir);
-    expect(await ids(own.repo)).toEqual([["work-profile", log]]);
-    vi.stubEnv("CLAUDE_CONFIG_DIR", "");
-    expect((await ids(own.repo)).map(([id]) => id)).toEqual(["default-profile"]);
+    expect(await ids({ ...own.repo, movedHome: { ".claude": { path: work } } })).toEqual([
+      ["work-profile", log],
+    ]);
   });
 });
 

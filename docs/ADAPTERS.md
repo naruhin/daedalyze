@@ -37,10 +37,18 @@ Claude Code also loads the files that `CLAUDE.md` imports with `@path`, and read
 is no `CLAUDE.md`. Links to skills and rules are followed inside the repository; links and imports that
 are not read are reported by `dz lint`.
 
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `COPILOT_HOME` move the directory of the vendor; the first takes `~/.claude.json` along.
+An adapter names its variable in `homeVariable`, the core puts the place into `RepoRef.movedHome`, and the helpers for the home
+(`readHomeText`, `walkHome`, `homeSpot`) find the files there. In the IR they keep their usual path, `~/.codex/config.toml`, so the
+result and the closed files are the same. `--home` stands for another machine: then the variables do not count. A vendor that also reads
+the directory of another one, as Cursor does, is taken to find it in the new place; whether it does was not checked. The variables are read from the
+environment of Daedalyze, so one that a vendor gets in another way (`env` in the settings of Claude Code) is not seen.
+
 Known gaps: managed settings of Claude Code that are not files (the claude.ai console, a macOS
-profile, the Windows registry), `CLAUDE_CONFIG_DIR` and `CODEX_HOME`; requirements of Codex that are not
+profile, the Windows registry); requirements of Codex that are not
 files (the cloud, a macOS profile), managed settings of Copilot that are not files (the Windows registry, a macOS
-profile, those of the server) and `COPILOT_HOME`; and whether the user has reviewed a hook, without which Codex does not run it. Nodes defined in TOML
+profile, those of the server); further directories of Copilot from `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` and
+`COPILOT_SKILLS_DIRS`; and whether the user has reviewed a hook, without which Codex does not run it. Nodes defined in TOML
 point at the whole file (`ext.rangePrecision: "file"`).
 
 Codex reads `.codex/` of every directory from the root to the launch directory. Hooks of all of them run. An MCP

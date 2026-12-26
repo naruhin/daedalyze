@@ -327,14 +327,18 @@ policy:
 - **MCP servers** count by what they are, since a name is free to choose: `npm:<package>` and `pypi:<package>`, both also with `@<version>`,
   an address, or `command:<command line>` for all else. `*` stands for any text. An `npx` that also names another registry, runs a
   shell or gets `NODE_OPTIONS` is no longer just its package, and only `command:` can allow it. An empty list allows no server.
-- **Permissions** are written as in the settings of Claude Code, the only tool whose permissions are read so far; for the others the finding is
-  `policy/not-checked`. A shared `deny` or `ask` rule for the same settles it, one in local settings does not. What
-  Claude Code never asks for, such as reading a file, needs a `deny` rule. A finding names the place, not the rule, since rules may hold tokens.
+- **Permissions** are written as in the settings of Claude Code. A shared `deny` or `ask` rule for the same settles it, one in local settings
+  does not. What Claude Code never asks for, such as reading a file, needs a `deny` rule. A finding names the place, not the rule, since rules
+  may hold tokens. What cannot be said for a tool is `policy/not-checked`, with the reason.
+  - **Codex** knows commands, `Bash(git push *)`, and `danger-full-access`, the sandbox switched off. A breach is an `allow` in
+    `.codex/rules/*.rules`, or a config without a sandbox that the organization does not forbid. A shared `prefix_rule` with `prompt` or
+    `forbidden` settles a command. Rules files are read, not run: one with more than plain rules is `policy/not-checked`.
+  - **Copilot CLI** takes no permissions from a repository, and those of a person are not read, so it is always `policy/not-checked`.
 - **Required components** are `instruction`, `skill`, `agent`, `command`, `hook`, `mcpServer` or `plugin`, for every tool of the repository or those
   under `vendors: [claude-code]`. A hook is named by the script or program it starts. Local settings do not count.
 
 An exception from `policy/mcp-server` names the package or address as `component`, one from `policy/permission` the allow rule of the settings, such as
-`"Bash(curl https://docs.example/*)"`, or `"defaultMode: acceptEdits"`, or the forbidden permission itself where the tool never asks.
+`"Bash(curl https://docs.example/*)"`, or `"defaultMode: acceptEdits"`, for Codex `"prefix_rule: git push|pull"` or `"sandbox_mode: danger-full-access"`, or the forbidden permission itself where the tool never asks.
 
 **In a pull request** `dz report --base` goes by the rules, exceptions and policy of the base, so a change cannot excuse itself. What it changes
 of them is listed apart and counts once it is merged. To let something new in, merge the exception first.
@@ -447,6 +451,8 @@ logs, the CLI that answers model calls, Docker with the sandbox image, and the c
 - It changes nothing, uses no network and starts no vendor CLI. Of a key it says that it is set, never its value; whether
   the key works only shows in a run.
 - `--store` and `--run-store` name other files to check.
+- For each vendor it says where the files of the user are read from, and why: the usual directory, `--home`, or the variable of the vendor
+  (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`). A variable that names no directory is a warning.
 
 ### Compare two machines
 

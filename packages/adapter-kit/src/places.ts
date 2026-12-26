@@ -1,9 +1,17 @@
-import { posix, relative, resolve, sep } from "node:path";
+import { posix, resolve } from "node:path";
 import type { Layer } from "@daedalyze/ir";
 import type { RepoRef } from "./adapter.ts";
 import { listDir, readText, realFile, walkLinked } from "./fs.ts";
 import { managedFile, readable } from "./managed.ts";
-import { HOME_PREFIX, homeDirOf, isSensitiveHomePath } from "./workspace.ts";
+import {
+  HOME_PREFIX,
+  homeDirOf,
+  homeDiskPath,
+  homePathOf,
+  homeSpot,
+  inside,
+  isClosedHomePath,
+} from "./workspace.ts";
 
 export type OnUnread = (path: string, target: "outside" | "missing") => void;
 
@@ -14,6 +22,10 @@ export interface Place {
   root: string;
   /** A path in it as the IR writes it. */
   show(rel: string): string;
+  /** The absolute path of a path in it. */
+  path(rel: string): string;
+  /** The path in it of an absolute one, "" for the root itself; null when it is not in it. */
+  within(path: string): string | null;
   read(rel: string): Promise<string | null>;
   list(rel: string): Promise<{ name: string; isDirectory: boolean }[]>;
   /** All files below a directory, links followed. */
@@ -30,6 +42,8 @@ export const repoPlace = (repo: RepoRef): Place => ({
   layer: "project",
   root: repo.root,
   show: (rel) => rel,
+  path: (rel) => resolve(repo.root, rel),
+  within: (path) => inside(repo.root, path),
   read: (rel) => readText(repo.root, rel),
   list: (rel) => listDir(repo.root, rel),
   files: (rel, onUnread) => walkLinked(repo.root, rel, onUnread),
@@ -37,21 +51,48 @@ export const repoPlace = (repo: RepoRef): Place => ({
 
 /** Nothing of the private places of the home is read, also not through a link. */
 export function homePlace(repo: RepoRef): Place {
-  const root = homeDirOf(repo);
-  const closed = async (rel: string) =>
-    isSensitiveHomePath(rel) || isSensitiveHomePath(await realFile(root, rel));
+  const isClosed = (rel: string) => isClosedHomePath(repo, rel);
+  const closed = async (rel: string) => {
+    if (isClosed(rel)) return true;
+    const at = homeSpot(repo, rel);
+    return isClosed(at.shown(await realFile(at.root, at.rel)));
+  };
   return {
     layer: "user",
-    root,
+    root: homeDirOf(repo),
     show: (rel) => `${HOME_PREFIX}${rel}`,
-    read: async (rel) => ((await closed(rel)) ? null : readText(root, rel)),
-    list: async (rel) =>
-      (await closed(rel))
-        ? []
-        : (await listDir(root, rel)).filter((e) => !isSensitiveHomePath(posix.join(rel, e.name))),
-    files: async (rel, onUnread) =>
-      isSensitiveHomePath(rel) ? [] : walkLinked(root, rel, onUnread, isSensitiveHomePath),
+    path: (rel) => homeDiskPath(repo, rel),
+    within: (path) => homePathOf(repo, path),
+    read: async (rel) => {
+      if (await closed(rel)) return null;
+      const at = homeSpot(repo, rel);
+      return readText(at.root, at.rel);
+    },
+    list: async (rel) => {
+      if (await closed(rel)) return [];
+      const at = homeSpot(repo, rel);
+      const entries = await listDir(at.root, at.rel);
+      return entries.filter((e) => !isClosed(posix.join(rel, e.name)));
+    },
+    files: (rel, onUnread) => homeFiles(repo, rel, onUnread),
   };
+}
+
+/** All files below a directory of the home, links followed, without the private places. */
+export async function homeFiles(
+  repo: RepoRef,
+  rel: string,
+  onUnread?: OnUnread,
+): Promise<string[]> {
+  if (isClosedHomePath(repo, rel)) return [];
+  const at = homeSpot(repo, rel);
+  const files = await walkLinked(
+    at.root,
+    at.rel,
+    onUnread && ((path, target) => onUnread(at.shown(path), target)),
+    (path) => isClosedHomePath(repo, at.shown(path)),
+  );
+  return files.map(at.shown);
 }
 
 /** `key`: of `RepoRef.managedDirs`. */
@@ -62,6 +103,8 @@ export function managedPlace(repo: RepoRef, key: string): Place | null {
         layer: "managed",
         root,
         show: (rel) => managedFile(key, rel),
+        path: (rel) => resolve(root, rel),
+        within: (path) => inside(root, path),
         read: (rel) => readable(readText(root, rel), null),
         list: (rel) => readable(listDir(root, rel), []),
         files: (rel) => readable(walkLinked(root, rel), []),
@@ -78,23 +121,15 @@ export function placeOfDir(dir: string, from: Base, repo: Place, home: Place | n
   const path = absolute(dir, from, home);
   if (path === null) return null;
   for (const place of [repo, home]) {
-    const rel = place && inside(place.root, path);
+    const rel = place?.within(path);
     if (place && typeof rel === "string") return { place, dir: rel };
   }
   return null;
 }
 
-/** The path in `root`, "" for the root itself; null when it is not in it. */
-export function inside(root: string, path: string): string | null {
-  const rel = relative(root, path).split(sep).join("/");
-  return rel === ".." || rel.startsWith("../") || posix.isAbsolute(rel) || /^[A-Za-z]:/.test(rel)
-    ? null
-    : rel;
-}
-
 export function absolute(dir: string, from: Base, home: Place | null): string | null {
   if (/^~(?:[\\/]|$)/.test(dir)) return home && resolve(home.root, `.${dir.slice(1)}`);
-  return resolve(from.place.root, from.dir, dir);
+  return resolve(from.place.path(from.dir), dir);
 }
 
 /** A path in a directory, "" for the root of the place. */

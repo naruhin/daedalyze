@@ -12,5 +12,7 @@ export default function ownData(): () => void {
   // The workers start after this and inherit it.
   process.env.XDG_DATA_HOME = join(dir, "data");
   process.env.XDG_CACHE_HOME = join(dir, "cache");
+  // Nor do they read what the developer's vendors keep elsewhere than in the home.
+  for (const name of ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME"]) delete process.env[name];
   return () => rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
 }

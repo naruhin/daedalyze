@@ -3,8 +3,9 @@ import {
   CONFIG_FILE,
   ConfigError,
   HOME_PREFIX,
-  homeDirOf,
-  isSensitiveHomePath,
+  homeFiles,
+  homeSpot,
+  isClosedHomePath,
   type LayerSet,
   leavesRepo,
   type RepoRef,
@@ -47,12 +48,10 @@ export const rootOf = (source: CustomSource): string =>
 /** Whether a file is not to be read: a link on the way leads outside, or to what stays private. */
 export async function isClosed(repo: RepoRef, file: string): Promise<boolean> {
   if (!file.startsWith(HOME_PREFIX)) return leavesRepo(repo.root, file);
-  const [home, rel] = [homeDirOf(repo), file.slice(HOME_PREFIX.length)];
-  return (
-    isSensitiveHomePath(rel) ||
-    (await leavesRepo(home, rel)) ||
-    isSensitiveHomePath(await realFile(home, rel))
-  );
+  const path = file.slice(HOME_PREFIX.length);
+  if (isClosedHomePath(repo, path)) return true;
+  const { root, rel, shown } = homeSpot(repo, path);
+  return (await leavesRepo(root, rel)) || isClosedHomePath(repo, shown(await realFile(root, rel)));
 }
 
 /** Text of a file of a source, wherever the source is. */
@@ -74,16 +73,14 @@ export async function sourceFiles(
   const root = rootOf(source);
   if (inHome(source)) {
     // The config is shared, the home directory is not: what is wrong with one is told, not thrown.
-    const [home, rel] = [homeDirOf(repo), root.slice(HOME_PREFIX.length)];
-    if (await leavesRepo(home, rel)) {
+    const path = root.slice(HOME_PREFIX.length);
+    const at = homeSpot(repo, path);
+    if (await leavesRepo(at.root, at.rel)) {
       onUnread?.(root, "outside");
       return [];
     }
-    const files = await walkLinked(
-      home,
-      rel,
-      (path, reason) => onUnread?.(HOME_PREFIX + path, reason),
-      isSensitiveHomePath,
+    const files = await homeFiles(repo, path, (file, reason) =>
+      onUnread?.(HOME_PREFIX + file, reason),
     );
     return files.map((file) => HOME_PREFIX + file);
   }

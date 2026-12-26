@@ -5,7 +5,6 @@ import {
   type Detection,
   type HarnessAdapter,
   HOME_PREFIX,
-  homeDirOf,
   type LayerSet,
   launchDirOf,
   lineAt,
@@ -32,6 +31,7 @@ import {
   type IRNode,
 } from "@daedalyze/ir";
 import { resolveContext } from "./context.ts";
+import { forbiddenGrants } from "./grants.ts";
 import { handsOn } from "./handoff.ts";
 import { headless } from "./headless.ts";
 import {
@@ -50,6 +50,7 @@ import { type CodexConfig, unrestrictedShell } from "./permissions.ts";
 import { addPlugins, pluginOverrides } from "./plugins.ts";
 import { runs } from "./runs.ts";
 import {
+  homeSkillFiles,
   managedSkills,
   projectSkills,
   SKILL_DIRS,
@@ -105,6 +106,7 @@ const DEFAULT_LAYERS: LayerSet = ["project"];
 export const adapter: HarnessAdapter = {
   id: VENDOR,
   upstream: ">=0.1.0",
+  homeVariable: { name: "CODEX_HOME", directory: ".codex" },
   cli: { command: "codex" },
   harnessFiles: {
     upward: [
@@ -130,6 +132,8 @@ export const adapter: HarnessAdapter = {
   detect,
   parse,
   diagnose,
+  forbiddenGrants: async (_ir, repo, layers, denied) =>
+    forbiddenGrants(await sessionOf(repo, launchPathOf(launchDirOf(repo)), layers), denied),
   managedDir,
   resolveContext,
   traceSources,
@@ -198,7 +202,7 @@ async function diagnose(
   }
   if (layers.includes("user")) {
     for (const place of SKILL_DIRS)
-      await skillFiles(homeDirOf(repo), place, (path, target) =>
+      await homeSkillFiles(repo, place, (path, target) =>
         found.push(unreadLink(VENDOR, `${HOME_PREFIX}${path}`, target)),
       );
   }

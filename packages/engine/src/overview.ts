@@ -59,7 +59,7 @@ async function besideSkill(repo: RepoRef, file: string): Promise<string | undefi
 /** What `compareCopies` needs of one repository: the components it has for everyone and loads. */
 export async function componentCopies(ir: HarnessIR, repo: RepoRef): Promise<ComponentCopy[]> {
   const reader = new SourceReader(repo);
-  const clean = withoutPlaces(repo.root, homeDirOf(repo));
+  const clean = withoutPlaces(repo.root, homeDirOf(repo), repo.movedHome);
   const wanted = (node: IRNode) =>
     NAMED.has(node.kind) &&
     node.layer !== "local" &&

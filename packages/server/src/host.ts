@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { adapter as claudeCode } from "@daedalyze/adapter-claude-code";
 import { adapter as codex } from "@daedalyze/adapter-codex";
 import { adapter as copilotCli } from "@daedalyze/adapter-copilot-cli";
@@ -16,10 +16,11 @@ import {
   foldShared,
   type HarnessAdapter,
   HOME_PREFIX,
-  homeDirOf,
+  homePathOf,
   type LayerSet,
   linkReferences,
   type MinedPrompt,
+  type MovedHome,
   managedFile,
   mergeIR,
   type ReadLog,
@@ -33,6 +34,7 @@ import {
 } from "@daedalyze/adapter-kit";
 import {
   type AcceptedFinding,
+  type BindOptions,
   type BudgetReport,
   bindEvents,
   budgetConfig,
@@ -120,6 +122,32 @@ function managedDirsOf(options: HarnessOptions): Record<string, string> {
   );
 }
 
+/**
+ * What the variables of the vendors move out of the home of this machine. One
+ * without a value counts as not set, a relative one starts at the working
+ * directory, as with the vendors.
+ */
+export function movedHomeOf(env: NodeJS.ProcessEnv = process.env): Record<string, MovedHome> {
+  return Object.fromEntries(
+    ADAPTERS.flatMap(({ homeVariable: variable }): [string, MovedHome][] => {
+      const value = variable && env[variable.name];
+      if (!variable || !value) return [];
+      const path = resolve(value);
+      return [
+        [variable.directory, { path }],
+        ...(variable.files ?? []).map((name): [string, MovedHome] => [
+          name,
+          { path: join(path, name), file: true },
+        ]),
+      ];
+    }),
+  );
+}
+
+/** The home of this machine, or the given one as it is: the variables say nothing about that. */
+export const homeRef = (home?: string): Pick<RepoRef, "homeDir" | "movedHome"> =>
+  home ? { homeDir: resolve(home) } : { homeDir: homedir(), movedHome: movedHomeOf() };
+
 export async function loadHarness(options: HarnessOptions): Promise<Harness> {
   const root = resolve(options.path ?? process.cwd());
   if (!existsSync(root) || !statSync(root).isDirectory()) {
@@ -128,7 +156,7 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
   const repo: RepoRef = {
     root,
     ...(options.launch ? { launchDir: options.launch } : {}),
-    ...(options.home ? { homeDir: resolve(options.home) } : {}),
+    ...(options.home ? { homeDir: resolve(options.home) } : { movedHome: movedHomeOf() }),
     ...(options.user ? { managedDirs: managedDirsOf(options) } : {}),
   };
   const layers: LayerSet = options.user
@@ -345,14 +373,14 @@ function shownPath(repo: RepoRef, path: string): string {
       dir,
       managedFile(vendor, ""),
     ]),
-    [homeDirOf(repo), HOME_PREFIX],
   ];
   for (const [dir, prefix] of bases) {
     const rel = relative(dir, path);
     if (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
       return prefix + toPosix(rel);
   }
-  return toPosix(path);
+  const inHome = homePathOf(repo, path);
+  return inHome === null ? toPosix(path) : HOME_PREFIX + inHome;
 }
 
 function emptyIR(): HarnessIR {
@@ -514,9 +542,11 @@ export function repositorySessions(store: TraceStore, root: string): TraceSessio
   }));
 }
 
-/** Home directory against which logged `~/` paths are compared, if the user layer is read. */
-export const homeOf = (harness: Harness): string | undefined =>
-  harness.repo.homeDir ?? (harness.layers.includes("user") ? homedir() : undefined);
+/** Where logged paths are compared as `~/` ones, if the user layer is read. */
+export function homeOf({ repo, layers }: Harness): Partial<Pick<BindOptions, "home" | "moved">> {
+  const home = repo.homeDir ?? (layers.includes("user") ? homedir() : undefined);
+  return home === undefined ? {} : { home, ...(repo.movedHome ? { moved: repo.movedHome } : {}) };
+}
 
 /** The harness with the vendors that stand apart: what their sessions name is not missing. */
 const withApart = ({ ir, apart }: Harness): HarnessIR =>
@@ -527,10 +557,9 @@ export function bindSession(
   harness: Harness,
   events: readonly TraceEvent[],
 ): ReturnType<typeof bindEvents> {
-  const home = homeOf(harness);
   const bound = bindEvents(withApart(harness), events, {
     root: harness.repo.root,
-    ...(home ? { home } : {}),
+    ...homeOf(harness),
     builtins: builtinsByVendor(),
   });
   if (harness.apart.length === 0) return bound;
@@ -547,14 +576,13 @@ export function coverageReport(
   sessions: readonly TraceSession[],
   options: { minSessions?: number } = {},
 ): CoverageReport {
-  const home = homeOf(harness);
   const aside = new Map(
     harness.apart.flatMap(({ ir }) => ir.nodes.map((node) => [node.id, node.vendor])),
   );
   const vendors = new Set(aside.values());
   const report = coverage(withApart(harness), sessions, {
     root: harness.repo.root,
-    ...(home ? { home } : {}),
+    ...homeOf(harness),
     builtins: builtinsByVendor(),
     gaps: gapsByVendor(),
     budgets: budgetConfig(harness.config),
@@ -616,7 +644,7 @@ export async function importTraces(
   options: ImportOptions = {},
   hooks: { progress?: (p: ImportProgress) => void; signal?: AbortSignal } = {},
 ): Promise<ImportResult> {
-  const repo: RepoRef = { root, homeDir: options.home ? resolve(options.home) : homedir() };
+  const repo: RepoRef = { root, ...homeRef(options.home) };
   const adapters = ADAPTERS.filter(
     (a) => a.traceSources && a.importTrace && (!options.vendor || a.id === options.vendor),
   );
@@ -680,7 +708,7 @@ export async function traceState(
   store: TraceStore | null,
   options: Pick<ImportOptions, "home"> = {},
 ): Promise<TraceState[]> {
-  const repo: RepoRef = { root, homeDir: options.home ? resolve(options.home) : homedir() };
+  const repo: RepoRef = { root, ...homeRef(options.home) };
   const states: TraceState[] = [];
   for (const adapter of ADAPTERS) {
     if (!adapter.traceSources || !adapter.importTrace) continue;
@@ -720,7 +748,7 @@ export interface MineResult {
  * the caller shows it for confirmation before writing anything.
  */
 export async function minePrompts(root: string, options: ImportOptions = {}): Promise<MineResult> {
-  const repo: RepoRef = { root, homeDir: options.home ? resolve(options.home) : homedir() };
+  const repo: RepoRef = { root, ...homeRef(options.home) };
   const adapters = ADAPTERS.filter(
     (a) => a.traceSources && a.minePrompts && (!options.vendor || a.id === options.vendor),
   );
