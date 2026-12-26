@@ -138,6 +138,12 @@ it, and puts both scores into the comment:
 | `deploy-checks`   |   1.00 |  0.33 | 🔻 lower |
 | `review-security` |   1.00 |  1.00 | same     |
 
+Met in fewer runs than before:
+
+- `deploy-checks`: `skill_invoked deploy`, 3 of 3 → 1 of 3
+
+Over all scenarios:
+
 - too little to tell a difference from chance: 2 of 3 scenarios, 3 of 5 runs of each.
 
 This calls a model and costs money, so it is off until you name a label:
@@ -184,7 +190,7 @@ jobs:
 | `runs`      | none    | Runs of each scenario on each version, instead of the number it names                |
 | `judge`     | `false` | `true`: a model judges the answers; the workflow must install the `claude` CLI first |
 
-- **A push starts nothing.** The comment keeps the earlier scores and says that a later push is not in them. To run
+- **A push starts nothing.** The comment keeps the earlier scores, and a warning at the top if some were lower, and says that a later push is not in them. To run
   again, remove the label and set it again.
 - **Never for forks.** The runs start only on the event `pull_request`, for a branch of your own repository. Do not use
   `pull_request_target` with a key: it would hand your secrets to a run on foreign code.

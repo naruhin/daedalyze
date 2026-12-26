@@ -92,7 +92,9 @@ describe("daedalyze run --base", () => {
     expect(stderr).toContain("(2 of them on the version of HEAD, ");
     expect(stderr).toContain("before the change on claude-code: 2 runs; other in .claude/skills/");
     expect(stderr).toContain("claude-code before the change #1 score 1.00");
-    expect(stdout).toContain("LOWER   default/release (claude-code): 1.00 -> 0.00");
+    expect(stdout).toContain(
+      "LOWER   default/release (claude-code): 1.00 -> 0.00\n            skill_invoked deploy: met in 2 of 2 -> 0 of 2 runs\n",
+    );
     expect(stdout).toContain("too little to tell a difference from chance: 1 of 3 scenarios");
     expect(stdout).toContain("4 runs on claude-test-1; cost $0.40");
     const runs = await dz("runs", repo, "--run-store", join(tmp, "runs.sqlite"));
@@ -138,6 +140,7 @@ describe("daedalyze run --base", () => {
     const { code, stdout } = await compare("--yes", "--max-cost", "5");
     expect(code).toBe(EXIT.ok);
     expect(stdout).toContain("same    default/release (claude-code): 1.00 -> 1.00");
+    expect(stdout).not.toContain("met in");
     expect(new Set(started.map((s) => s.model))).toEqual(new Set(["claude-test-2"]));
   }, 60_000);
 });
@@ -157,6 +160,9 @@ describe("daedalyze report --scenarios", () => {
     expect(stdout).toContain("### Daedalyze: 2 of 2 scenarios score lower than before");
     expect(stdout).toContain("> [!WARNING]\n> - 2 scenarios score lower than before this change.");
     expect(stdout).toContain("| `release` | 1.00 | 0.00 | 🔻 lower |");
+    expect(stdout).toContain(
+      "Met in fewer runs than before:\n\n- `release`: `skill_invoked deploy`, 2 of 2 → 0 of 2\n- `second`: ",
+    );
     expect(stdout).toContain("- too little to tell a difference from chance: 2 of 3 scenarios");
     expect(stdout).toContain("8 runs on `claude-test-1` · $0.80 of at most $5.00 · before: `");
     expect(stdout).not.toContain("no model was called");
@@ -179,6 +185,7 @@ describe("daedalyze report --scenarios", () => {
     expect(stdout).toContain("4 runs ended on an error and count for nothing.");
     // The message of a run may hold what nobody has looked at.
     expect(stdout).not.toContain("the CLI broke");
+    expect(stdout).not.toContain("Met in fewer runs");
   }, 60_000);
 
   it("fails when they were asked for and did not run, and refuses another file", async () => {
