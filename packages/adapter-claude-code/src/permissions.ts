@@ -11,8 +11,9 @@ import {
   readText,
   type SourceDiagnostic,
 } from "@daedalyze/adapter-kit";
-import type { Layer } from "@daedalyze/ir";
+import type { IRNode, Layer } from "@daedalyze/ir";
 import { parse as parseJsonc } from "jsonc-parser";
+import { ruleOf, toolList } from "./grants.ts";
 
 /**
  * Whether the settings let the agent run any shell command unasked
@@ -26,6 +27,9 @@ import { parse as parseJsonc } from "jsonc-parser";
  *   otherwise an allow rule also approves a retry outside of it.
  * - A subagent with `permissionMode: bypassPermissions` skips the questions only
  *   when the session does, so agents are not looked at.
+ * - `allowed-tools` of a skill or command allows while that one is active, in
+ *   `-p` also in a folder nobody has trusted. Deny and ask rules go before it,
+ *   and `allowManagedPermissionRulesOnly` switches it off.
  *
  * Only what concerns the whole shell is taken from the rules. Rules for single
  * commands may hold tokens and never leave this module.
@@ -87,6 +91,7 @@ export async function settingsFiles(repo: RepoRef, layers: LayerSet): Promise<Se
 
 export async function unrestrictedShell(
   repo: RepoRef,
+  nodes: readonly IRNode[],
   layers: LayerSet,
   rangeOf: (text: string, path: (string | number)[]) => [number, number],
 ): Promise<SourceDiagnostic[]> {
@@ -128,11 +133,14 @@ export async function unrestrictedShell(
     setting((s) => s.sandbox.allowUnsandboxedCommands) === false;
 
   const found: SourceDiagnostic[] = [];
+  /** Open for the whole session already, so a skill adds nothing. */
+  const open = new Set<string>();
   if (!confined) {
     for (const settings of ruling)
       for (const tool of SHELLS) {
         const index = whole(settings, "allow", tool);
         if (index < 0 || guarded(tool)) continue;
+        open.add(tool);
         found.push(
           report(settings, ["permissions", "allow", index], {
             message: `every ${tool} command runs without asking: the whole tool is in permissions.allow`,
@@ -142,12 +150,16 @@ export async function unrestrictedShell(
       }
   }
 
-  // Any file can forbid the mode.
-  if (files.some((s) => s.permissions.disableBypassPermissionsMode === "disable")) return found;
-  if (guarded("Bash")) return found;
   const bypasses = (s: Settings) => s.permissions.defaultMode === "bypassPermissions";
   const ignored = (s: Settings) => bypasses(s) && (s.layer === "project" || s.layer === "local");
   const inForce = last((s) => (ignored(s) ? undefined : s.permissions.defaultMode));
+  // Any file can forbid the mode.
+  const forbidden = files.some((s) => s.permissions.disableBypassPermissionsMode === "disable");
+  const bypassed = !forbidden && inForce !== undefined && bypasses(inForce);
+  if (!confined && !managedOnly && !bypassed)
+    found.push(...(await openedBySkills(repo, nodes, (tool) => open.has(tool) || guarded(tool))));
+
+  if (forbidden || guarded("Bash")) return found;
   for (const settings of files) {
     if (!ignored(settings) && !(settings === inForce && bypasses(settings))) continue;
     const effective = settings === inForce;
@@ -162,6 +174,46 @@ export async function unrestrictedShell(
           : "Remove it, so that nobody with an older version works without questions.",
       }),
     );
+  }
+  return found;
+}
+
+/** Skills and commands of the repository and the user that allow a whole shell while they are active. */
+async function openedBySkills(
+  repo: RepoRef,
+  nodes: readonly IRNode[],
+  settled: (tool: string) => boolean,
+): Promise<SourceDiagnostic[]> {
+  const found: SourceDiagnostic[] = [];
+  for (const node of nodes) {
+    if (node.kind !== "skill" && node.kind !== "command") continue;
+    // What a plugin or the organization brings is not changed here.
+    if (node.layer === "managed" || node.layer === "plugin") continue;
+    if (node.ext?.notLoaded !== undefined) continue;
+    const raw = (node.raw ?? {}) as Record<string, unknown>;
+    const whole = (list: unknown) =>
+      toolList(list).flatMap((text) => {
+        const rule = ruleOf(text);
+        return rule && rule.what === undefined ? [rule.tool] : [];
+      });
+    const denied = whole(raw["disallowed-tools"]);
+    const allowed = whole(raw["allowed-tools"]);
+    const tools = SHELLS.filter((t) => allowed.includes(t) && !denied.includes(t) && !settled(t));
+    if (tools.length === 0) continue;
+    const { file } = node.source;
+    const text = file.startsWith(HOME_PREFIX)
+      ? await readHomeText(repo, file.slice(HOME_PREFIX.length))
+      : await readText(repo.root, file);
+    const line = (text ?? "")
+      .split(/\r?\n/)
+      .findIndex((l) => /^["']?allowed-tools["']?\s*:/.test(l));
+    found.push({
+      code: "unrestricted-shell",
+      vendor: VENDOR,
+      source: { file, range: line < 0 ? node.source.range : [line + 1, line + 1] },
+      message: `every ${tools.join(" and ")} command runs without asking while ${node.kind} ${node.name} is active: allowed-tools names the whole tool`,
+      recommendation: `Allow the commands it needs, such as ${tools[0]}(npm test *). Without the field Claude Code asks as usual.`,
+    });
   }
   return found;
 }
