@@ -1080,6 +1080,12 @@ Generated and mined scenarios enter the dataset only after a human confirms them
 - Before the start a cost estimate is shown: scenarios × runs × ablation arms × average spend from history. The `--max-cost` cap stops the run and gives a partial result. So does a judge that fails six calls in a row: runs without a score would be paid for in vain.
 - The average spend, with the cost of the judge, is taken from past runs of the same scenario on the same vendor, otherwise from the vendor's average. If there is no history, the estimate is "unknown", and the upper bound is calculated from the scenarios' `max_cost_usd`.
 - The cost of a run is the number its CLI reports. A CLI prices a model it does not know like another one: Claude Code 2.1.288 reported Haiku 5.5 at the price of Sonnet. So the pinned version is raised when a new model comes out.
+- Claude Code reports the cost in its last line, so a run that was killed (a timeout, a stop) has none. Such a cost is not
+  known, which is not zero: the record has `costUnknown`, and totals have `unpriced`, the number of such runs, and are shown as "at least $X".
+  In the limits it counts by an estimate: the tokens in the log of the run at the highest price per token of the runs of the
+  batch on the same model; else the average of past runs of the scenario; else all that was left. Never more than that, since the
+  CLI has the rest of the limit as its own. The batch may stop too early, not too late. Codex and Copilot CLI never report a cost: their
+  runs count for nothing, and the plan warns of it.
 - Starting requires confirmation: the answer `y` in the terminal or the `--yes` flag.
 - Limits are checked before the start of each run: `--max-cost` for the whole launch and `max_cost_usd` per scenario. Runs over the limit are recorded as skipped, and the launch is marked partial (exit code 2). Runs already in progress finish, so with `--parallel N` an overspend of N − 1 runs is possible. Ctrl+C aborts the runs in progress and starts no new ones.
 - A stop (`Ctrl+C`, or **Stop** in the UI) kills the containers of the runs in progress. They are recorded as `error: stopped` without a score, like a run cut off at its cost limit: they say nothing about the harness. Every run is stored as it ends, so an interrupted program loses none that was paid for.

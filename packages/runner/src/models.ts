@@ -1,4 +1,5 @@
 import type { HarnessIR } from "@daedalyze/ir";
+import { runTokens } from "./cost.ts";
 import { type RuleCheck, ruleStatuses } from "./rules.ts";
 import {
   type ArmScenario,
@@ -56,6 +57,8 @@ export interface ModelTotals {
   broken: number;
   score: number | null;
   costUsd: number | null;
+  /** Runs whose cost is not known, which are not in `costUsd`; absent when there are none. */
+  unpriced?: number;
   /** All that the model read, from the cache too; with its subagents. */
   inputTokens: number | null;
   cachedTokens: number | null;
@@ -133,17 +136,6 @@ function meanRun(
   return mean([...groups.values()].map((vs) => mean(vs) as number));
 }
 
-function tokensOf(r: RunRecord): { input: number; cached: number; output: number } | null {
-  const calls = r.events.flatMap((e) => (e.type === "model.call" ? [e] : []));
-  if (calls.length === 0) return null;
-  const sum = (of: (e: (typeof calls)[number]) => number) => calls.reduce((n, e) => n + of(e), 0);
-  return {
-    input: sum((e) => e.inputTokens + (e.cachedTokens ?? 0) + (e.cacheWriteTokens ?? 0)),
-    cached: sum((e) => e.cachedTokens ?? 0),
-    output: sum((e) => e.outputTokens),
-  };
-}
-
 /** `records`: one vendor, every run with one of `models`, no ablation arms. */
 export function compareModels(
   records: readonly RunRecord[],
@@ -181,16 +173,18 @@ export function compareModels(
     models: models.map((model): ModelTotals => {
       const own = records.filter((r) => r.model === model);
       const runs = ended.filter((r) => r.model === model && compared.has(nameOf(r)));
+      const unpriced = runs.filter((r) => r.costUnknown).length;
       return {
         model,
         ranAs: modelsOf(own),
         runs: runs.length,
         broken: own.filter((r) => r.status === "error").length,
         score: meanRun(runs, (r) => r.score),
-        costUsd: meanRun(runs, (r) => r.costUsd),
-        inputTokens: meanRun(runs, (r) => tokensOf(r)?.input),
-        cachedTokens: meanRun(runs, (r) => tokensOf(r)?.cached),
-        outputTokens: meanRun(runs, (r) => tokensOf(r)?.output),
+        costUsd: meanRun(runs, (r) => (r.costUnknown ? undefined : r.costUsd)),
+        ...(unpriced > 0 ? { unpriced } : {}),
+        inputTokens: meanRun(runs, (r) => runTokens(r.events)?.input),
+        cachedTokens: meanRun(runs, (r) => runTokens(r.events)?.cached),
+        outputTokens: meanRun(runs, (r) => runTokens(r.events)?.output),
         durationMs: meanRun(runs, (r) => r.durationMs),
       };
     }),

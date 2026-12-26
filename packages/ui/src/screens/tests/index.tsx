@@ -6,11 +6,11 @@
  * Runs start here too (RunDialog.tsx), after their plan and cost are confirmed;
  * the commands to copy do the same in a terminal.
  */
-import type { ResultOf } from "@daedalyze/server/protocol";
+import { type ResultOf, spentShort, spentText } from "@daedalyze/server/protocol";
 import { useMemo, useState } from "react";
 import { useRpc } from "../../api.ts";
 import { Button } from "../../components.tsx";
-import { formatNumber, plural } from "../../format.ts";
+import { plural } from "../../format.ts";
 import { kindLabel, shortDateTime, vendorLabel } from "../../labels.ts";
 import { useUi } from "../../store.ts";
 import {
@@ -580,7 +580,7 @@ function Batches({ data }: { data: Tests }) {
           <li key={b.batchId}>
             <span className="tx-when">{shortDateTime(b.startedAt)}</span>
             <span>{plural(b.runs, "run")}</span>
-            <span>${formatNumber(Math.round(b.costUsd * 100) / 100)}</span>
+            <span title={b.unpriced ? `Cost: ${spentText(b)}` : undefined}>{spentShort(b)}</span>
             {b.batchId === running ? (
               <LevelTag level="info" word="running" />
             ) : (
