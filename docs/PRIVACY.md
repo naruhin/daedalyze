@@ -1,6 +1,6 @@
 # Privacy and safety
 
-- Only `dz init`, `dz new`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix**, **New component** and **Copy to** in the web UI and
+- Only `dz init`, `dz new`, `dz handoff`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix**, **New component**, **Hand work to** and **Copy to** in the web UI and
   the IDEs (`edit/apply` of the local server) change the harness. They write exactly the change you saw and confirmed, only inside the repository, never in
   `.git`. `dataset` and `rules` commands write to
   `.daedalyze/` as described in their help.
@@ -10,7 +10,8 @@
 - `dz launch` is the exception: it starts the CLI of the vendor on your machine, without a sandbox, as you would yourself. The
   hooks and MCP servers of the repository run then. It starts nothing else, passes on only what you put after `--`, and asks before
   the first start in a repository. The answer is kept in `launched.json` in the user data directory: the path of the
-  repository and the date.
+  repository and the date. A trial (`--patch`, `--without`) makes a git worktree in `trials/` of the same directory. The command
+  removes it when the session never started, or after you said yes; otherwise it stays until you remove it.
 - Your personal files (`~/.claude`, `~/.codex`, `~/.agents`) are read only when you ask: `--user` on the command
   line, **Count personal settings** in the browser (until `dz ui` stops), or the setting of the IDE. Files with
   credentials are never opened.

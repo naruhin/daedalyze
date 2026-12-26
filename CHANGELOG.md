@@ -27,6 +27,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   login. An error of `lint` or a crossed budget stops the start, `--force` starts anyway, `--check` only checks. `--live` opens
   the Live screen for this session, and what is after `--` goes to the CLI. It is no sandbox, so it lists the hooks and
   MCP servers of the repository and asks before the first start there.
+- `dz launch --without <component>` and `--patch <file>` start a trial session: a git worktree of the last commit with the harness changed
+  there, so you can work with a change before you write it. It names what the worktree lacks, lists at the end what the session changed,
+  and deletes nothing without asking.
 - `dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule or agent over to Claude Code, Codex or Copilot
   CLI. It names first what is lost on the way, then shows the files and writes them once you confirm. A counterpart that is there gets
   the text; without one a new component is made, with the text files next to a skill.

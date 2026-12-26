@@ -30,6 +30,7 @@ dz transfer <component> [path] --to codex           # carry it over to another v
 # Work
 dz launch [vendor] [path]                  # checks the harness, then starts claude, codex or copilot in this terminal
 dz launch claude-code -- --continue        # what is after -- goes to that CLI; --live opens the Live screen next to it
+dz launch [vendor] [path] --without <component>  # a trial session in a git worktree, the harness changed there; also --patch
 dz launch [vendor] [path] --check          # only the checks, for scripts: 1 when one would stop the start
 
 # Change
@@ -176,6 +177,15 @@ your login and its own questions: nothing is added to its context and no permiss
   closes with the CLI. Codex and Copilot CLI are listed once their log is written, which may take until the first prompt.
 - The exit code is that of the CLI. Before the start it is 1 when a check stopped it, 3 when you did not agree.
 - The checks are printed on stderr, so that the output of the CLI can go to a file.
+
+**A trial session** lets you work with a change before you write it: `dz launch --without <component>`, repeated for several, or `--patch <file>`
+with the JSON of `dz edit --patch`.
+
+- The session runs in a git worktree of the last commit with the change made there. Your working copy stays as it is. The command says first
+  what the worktree does not have: changes you did not commit, and files that are not in git, such as `.env` or `node_modules`.
+- It is no sandbox: the session can still reach your files by their full path.
+- At the end it lists what the session changed and how to write the change of the harness with `dz edit`. Work stays in the worktree until
+  you remove it; the command for that is shown. If nothing was changed, it asks whether to remove the worktree.
 
 ## Editing
 

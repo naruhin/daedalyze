@@ -31,11 +31,13 @@ import {
   type Terminal,
 } from "./common.ts";
 import { findCommand, type Machine } from "./doctor.ts";
+import { collect, readPatch } from "./edit.ts";
 import { ADAPTERS, type Harness, loadHarness, UsageError } from "./harness.ts";
 import { confirm } from "./model.ts";
 import { count, type Level, Page, plural, program, vendorName } from "./page.ts";
 import { cliCommand, defaultUiDir, listen, openInBrowser } from "./serve.ts";
 import { plainText } from "./style.ts";
+import { openTrial, type Trial } from "./trial.ts";
 
 /** A program with arguments, started without a shell. */
 export interface Start {
@@ -351,6 +353,21 @@ async function openLive(
   }
 }
 
+/** After a trial: what the session did. A worktree without any work may go, if the user says so. */
+async function finish(trial: Trial, io: IO, hooks: LaunchHooks): Promise<void> {
+  const stays = `the worktree of the trial stays in ${plainText(trial.path)}\nWhen you no longer need it: ${plainText(trial.removal)}\n`;
+  // The session is over and has its exit code: nothing here may take its place.
+  try {
+    const { text, empty } = await trial.report();
+    io.stderr(text);
+    if (!empty) return;
+    if (await hooks.confirm("remove the worktree of the trial? [y/N] ")) await trial.discard();
+    else io.stderr(stays);
+  } catch (error) {
+    io.stderr(`${plainText((error as Error).message)}\n${stays}`);
+  }
+}
+
 // ---------- command ----------
 
 interface LaunchOptions extends CommonOptions {
@@ -358,6 +375,8 @@ interface LaunchOptions extends CommonOptions {
   force?: boolean;
   yes?: boolean;
   live?: boolean;
+  patch?: string;
+  without: string[];
 }
 
 export function registerLaunchCommand(
@@ -378,6 +397,13 @@ export function registerLaunchCommand(
     .option("--check", "only the checks: exit code 1 when one of them would stop the start")
     .option("--force", "start although a check failed")
     .option("--live", "also open the Live screen in the browser, for this session")
+    .option("--patch <file>", "try a change first: a session in a git worktree with this patch")
+    .option(
+      "--without <component>",
+      "the same without a component, by id, name or kind:name; can be repeated",
+      collect,
+      [] as string[],
+    )
     .option("--yes", "do not ask before the first start in a repository")
     .option("--launch <dir>", "directory the CLI is started in, relative to the repository")
     .option("--user", "let the checks count the user layer and the managed layer too")
@@ -408,64 +434,100 @@ export function registerLaunchCommand(
           "--check starts nothing: it goes without --force, --live, --yes and --",
         );
 
-      const harness = await loadHarness(harnessOptions(path, options));
-      const cwd = join(harness.repo.root, harness.repo.launchDir ?? ".");
-      if (!existsSync(cwd)) throw new UsageError(`not a directory: ${cwd}`);
-      const adapter = vendorOf(name, harness);
-      const cli = adapter.cli?.command ?? adapter.id;
-      const found = programOf(cli, hooks);
-      const counter = tokens.counter();
-      const checks = [
-        lintCheck(harness, adapter.id),
-        await budgetCheck(harness, adapter.id, counter),
-        cliCheck(adapter, cli, found),
-      ];
-      await tokens.save(counter);
-      const ready = checks.every((c) => c.status === "ok");
-      const title = `Launch ${vendorName(adapter.id)}`;
-
-      if (options.check) {
-        io.stdout(
-          asJson
-            ? json({ repository: harness.repo.root, vendor: adapter.id, ready, checks })
-            : checksText(checks, title, io.terminal),
+      const tries = options.patch !== undefined || options.without.length > 0;
+      if (tries && options.check)
+        throw new UsageError(
+          `--check looks at the repository as it is; what a change does to it shows ${program()} edit`,
         );
-        onExit(ready ? EXIT.ok : EXIT.findings);
-        return;
-      }
-      // On stderr: the output is that of the CLI, and may go into a file.
-      io.stderr(checksText(checks, title, io.terminal));
-      if (!found || !("file" in found)) {
-        io.stderr("not started: the CLI is missing\n");
-        onExit(EXIT.findings);
-        return;
-      }
-      if (!ready && !options.force) {
-        io.stderr("not started. Correct this, or start anyway with --force\n");
-        onExit(EXIT.findings);
-        return;
-      }
+      if (options.patch === "-")
+        throw new UsageError("--patch takes a file here: standard input belongs to the CLI");
+      const patch =
+        options.patch === undefined
+          ? undefined
+          : { file: options.patch, ops: (await readPatch(options.patch)).ops };
 
-      const place = realpathSync.native(harness.repo.root);
-      if (!options.yes && consents()[place] === undefined) {
-        io.stderr(warning(harness, adapter, place));
-        if (!(await hooks.confirm(`start ${vendorName(adapter.id)} here? [y/N] `)))
-          throw new UsageError("not started: answer y, or confirm with --yes");
-        remember(place, io);
-      }
+      const original = await loadHarness(harnessOptions(path, options));
+      const adapter = vendorOf(name, original);
+      const trial = tries
+        ? await openTrial({
+            harness: original,
+            vendor: adapter.id,
+            options,
+            ...(patch ? { patch } : {}),
+            without: options.without,
+          })
+        : undefined;
+      let started = false;
+      const session = async () => {
+        const where = trial?.path ?? path;
+        const harness = trial ? await loadHarness(harnessOptions(trial.path, options)) : original;
+        const cwd = join(harness.repo.root, harness.repo.launchDir ?? ".");
+        if (!existsSync(cwd)) throw new UsageError(`not a directory: ${cwd}`);
+        const cli = adapter.cli?.command ?? adapter.id;
+        const found = programOf(cli, hooks);
+        const counter = tokens.counter();
+        const checks = [
+          lintCheck(harness, adapter.id),
+          await budgetCheck(harness, adapter.id, counter),
+          cliCheck(adapter, cli, found),
+        ];
+        await tokens.save(counter);
+        const ready = checks.every((c) => c.status === "ok");
+        const title = `Launch ${vendorName(adapter.id)}`;
 
-      const live = options.live ? await openLive(path, options, counter, hooks) : undefined;
+        if (options.check) {
+          io.stdout(
+            asJson
+              ? json({ repository: harness.repo.root, vendor: adapter.id, ready, checks })
+              : checksText(checks, title, io.terminal),
+          );
+          onExit(ready ? EXIT.ok : EXIT.findings);
+          return;
+        }
+        // On stderr: the output is that of the CLI, and may go into a file.
+        io.stderr(checksText(checks, title, io.terminal));
+        if (!found || !("file" in found)) {
+          io.stderr("not started: the CLI is missing\n");
+          onExit(EXIT.findings);
+          return;
+        }
+        if (!ready && !options.force) {
+          io.stderr("not started. Correct this, or start anyway with --force\n");
+          onExit(EXIT.findings);
+          return;
+        }
+
+        const place = realpathSync.native(original.repo.root);
+        // What a trial adds to run was never agreed to.
+        if (!options.yes && (consents()[place] === undefined || trial?.addsRuns)) {
+          io.stderr(warning(harness, adapter, trial ? harness.repo.root : place));
+          if (!(await hooks.confirm(`start ${vendorName(adapter.id)} here? [y/N] `)))
+            throw new UsageError("not started: answer y, or confirm with --yes");
+          remember(place, io);
+        }
+
+        const live = options.live ? await openLive(where, options, counter, hooks) : undefined;
+        try {
+          if (live) io.stderr(`Live: ${live.url}\n`);
+          started = true;
+          const code = await hooks.start({
+            file: found.file,
+            args: [...found.args, ...passed],
+            cwd,
+          });
+          onExit(code);
+        } finally {
+          await live?.close();
+          if (live) await tokens.save(counter);
+        }
+      };
       try {
-        if (live) io.stderr(`Live: ${live.url}\n`);
-        const code = await hooks.start({
-          file: found.file,
-          args: [...found.args, ...passed],
-          cwd,
-        });
-        onExit(code);
+        if (trial) io.stderr(trial.about);
+        await session();
       } finally {
-        await live?.close();
-        if (live) await tokens.save(counter);
+        // Until the start there is nothing of the user in it.
+        if (started && trial) await finish(trial, io, hooks);
+        else await trial?.discard();
       }
     });
 }

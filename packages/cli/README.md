@@ -16,6 +16,7 @@ dz drift                # components that differ between the vendors of the repo
 dz optimize             # what to remove so that sessions start with fewer tokens; --apply writes it once you confirm
 dz init --blueprint chain   # start with agents that plan, build and review, and scenarios to test them
 dz new skill my-skill   # create a skill, agent, command, instruction, hook or MCP server for the vendors of the repository
+dz launch --without <component>   # try a session without it, in a git worktree
 dz handoff <component> <agent>   # a step in its text that hands work to an agent
 dz transfer <component> --to codex   # carry it over to another vendor: names what is lost, shows the change
 dz edit <component>     # change or remove a component: shows the change, writes it once you confirm

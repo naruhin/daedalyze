@@ -1414,6 +1414,17 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 - **No runtime of our own.** The session is the vendor's; the tool only watches its log, with `--live`, as Live always does. The server of `--live` ends with the CLI. The page gets the moment of the start (`#/live/new?since=<ms>`), because the session may be there before the page is.
 - **No sandbox.** Hooks and MCP servers of the repository run, as they would without the tool. It is the one command that lets them run outside the sandbox. It says so, lists the hooks and MCP servers it has read, and asks before the first start in a repository. The answer is kept with the path of the repository in `launched.json` in the user data directory; `--yes` answers for one start and is not kept. Runs of scenarios stay in the sandbox.
 
+### Trial sessions
+
+`dz launch --patch <file>` and `--without <component>` start a session with a changed harness that is not written (`packages/cli/src/trial.ts`).
+
+- **Where.** A git worktree of the last commit, detached, in `trials/` of the user data directory: not a temporary directory, since work may stay in it. The change is made there by the adapters, with the preview of `dz edit` on stderr. The working copy is only read; git keeps an entry for the worktree.
+- **What is missing** is named first: changes not committed, files not in git, files git ignores, and which of them are parts of the harness of this vendor. Nothing is copied over.
+- **Checks and consent** are those of `dz launch`, on the changed harness. A change that adds a hook or an MCP server is asked about even where the user agreed before. A trial is no sandbox either.
+- **At the end** the tool lists what the session changed, apart from the change of the trial: edited, new and deleted files, files git ignores, and the number of commits. The exit code stays that of the CLI. The change itself goes into the repository by `dz edit`, and the command for it is shown.
+- **Deleting.** A trial that never started leaves nothing. After a session a worktree without any work is removed when the user says so; one with work is not even asked about, the command to remove it is shown.
+- It needs git and a commit. It does not go with `--check`, nor with a patch from standard input, which belongs to the CLI. Hooks of the repository do not run when the worktree is made; filters of the user's git configuration (LFS) do, as in any checkout.
+
 ### Output in a terminal
 
 `scan`, `lint`, `budget`, `drift` and `coverage` over sessions have a second layout for a person at a terminal: headings, aligned tables, colours by component kind and by level, bars of token shares. It shows the same facts. A file or a pipe gets the plain text, and `--format json` or `sarif` is the same everywhere; scripts must not depend on the terminal layout. Exit codes do not depend on the output. `file:line` is never wrapped, so that terminals can link it. `dz ui` shows the compact logo and the address.

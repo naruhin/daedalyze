@@ -4,7 +4,8 @@ import { execFile } from "node:child_process";
  * Git is run only with plumbing that reads objects (`rev-parse`, `ls-tree`,
  * `cat-file`): no checkout, so no smudge filters, and no index or worktree
  * access, so no fsmonitor. Both are also switched off explicitly, together
- * with hooks, in case a repository's own config sets them.
+ * with hooks, in case a repository's own config sets them. The one exception
+ * is a trial session of `dz launch`, which the user starts: it makes a worktree.
  */
 export const GIT_ARGS = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"];
 export const GIT_ENV = { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" };
