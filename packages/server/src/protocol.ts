@@ -26,7 +26,7 @@ import type {
   TraceEvent,
   TraceEventType,
 } from "@daedalyze/ir";
-import type { ArmComparison, RuleStatusRow, RunCoverageReport } from "@daedalyze/runner";
+import type { ArmComparison, Estimate, RuleStatusRow, RunCoverageReport } from "@daedalyze/runner";
 import type { LabelChange, SessionLabel, SessionSummary } from "@daedalyze/store";
 import type { BlueprintName } from "./blueprints.ts";
 import type { HintKind, HintLimits } from "./hints.ts";
@@ -44,9 +44,9 @@ export const ErrorCodes = {
   ConfigError: -32001,
   /** The session, vendor or agent asked for does not exist. */
   NotFound: -32002,
-  /** Another `trace/import` is running. */
+  /** Another `trace/import`, or another batch of scenario runs, is running. */
   Busy: -32003,
-  /** `edit/apply`: the files changed since the preview. Make a new one. */
+  /** `edit/apply`, `runs/start`: the files changed since the preview or plan. Make a new one. */
   Stale: -32004,
   /** The client cancelled the request (LSP `RequestCancelled`). */
   Cancelled: -32800,
@@ -102,7 +102,8 @@ export interface IrParams {
  * labelled sessions. An import that finds nothing new sends none. `files`: it saw a change of the harness on the disk and read it again.
  */
 export interface ChangedNotification {
-  reason: "reload" | "import" | "label" | "files";
+  /** `runs`: a batch of scenario runs has started or ended here. */
+  reason: "reload" | "import" | "label" | "files" | "runs";
   /** With the reason `files`: what changed, as far as it is known. */
   files?: ChangedFile[];
   /** With the reason `files`: tokens of each vendor's main agent at session start; absent when not counted. */
@@ -908,8 +909,8 @@ export interface BatchInfo {
 }
 
 /**
- * The Tests screen. Read only: runs cost money and start from the CLI,
- * where the plan and its cost are confirmed; `commands` are those to copy.
+ * The Tests screen: what is there and what ran. Runs start with `runs/start`,
+ * or from a terminal with the `commands`.
  */
 export interface TestsResult {
   scenarios: ScenarioInfo[];
@@ -926,6 +927,93 @@ export interface TestsResult {
     arms: (ArmComparison & { label: string })[];
   };
   commands: { dryRun: string; run: string; mine: string; validate: string };
+}
+
+/** `runs/plan`: what a batch of scenario runs would do and cost. Starts nothing. */
+export interface RunParams {
+  /** As `dataset/name`. */
+  scenarios: string[];
+  /** Only these. Default: the vendors of each scenario. */
+  vendors?: string[];
+  /** Runs of each scenario on each vendor. Default: what the scenario says. */
+  runs?: number;
+  /** No run starts once the batch has cost this much. */
+  maxCostUsd: number;
+}
+
+export type RunStartParams = RunParams & {
+  /** `RunPlan.id` of the plan the user confirmed. */
+  id: string;
+};
+
+export interface RunPlan {
+  /** Names exactly this plan; `runs/start` takes it. */
+  id: string;
+  /** Vendors of the harness that scenarios can run on. */
+  vendors: string[];
+  scenarios: { dataset: string; scenario: string; vendor: string; model?: string; runs: number }[];
+  /** Scenarios that name a vendor without a harness here. */
+  skipped: { scenario: string; vendor: string; reason: string }[];
+  /** All of them together. */
+  runs: number;
+  estimate: Estimate;
+  maxCostUsd: number;
+  /** The model that judges, started on this machine; null when no grader needs one. */
+  judge: {
+    graders: number;
+    runs: number;
+    ruleChecks: number;
+    model: string;
+    command: string;
+  } | null;
+  /** The sandbox image is built first, which takes a few minutes. */
+  buildsImage: boolean;
+  /** Why it cannot start now. */
+  blocked: string[];
+  /** Vendors without credentials in the environment of the server: one of the variables is needed. */
+  missingKeys: { vendor: string; variables: string[]; help?: string }[];
+  /** To know before a start, such as a vendor whose cost no limit can stop. */
+  warnings: string[];
+  notes: string[];
+}
+
+/** A scenario on a vendor in a batch that runs. */
+export interface RunScenario {
+  dataset: string;
+  scenario: string;
+  vendor: string;
+  model?: string;
+  runs: number;
+  /** Runs that ran. */
+  ended: number;
+  /** Runs that never started: a limit was reached, or the batch was stopped. */
+  skipped: number;
+  running: boolean;
+  /** Mean over the runs so far. */
+  score: number | null;
+  /** With the judge. */
+  costUsd: number;
+  /** Graders that failed in some run. */
+  failed: { label: string; fail: number; runs: number }[];
+  /** Errors, second tries and blocked addresses, each once. */
+  notes: string[];
+}
+
+/** The batch the server runs, or the last one it ran. */
+export interface RunBatch {
+  batchId: string;
+  /** `building`: the sandbox image. `stopping`: the containers are being stopped. */
+  phase: "building" | "running" | "stopping" | "ended";
+  startedAt: string;
+  endedAt?: string;
+  runs: number;
+  /** Runs that are over, with those that never started. */
+  ended: number;
+  costUsd: number;
+  maxCostUsd: number;
+  scenarios: RunScenario[];
+  /** Why it ended before all its runs. */
+  stopped?: string;
 }
 
 export interface RulesParams {
@@ -984,6 +1072,10 @@ export interface Methods {
   "live/events": [LiveEventsParams, LiveEventsResult];
   "tests/get": [TestsParams | undefined, TestsResult];
   "rules/get": [RulesParams | undefined, RulesResult];
+  "runs/plan": [RunParams, RunPlan];
+  "runs/start": [RunStartParams, RunBatch];
+  "runs/state": [Record<string, never> | undefined, { batch: RunBatch | null }];
+  "runs/cancel": [{ batchId: string }, RunBatch];
   "create/plan": [NewComponent, CreatePlan];
   "transfer/plan": [TransferParams, TransferPlan];
   "handoff/plan": [HandOffParams, HandOffPlan];

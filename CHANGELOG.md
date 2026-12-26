@@ -41,8 +41,15 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   cost, tokens and time of each, the scenarios that got worse, the rules that were followed less often, and whether the difference is
   more than chance. The plan says first how many times the cost grows, and names the scenarios whose own `model` it replaces.
 - `dz runs compare` no longer takes runs on another model for a repeat.
+- The **Tests** screen runs scenarios: choose them, see the runs, the estimate and the cost limit, and start. It shows the score and the cost
+  by scenario while they run, and **Stop** ends them. The runs go on when the page is reloaded or closed. Keys come from the environment of
+  `dz ui` or the IDE; the page never asks for one, and names the variable that is missing.
 - The GitHub Action can run the scenarios before and after a change on a pull request: name a label in `run-label`, and setting it runs the scenarios and puts the scores into
   the comment (`dz report --scenarios`). Off by default, and never for pull requests from forks.
+- `dz run` stores every run as it ends, so an interrupted program no longer loses runs that were paid for.
+- Fixed: a run stopped with `Ctrl+C` while its sandbox was starting went on until its timeout.
+- Fixed: a run cut off by a stop counted as a failure with the score 0. It has no score now.
+- Fixed: scenarios that the newest batch did not get to were shown as not run, although an older batch had their result.
 - Fixed: checkboxes and radio buttons of the web UI did not follow the theme in browsers that draw their own, such as Opera GX.
 - Fixed: `dz drift` compared the whole TOML file of a Codex agent, so an agent with the same instructions in Claude Code and Codex
   always counted as diverged. It now compares the instructions, and `dz budget` counts only them for the agent.

@@ -15,8 +15,7 @@ import type { RulesResult, TestsResult } from "./protocol.ts";
 
 /**
  * The Tests and Rules screens: scenarios, stored runs, coverage, ablation
- * and rule statuses. Read only: runs start from the CLI, where their cost is
- * confirmed.
+ * and rule statuses. Read only: runs start in scenario-runs.ts or from the CLI.
  */
 
 const quote = (path: string) => (/[\s"'$`]/.test(path) ? `"${path.replace(/"/g, '\\"')}"` : path);

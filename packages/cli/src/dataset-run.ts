@@ -1,48 +1,42 @@
-import { randomUUID } from "node:crypto";
-import { describeEdit, type HeadlessCli } from "@daedalyze/adapter-kit";
-import { bindEvents } from "@daedalyze/engine";
+import { describeEdit } from "@daedalyze/adapter-kit";
 import {
   type Ablation,
   type ArmComparison,
   type ArmScenario,
   type ArmVerdict,
   type BatchResult,
-  bindRuleChecks,
-  type CostHistory,
   compareArms,
   compareModels,
   costGrowth,
-  type DockerExec,
-  type Driver,
-  dockerDriver,
   dockerExec,
-  dockerVersion,
   type Estimate,
   ensureImage,
   estimateCost,
-  executePlan,
-  type ImageSpec,
-  imageExists,
-  imageSpec,
   type LoadedScenario,
-  llmGraders,
-  type MockSet,
-  type ModelFn,
   type ModelReport,
-  mcpPlan,
-  missingCredentials,
   type Plan,
   planRuns,
   prepareAblation,
   type RuleCheck,
   resolveComponents,
-  ruleNodes,
   type ScenarioSummary,
   summarize,
   type UseCount,
   validateDataset,
 } from "@daedalyze/runner";
-import { ADAPTERS, builtinsByVendor } from "@daedalyze/server";
+import {
+  costHistory,
+  judgeSummary,
+  judgeText,
+  mcpSummary,
+  mcpText,
+  prepareSandbox,
+  type RunHooks,
+  ruleSummary,
+  runBatch,
+  runVendors,
+  type Sandbox,
+} from "@daedalyze/server";
 import { defaultRunStoreFile, RunStore } from "@daedalyze/store";
 import { type Command, Option } from "commander";
 import {
@@ -71,82 +65,11 @@ import {
   replacedModels,
 } from "./compare-models.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
-import { confirm, type ResolvedModel, resolveModel, usd } from "./model.ts";
+import { confirm, resolveModel, usd } from "./model.ts";
 import { program } from "./page.ts";
 import { chanceText, missingText } from "./verdict-text.ts";
 
 const askDoctor = () => `${program()} doctor checks all that a run needs.`;
-
-/** Where `run` starts the vendor CLIs; replaceable in tests. */
-export interface SandboxHooks {
-  exec?: DockerExec;
-  hostEnv?: NodeJS.ProcessEnv;
-}
-
-/** The Docker side of a plan: what must exist before the runs can start. */
-interface Sandbox {
-  docker: string | null;
-  image: ImageSpec;
-  imageReady: boolean;
-  /** Vendor → host variables of which none is set. */
-  missingCredentials: Record<string, readonly string[]>;
-  warnings: string[];
-  drivers: Record<string, Driver>;
-}
-
-/**
- * Drivers for the planned vendors: an adapter's own `run`, else its headless
- * CLI in Docker. Checks Docker, the image and the credentials without
- * starting anything.
- */
-async function prepareSandbox(
-  plan: Pick<Plan, "runs">,
-  hooks: SandboxHooks,
-  planned: Iterable<string> = plan.runs.map((r) => r.vendor),
-): Promise<Sandbox | null> {
-  const exec = hooks.exec ?? dockerExec;
-  const hostEnv = hooks.hostEnv ?? process.env;
-  const drivers: Record<string, Driver> = {};
-  const clis = new Map<string, HeadlessCli>();
-  for (const vendor of new Set(planned)) {
-    const adapter = ADAPTERS.find((a) => a.id === vendor);
-    if (adapter?.run) drivers[vendor] = adapter.run.bind(adapter);
-    else if (adapter?.headless) clis.set(vendor, adapter.headless);
-  }
-  if (clis.size === 0) return null;
-  // One image with every headless CLI, whatever the plan runs: it is built once.
-  const image = imageSpec(ADAPTERS.flatMap((a) => (a.headless ? [a.headless] : [])));
-  const docker = await dockerVersion(exec);
-  const imageReady = docker !== null && (await imageExists(image.tag, exec));
-  const missing: Record<string, readonly string[]> = {};
-  const warnings: string[] = [];
-  for (const [vendor, cli] of clis) {
-    const absent = missingCredentials(cli, hostEnv);
-    if (absent) missing[vendor] = absent;
-    drivers[vendor] = dockerDriver(cli, { image: image.tag, exec, hostEnv });
-    const runs = plan.runs.filter((r) => r.vendor === vendor);
-    const toolScoped = new Set(
-      runs
-        .filter(
-          (r) =>
-            r.scenario.scenario.allowed_tools.length > 0 ||
-            r.scenario.scenario.disallowed_tools.length > 0,
-        )
-        .map((r) => r.scenario.scenario.name),
-    );
-    if (!cli.supports.toolLists && toolScoped.size > 0)
-      warnings.push(
-        `${vendor} cannot restrict tools: allowed_tools and disallowed_tools of ${toolScoped.size} scenarios are ignored`,
-      );
-    if (!cli.supports.maxTurns)
-      warnings.push(`${vendor} has no turn limit: max_turns is not enforced, timeout_seconds is`);
-    if (!cli.supports.reportsCost)
-      warnings.push(
-        `${vendor} does not report cost: its runs do not count toward --max-cost or max_cost_usd`,
-      );
-  }
-  return { docker, image, imageReady, missingCredentials: missing, warnings, drivers };
-}
 
 function assertReady(sandbox: Sandbox): void {
   if (sandbox.docker === null)
@@ -166,38 +89,6 @@ export async function assertCanRun(vendor: string, hooks: RunHooks): Promise<voi
   if (hooks.drivers) return;
   const sandbox = await prepareSandbox({ runs: [] }, hooks.sandbox ?? {}, [vendor]);
   if (sandbox) assertReady(sandbox);
-}
-
-/** Per vendor: MCP servers mocked in the plan's runs, and servers off in some run for want of a mock. */
-function mcpSummary(
-  plan: Plan,
-  mocks: MockSet,
-  ir: Parameters<typeof mcpPlan>[3],
-): Record<string, { mocked: string[]; off: string[] }> {
-  const out: Record<string, { mocked: Set<string>; off: Set<string> }> = {};
-  for (const run of plan.runs) {
-    const entry = out[run.vendor] ?? { mocked: new Set<string>(), off: new Set<string>() };
-    out[run.vendor] = entry;
-    const { mocked, off } = mcpPlan(run.scenario.scenario, run.vendor, mocks, ir);
-    for (const name of Object.keys(mocked)) entry.mocked.add(name);
-    for (const name of off) entry.off.add(name);
-  }
-  return Object.fromEntries(
-    Object.entries(out)
-      .filter(([, v]) => v.mocked.size + v.off.size > 0)
-      .map(([vendor, v]) => [vendor, { mocked: [...v.mocked].sort(), off: [...v.off].sort() }]),
-  );
-}
-
-function mcpText(summary: ReturnType<typeof mcpSummary>): string {
-  const out: string[] = [];
-  for (const [vendor, { mocked, off }] of Object.entries(summary)) {
-    const parts = [];
-    if (mocked.length > 0) parts.push(`mocked ${mocked.join(", ")}`);
-    if (off.length > 0) parts.push(`off (no mock) ${off.join(", ")}`);
-    out.push(`MCP servers on ${vendor}: ${parts.join("; ")}`);
-  }
-  return out.length > 0 ? `${out.join("\n")}\n` : "";
 }
 
 function sandboxText(sandbox: Sandbox): string {
@@ -380,37 +271,6 @@ function resultText(
   return `${out.join("\n")}\n`;
 }
 
-/** `llm` graders the plan's runs will have judged. */
-function judgeSummary(plan: Plan): { graders: number; runs: number } {
-  const perScenario = new Map<string, number>();
-  let runs = 0;
-  for (const run of plan.runs) {
-    const n = llmGraders(run.scenario.scenario.graders).length;
-    if (n === 0) continue;
-    runs += 1;
-    perScenario.set(run.scenario.file, n);
-  }
-  return { graders: [...perScenario.values()].reduce((a, b) => a + b, 0), runs };
-}
-
-/** Rule checks graded in the plan's runs: bound to rules of the planned vendors. */
-function ruleSummary(
-  plan: Plan,
-  ir: Parameters<typeof bindRuleChecks>[0],
-  checks: ReadonlyMap<string, RuleCheck>,
-): { rules: number; checks: number; judged: number } {
-  const vendors = new Set(plan.runs.map((r) => r.vendor));
-  const bound = bindRuleChecks(ir, checks);
-  const nodes = ruleNodes(ir).filter((n) => vendors.has(n.vendor));
-  const used = new Map<string, RuleCheck>();
-  for (const n of nodes) for (const c of bound.get(n.id) ?? []) used.set(c.name, c);
-  return {
-    rules: nodes.length,
-    checks: used.size,
-    judged: [...used.values()].filter((c) => llmGraders([c.check]).length > 0).length,
-  };
-}
-
 function ruleText(summary: { rules: number; checks: number; judged: number }): string {
   if (summary.rules === 0) return "";
   const judged =
@@ -419,16 +279,6 @@ function ruleText(summary: { rules: number; checks: number; judged: number }): s
       : "";
   const checks = `${summary.checks} check${summary.checks === 1 ? "" : "s"}`;
   return `rules: ${summary.rules} of the planned vendors, ${checks} from .daedalyze/rules/ graded in every run${judged}\n`;
-}
-
-function judgeText(
-  summary: { graders: number; runs: number },
-  judge: ResolvedModel | undefined,
-): string {
-  if (summary.graders === 0) return "";
-  const graders = `${summary.graders} llm grader${summary.graders === 1 ? "" : "s"}`;
-  if (!judge) return `judge: off (--no-judge); ${graders} stay unknown\n`;
-  return `judge: ${graders} in ${summary.runs} run${summary.runs === 1 ? "" : "s"}, 2-3 votes each on ${judge.pinned.model} through the ${judge.command} CLI with your login; counted toward the cost limits\n`;
 }
 
 export interface RunOptions extends CommonOptions {
@@ -448,12 +298,6 @@ export interface RunOptions extends CommonOptions {
   dryRun?: boolean;
   yes?: boolean;
   runStore?: string;
-}
-
-export interface RunHooks {
-  drivers?: Readonly<Record<string, Driver>> | undefined;
-  sandbox?: SandboxHooks | undefined;
-  model?: ModelFn | undefined;
 }
 
 /** Another version to run next to the harness as it is, one arm per vendor. */
@@ -494,13 +338,6 @@ export const outcomeJson = ({ batchId, batch, threshold, replaced }: RunOutcome)
   threshold,
   ...(replaced.length > 0 ? { replacedModels: replaced } : {}),
 });
-
-/** Runs cost money: a vendor that only borrows files of another one runs on request. */
-export const runVendors = (harness: Harness, asked?: string): string[] =>
-  harness.parts
-    .filter((p) => !p.borrowed || p.adapter.id === asked)
-    .map((p) => p.adapter.id)
-    .filter((id) => id !== "custom");
 
 /** Numeric option, or undefined when it is not given. */
 export function numberOption(
@@ -610,10 +447,7 @@ export async function runScenarios(
   const available = hooks.drivers ?? sandbox?.drivers ?? {};
   const store = await RunStore.open(options.runStore ?? defaultRunStoreFile());
   try {
-    const history: CostHistory = {
-      average: (vendor, scenario, model) => store.averageCost(vendor, scenario, model),
-      vendorAverage: (vendor) => store.averageCost(vendor),
-    };
+    const history = costHistory(store);
     const estimate = estimateCost(plan, history);
     const growth = costGrowth(plan, history);
     const missing = [...new Set(plan.runs.map((r) => r.vendor))].filter((v) => !available[v]);
@@ -704,73 +538,46 @@ export async function runScenarios(
     const controller = new AbortController();
     const stop = () => controller.abort();
     process.once("SIGINT", stop);
-    const startedAt = new Date().toISOString();
-    const builtins = builtinsByVendor();
-    let batch: BatchResult;
-    try {
-      batch = await executePlan(plan, {
-        root,
-        drivers: available,
-        ir: harness.ir,
-        mocks: dataset.mocks,
-        rules: dataset.rules,
-        ablations,
-        ...(judge ? { judge: judge.pinned } : {}),
-        bind: (events, workdir, ir) =>
-          bindEvents(ir ?? harness.ir, events, { root: workdir, builtins }).events,
-        ...(maxCost !== undefined ? { maxCostUsd: maxCost } : {}),
+    const { batchId, batch } = await runBatch({
+      harness,
+      dataset,
+      plan,
+      drivers: available,
+      store,
+      ablations,
+      judge,
+      maxCostUsd: maxCost,
+      parallel,
+      signal: controller.signal,
+      options: {
+        threshold,
         parallel,
-        signal: controller.signal,
-        onRun: (r, done, total) => {
-          const score = r.score === null ? "-" : r.score.toFixed(2);
-          const cost =
-            (r.costUsd !== undefined ? ` ${usd(r.costUsd)}` : "") +
-            (r.judgeCostUsd !== undefined ? ` + judge ${usd(r.judgeCostUsd)}` : "");
-          const why =
-            r.status === "completed" ? "" : ` ${r.status}${r.error ? `: ${r.error}` : ""}`;
-          const arm = r.ablated
-            ? ` ${variant?.arm ?? `without ${labels.get(r.ablated) ?? r.ablated}`}`
-            : "";
-          const on = models.length > 1 ? ` on ${r.model}` : "";
-          const again = r.retried ? `; second try, the first ended with: ${r.retried}` : "";
-          const blocked = r.blocked ? `; sandbox blocked ${r.blocked.join(", ")}` : "";
-          io.stderr(
-            `[${done}/${total}] ${r.dataset}/${r.scenario} ${r.vendor}${arm}${on} #${r.index} score ${score}${cost}${why}${again}${blocked}\n`,
-          );
-        },
-      });
-    } finally {
-      process.removeListener("SIGINT", stop);
-    }
-    const batchId = randomUUID();
-    store.putBatch(
-      {
-        batchId,
-        root,
-        startedAt,
-        endedAt: new Date().toISOString(),
-        status: batch.status,
-        ...(batch.stopped ? { stopped: batch.stopped } : {}),
-        costUsd: batch.costUsd,
-        options: {
-          threshold,
-          parallel,
-          ...(maxCost !== undefined ? { maxCost } : {}),
-          ...(runs !== undefined ? { runs } : {}),
-          ...(options.vendor ? { vendor: options.vendor } : {}),
-          ...(options.dataset ? { dataset: options.dataset } : {}),
-          ...(judge ? { judge: judge.pinned.model } : {}),
-          ...(options.scenario ? { scenario: options.scenario } : {}),
-          ...(models.length > 1 ? { models } : models.length === 1 ? { model: models[0] } : {}),
-          ...(variant
-            ? variant.stored
-            : ablations.size > 0
-              ? { ablate: [...ablations.keys()] }
-              : {}),
-        },
+        ...(maxCost !== undefined ? { maxCost } : {}),
+        ...(runs !== undefined ? { runs } : {}),
+        ...(options.vendor ? { vendor: options.vendor } : {}),
+        ...(options.dataset ? { dataset: options.dataset } : {}),
+        ...(judge ? { judge: judge.pinned.model } : {}),
+        ...(options.scenario ? { scenario: options.scenario } : {}),
+        ...(models.length > 1 ? { models } : models.length === 1 ? { model: models[0] } : {}),
+        ...(variant ? variant.stored : ablations.size > 0 ? { ablate: [...ablations.keys()] } : {}),
       },
-      batch.records.map((r) => ({ ...r, batchId })),
-    );
+      onRun: (r, done, total) => {
+        const score = r.score === null ? "-" : r.score.toFixed(2);
+        const cost =
+          (r.costUsd !== undefined ? ` ${usd(r.costUsd)}` : "") +
+          (r.judgeCostUsd !== undefined ? ` + judge ${usd(r.judgeCostUsd)}` : "");
+        const why = r.status === "completed" ? "" : ` ${r.status}${r.error ? `: ${r.error}` : ""}`;
+        const arm = r.ablated
+          ? ` ${variant?.arm ?? `without ${labels.get(r.ablated) ?? r.ablated}`}`
+          : "";
+        const on = models.length > 1 ? ` on ${r.model}` : "";
+        const again = r.retried ? `; second try, the first ended with: ${r.retried}` : "";
+        const blocked = r.blocked ? `; sandbox blocked ${r.blocked.join(", ")}` : "";
+        io.stderr(
+          `[${done}/${total}] ${r.dataset}/${r.scenario} ${r.vendor}${arm}${on} #${r.index} score ${score}${cost}${why}${again}${blocked}\n`,
+        );
+      },
+    }).finally(() => process.removeListener("SIGINT", stop));
     const summaries = summarize(batch.records, threshold);
     return {
       batchId,

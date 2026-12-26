@@ -131,8 +131,8 @@ class ServerClient(
         start()
     }
 
-    /** Asks the process to exit and kills it if it is still alive after [graceMs]. Does not block. */
-    fun stop(graceMs: Long = 2000) {
+    /** Asks the process to exit and kills it if it is still alive after [graceMs]: scenario runs need a moment to stop. Does not block. */
+    fun stop(graceMs: Long = 5000) {
         val old = synchronized(lock) {
             generation++
             timer?.cancel(false)

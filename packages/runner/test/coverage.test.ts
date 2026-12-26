@@ -122,4 +122,26 @@ describe("coverage over runs", () => {
       { vendor: "codex", runs: 1, score: 0 },
     ]);
   });
+
+  it("keeps the result before a batch that did not get to the scenario", () => {
+    const before = { batchId: "b1", batchStartedAt: "2026-01-01" };
+    const report = runCoverage(
+      IR,
+      [
+        scenario("ship", [{ skill_invoked: "deploy" }]),
+        scenario("review", [{ skill_invoked: "docs" }]),
+      ],
+      [
+        run("ship", "claude-code", [], { status: "error", error: "stopped", score: null }),
+        run("ship", "claude-code", ["cc:skill:deploy"], before),
+        run("review", "claude-code", [], { status: "skipped", score: null }),
+        run("review", "claude-code", [], { ...before, score: 0.5 }),
+      ],
+    );
+    expect(report.scenarios.map((s) => [s.scenario, s.results[0]?.score])).toEqual([
+      ["review", 0.5],
+      ["ship", 1],
+    ]);
+    expect(report.notRun).toEqual([]);
+  });
 });

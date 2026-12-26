@@ -24,7 +24,7 @@ import {
   imageSpec,
   missingCredentials,
 } from "@daedalyze/runner";
-import { hintConfig, traceState } from "@daedalyze/server";
+import { hintConfig, type SandboxHooks, traceState } from "@daedalyze/server";
 import { inspectStore, type StoreKind, storeLocations, TraceStore } from "@daedalyze/store";
 import type { Command } from "commander";
 import {
@@ -37,7 +37,6 @@ import {
   type Terminal,
   withCommon,
 } from "./common.ts";
-import type { SandboxHooks } from "./dataset-run.ts";
 import { ADAPTERS, type HarnessOptions, loadHarness, UsageError } from "./harness.ts";
 import { NODE_ADVICE, NODE_NEEDED, nodeIsOld } from "./node-version.ts";
 import { type Level, Page, plural, program, vendorName } from "./page.ts";

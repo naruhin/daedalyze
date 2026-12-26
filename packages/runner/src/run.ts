@@ -207,6 +207,8 @@ export interface ExecuteOptions {
   ablations?: ReadonlyMap<string, Ablation>;
   /** Judges `llm` graders; without one they stay unknown. */
   judge?: Judge;
+  /** Called before a run starts; not for one that is skipped. */
+  onStart?: (run: PlannedRun) => void;
   /** Called as each run ends, in completion order. */
   onRun?: (record: RunRecord, done: number, total: number) => void;
 }
@@ -279,6 +281,12 @@ function skippedRecord(run: PlannedRun, reason: string): RunRecord {
     events: [],
   };
 }
+
+const STOPPED = "stopped";
+
+/** The user stopped the batch while this run was going: it was cut off and says nothing. */
+export const stoppedByUser = (r: { status: string; error?: string }): boolean =>
+  r.status === "error" && r.error === STOPPED;
 
 /** Text of one changed file and of all of them, as `changed_files` sees it; in memory only. */
 const CHANGED_FILE_MAX = 100_000;
@@ -355,7 +363,7 @@ async function executeOne(
         status: timeout.aborted ? "timeout" : "error",
         events: [],
         // Stopped by the user: the run was cut off, whatever the driver says.
-        error: options.signal?.aborted ? "stopped" : (error as Error).message,
+        error: options.signal?.aborted ? STOPPED : (error as Error).message,
       };
     }
     const files = new Map<string, string | null>();
@@ -378,9 +386,10 @@ async function executeOne(
       ...(options.rules ? { ruleCheck: ruleCheckLookup(ir, options.rules) } : {}),
       ...(ablation ? { removed: ablation.removed } : {}),
     };
-    // A run cut off at its cost limit says nothing about the harness: it gets no
-    // score, no votes and no rule results.
-    const cut = outcome.status === "budget";
+    // A run cut off at its cost limit, or by the user, says nothing about the
+    // harness: it gets no score, no votes and no rule results.
+    const halted = stoppedByUser(outcome);
+    const cut = outcome.status === "budget" || halted;
     // A run that ended on an error scores 0 whatever the judge says: no votes for it.
     let judgeCostUsd: number | undefined;
     if (options.judge && outcome.events.length > 0 && outcome.status !== "error" && !cut) {
@@ -409,15 +418,14 @@ async function executeOne(
     // A run that ends on an error scores 0, like the native evals; the verdicts it
     // got that far are kept for the report.
     const graded =
-      outcome.events.length === 0
+      outcome.events.length === 0 || halted
         ? { score: 0, passed: 0, failed: 0, unknown: 0, results: [] }
         : gradeRun(scenario.graders, evidence);
-    const score =
-      outcome.status === "error"
+    const score = cut
+      ? { ...graded, score: null }
+      : outcome.status === "error"
         ? { ...graded, score: 0 }
-        : cut
-          ? { ...graded, score: null }
-          : graded;
+        : graded;
     return {
       runId,
       scenario: scenario.name,
@@ -546,6 +554,7 @@ export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<Ba
         stopped ??= `scenario ${run.scenario.scenario.name} reached max_cost_usd $${cap}`;
         record = skippedRecord(run, `scenario cost limit $${cap} reached`);
       } else {
+        options.onStart?.(run);
         record = await attempt();
         if (connectionLost(record) && !options.signal?.aborted && !judgeBroken && roomLeft()) {
           const lost = record;

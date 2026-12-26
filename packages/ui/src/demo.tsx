@@ -111,6 +111,9 @@ const WRITES = new Set([
   "handoff/plan",
   "init/plan",
   "edit/apply",
+  "runs/plan",
+  "runs/start",
+  "runs/cancel",
   "sessions/label",
 ]);
 
@@ -127,6 +130,7 @@ const transport: Transport = {
       const page = listPage(all?.sessions ?? [], params as SessionsParams | undefined);
       return demoAnswer(mode, method, params, page, lookup) as never;
     }
+    if (method === "runs/state") return { batch: null } as never;
     const answer = lookup(method, params);
     if (WRITES.has(method)) throw new RpcError(-32002, DEMO_ONLY);
     if (answer === undefined) throw new RpcError(-32002, `demo has no answer for ${method}`);

@@ -10,6 +10,8 @@
   only a text asks for, and whether the vendor allows them.
 - The Vendors screen carries a component over to another vendor: **Copy to Codex** where it is missing, an arrow each way where two
   differ. It names what is lost on the way before anything is written.
+- The **Tests** screen runs scenarios in Docker: it shows the runs, the estimate and the cost limit first, then the progress, and can stop them.
+  The key comes from the environment of the IDE.
 - Fixed: an agent with the same instructions in Claude Code and Codex always counted as diverged.
 
 ## 0.3.0 (2026-12-26)

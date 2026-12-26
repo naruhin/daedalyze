@@ -1,6 +1,7 @@
 import type { HarnessIR, IRNode, SourceRef, TraceEvent } from "@daedalyze/ir";
 import type { LoadedScenario } from "./dataset.ts";
 import { expects, nodeLoaded } from "./grade.ts";
+import { stoppedByUser } from "./run.ts";
 import type { Grader } from "./scenario.ts";
 
 /**
@@ -31,6 +32,7 @@ export interface CoverageRun {
   scenario: string;
   vendor: string;
   status: string;
+  error?: string;
   score: number | null;
   costUsd?: number;
   events: readonly TraceEvent[];
@@ -125,8 +127,11 @@ export function fired(n: IRNode, ir: HarnessIR, events: readonly TraceEvent[]): 
 export function runCoverage(
   ir: HarnessIR,
   scenarios: readonly LoadedScenario[],
-  runs: readonly CoverageRun[],
+  stored: readonly CoverageRun[],
 ): RunCoverageReport {
+  // A batch that was stopped or reached its limit says nothing of the scenarios it
+  // did not get to: they keep the result of the batch before.
+  const runs = stored.filter((r) => r.status !== "skipped" && !stoppedByUser(r));
   // Newest batch per scenario and vendor.
   const newest = new Map<string, string>();
   for (const r of runs) {
@@ -135,9 +140,7 @@ export function runCoverage(
     if (seen === undefined || r.batchStartedAt > seen) newest.set(key, r.batchStartedAt);
   }
   const used = runs.filter(
-    (r) =>
-      r.status !== "skipped" &&
-      newest.get(`${keyOf(r.dataset, r.scenario)}\0${r.vendor}`) === r.batchStartedAt,
+    (r) => newest.get(`${keyOf(r.dataset, r.scenario)}\0${r.vendor}`) === r.batchStartedAt,
   );
 
   const byScenario = new Map<string, Map<string, CoverageRun[]>>();

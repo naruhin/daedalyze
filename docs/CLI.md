@@ -357,7 +357,8 @@ Reload reads the files at any time.
   blue to red by the tokens they put into contexts, or by uses. Dashed wires are dead weight.
 - **Sessions**: the imported sessions, and a page for each one.
 - **Vendors**: what differs between the vendors configured in the repository. Shown only if there are two.
-- **Tests** and **Rules**: scenarios, runs and the status of each rule, with the commands to copy.
+- **Tests** and **Rules**: scenarios, runs and the status of each rule, with the commands to copy. **Run** starts the chosen scenarios
+  once you confirm the plan and the cost limit: [how it works](TESTING.md).
 - **Live**: a session running now on the graph of its harness: every call as it is logged, nodes
   that grow with the tokens they add, failures and denials, a feed and what the context is made of.
   It only reads the log and stores nothing. **Notify me** has a switch for each event: a session waits for

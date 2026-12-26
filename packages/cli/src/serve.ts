@@ -33,6 +33,8 @@ export const signals = () =>
   new Promise<void>((done) => {
     process.once("SIGINT", () => done());
     process.once("SIGTERM", () => done());
+    // The terminal window was closed: scenario runs must not go on without anybody.
+    process.once("SIGHUP", () => done());
   });
 
 const WATCH_MS = 1000;

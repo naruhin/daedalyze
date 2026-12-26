@@ -86,8 +86,19 @@ with the same harness, fixtures and judge; the first model is the one the others
 component is expected when a grader names it (`skill_invoked`, `agent_spawned`, `hook_fired`,
 `instruction_loaded`, `tool_used` of an MCP server's tool); the report says, for each, whether it
 fired in those runs, lists the components no scenario expects (a gap in the dataset, not in the
-harness) and compares the vendors' scores. The **Tests** and **Rules** screens of the UI show the
-same data with the commands to copy; runs start from the CLI.
+harness) and compares the vendors' scores. A scenario that the newest batch did not get to, because of its limit or a stop,
+keeps the result of the batch before. The **Tests** and **Rules** screens of the UI show the same data.
+
+**Runs from the Tests screen.** Choose scenarios there, or none for all of them, and press **Run**. The dialog shows the runs, the
+estimate from past runs and the cost limit, $1.00 unless you change it; nothing starts before you press **Start**. Then the screen shows
+each scenario with its score and cost so far, and **Stop** ends the containers.
+
+- Results are stored as each run ends, the same as with `dz run`. A run that was cut off has no score.
+- The runs belong to the server. You can reload or close the page and find them again, but they end with `dz ui`, or when the IDE closes.
+- One batch runs at a time for a repository, also with several windows. `dz run` in a terminal is not held back by it.
+- The key comes from the environment of the server, never from the page. When it is missing the dialog names the variable: set it
+  in the terminal before `dz ui`, or for your user account before the IDE starts.
+- `--model`, `--ablate`, `--base` and `--parallel` are for the terminal only.
 
 ```yaml
 # .daedalyze/rules/tests-before-commit.yaml

@@ -435,5 +435,8 @@ describe("execution", () => {
       ["skipped", "stopped"],
     ]);
     expect(batch.stopped).toBe("stopped");
+    // Cut off by the user, not failed by the harness.
+    expect(batch.records[0]).toMatchObject({ score: null, failed: 0, results: [] });
+    expect(summarize(batch.records)[0]).toMatchObject({ ran: 1, score: null, graders: [] });
   });
 });

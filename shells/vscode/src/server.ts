@@ -250,8 +250,11 @@ export class ServerClient {
     await this.start();
   }
 
-  /** Sends `exit`, then kills the process if it is still alive after `graceMs`. */
-  async stop(graceMs = 2000): Promise<void> {
+  /**
+   * Sends `exit`, then kills the process if it is still alive after `graceMs`: a batch of
+   * scenario runs needs a moment to stop its containers.
+   */
+  async stop(graceMs = 5000): Promise<void> {
     this.generation++;
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;

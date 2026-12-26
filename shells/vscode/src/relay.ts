@@ -34,6 +34,10 @@ export const METHODS = [
   "live/events",
   "tests/get",
   "rules/get",
+  "runs/plan",
+  "runs/start",
+  "runs/state",
+  "runs/cancel",
   "create/plan",
   "transfer/plan",
   "handoff/plan",
@@ -43,7 +47,8 @@ export const METHODS = [
 ] as const satisfies readonly Method[];
 
 // Fails to compile when the protocol gains a method that is missing above.
-// `edit/apply` writes files, but only with the id of a preview: the UI sends the one it shows.
+// `edit/apply` writes files and `runs/start` spends money, but only with the id of a preview or a
+// plan: the UI sends the one it shows.
 type Missing = Exclude<Method, (typeof METHODS)[number]>;
 const allMethods: [Missing] extends [never] ? true : Missing = true;
 void allMethods;
