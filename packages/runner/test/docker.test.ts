@@ -310,6 +310,54 @@ describe("docker driver", () => {
     });
   });
 
+  it("starts no agent when it is stopped while the network comes up", async () => {
+    const controller = new AbortController();
+    const calls: string[] = [];
+    const exec: DockerExec = async (args) => {
+      calls.push(args.slice(0, 2).join(" "));
+      if (args[1] === "connect") controller.abort();
+      return { code: 0, stdout: "", stderr: "" };
+    };
+    const driver = dockerDriver(stubCli({}), {
+      image: "img:1",
+      exec,
+      hostEnv: { STUB_KEY: "k" },
+      tempBase: dir(),
+    });
+    await expect(driver(request({ signal: controller.signal }))).rejects.toThrow();
+    expect(calls.filter((c) => c.startsWith("run"))).toEqual(["run -d"]);
+    expect(calls.slice(-2)).toEqual(["rm -f", "network rm"]);
+  });
+
+  it("kills again while the container is still being created", async () => {
+    const controller = new AbortController();
+    let kills = 0;
+    let gone = () => {};
+    const exec: DockerExec = async (args) => {
+      if (args[0] === "run" && !args.includes("-d")) {
+        const dead = new Promise<void>((resolve) => {
+          gone = resolve;
+        });
+        controller.abort();
+        await dead;
+        return { code: 137, stdout: "", stderr: "" };
+      }
+      // The first one comes too early.
+      if (args[0] === "kill" && ++kills > 1) gone();
+      return { code: 0, stdout: "", stderr: "" };
+    };
+    const driver = dockerDriver(stubCli({}), {
+      image: "img:1",
+      exec,
+      hostEnv: { STUB_KEY: "k" },
+      tempBase: dir(),
+    });
+    expect(await driver(request({ signal: controller.signal }))).toMatchObject({
+      error: "stopped",
+    });
+    expect(kills).toBe(2);
+  });
+
   it("cleans up when the proxy fails to start", async () => {
     const calls: string[][] = [];
     const exec: DockerExec = async (args) => {

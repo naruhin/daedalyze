@@ -22,6 +22,8 @@ export {
   type RpcPeer,
   toRpcError,
 } from "./rpc.ts";
+export * from "./sandbox.ts";
+export * from "./scenario-runs.ts";
 export * from "./service.ts";
 export { HintReader, inOrder, sessionHints } from "./session-hints.ts";
 export * from "./session-name.ts";

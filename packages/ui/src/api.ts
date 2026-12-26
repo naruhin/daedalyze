@@ -68,6 +68,14 @@ export const refreshLabels = (client: QueryClient): Promise<unknown> =>
     ),
   );
 
+/** Refetches what shows scenario runs; nothing else depends on them. */
+export const refreshRuns = (client: QueryClient): Promise<unknown> =>
+  Promise.all(
+    ["runs/state", "runs/plan", "tests/get", "rules/get"].map((method) =>
+      client.invalidateQueries({ queryKey: [method] }),
+    ),
+  );
+
 /**
  * Refetches every query when the server reports a change of config or logs,
  * and keeps the progress of an import (`trace/progress`) in the store.
@@ -84,7 +92,11 @@ export function useWorkspaceChanges(): void {
             const change = params as ChangedNotification;
             useUi.setState({ filesChanged: { change, at: Date.now() } });
           }
-          void (reason === "label" ? refreshLabels(client) : client.invalidateQueries());
+          void (reason === "label"
+            ? refreshLabels(client)
+            : reason === "runs"
+              ? refreshRuns(client)
+              : client.invalidateQueries());
         }
         if (method === "workspace/watch") {
           client.setQueryData<InitializeResult>(

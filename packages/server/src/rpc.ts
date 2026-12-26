@@ -132,6 +132,12 @@ const initParams = z.strictObject({
   blueprint: z.enum(BLUEPRINT_NAMES),
   vendors: z.array(vendor).max(100).optional(),
 });
+const runParams = {
+  scenarios: z.array(z.string().min(1).max(1000)).min(1).max(1000),
+  vendors: z.array(vendor).min(1).max(100).optional(),
+  runs: z.number().int().min(1).max(50).optional(),
+  maxCostUsd: z.number().positive().max(10_000),
+};
 const previewId = z.string().regex(/^[0-9a-f]{64}$/);
 
 /** A patch as `edit/preview` takes it, e.g. from a file; throws a `UsageError`. */
@@ -222,6 +228,10 @@ const PARAMS: Record<Method, z.ZodType> = {
     })
     .strict()
     .optional(),
+  "runs/plan": z.strictObject(runParams),
+  "runs/start": z.strictObject({ ...runParams, id: previewId }),
+  "runs/state": none,
+  "runs/cancel": z.strictObject({ batchId: z.string().min(1).max(100) }),
   "create/plan": z.discriminatedUnion("kind", [
     z.strictObject({
       kind: z.enum(NEW_FILE_KINDS),
@@ -297,6 +307,10 @@ const HANDLERS: Record<Method, Handler> = {
   "live/events": (s, p, c) => s.liveEvents(p, c.signal),
   "tests/get": (s, p) => s.tests(p),
   "rules/get": (s, p) => s.rules(p),
+  "runs/plan": (s, p) => s.runPlan(p),
+  "runs/start": (s, p) => s.runStart(p),
+  "runs/state": (s) => s.runState(),
+  "runs/cancel": (s, p) => s.runCancel(p),
   "create/plan": (s, p) => s.createPlan(p),
   "transfer/plan": (s, p) => s.transferPlan(p),
   "handoff/plan": (s, p) => s.handOffPlan(p),

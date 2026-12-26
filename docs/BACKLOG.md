@@ -41,7 +41,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I5  | Automatic refresh in the browser      | Important    | M    | Specified            | —          | Done        |
 | I6  | More security lint rules              | Important    | M    | Partly (Static lint) | —          | Done        |
 | I7  | Codex on a par with Claude Code       | Important    | L    | Partly               | —          | In progress |
-| I8  | Test runs from the UI                 | Important    | L    | Partly (Screens)     | I9         | Not started |
+| I8  | Test runs from the UI                 | Important    | L    | Specified            | I9         | Done        |
 | I9  | `dz doctor`                           | Important    | S    | Specified            | —          | Done        |
 | I10 | Custom harnesses in any layout        | Important    | L    | Partly (`custom`)    | —          | Done        |
 | I11 | Copilot CLI adapter                   | Important    | L    | Yes                  | M1         | In progress |
@@ -65,7 +65,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): I8 → I16 → I17 → I18 → I12. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order** (since 2026-12-26): I16 → I17 → I18 → I12. I7 and I11 wait for keys and can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -78,14 +78,14 @@ Not planned: rankings of developers and costs by person. A tool that watches peo
 
 The README promises six things. Every one needs a command that does it.
 
-| Word    | What it means here                                                                 | Done                                                     | Open           |
-| ------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------- | -------------- |
-| Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure             | Rest of canvas |
-| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `report`           | N1, I16, N6    |
-| Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model` | I8             |
-| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                            | Export to OTLP |
-| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources            | I12            |
-| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action          | —              |
+| Word    | What it means here                                                                 | Done                                                            | Open           |
+| ------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------- |
+| Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure                    | Rest of canvas |
+| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `report`                  | N1, I16, N6    |
+| Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model`, Tests | —              |
+| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                                   | Export to OTLP |
+| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                   | I12            |
+| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action                 | —              |
 
 Launch is not hosting or deployment of agents: that stays a non-goal of `SPEC.md`.
 
@@ -496,6 +496,9 @@ criterion on both vendors.
 
 **Done when.** The flow is tested with the fake vendor, including a cancel, the cost limit and a lost
 connection.
+
+**State.** Done on 2026-12-26: "Runs from the UI" in `SPEC.md`. Checked with the fake vendor, in Chrome and Opera GX; a paid run with a
+real vendor from the UI was not made yet.
 
 ### I9. `dz doctor`
 

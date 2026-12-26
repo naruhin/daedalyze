@@ -30,20 +30,13 @@ import {
   VERDICT,
   validateDataset,
 } from "@daedalyze/runner";
-import { ADAPTERS } from "@daedalyze/server";
+import { ADAPTERS, type RunHooks, runVendors } from "@daedalyze/server";
 import { defaultRunStoreFile, RunStore } from "@daedalyze/store";
 import { type Command, Option } from "commander";
 import { type CommonOptions, EXIT, harnessOptions, type IO, json, withCommon } from "./common.ts";
 import { datasetState, writeProposalsFile } from "./dataset-files.ts";
 import { sentText, withText } from "./dataset-generate.ts";
-import {
-  assertCanRun,
-  numberOption,
-  outcomeJson,
-  type RunHooks,
-  runScenarios,
-  runVendors,
-} from "./dataset-run.ts";
+import { assertCanRun, numberOption, outcomeJson, runScenarios } from "./dataset-run.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
 import { confirm, type ResolvedModel, resolveModel, usd } from "./model.ts";
 import { plural, program } from "./page.ts";

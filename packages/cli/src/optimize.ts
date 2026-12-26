@@ -6,7 +6,9 @@ import {
   type OptimizePlan,
   optimizePlan,
   type Proposal,
+  type RunHooks,
   repositorySessions,
+  runVendors,
   type Saving,
   selectProposals,
   type Undecided,
@@ -27,11 +29,9 @@ import {
 } from "./common.ts";
 import {
   outcomeJson,
-  type RunHooks,
   type RunOptions,
   type RunOutcome,
   runScenarios,
-  runVendors,
   type Variant,
 } from "./dataset-run.ts";
 import { previewAndWrite } from "./edit.ts";

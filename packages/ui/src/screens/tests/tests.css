@@ -199,3 +199,82 @@
 .tx-section .dz-h .dz-level {
   font-size: inherit;
 }
+.tx-table .tx-pick {
+  width: 34px;
+  padding-right: 0;
+  vertical-align: top;
+}
+/* The batch that runs, or the last one. */
+.tx-batch {
+  margin-top: 16px;
+  padding: 12px 14px 13px;
+}
+.tx-progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 10px;
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  background: var(--dz-border);
+  overflow: hidden;
+}
+.tx-progress::-webkit-progress-bar {
+  background: var(--dz-border);
+}
+.tx-progress::-webkit-progress-value {
+  background: var(--dz-accent);
+}
+.tx-progress::-moz-progress-bar {
+  background: var(--dz-accent);
+}
+.tx-runs {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tx-runs li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--dz-border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.tx-runline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.tx-runnums {
+  display: inline-flex;
+  gap: 12px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.tx-plan {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+}
+.tx-plan > div {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--dz-border);
+}
+.tx-plan dt {
+  color: var(--dz-muted);
+}
+.tx-plan dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.tx-plan ul {
+  max-height: 180px;
+  margin: 2px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  color: var(--dz-fg-2);
+}

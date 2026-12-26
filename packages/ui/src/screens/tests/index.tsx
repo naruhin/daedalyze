@@ -3,12 +3,13 @@
  * it. Scenarios with their mean score per vendor; the coverage matrix
  * "scenario × component" with its four outcomes; the components no scenario
  * expects (a gap in the dataset); the newest ablation; the last batches.
- * Read only: runs cost money, so they start from the terminal, where the
- * plan and its cost are confirmed. The screen shows the commands to copy.
+ * Runs start here too (RunDialog.tsx), after their plan and cost are confirmed;
+ * the commands to copy do the same in a terminal.
  */
 import type { ResultOf } from "@daedalyze/server/protocol";
 import { useMemo, useState } from "react";
 import { useRpc } from "../../api.ts";
+import { Button } from "../../components.tsx";
 import { formatNumber, plural } from "../../format.ts";
 import { kindLabel, shortDateTime, vendorLabel } from "../../labels.ts";
 import { useUi } from "../../store.ts";
@@ -27,6 +28,9 @@ import {
   Term,
 } from "../../ui/index.ts";
 import { CommandLine, Problems } from "./parts.tsx";
+import { RunDialog } from "./RunDialog.tsx";
+import { RunPanel } from "./RunPanel.tsx";
+import { isActive, useRunBatch, useRuns } from "./runState.ts";
 import "./tests.css";
 
 type Tests = ResultOf<"tests/get">;
@@ -121,6 +125,8 @@ function Body({ data }: { data: Tests }) {
         }
       />
       <Problems problems={data.diagnostics} command={data.commands.validate} />
+      <RunPanel />
+      <RunDialog />
       {data.scenarios.length === 0 ? (
         <EmptyState
           icon="screen"
@@ -142,7 +148,7 @@ function Body({ data }: { data: Tests }) {
         </>
       )}
       <Panel className="tx-run">
-        <SectionHeader title="Run" level={3} aside="runs cost money: start them from a terminal" />
+        <SectionHeader title="From a terminal" level={3} aside="the same runs, with more options" />
         <p className="tx-note">
           The plan shows the runs, the cost estimate and the sandbox before anything starts.
         </p>
@@ -155,6 +161,14 @@ function Body({ data }: { data: Tests }) {
 
 function Scenarios({ data }: { data: Tests }) {
   const vendors = data.coverage.vendors;
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const running = isActive(useRunBatch().data?.batch);
+  const ask = useRuns((s) => s.ask);
+  const all = data.scenarios.map((s) => `${s.dataset}/${s.name}`);
+  // A scenario may be gone since it was chosen.
+  const picked = all.filter((key) => chosen.has(key));
+  const choose = (keys: readonly string[], yes: boolean) =>
+    setChosen(new Set(yes ? [...picked, ...keys] : picked.filter((k) => !keys.includes(k))));
   const results = new Map(
     data.coverage.scenarios.map((s) => [`${s.dataset}/${s.scenario}`, s.results]),
   );
@@ -168,12 +182,30 @@ function Scenarios({ data }: { data: Tests }) {
             ? "mean score per vendor: the same dataset on each"
             : "mean score of the newest batch"
         }
+        actions={
+          <Button
+            size="sm"
+            disabled={running}
+            title={running ? "A batch is running already" : undefined}
+            onClick={() => ask(picked.length > 0 ? picked : all)}
+          >
+            {picked.length > 0 ? `Run ${plural(picked.length, "scenario")}…` : "Run all…"}
+          </Button>
+        }
       />
       <div className="dz-wtable-wrap">
         <table className="dz-wtable tx-table">
           <caption className="sr-only">Scenarios and their mean score per vendor</caption>
           <thead>
             <tr>
+              <th scope="col" className="tx-pick">
+                <input
+                  type="checkbox"
+                  aria-label="Choose all scenarios"
+                  checked={picked.length === all.length}
+                  onChange={(e) => choose(all, e.target.checked)}
+                />
+              </th>
               <th scope="col">Scenario</th>
               <th scope="col">Graders</th>
               {(vendors.length > 0 ? vendors : ["score"]).map((v) => (
@@ -189,6 +221,14 @@ function Scenarios({ data }: { data: Tests }) {
               const rs = results.get(key) ?? [];
               return (
                 <tr key={key}>
+                  <td className="tx-pick">
+                    <input
+                      type="checkbox"
+                      aria-label={`Choose ${s.dataset === "default" ? s.name : key}`}
+                      checked={chosen.has(key)}
+                      onChange={(e) => choose([key], e.target.checked)}
+                    />
+                  </td>
                   <th scope="row">
                     <div className="tx-name">{s.dataset === "default" ? s.name : key}</div>
                     <SourceLink location={{ file: s.file }} />
@@ -523,11 +563,13 @@ function Ablation({ ablation }: { ablation: NonNullable<Tests["ablation"]> }) {
 }
 
 function Batches({ data }: { data: Tests }) {
+  const { data: runs } = useRunBatch();
+  const running = isActive(runs?.batch) ? runs?.batch?.batchId : undefined;
   if (data.batches.length === 0)
     return (
       <EmptyState
         title="No runs yet"
-        hint="Run the scenarios from a terminal; their results appear here."
+        hint="Run the scenarios above, or from a terminal; their results appear here."
       />
     );
   return (
@@ -539,10 +581,14 @@ function Batches({ data }: { data: Tests }) {
             <span className="tx-when">{shortDateTime(b.startedAt)}</span>
             <span>{plural(b.runs, "run")}</span>
             <span>${formatNumber(Math.round(b.costUsd * 100) / 100)}</span>
-            {b.status === "partial" && (
-              <span title={b.stopped}>
-                <LevelTag level="warn" word="partial" />
-              </span>
+            {b.batchId === running ? (
+              <LevelTag level="info" word="running" />
+            ) : (
+              b.status === "partial" && (
+                <span title={b.stopped}>
+                  <LevelTag level="warn" word="partial" />
+                </span>
+              )
             )}
             {b.ablated && (
               <span className="tx-muted">ablation of {plural(b.ablated.length, "component")}</span>

@@ -315,13 +315,14 @@ export class RunStore {
     scenario: string;
     vendor: string;
     status: string;
+    error?: string;
     score: number | null;
     costUsd?: number;
   }[] {
     const rows = this.db
       .prepare(
         `SELECT r.run_id, r.batch_id, b.started_at AS batch_started_at, r.dataset, r.scenario,
-                r.vendor, r.status, r.score, r.cost_usd, r.judge_cost_usd
+                r.vendor, r.status, r.error, r.score, r.cost_usd, r.judge_cost_usd
          FROM runs r JOIN batches b USING (batch_id)
          WHERE r.ablated IS NULL AND r.batch_id IN (
            SELECT batch_id FROM batches WHERE root = ? ORDER BY started_at DESC LIMIT ?)
@@ -341,6 +342,7 @@ export class RunStore {
         scenario: String(row.scenario),
         vendor: String(row.vendor),
         status: String(row.status),
+        ...(row.error ? { error: String(row.error) } : {}),
         score: row.score === null ? null : Number(row.score),
         ...(cost !== undefined ? { costUsd: cost } : {}),
       };

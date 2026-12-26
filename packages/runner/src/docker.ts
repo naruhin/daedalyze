@@ -34,6 +34,7 @@ export const SANDBOX_WORKDIR = "/work";
 export const SANDBOX_MOCKS = "/opt/dz-mocks";
 const MOCK_SERVER = "/opt/daedalyze/mcp-mock.mjs";
 const PROXY_PORT = 3128;
+const KILL_AGAIN_MS = 300;
 const OUTPUT_LIMIT = 64 * 1024 * 1024;
 
 export interface ExecResult {
@@ -391,14 +392,25 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
         ...invocation.argv,
       ];
 
-      // Killing the docker client leaves the container running; kill it by name.
-      const kill = () => void exec(["kill", agent]).catch(() => undefined);
-      request.signal?.addEventListener("abort", kill, { once: true });
+      // Stopped while the network came up: the abort event is over, nothing would end the run.
+      request.signal?.throwIfAborted();
+      let over = false;
+      // Killing the docker client leaves the container running; kill it by name. Again while
+      // the run goes on: a container that is only being created cannot be killed yet.
+      const kill = async () => {
+        while (!over) {
+          await exec(["kill", agent]).catch(() => undefined);
+          if (!over) await new Promise((next) => setTimeout(next, KILL_AGAIN_MS));
+        }
+      };
+      const stop = () => void kill();
+      request.signal?.addEventListener("abort", stop, { once: true });
       let result: ExecResult;
       try {
         result = await exec(args, { env: secrets });
       } finally {
-        request.signal?.removeEventListener("abort", kill);
+        over = true;
+        request.signal?.removeEventListener("abort", stop);
       }
 
       const reason = request.signal?.aborted ? request.signal.reason : undefined;

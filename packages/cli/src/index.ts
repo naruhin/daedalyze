@@ -18,7 +18,13 @@ import {
 } from "@daedalyze/engine";
 import type { HarnessIR } from "@daedalyze/ir";
 import type { Driver, ModelFn } from "@daedalyze/runner";
-import { type BudgetDelta, budgetDelta, budgetReports, noBudgetReason } from "@daedalyze/server";
+import {
+  type BudgetDelta,
+  budgetDelta,
+  budgetReports,
+  noBudgetReason,
+  type SandboxHooks,
+} from "@daedalyze/server";
 import { cacheDir } from "@daedalyze/store";
 import { Command, CommanderError, Option } from "commander";
 import {
@@ -34,7 +40,7 @@ import {
   withCommon,
 } from "./common.ts";
 import { registerDatasetCommands } from "./dataset.ts";
-import { registerRunCommand, type SandboxHooks } from "./dataset-run.ts";
+import { registerRunCommand } from "./dataset-run.ts";
 import { registerDoctorCommand } from "./doctor.ts";
 import { registerDriftCommand } from "./drift.ts";
 import { previewAndWrite, registerEditCommand } from "./edit.ts";

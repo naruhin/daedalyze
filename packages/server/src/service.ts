@@ -121,6 +121,10 @@ import {
   PROTOCOL_VERSION,
   type RulesParams,
   type RulesResult,
+  type RunBatch,
+  type RunParams,
+  type RunPlan,
+  type RunStartParams,
   type SessionDetail,
   type SessionMark,
   type SessionRef,
@@ -146,6 +150,8 @@ import {
   type UsageMapResult,
   type WatchState,
 } from "./protocol.ts";
+import type { RunHooks } from "./sandbox.ts";
+import { BatchBusyError, ScenarioRuns, StalePlanError } from "./scenario-runs.ts";
 import { agentKey, sessionHints } from "./session-hints.ts";
 import { type NameContext, nameFacts, sessionName } from "./session-name.ts";
 import { rulesResult, testsResult } from "./tests.ts";
@@ -176,6 +182,8 @@ export interface ServiceOptions extends HarnessOptions {
   runStore?: string;
   /** Own names and pins of sessions. Default: the user data directory. */
   labels?: string;
+  /** Stand-ins for Docker, the vendor CLIs and the judge, for tests. */
+  runHooks?: RunHooks;
   /** How the user starts the CLI, for the commands the UI shows. Default: `daedalyze`. */
   command?: string;
 }
@@ -323,6 +331,7 @@ export class HarnessService {
   private announced?: string;
   private writing: Promise<unknown> = Promise.resolve();
   private readonly live: LiveSessions;
+  private readonly runs: ScenarioRuns;
   readonly counter: TokenCounter;
 
   constructor(private options: ServiceOptions) {
@@ -340,6 +349,21 @@ export class HarnessService {
       },
       () => this.labels(),
     );
+    const { path, launch, home, managedDirs } = options;
+    this.runs = new ScenarioRuns({
+      harness: {
+        ...(path ? { path } : {}),
+        ...(launch ? { launch } : {}),
+        ...(home ? { home } : {}),
+        ...(managedDirs ? { managedDirs } : {}),
+      },
+      runStore: options.runStore,
+      hooks: options.runHooks,
+      // No analysis depends on runs: the caches stay.
+      changed: () => {
+        for (const listener of this.listeners) listener({ reason: "runs" });
+      },
+    });
   }
 
   /** Subscribes to `workspace/changed`; returns the unsubscribe function. */
@@ -352,6 +376,7 @@ export class HarnessService {
     this.watcher?.close();
     this.watcher = undefined;
     clearTimeout(this.retry);
+    await this.runs.close();
     const store = this.store;
     this.store = undefined;
     if (store) (await store.catch(() => undefined))?.close();
@@ -731,7 +756,7 @@ export class HarnessService {
     return report;
   }
 
-  /** Scenarios and stored runs: read on each call, since runs start from the CLI. */
+  /** Scenarios and stored runs: read on each call, since runs also start from the CLI. */
   async tests(params: TestsParams = {}): Promise<TestsResult> {
     const harness = await this.load();
     const store = await RunStore.open(this.options.runStore ?? defaultRunStoreFile());
@@ -763,6 +788,24 @@ export class HarnessService {
     } finally {
       store.close();
     }
+  }
+
+  /** What a batch of scenario runs would do and cost. Starts nothing. */
+  runPlan(params: RunParams): Promise<RunPlan> {
+    return this.runs.plan(params);
+  }
+
+  /** The one method that spends money: it starts the plan the user has seen, and no other. */
+  async runStart(params: RunStartParams): Promise<RunBatch> {
+    return asRpc(() => this.runs.start(params));
+  }
+
+  async runState(): Promise<{ batch: RunBatch | null }> {
+    return { batch: this.runs.state() };
+  }
+
+  async runCancel({ batchId }: { batchId: string }): Promise<RunBatch> {
+    return asRpc(async () => this.runs.cancel(batchId));
   }
 
   /** For whom a new component is, as a patch for `edit/preview`. Writes nothing. */
@@ -1582,6 +1625,16 @@ export class HarnessService {
     } finally {
       this.importing = false;
     }
+  }
+}
+
+async function asRpc<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof StalePlanError) throw new RpcError(ErrorCodes.Stale, error.message);
+    if (error instanceof BatchBusyError) throw new RpcError(ErrorCodes.Busy, error.message);
+    throw error;
   }
 }
 
