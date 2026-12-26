@@ -104,6 +104,21 @@ export const adapter: HarnessAdapter = {
   detect,
   parse,
   diagnose,
+  /**
+   * `.github/copilot/settings.json` has no key for permissions, so a repository cannot
+   * give one (1.0.129). Those of a person are in files this adapter leaves closed.
+   */
+  forbiddenGrants: async (_ir, _repo, _layers, denied) => ({
+    grants: [],
+    unread: [],
+    unsure: denied.map((pattern) => ({
+      denied: pattern,
+      reason:
+        "the settings of a repository cannot give copilot-cli a permission, and those a person has given it are not read",
+      recommendation:
+        "Nothing to change in the repository. Everyone can look in ~/.copilot/permissions-config.json themselves.",
+    })),
+  }),
   managedDir,
   resolveContext,
   traceSources,

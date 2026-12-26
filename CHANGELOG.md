@@ -17,6 +17,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   Claude Code applies the field in `-p` even in a folder nobody has trusted.
 - Claude Code: `allowedMcpServers`, `deniedMcpServers` and `allowManagedMcpServersOnly` count. A server they keep out is shown as not loaded, with
   the reason, and its tools are no longer in the budget.
+- The policy checks the permissions of Codex: `allow` rules in `.codex/rules/`, and a sandbox that is switched off. For what cannot be said, also for
+  Copilot CLI, `policy/not-checked` gives the reason.
 - The README shows `dz run --base`: whether a change of the harness made the work better or worse.
 
 ## 0.4.1 (2026-12-26)

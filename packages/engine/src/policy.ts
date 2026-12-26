@@ -352,7 +352,9 @@ export const POLICY_RULES: readonly LintRule[] = [
         (permissions?.grants ?? []).flatMap((grant) => {
           const denied = policy.denied.find((d) => d.pattern === grant.denied);
           if (!denied) return [];
-          const settle = `A deny rule for ${grant.denied} in the shared settings settles it`;
+          const settle = grant.settledBy
+            ? `${grant.settledBy} settles it`
+            : `A deny rule for ${grant.denied} in the shared settings settles it`;
           return [
             {
               source: grant.source ?? denied.source,
@@ -423,6 +425,17 @@ export const POLICY_RULES: readonly LintRule[] = [
               ? "This tool has no permission of that form. Name it as its settings do."
               : "The permissions of this tool are not read here. Look at its settings yourself.",
           })),
+        ...(permissions?.unsure ?? []).flatMap(({ denied, reason, recommendation }) =>
+          policy.denied
+            .filter(({ pattern }) => pattern === denied)
+            .map(({ pattern, source }) => ({
+              source,
+              vendor: id,
+              subject: `${id}:${pattern}`,
+              message: `not checked: whether ${id} allows ${pattern}; ${reason}`,
+              recommendation,
+            })),
+        ),
         ...policy.required
           .filter(
             ({ kind, vendors: only }) =>
