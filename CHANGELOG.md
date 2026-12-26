@@ -13,6 +13,13 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   which. Before, one answer held for everything the repository ran later, and for every vendor. You are asked once more after the update.
 - `dz launch` also lists other commands the settings of Claude Code run, such as `statusLine` and `apiKeyHelper`, and hooks and MCP servers in
   the header of a skill or an agent.
+- `security/unrestricted-shell` also warns about a skill or command of Claude Code whose `allowed-tools` names the whole `Bash` or `PowerShell`.
+  Claude Code applies the field in `-p` even in a folder nobody has trusted.
+- Claude Code: `allowedMcpServers`, `deniedMcpServers` and `allowManagedMcpServersOnly` count. A server they keep out is shown as not loaded, with
+  the reason, and its tools are no longer in the budget.
+- The policy checks the permissions of Codex: `allow` rules in `.codex/rules/`, and a sandbox that is switched off. For what cannot be said, also for
+  Copilot CLI, `policy/not-checked` gives the reason.
+- The README shows `dz run --base`: whether a change of the harness made the work better or worse.
 
 ## 0.4.1 (2026-12-26)
 

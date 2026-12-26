@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  Design · Analyze · Evolve · Debug · Adapt · Launch your agent harnesses — across any vendor.
+  Design · Analyze · Evolve · Debug · Adapt · Launch your agent harnesses — across vendors.
 </p>
 
 <p align="center">
@@ -84,6 +84,29 @@ README, `--format markdown` writes it for a pull request.
 > `dz run` and `dz prove` need Docker and call a model with your API key or, for Claude Code, the token of your
 > subscription, so they cost money or use up its limits. They show the plan first and wait for your confirmation. `dz doctor` tells you beforehand what is missing. With a real model they are checked on
 > Claude Code only; for Codex and Copilot CLI they are built, but not tried with one.
+
+### Before you merge a change
+
+`dz prove` asks whether a component is worth keeping. When you have changed one, ask whether the change made the work better or
+worse: the same scenarios run on your version and on the one in `main`.
+
+```sh
+dz run --base main --model claude-sonnet-5-6 --max-cost 5 --dry-run    # the plan and the cost; runs nothing
+dz run --base main --model claude-sonnet-5-6 --max-cost 5
+```
+
+A real run: a pull request made a skill for release notes 89 tokens shorter and lost the rules of the format with it.
+
+| Scenario    | On `main` | With the change |
+| ----------- | --------: | --------------: |
+| First       |      1.00 |            0.25 |
+| Second      |      1.00 |            0.33 |
+| Third       |      0.95 |            0.25 |
+| The control |      1.00 |            1.00 |
+
+40 runs, $0.79, p < 0.001. The files alone said only that the skill is shorter. It is one example, not a benchmark: a test repository, one
+model (`claude-sonnet-5-6`), and we took the rules out on purpose. The [GitHub Action](action/README.md#scenarios-on-a-label) does the same for a pull
+request with a label.
 
 ### What real runs showed
 

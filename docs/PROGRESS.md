@@ -37,7 +37,7 @@ Nothing is open: 0.4.1 went to npm, the VS Code Marketplace, Open VSX and the Je
 
 ### Technical debt (can be done without the maintainer)
 
-- Claude Code: managed settings that are not files, `allowedMcpServers`/`deniedMcpServers`.
+- Claude Code: managed settings that are not files.
 - Codex: requirements that are not files, `CODEX_HOME`, whether the user has reviewed a hook.
 
 ## Phase 2. Order of work

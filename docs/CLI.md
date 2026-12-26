@@ -267,14 +267,14 @@ layer and of plugins.
 
 `dz lint` looks for these risks in the harness of the repository, and with `--user` also in your own settings:
 
-| Rule                            | Level       | Finds                                                                                                                                                                          |
-| ------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `security/remote-script-hook`   | error       | A hook that downloads a script and runs it                                                                                                                                     |
-| `security/secret-in-config`     | error       | A literal secret in an MCP server or a hook                                                                                                                                    |
-| `security/unrestricted-shell`   | warn, error | Claude Code: the whole `Bash` or `PowerShell` tool allowed; an error with `bypassPermissions` in force. Codex: `danger-full-access`; an error with `approval_policy = "never"` |
-| `security/unpinned-mcp-package` | warn        | An MCP server started with `npx`, `uvx` and the like without an exact version                                                                                                  |
-| `security/insecure-mcp-url`     | warn        | An MCP server at an `http://` address of another machine                                                                                                                       |
-| `security/missing-hook-script`  | warn        | A hook of the repository whose script is not there. Commands that cannot be judged without running them are skipped                                                            |
+| Rule                            | Level       | Finds                                                                                                                                                                                                                                       |
+| ------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `security/remote-script-hook`   | error       | A hook that downloads a script and runs it                                                                                                                                                                                                  |
+| `security/secret-in-config`     | error       | A literal secret in an MCP server or a hook                                                                                                                                                                                                 |
+| `security/unrestricted-shell`   | warn, error | Claude Code: the whole `Bash` or `PowerShell` tool allowed, in the settings or in `allowed-tools` of a skill or command; an error with `bypassPermissions` in force. Codex: `danger-full-access`; an error with `approval_policy = "never"` |
+| `security/unpinned-mcp-package` | warn        | An MCP server started with `npx`, `uvx` and the like without an exact version                                                                                                                                                               |
+| `security/insecure-mcp-url`     | warn        | An MCP server at an `http://` address of another machine                                                                                                                                                                                    |
+| `security/missing-hook-script`  | warn        | A hook of the repository whose script is not there. Commands that cannot be judged without running them are skipped                                                                                                                         |
 
 To change a level or switch a rule off, in `.daedalyze/config.yaml`:
 
@@ -327,14 +327,18 @@ policy:
 - **MCP servers** count by what they are, since a name is free to choose: `npm:<package>` and `pypi:<package>`, both also with `@<version>`,
   an address, or `command:<command line>` for all else. `*` stands for any text. An `npx` that also names another registry, runs a
   shell or gets `NODE_OPTIONS` is no longer just its package, and only `command:` can allow it. An empty list allows no server.
-- **Permissions** are written as in the settings of Claude Code, the only tool whose permissions are read so far; for the others the finding is
-  `policy/not-checked`. A shared `deny` or `ask` rule for the same settles it, one in local settings does not. What
-  Claude Code never asks for, such as reading a file, needs a `deny` rule. A finding names the place, not the rule, since rules may hold tokens.
+- **Permissions** are written as in the settings of Claude Code. A shared `deny` or `ask` rule for the same settles it, one in local settings
+  does not. What Claude Code never asks for, such as reading a file, needs a `deny` rule. A finding names the place, not the rule, since rules
+  may hold tokens. What cannot be said for a tool is `policy/not-checked`, with the reason.
+  - **Codex** knows commands, `Bash(git push *)`, and `danger-full-access`, the sandbox switched off. A breach is an `allow` in
+    `.codex/rules/*.rules`, or a config without a sandbox that the organization does not forbid. A shared `prefix_rule` with `prompt` or
+    `forbidden` settles a command. Rules files are read, not run: one with more than plain rules is `policy/not-checked`.
+  - **Copilot CLI** takes no permissions from a repository, and those of a person are not read, so it is always `policy/not-checked`.
 - **Required components** are `instruction`, `skill`, `agent`, `command`, `hook`, `mcpServer` or `plugin`, for every tool of the repository or those
   under `vendors: [claude-code]`. A hook is named by the script or program it starts. Local settings do not count.
 
 An exception from `policy/mcp-server` names the package or address as `component`, one from `policy/permission` the allow rule of the settings, such as
-`"Bash(curl https://docs.example/*)"`, or `"defaultMode: acceptEdits"`, or the forbidden permission itself where the tool never asks.
+`"Bash(curl https://docs.example/*)"`, or `"defaultMode: acceptEdits"`, for Codex `"prefix_rule: git push|pull"` or `"sandbox_mode: danger-full-access"`, or the forbidden permission itself where the tool never asks.
 
 **In a pull request** `dz report --base` goes by the rules, exceptions and policy of the base, so a change cannot excuse itself. What it changes
 of them is listed apart and counts once it is merged. To let something new in, merge the exception first.

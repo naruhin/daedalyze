@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { hookOutput, ReadLog, type RepoRef, recordReads } from "@daedalyze/adapter-kit";
+import type { HarnessIR } from "@daedalyze/ir";
 import { afterEach, describe, expect, it } from "vitest";
 import { adapter } from "../src/index.ts";
 
@@ -318,5 +319,16 @@ describe("outside the repository", () => {
     };
     const hook = (await parse(repo)).nodes.find((n) => n.kind === "hook");
     expect(hook?.source.file).toBe("managed:copilot-cli-policies/policy.d/a.json");
+  });
+});
+
+it("says why no permission of Copilot CLI can be checked", async () => {
+  const repo = { root: tmpdir() };
+  const ir = { schemaVersion: 1, vendors: [], nodes: [], edges: [] } as unknown as HarnessIR;
+  const answer = await adapter.forbiddenGrants?.(ir, repo, ["project"], ["Bash(curl *)"]);
+  expect(answer).toMatchObject({ grants: [], unread: [] });
+  expect(answer?.unsure?.[0]).toMatchObject({
+    denied: "Bash(curl *)",
+    reason: expect.stringContaining("cannot give copilot-cli a permission"),
   });
 });

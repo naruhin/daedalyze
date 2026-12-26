@@ -119,6 +119,8 @@ export interface ForbiddenGrants {
   grants: ForbiddenGrant[];
   /** Patterns that mean nothing to this vendor, so nothing can be said of them. */
   unread: string[];
+  /** Patterns the vendor knows and the files do not settle, each with the reason. */
+  unsure?: { denied: string; reason: string; recommendation: string }[];
 }
 
 export interface ForbiddenGrant {
@@ -135,6 +137,8 @@ export interface ForbiddenGrant {
   source?: SourceRef;
   /** The component that brings the rule, when it is not the settings. */
   nodeId?: string;
+  /** What in the shared files settles it with this vendor; else a deny rule for it does. */
+  settledBy?: string;
 }
 
 /** Something the vendor runs on the machine that the IR has no node for. */

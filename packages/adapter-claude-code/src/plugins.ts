@@ -51,7 +51,13 @@ export interface PluginBuilders {
   addSkill(source: PluginSource, owner: string, dirName: string): void;
   addAgent(source: PluginSource, owner: string): void;
   addCommand(source: PluginSource, name: string): void;
-  mcpNode(name: string, raw: unknown, source: McpServerNode["source"]): McpServerNode;
+  /** `called` is the name Claude Code registers the server under. */
+  mcpNode(
+    name: string,
+    raw: unknown,
+    source: McpServerNode["source"],
+    called: string,
+  ): McpServerNode;
 }
 
 interface Install {
@@ -302,10 +308,12 @@ async function readPlugin(
       if (!isRecord(map[server])) continue;
       servers.set(
         server,
-        build.mcpNode(`plugin_${ns}_${server}`, map[server], {
-          file: source.file,
-          range: rangeIn(source.text, [...path, server]),
-        }),
+        build.mcpNode(
+          `plugin_${ns}_${server}`,
+          map[server],
+          { file: source.file, range: rangeIn(source.text, [...path, server]) },
+          `plugin:${ns}:${server}`,
+        ),
       );
     }
   };

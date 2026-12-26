@@ -46,61 +46,74 @@ const skill = (text = "Brings a change to main.") =>
   `---\nname: ship\ndescription: Ships a change.\n---\n\n${text}\n`;
 const SHIP = "claude-code:skill:project:ship";
 
+/** Seven changes, each planned, shown and written: too much for the usual time on a slow machine. */
+const LONG_MS = process.env.CI ? 60_000 : 20_000;
+
 describe("a chain of three agents, on the screen alone", () => {
-  it("is built for Claude Code and Codex, and lint has no error for it", async () => {
-    const vendors = ["claude-code", "codex"];
-    const fields = (what: string) => ({ description: what });
-    await make({
-      kind: "skill",
-      name: "ship",
-      fields: fields("Ships a change."),
-      text: "Ship it.",
-      vendors,
-    });
-    for (const name of ["planner", "builder", "reviewer"])
-      await make({ kind: "agent", name, fields: fields(`The ${name}.`), text: "Do it.", vendors });
-    await link({ from: SHIP, to: "planner", task: "write a plan" });
-    await link({ from: SHIP, to: "reviewer" });
-    const last = await svc.handOffPlan({ from: SHIP, to: "builder", before: "reviewer" });
-    expect(planned(last)).toMatchObject({
-      vendors,
-      holds: [
-        { vendor: "claude-code", can: "yes" },
-        { vendor: "codex", can: "yes" },
-      ],
-      notes: [],
-    });
-    await apply(last);
+  it(
+    "is built for Claude Code and Codex, and lint has no error for it",
+    async () => {
+      const vendors = ["claude-code", "codex"];
+      const fields = (what: string) => ({ description: what });
+      await make({
+        kind: "skill",
+        name: "ship",
+        fields: fields("Ships a change."),
+        text: "Ship it.",
+        vendors,
+      });
+      for (const name of ["planner", "builder", "reviewer"])
+        await make({
+          kind: "agent",
+          name,
+          fields: fields(`The ${name}.`),
+          text: "Do it.",
+          vendors,
+        });
+      await link({ from: SHIP, to: "planner", task: "write a plan" });
+      await link({ from: SHIP, to: "reviewer" });
+      const last = await svc.handOffPlan({ from: SHIP, to: "builder", before: "reviewer" });
+      expect(planned(last)).toMatchObject({
+        vendors,
+        holds: [
+          { vendor: "claude-code", can: "yes" },
+          { vendor: "codex", can: "yes" },
+        ],
+        notes: [],
+      });
+      await apply(last);
 
-    const steps =
-      "1. Start the agent `planner`: write a plan.\n2. Start the agent `builder`.\n3. Start the agent `reviewer`.\n";
-    expect(await read(".claude/skills/ship/SKILL.md")).toContain(steps);
-    expect(await read(".agents/skills/ship/SKILL.md")).toContain(steps);
-    expect((await svc.findings()).findings.filter((f) => f.level === "error")).toEqual([]);
+      const steps =
+        "1. Start the agent `planner`: write a plan.\n2. Start the agent `builder`.\n3. Start the agent `reviewer`.\n";
+      expect(await read(".claude/skills/ship/SKILL.md")).toContain(steps);
+      expect(await read(".agents/skills/ship/SKILL.md")).toContain(steps);
+      expect((await svc.findings()).findings.filter((f) => f.level === "error")).toEqual([]);
 
-    const { links } = await svc.structure();
-    const asked = links.filter((l) => l.type === "asks");
-    expect(asked).toHaveLength(6);
-    expect(asked).toContainEqual({
-      type: "asks",
-      from: { node: SHIP },
-      to: { agent: "claude-code:agent:planner" },
-      asked: {
-        file: ".claude/skills/ship/SKILL.md",
-        line: 12,
-        quote: "1. Start the agent `planner`: write a plan.",
-        step: { number: 1, task: "write a plan" },
-        can: "yes",
-        reason: "the main agent may start any agent",
-      },
-    });
+      const { links } = await svc.structure();
+      const asked = links.filter((l) => l.type === "asks");
+      expect(asked).toHaveLength(6);
+      expect(asked).toContainEqual({
+        type: "asks",
+        from: { node: SHIP },
+        to: { agent: "claude-code:agent:planner" },
+        asked: {
+          file: ".claude/skills/ship/SKILL.md",
+          line: 12,
+          quote: "1. Start the agent `planner`: write a plan.",
+          step: { number: 1, task: "write a plan" },
+          can: "yes",
+          reason: "the main agent may start any agent",
+        },
+      });
 
-    await link({ from: SHIP, to: "planner", remove: true });
-    expect(await read(".agents/skills/ship/SKILL.md")).toContain(
-      "\n\n1. Start the agent `builder`.\n2.",
-    );
-    expect((await svc.structure()).links.filter((l) => l.type === "asks")).toHaveLength(4);
-  });
+      await link({ from: SHIP, to: "planner", remove: true });
+      expect(await read(".agents/skills/ship/SKILL.md")).toContain(
+        "\n\n1. Start the agent `builder`.\n2.",
+      );
+      expect((await svc.structure()).links.filter((l) => l.type === "asks")).toHaveLength(4);
+    },
+    LONG_MS,
+  );
 });
 
 describe("what a vendor decides", () => {
