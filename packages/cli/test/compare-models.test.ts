@@ -101,6 +101,15 @@ describe("daedalyze run with several --model", () => {
     expect(list.stdout).toContain(`on ${OLD}, ${NEW}`);
   }, 60_000);
 
+  it("tells scenarios of the same name in two datasets apart", async () => {
+    scenario("chain/release");
+    const both = await runs("--yes");
+    expect(both.stdout).toMatch(/^pass +chain\/release +claude-code /m);
+    expect(both.stdout).toMatch(/^pass +default\/release +claude-code /m);
+    const one = await runs("--yes", "--dataset", "chain");
+    expect(one.stdout).toMatch(/^pass +release +claude-code /m);
+  }, 60_000);
+
   it("gives the same as JSON", async () => {
     const { stdout } = await runs("--yes", "--format", "json", ...BOTH);
     const out = JSON.parse(stdout);

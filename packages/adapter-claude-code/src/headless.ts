@@ -19,7 +19,7 @@ import { encodeProjectDir, importTrace, runDetails, traceSources } from "./trace
  */
 
 /** Version the sandbox image installs; verified against this adapter. */
-export const CLAUDE_CODE_VERSION = "2.1.288";
+export const CLAUDE_CODE_VERSION = "2.1.358";
 
 function invocation(request: RunRequest, sandbox: SandboxInfo): HeadlessInvocation {
   const mcpServers = Object.fromEntries(

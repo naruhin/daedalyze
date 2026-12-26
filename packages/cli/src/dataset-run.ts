@@ -229,13 +229,17 @@ function resultText(
   // Several models are compared on one vendor only.
   const side = (s: ScenarioSummary) => (models.length > 1 && s.model ? s.model : s.vendor);
   const sideWidth = Math.max(12, ...summaries.map((s) => side(s).length));
+  // Two datasets may hold a scenario of the same name.
+  const datasets = new Set(summaries.map((s) => s.dataset));
+  const name = (s: ScenarioSummary) =>
+    datasets.size > 1 ? `${s.dataset}/${s.scenario}` : s.scenario;
   const out: string[] = [""];
-  const width = Math.min(40, Math.max(8, ...summaries.map((s) => s.scenario.length)));
+  const width = Math.min(40, Math.max(8, ...summaries.map((s) => name(s).length)));
   for (const s of summaries) {
     const verdict = s.passed === null ? "unknown" : s.passed ? "pass" : "FAIL";
     const score = s.score === null ? "  -  " : s.score.toFixed(2);
     out.push(
-      `${pad(verdict, 8)} ${pad(s.scenario, width)} ${pad(side(s), sideWidth)} ${score}  ${s.ran}/${s.runs} runs  ${usd(s.costUsd)}`,
+      `${pad(verdict, 8)} ${pad(name(s), width)} ${pad(side(s), sideWidth)} ${score}  ${s.ran}/${s.runs} runs  ${usd(s.costUsd)}`,
     );
     for (const g of s.graders) {
       if (g.fail === 0 && g.unknown === 0) continue;

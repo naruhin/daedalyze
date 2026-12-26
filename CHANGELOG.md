@@ -41,6 +41,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   cost, tokens and time of each, the scenarios that got worse, the rules that were followed less often, and whether the difference is
   more than chance. The plan says first how many times the cost grows, and names the scenarios whose own `model` it replaces.
 - `dz runs compare` no longer takes runs on another model for a repeat.
+- Fixed: `dz run` showed a cost for Claude Haiku 5.5 that was many times too high, because the Claude Code in the sandbox did not know
+  its price. The sandbox has version 2.1.358 now; the next run builds a new image.
+- Fixed: the result table of `dz run` shows `dataset/name` when the scenarios come from several datasets.
 - The **Tests** screen runs scenarios: choose them, see the runs, the estimate and the cost limit, and start. It shows the score and the cost
   by scenario while they run, and **Stop** ends them. The runs go on when the page is reloaded or closed. Keys come from the environment of
   `dz ui` or the IDE; the page never asks for one, and names the variable that is missing.
