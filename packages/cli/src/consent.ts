@@ -127,7 +127,8 @@ async function scriptsIn(
     const path = toPosix(word.replace(/^\$(?:\w+|\{[^}]*\})[\\/]/, ""));
     // What is left of `"$DIR"/x.sh` looks absolute too, and is not below the root.
     const below = isAbsolute(path) ? toPosix(relative(root, path)) : "..";
-    const inside = below.startsWith("..") ? path : below;
+    // On another drive of Windows the way there is an absolute path again.
+    const inside = below.startsWith("..") || isAbsolute(below) ? path : below;
     if (inside === "" || PROSE.test(inside)) continue;
     for (const dir of dirs) {
       const file = posix.normalize(posix.join(dir, inside.replace(/^\/+/, "")));
