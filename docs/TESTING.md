@@ -56,6 +56,19 @@ the cost, asks, runs 6 cases 5 times with the component and 5 times without it (
 verdict. Written cases do not enter the dataset: the command prints the `dataset accept` that keeps them. `--card result.svg` and `--format markdown` give the result in a
 form to share, without prompts, replies or file paths, and with the command that repeats the test.
 
+`run --base <ref>` answers whether a change made the agent better or worse. It runs every planned scenario on the files as they
+are now and on a copy where everything changed since the ref is undone, and shows both scores. The code counts too, not
+only the harness. The scenarios, their fixtures and the mocks are the present ones on both sides. Files that git ignores,
+submodules and contents held by git LFS stay as they are now. It starts only with:
+
+- a limit, `--max-cost`, since every scenario runs twice;
+- a fixed model, with `--model` or as `model` in each scenario. A name like `sonnet`, which stands for a new model now and then,
+  is refused;
+- your yes to the plan. With `--yes` it refuses Codex and Copilot CLI, which report no cost, so that no limit could stop them.
+
+A lower score in a few runs can be chance; the verdict under the table says so. For pull requests the
+[GitHub Action](../action/README.md#scenarios-on-a-label) does this on a label.
+
 `coverage --source runs` reads the newest batch of baseline runs per scenario and vendor. A
 component is expected when a grader names it (`skill_invoked`, `agent_spawned`, `hook_fired`,
 `instruction_loaded`, `tool_used` of an MCP server's tool); the report says, for each, whether it

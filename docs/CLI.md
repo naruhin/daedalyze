@@ -62,6 +62,7 @@ dz rules accept <proposals.yaml>     # move accepted checks into .daedalyze/rule
 dz run [path] --dry-run              # plan, cost estimate and sandbox check; runs nothing
 dz run [path] --runs 1 --max-cost 1  # run scenarios in Docker and grade them
 dz run [path] --ablate <component>   # also run them without a skill, rule, agent, hook...
+dz run [path] --base main --model <id> --max-cost 5   # also run them on main: did your change make it better?
 dz prove <component> [path]          # does it help? 6 cases, 5 runs each with it and without it, and a verdict
 dz prove <component> [path] --dry-run   # the cases, the plan and the cost; calls and runs nothing
 dz prove <component> --card result.svg   # also as a picture; --format markdown for a pull request
@@ -73,6 +74,7 @@ dz runs compare [path]               # did a repeat run give the same scores? --
 dz serve [path]              # local server: HTTP and WebSocket on 127.0.0.1, or --stdio
 dz ui [path]                 # the same server, opens the web UI
 dz report [path] --base main # what a change does to the harness, for a pull request; markdown|json, --sarif, --json
+dz report [path] --base main --scenarios result.json   # with the scores of `dz run --base main --format json`
 ```
 
 ## Starting

@@ -26,8 +26,6 @@ import {
   withCommon,
 } from "./common.ts";
 import {
-  chanceText,
-  missingText,
   outcomeJson,
   type RunHooks,
   type RunOptions,
@@ -40,6 +38,7 @@ import { previewAndWrite } from "./edit.ts";
 import { type Harness, type HarnessOptions, loadHarness, UsageError } from "./harness.ts";
 import { usd } from "./model.ts";
 import { type Cell, count, kindName, Page, plural, program, vendorName } from "./page.ts";
+import { chanceText, missingText } from "./verdict-text.ts";
 
 interface OptimizeOptions extends RunOptions {
   only: string[];
@@ -331,7 +330,12 @@ async function variantOf(
       };
     });
   if (arms.length === 0) throw new UsageError("the plan changes no vendor that scenarios can run");
-  return { arms, proposals: plan.proposals.filter((p) => !p.optional).map((p) => p.id) };
+  return {
+    arms,
+    share: "with the plan applied",
+    arm: "with the plan",
+    stored: { optimize: plan.proposals.filter((p) => !p.optional).map((p) => p.id) },
+  };
 }
 
 interface ScenarioCheck {

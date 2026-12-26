@@ -30,6 +30,7 @@ import {
   LEVELS,
   withCommon,
 } from "./common.ts";
+import { readScenarioReport, type ScenarioReport } from "./compare-base.ts";
 import { baseTree } from "./git.ts";
 import { type Harness, loadHarness } from "./harness.ts";
 import { reportMarkdown } from "./report-markdown.ts";
@@ -57,6 +58,8 @@ export interface Report {
     counts: Record<string, number>;
     findings: FindingChange<DriftFinding>;
   };
+  /** Scores of the scenarios before and after the change, from `run --base`; `null` without them. */
+  scenarios: ScenarioReport | null;
   /** Why the exit code is 1, empty when it is 0. */
   failures: string[];
 }
@@ -110,6 +113,8 @@ export interface ReportOptions {
   failOn: LintLevel | "never";
   /** `new`: only findings the change adds fail; `all`: every finding does. */
   failScope: "new" | "all";
+  /** A result of `run --base` to show; it was asked for, so one that failed is a failure. */
+  scenarios?: ScenarioReport;
 }
 
 /** Lint, drift and budget of the harness, against `options.base` when given. */
@@ -154,6 +159,8 @@ export async function buildReport(
   }
   const crossed = crossedLimits(head.budget, base?.budget ?? null);
   const over = crossed.filter((c) => c.level === "error").length;
+  if (options.scenarios && "error" in options.scenarios && options.failOn !== "never")
+    failures.push("the scenarios did not run");
   if (over > 0) failures.push(`${over} context budget${over === 1 ? "" : "s"} exceeded`);
 
   return {
@@ -170,6 +177,7 @@ export async function buildReport(
       counts: driftCounts(head.drift),
       findings: driftChange,
     },
+    scenarios: options.scenarios ?? null,
     failures,
   };
 }
@@ -196,6 +204,10 @@ export function registerReportCommand(
     .option("--sarif <file>", "also write the lint findings of the head as SARIF")
     .option("--json <file>", "also write the report as JSON, with --format markdown")
     .option(
+      "--scenarios <file>",
+      "show the scores in this result of `run --base <ref> --format json`; runs nothing",
+    )
+    .option(
       "--link-base <url>",
       "prefix of links to files, e.g. https://github.com/o/r/blob/<sha>/",
     )
@@ -217,6 +229,7 @@ export function registerReportCommand(
           sarif?: string;
           json?: string;
           linkBase?: string;
+          scenarios?: string;
           failOn: LintLevel | "never";
           failScope: "new" | "all";
         },
@@ -228,6 +241,7 @@ export function registerReportCommand(
           counter,
           {
             ...(options.base ? { base: options.base } : {}),
+            ...(options.scenarios ? { scenarios: readScenarioReport(options.scenarios) } : {}),
             failOn: options.failOn,
             failScope: options.failScope,
           },

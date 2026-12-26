@@ -1,7 +1,8 @@
 # Daedalyze GitHub Action
 
 Checks the agent harness of a pull request (instructions, rules, skills, agents, hooks and MCP
-servers of Claude Code, Codex and GitHub Copilot CLI) without calling a model. In seconds it:
+servers of Claude Code, Codex and GitHub Copilot CLI) without calling a model. On a label it can also run your
+[scenarios](#scenarios-on-a-label) before and after the change. In seconds it:
 
 - lints the harness and uploads the findings to **code scanning** as SARIF;
 - posts **one pull request comment**, updated on every push, with:
@@ -114,11 +115,81 @@ A shallow checkout is enough: the action fetches the base commit of the pull req
 | `sarif`      | `true`                | Upload findings to code scanning                                       |
 | `token`      | `${{ github.token }}` | Token for the comment                                                  |
 
+The inputs for scenarios are [below](#scenarios-on-a-label).
+
 Outputs: `exit-code` (0 passed, 1 findings or budget, 3 configuration error) and `report` (path
 of the Markdown report). The report is also written to the job summary.
 
 Budgets come from `budgets` in `.daedalyze/config.yaml`; a crossed `fail` threshold fails the
 check.
+
+## Scenarios on a label
+
+The check above reads files. Whether the agent still does its job only shows when it runs. Set a label on a pull
+request, and the action runs your [scenarios](../docs/TESTING.md) on the version before the change and on the one after
+it, and puts both scores into the comment:
+
+| Scenario          | Before | After |          |
+| ----------------- | -----: | ----: | -------- |
+| `deploy-checks`   |   1.00 |  0.33 | 🔻 lower |
+| `review-security` |   1.00 |  1.00 | same     |
+
+- too little to tell a difference from chance: 2 of 3 scenarios, 3 of 5 runs of each.
+
+This calls a model and costs money, so it is off until you name a label:
+
+```yaml
+# .github/workflows/harness.yml
+name: Harness
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+# One at a time: a push must not cut off runs that are being paid for.
+concurrency:
+  group: harness-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  daedalyze:
+    runs-on: ubuntu-latest # has Docker, which the runs need
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: write
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: naruhin/daedalyze/action@v0
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          run-label: run-scenarios
+          vendor: claude-code
+          model: claude-sonnet-5-6 # the full id of one version
+          max-cost: 5 # US dollars, for all runs of one label
+```
+
+| Input       | Default | Meaning                                                                              |
+| ----------- | ------- | ------------------------------------------------------------------------------------ |
+| `run-label` | none    | The label that starts the runs; empty, nothing ever runs                             |
+| `max-cost`  | none    | Limit in US dollars; without it nothing starts                                       |
+| `model`     | none    | Full id of the model; needed unless every scenario names one                         |
+| `vendor`    | all     | Vendor to run on; needed with `model` when the scenarios are for several             |
+| `dataset`   | all     | Dataset to run                                                                       |
+| `runs`      | none    | Runs of each scenario on each version, instead of the number it names                |
+| `judge`     | `false` | `true`: a model judges the answers; the workflow must install the `claude` CLI first |
+
+- **A push starts nothing.** The comment keeps the earlier scores and says that a later push is not in them. To run
+  again, remove the label and set it again.
+- **Never for forks.** The runs start only on the event `pull_request`, for a branch of your own repository. Do not use
+  `pull_request_target` with a key: it would hand your secrets to a run on foreign code.
+- The agent runs in a Docker sandbox that reaches only the API of the vendor. The hooks of the pull request run there too, next
+  to the key, so set the label only after a look at the change. Anyone who may set labels can start runs.
+- The limit works for Claude Code. Codex and Copilot CLI report no cost, so the action does not start them.
+- Lower scores are a warning and do not fail the check: a few runs can differ by chance, and the comment says
+  whether they do. Scenarios that were asked for and could not start do fail it, with the reason in the comment.
+- The first run builds the sandbox image, which takes a few minutes each time on a new runner.
 
 ## Notes
 
@@ -141,6 +212,16 @@ The action is a thin wrapper over one CLI command; any CI can run it:
 ```sh
 daedalyze report . --base origin/main --sarif daedalyze.sarif > report.md
 ```
+
+With scenarios it is two:
+
+```sh
+daedalyze run . --base origin/main --yes --max-cost 5 --model <id> --no-judge --format json > scenarios.json
+daedalyze report . --base origin/main --scenarios scenarios.json > report.md
+```
+
+The first one ends with 1 when a scenario is below the threshold and with 2 when the limit cut the runs short; both have
+scores to show.
 
 ## Development
 

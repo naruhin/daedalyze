@@ -42,6 +42,12 @@ function skipped(rel: string): boolean {
   return parts.some((p) => SKIP_DIRS.has(p)) || SKIP_PATHS.has(rel);
 }
 
+/** Whether a repo-relative POSIX path is one that no working copy has. */
+export function neverCopied(path: string): boolean {
+  const parts = path.split("/");
+  return parts.some((_, i) => skipped(parts.slice(0, i + 1).join("/")));
+}
+
 /** Repo-relative POSIX paths of every file under `dir`, skipped directories left out. */
 export async function listFiles(dir: string): Promise<string[]> {
   const out: string[] = [];
@@ -80,6 +86,8 @@ export interface Workspace {
 export interface WorkspaceOptions {
   /** Repo-relative directory laid over the copy. */
   fixture?: string;
+  /** Where the fixture is read when `root` is not the repository itself; default `root`. */
+  fixtureRoot?: string;
   /** Parent directory for copies; default the system temp directory. */
   base?: string;
 }
@@ -149,11 +157,12 @@ export async function prepareWorkspace(
   const dir = join(parent, "repo");
   const copiedAt = Date.now();
   await copyTree(root, dir, [[root, dir]], (source) => skipped(toPosix(relative(root, source))));
-  if (options.fixture) {
-    const fixture = join(root, options.fixture);
+  const fixture = options.fixture ? join(options.fixtureRoot ?? root, options.fixture) : undefined;
+  if (fixture) {
     await copyTree(fixture, dir, [
       [fixture, dir],
       [root, dir],
+      ...(options.fixtureRoot ? [[options.fixtureRoot, dir] as const] : []),
     ]);
   }
   const before = new Set<string>();
@@ -179,7 +188,7 @@ export async function prepareWorkspace(
   await settle();
   /** The file a copy was made of, unless it was edited since. */
   const sourceText = async (path: string): Promise<string | null> => {
-    const bases = options.fixture ? [join(root, options.fixture), root] : [root];
+    const bases = fixture ? [fixture, root] : [root];
     for (const base of bases) {
       const info = await lstat(join(base, path)).catch(() => null);
       if (!info) continue;

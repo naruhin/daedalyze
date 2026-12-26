@@ -10,9 +10,10 @@ import {
   type UseCount,
   VERDICT,
 } from "@daedalyze/runner";
-import { alwaysText, chanceText, missingText, type RunOutcome } from "./dataset-run.ts";
+import { alwaysText, type RunOutcome } from "./dataset-run.ts";
 import { usd } from "./model.ts";
 import { plural } from "./page.ts";
+import { chanceText, missingText } from "./verdict-text.ts";
 
 /** What `dz prove` found out, and its form in a terminal and in Markdown. The card is in `prove-card.ts`. */
 

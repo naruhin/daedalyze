@@ -57,7 +57,7 @@ import { registerTransferCommand } from "./transfer.ts";
 import { budgetDeltaView, budgetView, linkedTokens, lintView, scanView } from "./views.ts";
 
 export { loadHarness, UsageError } from "./harness.ts";
-export { REPORT_MARKER } from "./report-markdown.ts";
+export { REPORT_MARKER, SCENARIOS_END, SCENARIOS_START } from "./report-markdown.ts";
 
 export const VERSION = "0.3.0";
 export { EXIT, FORMAT_VERSION, type IO } from "./common.ts";

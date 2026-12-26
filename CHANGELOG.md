@@ -22,6 +22,11 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   CLI. It names first what is lost on the way, then shows the files and writes them once you confirm. A counterpart that is there gets
   the text; without one a new component is made, with the text files next to a skill.
 - The Vendors screen has the same as buttons: **Copy to Codex** where a component is missing, an arrow each way where two differ.
+- `dz run --base <ref>` runs your scenarios before and after a change, on the version of a git ref and on the present one, and shows both
+  scores and whether the difference is more than chance. It needs `--max-cost` and a fixed model. `--model` sets the model of
+  the runs.
+- The GitHub Action can do this on a pull request: name a label in `run-label`, and setting it runs the scenarios and puts the scores into
+  the comment (`dz report --scenarios`). Off by default, and never for pull requests from forks.
 - Fixed: `dz drift` compared the whole TOML file of a Codex agent, so an agent with the same instructions in Claude Code and Codex
   always counted as diverged. It now compares the instructions, and `dz budget` counts only them for the agent.
 

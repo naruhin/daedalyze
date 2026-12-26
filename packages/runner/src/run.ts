@@ -295,8 +295,9 @@ async function executeOne(
   const ir = ablation?.ir ?? options.ir;
   const runId = randomUUID();
   const startedAt = new Date();
-  const ws = await prepareWorkspace(options.root, {
-    ...(scenario.fixture ? { fixture: scenario.fixture } : {}),
+  const ws = await prepareWorkspace(ablation?.root ?? options.root, {
+    // Both versions of a repository get the same task.
+    ...(scenario.fixture ? { fixture: scenario.fixture, fixtureRoot: options.root } : {}),
     ...(options.workBase ? { base: options.workBase } : {}),
   });
   try {

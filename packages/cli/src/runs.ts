@@ -28,6 +28,8 @@ function sideText(s: RepeatSide | null): string {
 
 function ablated(b: BatchSummary): string {
   if (Array.isArray(b.options.optimize)) return `check of a plan of ${b.options.optimize.length}`;
+  const { base } = b.options as { base?: { ref?: unknown } };
+  if (base) return `compared with ${base.ref}`;
   const list = b.options.ablate;
   return Array.isArray(list) && list.length > 0 ? `ablation of ${list.length}` : "";
 }
@@ -153,7 +155,8 @@ export function registerRunsCommands(root: Command, io: IO, onExit: (code: numbe
               `a: ${short(a.batchId)}  ${day(a.startedAt)}  ${a.runs} runs\nb: ${short(b.batchId)}  ${day(b.startedAt)}  ${b.runs} runs\n\n`,
             );
             const names = report.rows.map(
-              (r) => `${r.dataset}/${r.scenario}${r.ablated ? ` without ${r.ablated}` : ""}`,
+              (r) =>
+                `${r.dataset}/${r.scenario}${r.ablated ? (r.ablated.startsWith("base:") ? " before the change" : ` without ${r.ablated}`) : ""}`,
             );
             const w = Math.min(48, Math.max(8, ...names.map((n) => n.length)));
             io.stdout(

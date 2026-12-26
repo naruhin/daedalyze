@@ -33,6 +33,8 @@ export interface Ablation {
    * takes out: its runs are bound and graded against this one.
    */
   ir?: HarnessIR;
+  /** Another version of the repository to copy instead of the one under test. */
+  root?: string;
 }
 
 const REMOVABLE_LAYERS = new Set(["project", "local"]);
