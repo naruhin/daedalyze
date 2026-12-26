@@ -50,6 +50,7 @@ import {
 import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser";
 import { instructionMode, keepManagedOnly } from "./agents-md.ts";
 import { frontmatterReferences, resolveContext } from "./context.ts";
+import { handsOn } from "./handoff.ts";
 import { headless } from "./headless.ts";
 import { addImports } from "./imports.ts";
 import { followTrace, liveSessions } from "./live.ts";
@@ -241,6 +242,7 @@ export const adapter: HarnessAdapter = {
   write,
   instructionFile,
   ownParts,
+  handsOn,
   runs,
   // Not Bash, which can change files too.
   readTools: ["Read", "Grep", "Glob"],

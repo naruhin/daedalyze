@@ -703,11 +703,13 @@ export type StructureEnd = { agent: string } | { node: string };
  * names for `part: "name"`). `canInvoke`: a skill or command the agent may
  * pick (listed at start), or an IR `canInvoke` edge. `canDelegate`: a subagent
  * it may hand work to. `used`: the agent referred to the target in the logs and
- * no link of the config joins them. The rest are IR edges as they are.
+ * no link of the config joins them. `asks`: the text of the source asks to start
+ * the agent, and nothing makes the model do it. The rest are IR edges as they are.
  */
 export type StructureLinkType =
   | "loads"
   | "used"
+  | "asks"
   | "canInvoke"
   | "canDelegate"
   | "canUse"
@@ -729,6 +731,18 @@ export interface StructureLink {
   tokens?: number | null;
   /** Events of the source agent that referred to the target (logs). */
   uses?: number;
+  /** `asks`: the words that ask for it, and whether the vendor allows it. */
+  asked?: AskedLink;
+}
+
+export interface AskedLink {
+  file: string;
+  line: number;
+  quote: string;
+  /** Set for a step `handoff/plan` can change and take away; others were written by hand. */
+  step?: { number: number; task?: string };
+  can: HandOffHold["can"];
+  reason: string;
 }
 
 export interface StructureResult {
@@ -970,6 +984,7 @@ export interface Methods {
   "rules/get": [RulesParams | undefined, RulesResult];
   "create/plan": [NewComponent, CreatePlan];
   "transfer/plan": [TransferParams, TransferPlan];
+  "handoff/plan": [HandOffParams, HandOffPlan];
   "init/plan": [InitParams, InitPlanResult];
   "edit/preview": [EditParams, EditResult];
   "edit/apply": [EditApplyParams, EditApplied];
@@ -1156,6 +1171,40 @@ export type TransferPlan =
       /** It can be done once this is given. */
       needs?: "description";
     };
+
+/** `handoff/plan`: have a skill, command or agent hand work to an agent, or no longer. */
+export interface HandOffParams {
+  /** Node id of the one that hands on; its counterparts of the other vendors go with it. */
+  from: string;
+  /** Name of the agent. */
+  to: string;
+  /** Default: every vendor that has both. */
+  vendors?: readonly string[];
+  /** What the agent is to do. Default: what the step says already. */
+  task?: string;
+  /** The agent it comes before; `null`: the last one. Default: where it is, or the last one. */
+  before?: string | null;
+  /** Take the step away instead. */
+  remove?: true;
+}
+
+/** Whether a vendor allows a hand-off that a text asks for. */
+export interface HandOffHold {
+  vendor: string;
+  can: "yes" | "no" | "unknown";
+  reason: string;
+}
+
+export type HandOffPlan =
+  | {
+      patch: { ops: IRPatchOp[] };
+      /** The vendors it is for. */
+      vendors: string[];
+      /** After the change; empty when the step is taken away. */
+      holds: HandOffHold[];
+      notes: CreateNote[];
+    }
+  | { refused: CreateRefusal[] };
 
 /** A workflow of several agents to start with, for people to choose from. */
 export interface BlueprintInfo {

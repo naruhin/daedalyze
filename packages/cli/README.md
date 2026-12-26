@@ -16,6 +16,7 @@ dz drift                # components that differ between the vendors of the repo
 dz optimize             # what to remove so that sessions start with fewer tokens; --apply writes it once you confirm
 dz init --blueprint chain   # start with agents that plan, build and review, and scenarios to test them
 dz new skill my-skill   # create a skill, agent, command, instruction, hook or MCP server for the vendors of the repository
+dz handoff <component> <agent>   # a step in its text that hands work to an agent
 dz transfer <component> --to codex   # carry it over to another vendor: names what is lost, shows the change
 dz edit <component>     # change or remove a component: shows the change, writes it once you confirm
 dz trace import         # import local session logs (sizes and digests only, never prompt text)
@@ -36,7 +37,7 @@ copy of the repository. Token counts
 are a local estimate unless you ask for `--tokens api`, which sends the counted files to the
 Anthropic count-tokens endpoint.
 
-Only `dz init`, `dz new`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and Fix, New component and Copy to in the web UI change the harness: they show
+Only `dz init`, `dz new`, `dz handoff`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and Fix, New component, Hand work to and Copy to in the web UI change the harness: they show
 the change and write it once you confirm. Apart from these runs, Daedalyze never runs the hooks of the repository it analyses, and it
 never runs its MCP servers. The exception is `dz launch`: it starts the vendor CLI on your machine, as you would, and asks
 before the first start in a repository. Imported sessions stay in your user cache directory, run results in

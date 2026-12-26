@@ -14,15 +14,20 @@
  * carry the same facts for the keyboard and screen readers.
  */
 import type {
+  AskedLink,
   StructureItem,
   StructureLink,
   StructureLinkType,
   StructureResult,
 } from "@daedalyze/server/protocol";
+import { visible } from "@daedalyze/server/visible";
 import { type KeyboardEvent, type ReactNode, useCallback, useMemo, useState } from "react";
 import { useRpc } from "../../api.ts";
 import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { agentLabel, kindLabel, nodeDisplayName, vendorLabel } from "../../labels.ts";
+import { Hold } from "../../shell/HandOffDialog.tsx";
+import { type HandOffStart, useHandOff } from "../../shell/handOffState.ts";
+import { useNew } from "../../shell/newState.ts";
 import { useUi } from "../../store.ts";
 import {
   Button,
@@ -37,6 +42,7 @@ import {
   SourceLink,
   Term,
 } from "../../ui/index.ts";
+import { LevelTag } from "../../ui/primitives.tsx";
 import { type DrawNode, GraphCanvas, type Halo, strandText } from "./GraphCanvas.tsx";
 import {
   ancestors,
@@ -118,6 +124,10 @@ function treeOf(s: StructureResult, layers: ReadonlySet<string>): Tree {
   return buildTree({ ...s, items, agents }, itemName, (a) => agentLabel(a.agent));
 }
 
+/** The leaf of a component of the config. */
+const leafOf = (tree: Tree, nodeId: string): LeafKey | undefined =>
+  [...tree.leaves.values()].find((l) => (l.agent?.nodeId ?? l.item?.nodeId) === nodeId)?.key;
+
 /** Every node under a group, at any depth. */
 function descendants(tree: Tree, key: GroupKey): GKey[] {
   const out: GKey[] = [];
@@ -154,6 +164,8 @@ export function GraphScreen() {
   const [expanded, setExpanded] = useState<Set<GroupKey>>();
   const [selected, setSelected] = useState<GKey>();
   const [fit, setFit] = useState(0);
+  /** A component just created: shown as soon as the graph has it. */
+  const [made, setMade] = useState<string>();
 
   const tree = useMemo(
     () => (query.data ? treeOf(query.data, layers) : undefined),
@@ -212,6 +224,12 @@ export function GraphScreen() {
     setExpanded(next);
     setSelected(key);
   };
+  const isThere = made !== undefined && tree ? leafOf(tree, made) : undefined;
+  if (isThere) {
+    setMade(undefined);
+    reveal(isThere);
+  }
+  const add = (kind: "skill" | "agent") => useNew.getState().open({ kind, onMade: setMade });
   const openPage = (leaf: Leaf) => {
     if (leaf.agent?.ghost) ui().showScreen("sessions");
     else if (leaf.agent) ui().showContext({ vendor: leaf.agent.vendor, agent: leaf.agent.agent });
@@ -235,6 +253,12 @@ export function GraphScreen() {
         </div>
       </div>
       <div className="dz-gswitches">
+        <Button kind="secondary" size="sm" onClick={() => add("skill")}>
+          Add skill
+        </Button>
+        <Button kind="secondary" size="sm" onClick={() => add("agent")}>
+          Add agent
+        </Button>
         <Segmented<View>
           label="View"
           value={view}
@@ -410,7 +434,12 @@ export function GraphScreen() {
       ) : (
         <GraphTable tree={tree} hidden={hidden} onPage={openPage} />
       )}
-      <Legend kinds={present.kinds} assumed={present.assumed} sessions={present.sessions} />
+      <Legend
+        kinds={present.kinds}
+        asked={present.links.includes("asks")}
+        assumed={present.assumed}
+        sessions={present.sessions}
+      />
     </Page>
   );
 }
@@ -418,6 +447,7 @@ export function GraphScreen() {
 const RELATION_HINT: Record<Relation, string> = {
   used: "links the imported sessions went along",
   set: "links the config sets",
+  asked: "links a text asks for; the model can leave them out",
   can: "links the model may choose, not used so far",
 };
 
@@ -430,7 +460,7 @@ function Stroke({ relation }: { relation: Relation }) {
         d="M1 5H18"
         stroke={color}
         strokeWidth={relation === "used" ? 2 : 1.4}
-        strokeDasharray={relation === "can" ? "3.5 4" : undefined}
+        strokeDasharray={relation === "can" ? "3.5 4" : relation === "asked" ? "7 3" : undefined}
         strokeLinecap="round"
       />
       <path d="M25 5L16.5 1.6L18.8 5L16.5 8.4Z" fill={color} />
@@ -712,6 +742,7 @@ function Details({
   const leaf = tree.leaves.get(nodeKey) as Leaf;
   const { agent, item } = leaf;
   const own = leafLinks(tree, nodeKey, hidden);
+  const from = handsFrom(leaf);
   const sections = (["out", "in"] as const).flatMap((side) =>
     LINK_ORDER.flatMap((t) => {
       const of = own.filter(
@@ -816,6 +847,11 @@ function Details({
         <Button size="sm" onClick={() => onPage(leaf)}>
           {agent ? (agent.ghost ? "Open Sessions" : "Open its context") : "Open component page"}
         </Button>
+        {from && (
+          <Button kind="secondary" size="sm" onClick={() => useHandOff.getState().open({ from })}>
+            Hand work to…
+          </Button>
+        )}
       </div>
       {own.length === 0 && <p className="dz-sd-none">No link to show.</p>}
       {sections.map((s) => (
@@ -824,11 +860,20 @@ function Details({
             <Stroke relation={relationOfType(s.type)} />
             {LINK_META[s.type][s.side]} <span className="text-muted">{s.links.length}</span>
           </h3>
+          {s.type === "asks" && (
+            <p className="dz-sd-asked">
+              <span>
+                <LevelTag level="info" word="only asked for" /> The model can leave it out, and
+                nothing stops it.
+              </span>
+            </p>
+          )}
           <ul>
             {s.links.map((l) => {
               const other = endKey(s.side === "out" ? l.to : l.from);
               return (
                 <li key={other}>
+                  {s.side === "out" && l.asked?.step && `${l.asked.step.number}. `}
                   <button
                     type="button"
                     className="dz-link dz-textbtn"
@@ -836,7 +881,16 @@ function Details({
                   >
                     {nameOf(tree, other)}
                   </button>
-                  <LinkFacts link={l} />
+                  {l.asked ? (
+                    <Asked
+                      asked={l.asked}
+                      vendor={leaf.vendor}
+                      to={nameOf(tree, endKey(l.to))}
+                      from={handsFrom(tree.leaves.get(endKey(l.from) as LeafKey))}
+                    />
+                  ) : (
+                    <LinkFacts link={l} />
+                  )}
                 </li>
               );
             })}
@@ -844,6 +898,62 @@ function Details({
         </section>
       ))}
     </aside>
+  );
+}
+
+/** A component that can hand work on: a skill, command or agent of the repository. */
+function handsFrom(leaf: Leaf | undefined): HandOffStart["from"] | undefined {
+  const id = leaf?.agent?.nodeId ?? leaf?.item?.nodeId;
+  const [, kind = "", layer = ""] = id?.split(":") ?? [];
+  if (!leaf || !id || !["skill", "command", "agent"].includes(kind)) return undefined;
+  if (layer !== "project" && layer !== "local") return undefined;
+  return { id, kind, name: leaf.agent?.agent ?? leaf.item?.name ?? leaf.name };
+}
+
+/** What holds a link that a text asks for, its words, and how to change it. */
+function Asked({
+  asked,
+  vendor,
+  from,
+  to,
+}: {
+  asked: AskedLink;
+  vendor: string;
+  from: HandOffStart["from"] | undefined;
+  to: string;
+}) {
+  const { step } = asked;
+  const open = useHandOff.getState().open;
+  return (
+    <div className="dz-sd-asked">
+      <div>
+        <q>{visible(asked.quote.replace(/^\d+\. /, ""))}</q>{" "}
+        <SourceLink location={{ file: asked.file, line: asked.line }} />
+      </div>
+      <Hold hold={{ vendor, can: asked.can, reason: asked.reason }} />
+      {from && step ? (
+        <div className="dz-sd-asked-do">
+          <Button
+            kind="secondary"
+            size="sm"
+            aria-label={`Change the step for ${to}`}
+            onClick={() => open({ from, step: { to, ...step } })}
+          >
+            Change…
+          </Button>
+          <Button
+            kind="secondary"
+            size="sm"
+            aria-label={`Take the step for ${to} away`}
+            onClick={() => open({ from, step: { to, ...step }, remove: true })}
+          >
+            Take away…
+          </Button>
+        </div>
+      ) : (
+        <div className="text-muted">Written by hand: change it in the file.</div>
+      )}
+    </div>
   );
 }
 
@@ -979,10 +1089,12 @@ function GraphTable({
 
 function Legend({
   kinds,
+  asked,
   assumed,
   sessions,
 }: {
   kinds: readonly string[];
+  asked: boolean;
   assumed: boolean;
   sessions: boolean;
 }) {
@@ -995,6 +1107,7 @@ function Legend({
         </span>
       ))}
       <span>number in a circle = items inside the group</span>
+      {asked && <span>long dashes = only a text asks for it, the model can leave it out</span>}
       {assumed && <span>dotted line = the vendor docs do not say for sure</span>}
       {!sessions && <span>import the logs to see which links the sessions used</span>}
     </div>

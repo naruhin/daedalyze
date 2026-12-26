@@ -18,6 +18,10 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   `dz run`. The output says what a vendor has no place for, and what only the texts ask for.
 - **+** in the web UI and the IDE panels makes these workflows too: choose **Workflow**, see who does what and what nothing enforces, then the
   files.
+- The Structure screen changes the harness too: **Add skill**, **Add agent**, and **Hand work to…** in the details of a skill, command or
+  agent, so a chain of agents can be built there for several vendors at once. A hand-off is a step in the text. Structure shows such links
+  apart from the others, also those you wrote in your own words, and says what holds them: the model can leave a step out, and
+  a vendor may not let an agent start another. `dz handoff <component> <agent>` does the same in the terminal.
 - `dz` in a repository without a harness names the command that makes a first file.
 - `dz launch [vendor]` checks the harness and starts Claude Code, Codex or Copilot CLI in this terminal: your own CLI, with your
   login. An error of `lint` or a crossed budget stops the start, `--force` starts anyway, `--check` only checks. `--live` opens

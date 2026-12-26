@@ -5,6 +5,7 @@ export { createPlan, createsOf } from "./create.ts";
 export * from "./delta.ts";
 export * from "./edit.ts";
 export * from "./git.ts";
+export { handOffPlan } from "./handoff.ts";
 export * from "./highlights.ts";
 export * from "./hint-config.ts";
 export * from "./host.ts";

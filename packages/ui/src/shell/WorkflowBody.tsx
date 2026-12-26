@@ -30,6 +30,7 @@ export function WorkflowBody({
 }) {
   const transport = useTransport();
   const close = useNew((s) => s.close);
+  const onMade = useNew((s) => s.start?.onMade) ?? useUi.getState().showNode;
   const init = useRpc("initialize").data;
   const creates = init?.creates ?? [];
   const blueprints = init?.blueprints ?? [];
@@ -57,7 +58,7 @@ export function WorkflowBody({
       onWritten(`Written: ${files.join(", ")}`);
       const made = shown?.components.added.find((c) => c.kind === "skill");
       close();
-      if (made) useUi.getState().showNode(made.id);
+      if (made) onMade(made.id);
     },
   });
   const { shown, write, writable } = change;

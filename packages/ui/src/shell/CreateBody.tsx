@@ -37,6 +37,7 @@ export function CreateBody({
 }) {
   const transport = useTransport();
   const close = useNew((s) => s.close);
+  const onMade = useNew((s) => s.start?.onMade) ?? useUi.getState().showNode;
   const { kind } = component;
   // Asked for by the user, not a query: after writing, the same question has another answer.
   const plan = useMutation({
@@ -53,7 +54,7 @@ export function CreateBody({
       onWritten(`Written: ${files.join(", ")}`);
       const made = shown?.components.added.find((c) => c.kind === kind);
       close();
-      if (made) useUi.getState().showNode(made.id);
+      if (made) onMade(made.id);
     },
   });
   const { shown, write, writable } = change;

@@ -39,6 +39,7 @@ import { registerDoctorCommand } from "./doctor.ts";
 import { registerDriftCommand } from "./drift.ts";
 import { previewAndWrite, registerEditCommand } from "./edit.ts";
 import { baseTree } from "./git.ts";
+import { registerHandOffCommand } from "./handoff.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
 import { registerInitCommand } from "./init.ts";
 import { type LaunchHooks, registerLaunchCommand } from "./launch.ts";
@@ -421,6 +422,7 @@ export function program(
   registerNewCommand(root, io, onExit);
   registerEditCommand(root, io, onExit);
   registerTransferCommand(root, io, onExit);
+  registerHandOffCommand(root, io, onExit);
   registerOptimizeCommand(root, io, onExit, hooks);
   registerDatasetCommands(root, io, onExit, hooks.model);
   registerRunCommand(root, io, onExit, hooks);

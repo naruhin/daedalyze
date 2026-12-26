@@ -465,7 +465,7 @@ export function shownLinks(
     strand.types[l.type] = (strand.types[l.type] ?? 0) + 1;
     strand.count += 1;
     strand.uses += l.uses ?? 0;
-    if (l.origin !== "unknown") strand.assumed = false;
+    if (l.origin !== "unknown" && (l.asked?.can ?? "yes") === "yes") strand.assumed = false;
   }
   return [...out.values()];
 }

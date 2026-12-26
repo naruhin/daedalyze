@@ -55,7 +55,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | D1  | `dz new`: creating components         | Important    | M    | Specified            | M1         | Done        |
 | D2  | `dz init` and blueprints              | Important    | L    | Partly (Blueprints)  | D1, I1     | Done        |
 | D3  | Creating hooks and MCP servers        | Important    | M    | Specified            | D1         | Done        |
-| D4  | Workflows on the Structure screen     | Important    | L    | Partly (Builder)     | D3         | Not started |
+| D4  | Workflows on the Structure screen     | Important    | L    | Specified            | D3         | Done        |
 | L1  | `dz launch`                           | Important    | M    | Specified            | I9         | Done        |
 | L2  | A trial session                       | Important    | M    | New                  | L1         | Not started |
 | N1  | Trends over time                      | Nice to have | M    | New                  | —          | Not started |
@@ -65,7 +65,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): D4 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order** (since 2026-12-26): L2, then I14 → I8 → I16 → I17 → I18 → I12. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -80,7 +80,7 @@ The README promises six things. Every one needs a command that does it.
 
 | Word    | What it means here                                                                 | Done                                             | Open           |
 | ------- | ---------------------------------------------------------------------------------- | ------------------------------------------------ | -------------- |
-| Design  | Make a harness, or a part of it, that does not exist yet                           | What-if, `dz new`, `dz init` and their form      | D4             |
+| Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure     | Rest of canvas |
 | Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `report`   | N1, I16, N6    |
 | Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`        | I8, I14        |
 | Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                    | Export to OTLP |
@@ -950,7 +950,9 @@ take such a link away. Dragging from a palette, hooks and MCP servers as nodes a
 
 - Every change goes through the preview: files, findings, tokens, then **Write**.
 - A link says what holds it: a list of the vendor (who may start whom), or only a text, which the model can leave out. A line on a
-  screen must not look like a promise.
+  screen must not look like a promise. (No vendor has a list that holds for every session: Claude Code reads the names in `Agent(…)`
+  only for an agent that leads the session. So the order and the receiver are always text, and the vendor decides at most whether an
+  agent may start others at all.)
 - What a vendor has no place for is named before the files.
 - All of it works with the keyboard; the list next to the graph can do the same.
 

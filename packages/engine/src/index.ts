@@ -3,6 +3,7 @@ export * from "./content.ts";
 export * from "./drift.ts";
 export * from "./fixes.ts";
 export * from "./graph.ts";
+export { type HandOff, handOffsIn, type NewStep, withHandOff, withoutHandOff } from "./handoff.ts";
 export * from "./lint.ts";
 export { unpinnedPackages } from "./mcp.ts";
 export * from "./sarif.ts";

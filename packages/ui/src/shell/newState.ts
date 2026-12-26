@@ -5,6 +5,8 @@ import { create } from "zustand";
 export interface NewStart {
   kind: NewKind | "workflow";
   name: string;
+  /** What to do with the id of the new component. Default: its page is opened. */
+  onMade?: (id: string) => void;
 }
 
 interface NewState {
