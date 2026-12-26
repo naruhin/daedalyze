@@ -67,6 +67,14 @@ body {
   background: var(--bg);
   color: var(--fg-2);
   font: 17px / 1.6 var(--font);
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Only what is there to be copied can be selected; the copy button needs it too (main.js). */
+.cmd code,
+.snippet code {
+  -webkit-user-select: text;
+  user-select: text;
 }
 h1,
 h2,

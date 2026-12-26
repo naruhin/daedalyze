@@ -26,6 +26,7 @@
 
 <p align="center">
   <a href="https://naruhin.github.io/daedalyze/demo/"><b>Try it in the browser</b></a> ·
+  <a href="https://naruhin.github.io/daedalyze/">Website</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#prove-that-a-component-helps">Prove it</a> ·
   <a href="#what-real-runs-showed">Real results</a> ·
@@ -40,7 +41,7 @@
   <img src="docs/assets/screens/cli-start.svg" alt="The command dz: components and tokens at start of Claude Code and Codex, then what matters now: a hook that runs a downloaded script, four components never used in 24 sessions" width="876">
 </p>
 
-<p align="center"><sub><code>npx @daedalyze/cli</code> in a repository. All pictures show a made-up one.</sub></p>
+<p align="center"><sub><code>npx @daedalyze/cli</code> in a repository. The pictures show a made-up one; only the card of <code>dz prove</code> is from a real run.</sub></p>
 
 ## Quick start
 
@@ -80,8 +81,8 @@ README, `--format markdown` writes it for a pull request.
 <img src="docs/assets/screens/prove-card.svg" alt="The card of dz prove for the skill test-driven-development: helps, mean score 1.00 with it and 0.25 without it, 40 runs, $6.80" width="640">
 
 > [!IMPORTANT]
-> `dz run` and `dz prove` need Docker and call a model with your key, so they cost money. They show the plan first and
-> wait for your confirmation. `dz doctor` tells you beforehand what is missing. With a real model they are checked on
+> `dz run` and `dz prove` need Docker and call a model with your API key or, for Claude Code, the token of your
+> subscription, so they cost money or use up its limits. They show the plan first and wait for your confirmation. `dz doctor` tells you beforehand what is missing. With a real model they are checked on
 > Claude Code only; for Codex and Copilot CLI they are built, but not tried with one.
 
 ### What real runs showed
@@ -257,8 +258,9 @@ In the terminal: `dz drift`.
 denial, and the tokens each one added. Past sessions can be replayed with pause, rewind and speed.
 It only reads the log and stores nothing.
 
-- **Signals**: a session that waits for you, a call that runs far longer than usual, calls that keep failing.
-  **Notify me** tells you while you look elsewhere, in the browser, in VS Code and in JetBrains IDEs.
+- **Signals**: a session that waits for you, a call that runs far longer than usual, calls that keep failing, a context
+  close to a compaction. **Notify me** tells you while you look elsewhere, with a switch for each event, in the browser, in
+  VS Code and in JetBrains IDEs.
 - **Hints**: files read again, results that fill the context, hooks that block most of their runs. They are on the page
   of a past session too.
 - **As much as you want to see**: everything, what is in use, what is used a lot, or only the few components that do
