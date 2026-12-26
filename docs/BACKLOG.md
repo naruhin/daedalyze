@@ -58,14 +58,14 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | D4  | Workflows on the Structure screen     | Important    | L    | Specified            | D3         | Done        |
 | L1  | `dz launch`                           | Important    | M    | Specified            | I9         | Done        |
 | L2  | A trial session                       | Important    | M    | Specified            | L1         | Done        |
-| N1  | Trends over time                      | Nice to have | M    | New                  | —          | Not started |
+| N1  | Trends over time                      | Nice to have | M    | Specified            | —          | Done        |
 | N2  | Automatic import of new logs          | Nice to have | S    | New                  | —          | Done        |
 | N3  | Explanations of terms in place        | Nice to have | S    | Specified            | —          | Done        |
 | N4  | Token counts with a sense of scale    | Nice to have | S    | New                  | —          | Not started |
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): N1, N6, N4. I7 and I11 wait for keys, the check of I12 for an account; they can be done whenever there are some.
+**Suggested order** (since 2026-12-26): N6, N4. I7 and I11 wait for keys, the check of I12 for an account; they can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -78,14 +78,14 @@ Not planned: rankings of developers and costs by person. A tool that watches peo
 
 The README promises six things. Every one needs a command that does it.
 
-| Word    | What it means here                                                                 | Done                                                              | Open           |
-| ------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------- |
-| Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure                      | Rest of canvas |
-| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `policy`, `coverage`, `usage`, `report` | N1, N6         |
-| Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model`, Tests   | —              |
-| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`, also against another machine       | Export to OTLP |
-| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                     | —              |
-| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action                   | —              |
+| Word    | What it means here                                                                 | Done                                                                        | Open           |
+| ------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------- |
+| Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure                                | Rest of canvas |
+| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `policy`, `coverage`, `usage`, `trends`, `report` | N6             |
+| Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model`, Tests             | —              |
+| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`, also against another machine                 | Export to OTLP |
+| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                               | —              |
+| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action                             | —              |
 
 Launch is not hosting or deployment of agents: that stays a non-goal of `SPEC.md`.
 
@@ -1025,6 +1025,13 @@ writing would mean two previews.
 - **Requirements:** weeks with few sessions are marked; the UI speaks of a change after a commit, not of
   its cause.
 - **Done when:** a user can compare the sessions before and after a harness commit.
+
+**Decided** (2026-12-26). The rules are in `SPEC.md`, "Trends".
+
+- `dz trends` and a Trends screen under Sessions, with the same calculation.
+- Vendors are not added up. A commit is marked only for the vendors whose files it changed.
+- A comparison takes sessions around a commit, not weeks: a commit in the middle of a week would mix both sides.
+- No statistics about chance: the tasks before and after differ, so a small probability would say more than is known. `dz run --base` gives a proof.
 
 ### N2. Automatic import of new logs
 

@@ -41,6 +41,7 @@ const PATHS: Record<string, string[]> = {
   map: ["M4 6h4v4H4zM16 4h4v4h-4zM16 16h4v4h-4z", "M8 8l8-2M8 8l8 10"],
   structure: ["M3 4h6v5H3z", "M15 3h6v5h-6zM15 16h6v5h-6z", "M9 6.5h6M12 6.5v12h3"],
   live: ["M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "M6 6a8.5 8.5 0 0 0 0 12M18 6a8.5 8.5 0 0 1 0 12"],
+  trends: ["M4 4v16h16", "M7 15l4-4 3 2 5-6", "M15 7h4v4"],
   vendors: ["M4 5h7v14H4zM13 5h7v14h-7z"],
   eye: [
     "M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z",

@@ -87,7 +87,7 @@ const KEYS: readonly { place: string; keys: readonly [caps: string[], what: stri
     place: "Everywhere",
     keys: [
       [["Ctrl K", "/"], "Find a component, session, file or action"],
-      [["Alt 1…8"], "Go to a screen"],
+      [["Alt 1…9"], "Go to a screen"],
       [["Alt ←"], "Go back"],
       [["?"], "Show these keys"],
       [["Esc"], "Close what is open"],

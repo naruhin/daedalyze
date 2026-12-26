@@ -31,6 +31,7 @@ import { createQueryClient, TransportContext } from "./api.ts";
 import { type DemoMode, demoAnswer, type Lookup } from "./demoData.ts";
 import { demoLive } from "./demoLive.ts";
 import { showSheet } from "./demoLook.ts";
+import { demoCompare, demoTrends } from "./demoTrends.ts";
 import { useHelp } from "./help.ts";
 import { syncBrowserHistory } from "./history.ts";
 import { formatPlace, parsePlace } from "./location.ts";
@@ -123,6 +124,11 @@ const transport: Transport = {
     if (method === "live/list") return live.list() as never;
     if (method === "live/limits") return live.limits() as never;
     if (method === "live/events") return live.events(params as never, signal) as never;
+    if (method === "trends/get")
+      return (
+        mode === "empty" ? { ...demoTrends(), vendors: [] } : demoTrends(params as never)
+      ) as never;
+    if (method === "trends/compare") return demoCompare(params as never) as never;
     if (method === "sessions/events") return events(params as EventPage) as never;
     if (method === "sessions/list") {
       // The recorded history, filtered, sorted and paged like the server does.

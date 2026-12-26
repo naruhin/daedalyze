@@ -28,6 +28,8 @@ export const METHODS = [
   "component/get",
   "usage/map",
   "structure/get",
+  "trends/get",
+  "trends/compare",
   "trace/import",
   "live/list",
   "live/limits",

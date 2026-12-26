@@ -1,3 +1,5 @@
+import picomatch from "picomatch";
+
 /** Patterns in which `*` is any text, also none, and everything else is itself. */
 
 /** Whether the pattern takes in this text. In time of the product of the lengths, whatever the pattern. */
@@ -50,4 +52,9 @@ export function globList(value: unknown): string[] {
     .flatMap((v) => (typeof v === "string" ? parts(v) : []))
     .map((glob) => glob.trim())
     .filter(Boolean);
+}
+
+/** Whether one of the globs takes in a path, hidden files too. */
+export function pathMatcher(globs: readonly string[]): (path: string) => boolean {
+  return globs.length > 0 ? picomatch([...globs], { dot: true }) : () => false;
 }

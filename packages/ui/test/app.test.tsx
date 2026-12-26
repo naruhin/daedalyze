@@ -110,7 +110,7 @@ describe("App shell", () => {
     expect(nav("Sessions").querySelector(".dz-livedot")).toBeTruthy();
   });
 
-  it("moves between screens with the nav, Alt+1…8, Back and Alt+Left", async () => {
+  it("moves between screens with the nav, Alt+1…9, Back and Alt+Left", async () => {
     renderWith(<App />);
     await screen.findByText("/w/basic");
     fireEvent.click(nav("Sessions"));
@@ -601,7 +601,7 @@ describe("narrow panel", () => {
     expect(await toggleOf(/^Switch agent: reviewer, Codex \(4 of 4\)$/)).toBeTruthy();
   });
 
-  it("folds the eight screens into one menu named after the current screen", async () => {
+  it("folds the nine screens into one menu named after the current screen", async () => {
     renderWith(<App />);
     const trigger = await screen.findByRole("button", { name: /^Screens: Context/ });
     await waitFor(() =>
@@ -616,6 +616,7 @@ describe("narrow panel", () => {
       "Alt+4",
       "Alt+3",
       "Alt+8",
+      "Alt+9",
       "Alt+6",
       "Alt+7",
     ]);

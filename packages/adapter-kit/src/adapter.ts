@@ -695,6 +695,18 @@ export interface OwnParts {
  * One vendor = one adapter. The engine holds the entities; everything about
  * how a vendor loads, prioritises and runs them lives behind this interface.
  */
+/**
+ * Places of harness files, as globs with `*` and `**` only: git gets them too.
+ * They tell which commits changed the harness, also where a file is gone by
+ * now. Files outside them that were parsed (an import, say) count as well.
+ */
+export interface HarnessFiles {
+  /** Read in the launch directory and in those above it, up to the repository root. */
+  upward: readonly string[];
+  /** Read in any directory of the repository. */
+  anywhere?: readonly string[];
+}
+
 export interface HarnessAdapter {
   /** Vendor id: "claude-code", "codex", "copilot-cli", "cursor", ... */
   id: string;
@@ -711,6 +723,8 @@ export interface HarnessAdapter {
    * numbers without it would look complete.
    */
   notInFiles?: string;
+  /** Files of a repository the vendor takes its harness from. */
+  harnessFiles?: HarnessFiles;
 
   /**
    * Components the vendor ships itself. Trace events that name them are not

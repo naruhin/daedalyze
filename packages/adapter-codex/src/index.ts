@@ -106,6 +106,18 @@ export const adapter: HarnessAdapter = {
   id: VENDOR,
   upstream: ">=0.1.0",
   cli: { command: "codex" },
+  harnessFiles: {
+    upward: [
+      "AGENTS.md",
+      "AGENTS.override.md",
+      ".agents/skills/**",
+      ".codex/config.toml",
+      ".codex/hooks.json",
+      ".codex/hooks/**",
+      ".codex/agents/**",
+      ".codex/rules/**",
+    ],
+  },
   kinds: ["instruction", "rule", "skill", "agent", "hook", "mcpServer", "plugin"],
   capabilities: {
     instructionLoad: "computed",

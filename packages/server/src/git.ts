@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
 
 /**
- * Git is run only with plumbing that reads objects (`rev-parse`, `ls-tree`,
- * `cat-file`): no checkout, so no smudge filters, and no index or worktree
+ * Git is run only with plumbing that reads objects (`rev-parse`, `rev-list`,
+ * `ls-tree`, `diff-tree`, `cat-file`): no checkout, so no smudge filters, and no index or worktree
  * access, so no fsmonitor. Both are also switched off explicitly, together
  * with hooks, in case a repository's own config sets them. The exceptions
  * are what the user starts: a trial session of `dz launch` makes a worktree, and
@@ -11,14 +11,15 @@ import { execFile } from "node:child_process";
 export const GIT_ARGS = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"];
 export const GIT_ENV = { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" };
 
-/** Output of a git command; rejects with its message when it fails. */
+/** Output of a git command, given `input` on stdin; rejects with its message when it fails. */
 export function readGit(
   cwd: string,
   args: readonly string[],
   env: NodeJS.ProcessEnv = GIT_ENV,
+  input?: string,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(
+    const child = execFile(
       "git",
       [...GIT_ARGS, ...args],
       { cwd, env, maxBuffer: 256 * 1024 * 1024, encoding: "buffer" },
@@ -29,6 +30,10 @@ export function readGit(
         } else resolve(Buffer.from(stdout).toString("utf8"));
       },
     );
+    if (input === undefined) return;
+    // Git may stop before it has read all; its exit code says why.
+    child.stdin?.on("error", () => {});
+    child.stdin?.end(input);
   });
 }
 

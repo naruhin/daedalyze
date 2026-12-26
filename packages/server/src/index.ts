@@ -30,5 +30,7 @@ export * from "./session-name.ts";
 export * from "./starter.ts";
 export * from "./stdio.ts";
 export { transferPlan } from "./transfer.ts";
+export * from "./trend-text.ts";
+export { compareCommit, trendsOf } from "./trends.ts";
 export * from "./visible.ts";
 export { HarnessWatcher, type WatchOptions } from "./watch.ts";

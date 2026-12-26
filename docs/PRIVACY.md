@@ -20,6 +20,8 @@
 - Live (`dz live` and the Live screen) reads the log of a running session and stores nothing. **Show commands**,
   off by default, shows the command, search pattern or URL of each call, with known kinds of secrets and home
   paths cut out.
+- `dz trends` and the Trends screen read the history of your git repository: ids, times, titles and file names of commits that changed the harness.
+  Nothing of it is stored or sent, and a partial clone fetches nothing for it.
 - `dz usage export` shows how often you used each component of the repository, and with `--out` writes these counts to a file for your team: ids of the
   components, sessions, uses, days, and a random id that is kept in `usage-ids.json` in the user data directory. It has no prompts, commands or session
   ids, and no name of you or the machine; your own components are left out. It still describes the work of one person, so commit only the

@@ -170,6 +170,8 @@ Nothing here calls a model, and by default nothing leaves your machine.
 turns that into a plan, with the saving, the evidence and the risk of each step. `--apply` writes it once you confirm. The web UI and the IDEs can
 import new sessions by themselves when they open a repository, if you switch that on.
 
+`dz trends` shows [how your sessions change](docs/CLI.md#trends) from week to week, and before and after a commit that changed the harness.
+
 Your colleagues may need what you never use. `dz usage export` and `dz usage merge` add up the counts of [the whole team](docs/CLI.md#usage-of-a-team),
 and `--usage` judges by them.
 
