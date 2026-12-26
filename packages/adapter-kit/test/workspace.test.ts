@@ -1,4 +1,6 @@
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
@@ -21,6 +23,27 @@ describe("discoverRoots", () => {
   it("finds the root and nested projects with harness files", async () => {
     expect(await discoverRoots(workspace)).toEqual([".", "shop-api", "shop-web"]);
     expect(await discoverRoots({ root: join(fixtures, "basic/repo") })).toEqual([".", "src/api"]);
+    expect(await discoverRoots({ root: join(fixtures, "cursor/repo") })).toEqual([".", "apps/web"]);
+  });
+
+  it("takes directories shared with other tools only for files of a harness", async () => {
+    const root = mkdtempSync(join(tmpdir(), "dz-roots-"));
+    try {
+      for (const file of [
+        "a/.cursor/environment.json",
+        "b/.github/workflows/ci.yml",
+        "c/.cursor/mcp.json",
+        "d/.cursor/rules/x.mdc",
+        "e/.cursorrules",
+        "f/.github/copilot-instructions.md",
+      ]) {
+        mkdirSync(dirname(join(root, file)), { recursive: true });
+        writeFileSync(join(root, file), "x");
+      }
+      expect(await discoverRoots({ root })).toEqual(["c", "d", "e", "f"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
@@ -58,6 +81,10 @@ describe("home directory guard", () => {
     ".codex/auth.json",
     ".codex/sessions/2026/x.jsonl",
     ".codex/plugins/data/x/state.json",
+    ".cursor/cli-config.json",
+    ".cursor/projects/p/agent-transcripts/x/x.jsonl",
+    ".cursor/plugins/cache/x/plugin.json",
+    ".cursor/skills-cursor/x/SKILL.md",
     ".ssh/config",
     ".config/gh/hosts.yml",
     ".npmrc",
@@ -72,6 +99,9 @@ describe("home directory guard", () => {
       ".claude/CLAUDE.md",
       ".claude/settings.json",
       ".claude/plugins/installed_plugins.json",
+      ".cursor/mcp.json",
+      ".cursor/skills/x/SKILL.md",
+      ".cursor/plugins/local/x/plugin.json",
     ]) {
       expect(isSensitiveHomePath(rel), rel).toBe(false);
     }

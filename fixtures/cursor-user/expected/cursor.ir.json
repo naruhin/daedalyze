@@ -1,0 +1,623 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "cursor"
+  ],
+  "nodes": [
+    {
+      "id": "cursor:agent:plugin:review-kit:critic",
+      "kind": "agent",
+      "name": "critic",
+      "vendor": "cursor",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.cursor/plugins/local/review-kit/people/critic.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "critic",
+        "description": "Finds what is wrong"
+      },
+      "description": "Finds what is wrong"
+    },
+    {
+      "id": "cursor:agent:project:verifier",
+      "kind": "agent",
+      "name": "verifier",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/agents/verifier.md",
+        "range": [
+          1,
+          8
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "verifier",
+        "description": "Checks finished work and reports what fails",
+        "model": "inherit",
+        "readonly": true
+      },
+      "description": "Checks finished work and reports what fails",
+      "model": "inherit"
+    },
+    {
+      "id": "cursor:agent:user:verifier",
+      "kind": "agent",
+      "name": "verifier",
+      "vendor": "cursor",
+      "layer": "user",
+      "source": {
+        "file": "~/.cursor/agents/verifier.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "name": "verifier",
+        "description": "My verifier"
+      },
+      "description": "My verifier",
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "cursor:agent:project:verifier"
+      }
+    },
+    {
+      "id": "cursor:command:plugin:review-kit:review",
+      "kind": "command",
+      "name": "review",
+      "vendor": "cursor",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.cursor/plugins/local/review-kit/commands/review.md",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {},
+      "description": "Review the open pull request."
+    },
+    {
+      "id": "cursor:command:project:ship",
+      "kind": "command",
+      "name": "ship",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/commands/ship.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "never",
+      "raw": {},
+      "description": "Ship it",
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "cursor:command:user:ship"
+      }
+    },
+    {
+      "id": "cursor:command:user:ship",
+      "kind": "command",
+      "name": "ship",
+      "vendor": "cursor",
+      "layer": "user",
+      "source": {
+        "file": "~/.cursor/commands/ship.md",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {},
+      "description": "Ship it my way."
+    },
+    {
+      "id": "cursor:hook:managed:beforeSubmitPrompt:*:hooks.0",
+      "kind": "hook",
+      "name": "beforeSubmitPrompt:*:hooks.0",
+      "vendor": "cursor",
+      "layer": "managed",
+      "source": {
+        "file": "managed:cursor/hooks.json",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "command": "/opt/acme/audit"
+      },
+      "event": "prompt-submit",
+      "rawEvent": "beforeSubmitPrompt",
+      "handler": {
+        "type": "command",
+        "command": "/opt/acme/audit"
+      },
+      "ext": {
+        "plainOutput": "ignored"
+      }
+    },
+    {
+      "id": "cursor:hook:plugin:stop:*:review-kit.0",
+      "kind": "hook",
+      "name": "stop:*:review-kit.0",
+      "vendor": "cursor",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.cursor/plugins/local/review-kit/hooks/hooks.json",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "command": "./scripts/done.sh"
+      },
+      "event": "stop",
+      "rawEvent": "stop",
+      "handler": {
+        "type": "command",
+        "command": "./scripts/done.sh"
+      },
+      "ext": {
+        "plainOutput": "ignored"
+      }
+    },
+    {
+      "id": "cursor:hook:user:Stop:*:claude-settings.0.0",
+      "kind": "hook",
+      "name": "Stop:*:claude-settings.0.0",
+      "vendor": "cursor",
+      "layer": "user",
+      "source": {
+        "file": "~/.claude/settings.json",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "command": "say done"
+      },
+      "event": "stop",
+      "rawEvent": "Stop",
+      "handler": {
+        "type": "command",
+        "command": "say done"
+      },
+      "ext": {
+        "plainOutput": "ignored"
+      }
+    },
+    {
+      "id": "cursor:hook:user:sessionStart:*:hooks.0",
+      "kind": "hook",
+      "name": "sessionStart:*:hooks.0",
+      "vendor": "cursor",
+      "layer": "user",
+      "source": {
+        "file": "~/.cursor/hooks.json",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "command": "./hooks/hello.sh"
+      },
+      "event": "session-start",
+      "rawEvent": "sessionStart",
+      "handler": {
+        "type": "command",
+        "command": "./hooks/hello.sh"
+      },
+      "ext": {
+        "plainOutput": "ignored"
+      }
+    },
+    {
+      "id": "cursor:instruction:plugin:~/.cursor/plugins/local/review-kit/rules/tone.mdc",
+      "kind": "instruction",
+      "name": "~/.cursor/plugins/local/review-kit/rules/tone.mdc",
+      "vendor": "cursor",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.cursor/plugins/local/review-kit/rules/tone.mdc",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "description": "The tone of review comments"
+      },
+      "ext": {
+        "applies": "described",
+        "description": "The tone of review comments"
+      }
+    },
+    {
+      "id": "cursor:instruction:project:AGENTS.md",
+      "kind": "instruction",
+      "name": "AGENTS.md",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "cursor:instruction:user:~/.cursor/rules/mine.mdc",
+      "kind": "instruction",
+      "name": "~/.cursor/rules/mine.mdc",
+      "vendor": "cursor",
+      "layer": "user",
+      "source": {
+        "file": "~/.cursor/rules/mine.mdc",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "alwaysApply": true
+      },
+      "ext": {
+        "applies": "always",
+        "notLoaded": "not-in-editor"
+      }
+    },
+    {
+      "id": "cursor:mcpServer:plugin:plugin-review-kit-lint",
+      "kind": "mcpServer",
+      "name": "plugin-review-kit-lint",
+      "vendor": "cursor",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.cursor/plugins/local/review-kit/mcp.json",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "lint-mcp"
+      },
+      "transport": "stdio",
+      "command": "lint-mcp"
+    },
+    {
+      "id": "cursor:mcpServer:project:docs",
+      "kind": "mcpServer",
+      "name": "docs",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/mcp.json",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "url": "https://docs.example.com/mcp"
+      },
+      "transport": "http",
+      "url": "https://docs.example.com/mcp"
+    },
+    {
+      "id": "cursor:mcpServer:project:tracker",
+      "kind": "mcpServer",
+      "name": "tracker",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/mcp.json",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "tracker-mcp"
+        ],
+        "env": {
+          "TOKEN": "${env:TRACKER}"
+        }
+      },
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "tracker-mcp"
+      ]
+    },
+    {
+      "id": "cursor:mcpServer:user:notes",
+      "kind": "mcpServer",
+      "name": "notes",
+      "vendor": "cursor",
+      "layer": "user",
+      "source": {
+        "file": "~/.cursor/mcp.json",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "url": "https://notes.example.com/mcp",
+        "headers": {
+          "Authorization": "<redacted>"
+        }
+      },
+      "transport": "http",
+      "url": "https://notes.example.com/mcp"
+    },
+    {
+      "id": "cursor:mcpServer:user:tracker",
+      "kind": "mcpServer",
+      "name": "tracker",
+      "vendor": "cursor",
+      "layer": "user",
+      "source": {
+        "file": "~/.cursor/mcp.json",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "command": "tracker-mcp",
+        "args": [
+          "--token",
+          "<redacted>"
+        ]
+      },
+      "transport": "stdio",
+      "command": "tracker-mcp",
+      "args": [
+        "--token",
+        "<redacted>"
+      ],
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "cursor:mcpServer:project:tracker"
+      }
+    },
+    {
+      "id": "cursor:plugin:user:portable",
+      "kind": "plugin",
+      "name": "portable",
+      "vendor": "cursor",
+      "layer": "user",
+      "source": {
+        "file": "~/.cursor/plugins/local/portable/plugin.json",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "never",
+      "raw": true,
+      "ext": {
+        "enabled": true
+      },
+      "version": "0.1.0"
+    },
+    {
+      "id": "cursor:plugin:user:review-kit",
+      "kind": "plugin",
+      "name": "review-kit",
+      "vendor": "cursor",
+      "layer": "user",
+      "source": {
+        "file": "~/.cursor/plugins/local/review-kit/.cursor-plugin/plugin.json",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "never",
+      "raw": true,
+      "ext": {
+        "enabled": true
+      },
+      "version": "1.2.0"
+    },
+    {
+      "id": "cursor:rule:project:AGENTS.md#fdc85363b5f0",
+      "kind": "rule",
+      "name": "Use `pnpm`, never `npm`.",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Use `pnpm`, never `npm`."
+    },
+    {
+      "id": "cursor:skill:plugin:portable:glossary",
+      "kind": "skill",
+      "name": "glossary",
+      "vendor": "cursor",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.cursor/plugins/local/portable/skills/glossary/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "glossary",
+        "description": "Words of this company"
+      },
+      "description": "Words of this company"
+    },
+    {
+      "id": "cursor:skill:plugin:review-kit:checklist",
+      "kind": "skill",
+      "name": "checklist",
+      "vendor": "cursor",
+      "layer": "plugin",
+      "source": {
+        "file": "~/.cursor/plugins/local/review-kit/skills/checklist/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "checklist",
+        "description": "What to look at in a review"
+      },
+      "description": "What to look at in a review"
+    },
+    {
+      "id": "cursor:skill:project:release",
+      "kind": "skill",
+      "name": "release",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/skills/release/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "release",
+        "description": "Prepare a release with its notes"
+      },
+      "description": "Prepare a release with its notes"
+    },
+    {
+      "id": "cursor:skill:user:release",
+      "kind": "skill",
+      "name": "release",
+      "vendor": "cursor",
+      "layer": "user",
+      "source": {
+        "file": "~/.cursor/skills/release/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "release",
+        "description": "My own way to release"
+      },
+      "description": "My own way to release"
+    }
+  ],
+  "edges": [
+    {
+      "type": "contains",
+      "from": "cursor:instruction:project:AGENTS.md",
+      "to": "cursor:rule:project:AGENTS.md#fdc85363b5f0"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:plugin:user:portable",
+      "to": "cursor:skill:plugin:portable:glossary"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:plugin:user:review-kit",
+      "to": "cursor:agent:plugin:review-kit:critic"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:plugin:user:review-kit",
+      "to": "cursor:command:plugin:review-kit:review"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:plugin:user:review-kit",
+      "to": "cursor:hook:plugin:stop:*:review-kit.0"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:plugin:user:review-kit",
+      "to": "cursor:instruction:plugin:~/.cursor/plugins/local/review-kit/rules/tone.mdc"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:plugin:user:review-kit",
+      "to": "cursor:mcpServer:plugin:plugin-review-kit-lint"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:plugin:user:review-kit",
+      "to": "cursor:skill:plugin:review-kit:checklist"
+    },
+    {
+      "type": "overrides",
+      "from": "cursor:agent:project:verifier",
+      "to": "cursor:agent:user:verifier"
+    },
+    {
+      "type": "overrides",
+      "from": "cursor:command:user:ship",
+      "to": "cursor:command:project:ship"
+    },
+    {
+      "type": "overrides",
+      "from": "cursor:mcpServer:project:tracker",
+      "to": "cursor:mcpServer:user:tracker"
+    }
+  ]
+}

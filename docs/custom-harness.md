@@ -94,7 +94,7 @@ the context, so it is counted at start.
 
 `usedBy` limits this to the tools you name. It also tells `dz coverage` in whose sessions to look for a file that
 nobody opened; without it, all sessions count. `dz lint` reports a name that is unknown or has no files here. A tool
-without an adapter, such as `usedBy: [cursor]`, may load the files by itself, so they are not called unused.
+without an adapter, such as `usedBy: [windsurf]`, may load the files by itself, so they are not called unused.
 
 ## A harness in your home directory
 

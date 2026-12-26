@@ -1,0 +1,1003 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "cursor"
+  ],
+  "nodes": [
+    {
+      "id": "cursor:agent:project:code-reviewer",
+      "kind": "agent",
+      "name": "code-reviewer",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".claude/agents/code_reviewer.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "description": "Reviews a change: correctness first"
+      },
+      "description": "Reviews a change: correctness first"
+    },
+    {
+      "id": "cursor:agent:project:verifier",
+      "kind": "agent",
+      "name": "verifier",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/agents/verifier.md",
+        "range": [
+          1,
+          8
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "verifier",
+        "description": "Checks finished work and reports what fails",
+        "model": "inherit",
+        "readonly": true
+      },
+      "description": "Checks finished work and reports what fails",
+      "model": "inherit"
+    },
+    {
+      "id": "cursor:agent:project:verifier@.claude/agents/verifier.md",
+      "kind": "agent",
+      "name": "verifier",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".claude/agents/verifier.md",
+        "range": [
+          1,
+          7
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "name": "verifier",
+        "description": "Verifies work for Claude Code",
+        "tools": "Read, Bash"
+      },
+      "description": "Verifies work for Claude Code",
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "cursor:agent:project:verifier"
+      }
+    },
+    {
+      "id": "cursor:command:project:ship",
+      "kind": "command",
+      "name": "ship",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/commands/ship.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {},
+      "description": "Ship it"
+    },
+    {
+      "id": "cursor:command:project:ship@.claude/commands/ship.md",
+      "kind": "command",
+      "name": "ship",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".claude/commands/ship.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "description": "Ship with Claude Code"
+      },
+      "description": "Ship with Claude Code",
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "cursor:command:project:ship"
+      }
+    },
+    {
+      "id": "cursor:hook:project:Notification:*:claude-settings.0.0",
+      "kind": "hook",
+      "name": "Notification:*:claude-settings.0.0",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".claude/settings.json",
+        "range": [
+          6,
+          6
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "command": "scripts/check.sh"
+      },
+      "event": "other",
+      "rawEvent": "Notification",
+      "handler": {
+        "type": "command",
+        "command": "scripts/check.sh"
+      },
+      "ext": {
+        "plainOutput": "ignored",
+        "notLoaded": "unknown-event"
+      }
+    },
+    {
+      "id": "cursor:hook:project:PreToolUse:Bash:claude-settings.0.0",
+      "kind": "hook",
+      "name": "PreToolUse:Bash:claude-settings.0.0",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".claude/settings.json",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "command",
+        "command": "scripts/check.sh"
+      },
+      "event": "pre-tool-use",
+      "rawEvent": "PreToolUse",
+      "matcher": "Bash",
+      "handler": {
+        "type": "command",
+        "command": "scripts/check.sh"
+      },
+      "ext": {
+        "plainOutput": "ignored"
+      }
+    },
+    {
+      "id": "cursor:hook:project:afterFileEdit:*:hooks.0",
+      "kind": "hook",
+      "name": "afterFileEdit:*:hooks.0",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/hooks.json",
+        "range": [
+          7,
+          7
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "command": ".cursor/hooks/format.sh"
+      },
+      "event": "post-tool-use",
+      "rawEvent": "afterFileEdit",
+      "handler": {
+        "type": "command",
+        "command": ".cursor/hooks/format.sh"
+      },
+      "ext": {
+        "plainOutput": "ignored"
+      }
+    },
+    {
+      "id": "cursor:hook:project:beforeShellExecution:curl|wget:hooks.0",
+      "kind": "hook",
+      "name": "beforeShellExecution:curl|wget:hooks.0",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/hooks.json",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "command": ".cursor/hooks/guard.sh",
+        "matcher": "curl|wget",
+        "failClosed": true
+      },
+      "event": "pre-tool-use",
+      "rawEvent": "beforeShellExecution",
+      "matcher": "curl|wget",
+      "handler": {
+        "type": "command",
+        "command": ".cursor/hooks/guard.sh"
+      },
+      "ext": {
+        "plainOutput": "ignored"
+      }
+    },
+    {
+      "id": "cursor:hook:project:stop:*:hooks.0",
+      "kind": "hook",
+      "name": "stop:*:hooks.0",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/hooks.json",
+        "range": [
+          8,
+          8
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "type": "prompt",
+        "prompt": "Are the tests green?"
+      },
+      "event": "stop",
+      "rawEvent": "stop",
+      "handler": {
+        "type": "opaque"
+      },
+      "ext": {
+        "plainOutput": "ignored"
+      }
+    },
+    {
+      "id": "cursor:instruction:project:.cursor/rules/base.mdc",
+      "kind": "instruction",
+      "name": ".cursor/rules/base.mdc",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/rules/base.mdc",
+        "range": [
+          1,
+          10
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "description": "Ignored, since the rule always applies",
+        "alwaysApply": true
+      },
+      "ext": {
+        "applies": "always",
+        "description": "Ignored, since the rule always applies"
+      }
+    },
+    {
+      "id": "cursor:instruction:project:.cursor/rules/frontend/components.mdc",
+      "kind": "instruction",
+      "name": ".cursor/rules/frontend/components.mdc",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/rules/frontend/components.mdc",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "**/*.tsx",
+          "src/ui/**"
+        ]
+      },
+      "raw": {
+        "globs": "**/*.tsx, src/ui/**",
+        "alwaysApply": false
+      },
+      "ext": {
+        "applies": "files"
+      }
+    },
+    {
+      "id": "cursor:instruction:project:.cursor/rules/migrations.mdc",
+      "kind": "instruction",
+      "name": ".cursor/rules/migrations.mdc",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/rules/migrations.mdc",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "description": "Database migrations: how to write one",
+        "alwaysApply": false
+      },
+      "ext": {
+        "applies": "described",
+        "description": "Database migrations: how to write one"
+      }
+    },
+    {
+      "id": "cursor:instruction:project:.cursor/rules/old.md",
+      "kind": "instruction",
+      "name": ".cursor/rules/old.md",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/rules/old.md",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "never",
+      "raw": {},
+      "ext": {
+        "applies": "mentioned",
+        "notLoaded": "not-mdc"
+      }
+    },
+    {
+      "id": "cursor:instruction:project:.cursor/rules/plain.mdc",
+      "kind": "instruction",
+      "name": ".cursor/rules/plain.mdc",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/rules/plain.mdc",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "never",
+      "raw": {},
+      "ext": {
+        "applies": "mentioned",
+        "notLoaded": "no-metadata"
+      }
+    },
+    {
+      "id": "cursor:instruction:project:.cursor/rules/release.mdc",
+      "kind": "instruction",
+      "name": ".cursor/rules/release.mdc",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/rules/release.mdc",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "alwaysApply": false
+      },
+      "ext": {
+        "applies": "mentioned"
+      }
+    },
+    {
+      "id": "cursor:instruction:project:.cursorrules",
+      "kind": "instruction",
+      "name": ".cursorrules",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursorrules",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "always",
+      "raw": {},
+      "ext": {
+        "applies": "always"
+      }
+    },
+    {
+      "id": "cursor:instruction:project:AGENTS.md",
+      "kind": "instruction",
+      "name": "AGENTS.md",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "cursor:instruction:project:CLAUDE.md",
+      "kind": "instruction",
+      "name": "CLAUDE.md",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": "CLAUDE.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "never",
+      "raw": {},
+      "ext": {
+        "notLoaded": "same-text",
+        "sameAs": "cursor:instruction:project:AGENTS.md"
+      }
+    },
+    {
+      "id": "cursor:instruction:project:apps/web/.cursor/rules/state.mdc",
+      "kind": "instruction",
+      "name": "apps/web/.cursor/rules/state.mdc",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": "apps/web/.cursor/rules/state.mdc",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "apps/web/**"
+        ]
+      },
+      "raw": {
+        "alwaysApply": true
+      },
+      "ext": {
+        "applies": "always"
+      }
+    },
+    {
+      "id": "cursor:instruction:project:apps/web/AGENTS.md",
+      "kind": "instruction",
+      "name": "apps/web/AGENTS.md",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": "apps/web/AGENTS.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "apps/web/**"
+        ]
+      },
+      "raw": {}
+    },
+    {
+      "id": "cursor:mcpServer:project:docs",
+      "kind": "mcpServer",
+      "name": "docs",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/mcp.json",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "url": "https://docs.example.com/mcp"
+      },
+      "transport": "http",
+      "url": "https://docs.example.com/mcp"
+    },
+    {
+      "id": "cursor:mcpServer:project:tracker",
+      "kind": "mcpServer",
+      "name": "tracker",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/mcp.json",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "tracker-mcp"
+        ],
+        "env": {
+          "TOKEN": "${env:TRACKER}"
+        }
+      },
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "tracker-mcp"
+      ]
+    },
+    {
+      "id": "cursor:rule:project:.cursor/rules/base.mdc#37d74ce774fa",
+      "kind": "rule",
+      "name": "Always run `pnpm test` before a commit.",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/rules/base.mdc",
+        "range": [
+          8,
+          8
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:always"
+      },
+      "text": "Always run `pnpm test` before a commit."
+    },
+    {
+      "id": "cursor:rule:project:.cursor/rules/base.mdc#79349ffd168d",
+      "kind": "rule",
+      "name": "Never edit files in `dist/`.",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/rules/base.mdc",
+        "range": [
+          9,
+          9
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Never edit files in `dist/`."
+    },
+    {
+      "id": "cursor:rule:project:.cursor/rules/frontend/components.mdc#a9e94e7d324f",
+      "kind": "rule",
+      "name": "Use named exports, not default exports.",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/rules/frontend/components.mdc",
+        "range": [
+          6,
+          6
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:use"
+      },
+      "text": "Use named exports, not default exports.",
+      "scope": {
+        "paths": [
+          "**/*.tsx",
+          "src/ui/**"
+        ]
+      }
+    },
+    {
+      "id": "cursor:rule:project:.cursor/rules/migrations.mdc#dc039a15c808",
+      "kind": "rule",
+      "name": "Every migration must have `up` and `down`.",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/rules/migrations.mdc",
+        "range": [
+          6,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:must"
+      },
+      "text": "Every migration must have `up` and `down`."
+    },
+    {
+      "id": "cursor:rule:project:.cursor/rules/plain.mdc#761ac61973ba",
+      "kind": "rule",
+      "name": "Never log a token.",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/rules/plain.mdc",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "never",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Never log a token."
+    },
+    {
+      "id": "cursor:rule:project:.cursor/rules/release.mdc#b728f094303f",
+      "kind": "rule",
+      "name": "Tag a release only from `main`.",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/rules/release.mdc",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "on-invoke",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:only"
+      },
+      "text": "Tag a release only from `main`."
+    },
+    {
+      "id": "cursor:rule:project:.cursorrules#eb1aa76fa339",
+      "kind": "rule",
+      "name": "Prefer small functions.",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursorrules",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:prefer"
+      },
+      "text": "Prefer small functions."
+    },
+    {
+      "id": "cursor:rule:project:AGENTS.md#fdc85363b5f0",
+      "kind": "rule",
+      "name": "Use `pnpm`, never `npm`.",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Use `pnpm`, never `npm`."
+    },
+    {
+      "id": "cursor:rule:project:CLAUDE.md#fdc85363b5f0",
+      "kind": "rule",
+      "name": "Use `pnpm`, never `npm`.",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": "CLAUDE.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "never",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Use `pnpm`, never `npm`."
+    },
+    {
+      "id": "cursor:rule:project:apps/web/.cursor/rules/state.mdc#f7a83bac4557",
+      "kind": "rule",
+      "name": "Keep state in the store.",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": "apps/web/.cursor/rules/state.mdc",
+        "range": [
+          5,
+          5
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:keep"
+      },
+      "text": "Keep state in the store.",
+      "scope": {
+        "paths": [
+          "apps/web/**"
+        ]
+      }
+    },
+    {
+      "id": "cursor:rule:project:apps/web/AGENTS.md#fc7dca8cdb39",
+      "kind": "rule",
+      "name": "Never call the API from a component.",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": "apps/web/AGENTS.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Never call the API from a component.",
+      "scope": {
+        "paths": [
+          "apps/web/**"
+        ]
+      }
+    },
+    {
+      "id": "cursor:skill:project:deploy-web",
+      "kind": "skill",
+      "name": "deploy-web",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": "apps/web/.cursor/skills/deploy-web/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "apps/web/**"
+        ]
+      },
+      "raw": {
+        "name": "deploy-web",
+        "description": "Deploy the web app"
+      },
+      "description": "Deploy the web app"
+    },
+    {
+      "id": "cursor:skill:project:pytest-style",
+      "kind": "skill",
+      "name": "pytest-style",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".agents/skills/testing/python/pytest-style/SKILL.md",
+        "range": [
+          1,
+          8
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "**/*_test.py"
+        ]
+      },
+      "raw": {
+        "name": "pytest-style",
+        "description": "How tests are written here",
+        "paths": [
+          "**/*_test.py"
+        ]
+      },
+      "description": "How tests are written here"
+    },
+    {
+      "id": "cursor:skill:project:release",
+      "kind": "skill",
+      "name": "release",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".cursor/skills/release/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "release",
+        "description": "Prepare a release with its notes"
+      },
+      "description": "Prepare a release with its notes"
+    },
+    {
+      "id": "cursor:skill:project:release@.claude/skills/release/SKILL.md",
+      "kind": "skill",
+      "name": "release",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".claude/skills/release/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "name": "release",
+        "description": "Prepare a release, as Claude Code does it"
+      },
+      "description": "Prepare a release, as Claude Code does it",
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "cursor:skill:project:release"
+      }
+    },
+    {
+      "id": "cursor:skill:project:triage",
+      "kind": "skill",
+      "name": "triage",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".claude/skills/triage/SKILL.md",
+        "range": [
+          1,
+          7
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "triage",
+        "description": "Sort new issues by urgency",
+        "disable-model-invocation": true
+      },
+      "description": "Sort new issues by urgency"
+    },
+    {
+      "id": "cursor:skill:project:untitled",
+      "kind": "skill",
+      "name": "untitled",
+      "vendor": "cursor",
+      "layer": "project",
+      "source": {
+        "file": ".codex/skills/untitled/SKILL.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "name": "untitled"
+      },
+      "ext": {
+        "notLoaded": "no-metadata"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "contains",
+      "from": "cursor:instruction:project:.cursor/rules/base.mdc",
+      "to": "cursor:rule:project:.cursor/rules/base.mdc#37d74ce774fa"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:instruction:project:.cursor/rules/base.mdc",
+      "to": "cursor:rule:project:.cursor/rules/base.mdc#79349ffd168d"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:instruction:project:.cursor/rules/frontend/components.mdc",
+      "to": "cursor:rule:project:.cursor/rules/frontend/components.mdc#a9e94e7d324f"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:instruction:project:.cursor/rules/migrations.mdc",
+      "to": "cursor:rule:project:.cursor/rules/migrations.mdc#dc039a15c808"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:instruction:project:.cursor/rules/plain.mdc",
+      "to": "cursor:rule:project:.cursor/rules/plain.mdc#761ac61973ba"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:instruction:project:.cursor/rules/release.mdc",
+      "to": "cursor:rule:project:.cursor/rules/release.mdc#b728f094303f"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:instruction:project:.cursorrules",
+      "to": "cursor:rule:project:.cursorrules#eb1aa76fa339"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:instruction:project:AGENTS.md",
+      "to": "cursor:rule:project:AGENTS.md#fdc85363b5f0"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:instruction:project:CLAUDE.md",
+      "to": "cursor:rule:project:CLAUDE.md#fdc85363b5f0"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:instruction:project:apps/web/.cursor/rules/state.mdc",
+      "to": "cursor:rule:project:apps/web/.cursor/rules/state.mdc#f7a83bac4557"
+    },
+    {
+      "type": "contains",
+      "from": "cursor:instruction:project:apps/web/AGENTS.md",
+      "to": "cursor:rule:project:apps/web/AGENTS.md#fc7dca8cdb39"
+    },
+    {
+      "type": "overrides",
+      "from": "cursor:agent:project:verifier",
+      "to": "cursor:agent:project:verifier@.claude/agents/verifier.md"
+    },
+    {
+      "type": "overrides",
+      "from": "cursor:command:project:ship",
+      "to": "cursor:command:project:ship@.claude/commands/ship.md"
+    },
+    {
+      "type": "overrides",
+      "from": "cursor:skill:project:release",
+      "to": "cursor:skill:project:release@.claude/skills/release/SKILL.md"
+    }
+  ]
+}

@@ -50,7 +50,7 @@ choice is yours alone: it is not a setting that a repository could bring along.
   MCP servers of the repository are never run.
 - Session logs are reduced to sizes, digests, tool and skill names and file paths. The text of
   your prompts and of tool results is not stored.
-- Your personal files (`~/.claude`, `~/.codex`, `~/.copilot`, `~/.agents`) are read only when you turn on
+- Your personal files (`~/.claude`, `~/.codex`, `~/.copilot`, `~/.cursor`, `~/.agents`) are read only when you turn on
   `daedalyze.userLayer`. Files with credentials are never opened.
 
 ## Requirements
@@ -61,12 +61,12 @@ Node.js 22.15 or newer on the `PATH`, or set `daedalyze.nodePath`.
 
 ## Settings
 
-| Setting               | Default | Meaning                                                                             |
-| --------------------- | ------- | ----------------------------------------------------------------------------------- |
-| `daedalyze.theme`     | `ide`   | Panel colours: `ide` (follow the editor), `light`, `dark`, `daedalyze`              |
-| `daedalyze.userLayer` | `false` | Also count your personal files (`~/.claude`, `~/.codex`, `~/.copilot`, `~/.agents`) |
-| `daedalyze.problems`  | `true`  | Show findings in the Problems panel                                                 |
-| `daedalyze.nodePath`  | `""`    | Node.js executable; empty uses `node` on the `PATH`                                 |
+| Setting               | Default | Meaning                                                                                          |
+| --------------------- | ------- | ------------------------------------------------------------------------------------------------ |
+| `daedalyze.theme`     | `ide`   | Panel colours: `ide` (follow the editor), `light`, `dark`, `daedalyze`                           |
+| `daedalyze.userLayer` | `false` | Also count your personal files (`~/.claude`, `~/.codex`, `~/.copilot`, `~/.cursor`, `~/.agents`) |
+| `daedalyze.problems`  | `true`  | Show findings in the Problems panel                                                              |
+| `daedalyze.nodePath`  | `""`    | Node.js executable; empty uses `node` on the `PATH`                                              |
 
 Repository settings — budgets, lint rules, vendor drift exceptions — live in
 `.daedalyze/config.yaml`. If it is broken, the analysis stops with the error (see the

@@ -190,12 +190,12 @@ describe("the budget of a custom source", () => {
   });
 
   it("tells of a name under usedBy that is not here", async () => {
-    const { "AGENTS.md": _, ...files } = used("[codex, cursor]");
+    const { "AGENTS.md": _, ...files } = used("[codex, windsurf]");
     const { findings } = await load(files);
     const found = findings.filter((f) => f.code === "sources/nothing-matched");
     expect(found.map((f) => [f.level, f.source.range[0], f.message])).toEqual([
       ["info", 10, expect.stringContaining("codex, which has no files here")],
-      ["info", 10, expect.stringContaining("cursor, which is not one of")],
+      ["info", 10, expect.stringContaining("windsurf, which is not one of")],
     ]);
   });
 });

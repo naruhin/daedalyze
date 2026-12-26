@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import type { Place } from "@daedalyze/adapter-kit";
 import {
   asString,
   type HookRuns,
@@ -19,7 +20,6 @@ import {
   rangeOfJson,
   VENDOR,
 } from "./common.ts";
-import type { Place } from "./places.ts";
 import type { Plugin } from "./plugins.ts";
 import type { Policy } from "./policy.ts";
 import type { Settings } from "./settings.ts";

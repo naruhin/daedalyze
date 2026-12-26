@@ -1,7 +1,7 @@
 ---
-description: Style of the code
+trigger: glob
 globs: src/**
-alwaysApply: false
+description: Style of the code
 ---
 
 - Always use named exports.

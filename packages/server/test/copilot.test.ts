@@ -31,7 +31,7 @@ describe("Copilot CLI next to other tools", () => {
   it("stands apart when it only reads their files, and has a budget on request", async () => {
     const harness = await loadHarness({ path: repoOf(shared) });
     expect(ids(harness.parts)).toEqual(["claude-code"]);
-    expect(ids(harness.apart)).toEqual(["copilot-cli"]);
+    expect(ids(harness.apart)).toEqual(["copilot-cli", "cursor"]);
     expect(harness.ir.vendors).toEqual(["claude-code"]);
     expect(harness.diagnostics.map((d) => d.vendor)).toEqual(["claude-code"]);
 
@@ -46,7 +46,7 @@ describe("Copilot CLI next to other tools", () => {
     const files = { ...shared, ".github/copilot-instructions.md": "- Never y\n" };
     const harness = await loadHarness({ path: repoOf(files) });
     expect(ids(harness.parts)).toEqual(["claude-code", "copilot-cli"]);
-    expect(harness.apart).toEqual([]);
+    expect(ids(harness.apart)).toEqual(["cursor"]);
   });
 
   it("belongs to the harness when the config names it", async () => {
@@ -157,7 +157,7 @@ describe("sessions of Copilot CLI", () => {
   it("does not call the files of other tools missing when Copilot stands apart", async () => {
     const root = repoOf({ "CLAUDE.md": "x\n", ".claude/skills/release/SKILL.md": skill });
     const harness = await loadHarness({ path: root });
-    expect(ids(harness.apart)).toEqual(["copilot-cli"]);
+    expect(ids(harness.apart)).toEqual(["copilot-cli", "cursor"]);
     const events = await sessionIn(root);
     const report = coverageReport(harness, [{ vendor: "copilot-cli", sessionId: "1", events }]);
     expect(report.unbound.map((u) => u.name)).not.toContain("release");

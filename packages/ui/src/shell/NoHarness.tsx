@@ -78,6 +78,9 @@ export function NoHarness() {
             Codex: <code>AGENTS.md</code>, <code>.codex/</code>, <code>.agents/skills</code>
           </li>
           <li>
+            Copilot CLI and Cursor: their files in <code>.github/</code> and <code>.cursor/</code>
+          </li>
+          <li>
             Any other layout: the sources in <code>.daedalyze/config.yaml</code>
           </li>
         </ul>

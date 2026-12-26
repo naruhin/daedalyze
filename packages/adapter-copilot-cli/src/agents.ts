@@ -1,3 +1,4 @@
+import type { Base, OnUnread } from "@daedalyze/adapter-kit";
 import {
   asString,
   asStringList,
@@ -8,7 +9,6 @@ import {
 } from "@daedalyze/adapter-kit";
 import type { AgentNode, Edge, McpServerNode } from "@daedalyze/ir";
 import { headerOf, makeUnique, VENDOR } from "./common.ts";
-import type { Base, OnUnread } from "./places.ts";
 import type { Policy } from "./policy.ts";
 
 /**

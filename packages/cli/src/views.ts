@@ -14,7 +14,7 @@ import {
   relativeToRepo,
 } from "@daedalyze/engine";
 import type { HarnessIR, IRNode } from "@daedalyze/ir";
-import type { BudgetDelta, SessionListItem } from "@daedalyze/server";
+import { ADAPTERS, type BudgetDelta, type SessionListItem } from "@daedalyze/server";
 import { hookLabel, type Terminal } from "./common.ts";
 import { itemsBetween } from "./drift.ts";
 import type { Harness } from "./harness.ts";
@@ -81,6 +81,7 @@ export function scanView(harness: Harness, ir: HarnessIR, terminal: Terminal): s
           ...(counted ? [{ text: `${count(g.tokens)} tokens`, right: true }] : []),
         ]),
     );
+    if (part.adapter.notInFiles) page.note(part.adapter.notInFiles);
   }
   for (const { adapter, files } of harness.apart)
     page.note(
@@ -140,6 +141,10 @@ export function lintView(
 export const linkedTokens = (lines: NonNullable<BudgetReport["linked"]>): number =>
   lines.reduce((sum, line) => sum + (line.tokens ?? 0), 0);
 
+/** What counts for the vendor but is in no file, so that a total is not taken for all of it. */
+export const notInFiles = (vendor: string): string | undefined =>
+  ADAPTERS.find((adapter) => adapter.id === vendor)?.notInFiles;
+
 export function budgetView(
   reports: readonly { vendor: string; report: BudgetReport }[],
   terminal: Terminal,
@@ -185,6 +190,8 @@ export function budgetView(
     }
     if (report.findings.length > 0) page.line();
     for (const f of report.findings) page.level(f.level, f.message);
+    const more = notInFiles(vendor);
+    if (more) page.note(more);
   }
   const counter = reports[0]?.report.counter;
   const notes: string[] = [];

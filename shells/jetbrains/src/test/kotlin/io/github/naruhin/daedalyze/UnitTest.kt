@@ -80,9 +80,11 @@ class FindOnPathTest {
 class HarnessFilesTest {
     @Test
     fun `knows the files of the harness`() {
-        for (yes in listOf("CLAUDE.md", "a/AGENTS.md", ".mcp.json", ".claude", "a/.claude/skills/x/SKILL.md", ".codex/config.toml", ".daedalyze/config.yaml"))
+        for (yes in listOf("CLAUDE.md", "a/AGENTS.md", ".mcp.json", ".claude", "a/.claude/skills/x/SKILL.md", ".codex/config.toml", ".daedalyze/config.yaml",
+            ".cursorrules", ".cursor/rules/a.mdc", "a/.cursor/mcp.json", ".github/copilot-instructions.md", ".github/skills/x/SKILL.md"))
             assertTrue(yes, HarnessFiles.isHarnessFile(yes))
-        for (no in listOf("", "README.md", "a/.mcp.json", "node_modules/x/CLAUDE.md", ".git/AGENTS.md", ".daedalyze/cache/t.db", "../CLAUDE.md"))
+        for (no in listOf("", "README.md", "a/.mcp.json", "node_modules/x/CLAUDE.md", ".git/AGENTS.md", ".daedalyze/cache/t.db", "../CLAUDE.md",
+            ".cursor/environment.json", ".github/workflows/ci.yml"))
             assertFalse(no, HarnessFiles.isHarnessFile(no))
     }
 
@@ -97,11 +99,17 @@ class HarnessFilesTest {
             Files.writeString(home.resolve(".claude/CLAUDE.md"), "x")
             Files.writeString(home.resolve(".claude/.credentials.json"), "x")
 
+            Files.createDirectories(home.resolve(".cursor"))
+            Files.writeString(home.resolve(".cursor/mcp.json"), "{}")
+            Files.writeString(home.resolve(".cursor/cli-config.json"), "{}")
+
             assertNotNull(HarnessFiles.resolve(root, null, "CLAUDE.md"))
+            assertNotNull(HarnessFiles.resolve(root, home, "~/.cursor/mcp.json"))
             assertNotNull(HarnessFiles.resolve(root, home, "~/.claude/CLAUDE.md"))
             assertNull(HarnessFiles.resolve(root, null, "~/.claude/CLAUDE.md"))
             for (bad in listOf("", ".", "missing.md", "../secret.txt", "/etc/passwd", "C:\\x", "\\\\host\\x", "a\u0000b",
-                "~/.claude/.credentials.json", "~/.claude/.CREDENTIALS.json", "~/.claude/../work/secret.txt", "~/work/secret.txt", "~"))
+                "~/.claude/.credentials.json", "~/.claude/.CREDENTIALS.json", "~/.claude/../work/secret.txt", "~/work/secret.txt", "~",
+                "~/.cursor/cli-config.json"))
                 assertNull(bad, HarnessFiles.resolve(root, home, bad))
         } finally {
             home.toFile().deleteRecursively()

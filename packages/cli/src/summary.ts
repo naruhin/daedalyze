@@ -126,7 +126,7 @@ export function summaryText(facts: Facts, terminal: Terminal): string {
     page.beside(
       "",
       0,
-      "Looked for CLAUDE.md, .claude/ and .mcp.json (Claude Code), AGENTS.md, .codex/ and .agents/skills (Codex), and custom sources in .daedalyze/config.yaml.",
+      "Looked for CLAUDE.md, .claude/ and .mcp.json (Claude Code), AGENTS.md, .codex/ and .agents/skills (Codex), the files of Copilot CLI in .github/ and of Cursor in .cursor/, and custom sources in .daedalyze/config.yaml.",
     );
     // A config that was not understood may be the reason.
     const problems = statements.filter(

@@ -11,7 +11,7 @@
 import type { ContextSummary, SessionDetail } from "@daedalyze/server/protocol";
 import { useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { keyOf, useReload, useRpc, useTransport } from "../../api.ts";
+import { keyOf, useLogsRead, useReload, useRpc, useTransport } from "../../api.ts";
 import { formatNumber, plural, shortId } from "../../format.ts";
 import { agentLabel, vendorLabel } from "../../labels.ts";
 import { AgentRail, AgentRailToggle } from "../../shell/AgentRail.tsx";
@@ -26,7 +26,7 @@ import { FixQueue, FixQueueBar } from "../../shell/FixQueue.tsx";
 import { Frame } from "../../shell/Frame.tsx";
 import { NoHarness, useNoHarness } from "../../shell/NoHarness.tsx";
 import { countToFix, rowConcerns } from "../../shell/queueModel.ts";
-import { UserLayerNote } from "../../shell/UserLayer.tsx";
+import { NotInFilesNote, UserLayerNote } from "../../shell/UserLayer.tsx";
 import { type ContextRef, useUi } from "../../store.ts";
 import { RpcError } from "../../transport.ts";
 import {
@@ -218,6 +218,7 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
   const findings = useFindingsByNode();
   const list = useRpc("sessions/list", { vendor: agent.vendor, limit: FIRST_CALL_SESSIONS });
   const coverage = useRpc("coverage/get");
+  const logsRead = useLogsRead(agent.vendor);
   const { rows } = useQueueRows();
   const carried = useCarried(agent);
   const off = useLoadout((s) => s.off);
@@ -299,6 +300,7 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
     nodes,
     findings,
     sessions: sessionCount,
+    logsRead,
     total: r.total,
     origin,
   };
@@ -383,6 +385,7 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
       />
 
       <UserLayerNote />
+      <NotInFilesNote vendor={agent.vendor} />
 
       <div className="ld-barhead">
         <CapacityLegend
@@ -466,7 +469,11 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
           tone={summary?.deadWeight?.items ? "bad" : undefined}
           detail={
             !summary?.deadWeight ? (
-              "needs session history"
+              logsRead ? (
+                "needs session history"
+              ) : (
+                "its session logs are not read"
+              )
             ) : (
               <>
                 {summary.deadWeight.items
@@ -495,7 +502,9 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
             <>
               {vendorSessions[0]
                 ? `last ${day(vendorSessions[0].startedAt)}`
-                : "import sessions to see use"}{" "}
+                : logsRead
+                  ? "import sessions to see use"
+                  : "its session logs are not read"}{" "}
               <OriginTag origin="logs" /> ·{" "}
               <button
                 type="button"

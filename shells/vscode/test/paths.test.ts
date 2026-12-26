@@ -114,6 +114,8 @@ describe("resolveSource (POSIX)", () => {
     expect(resolve("~/.claude/CLAUDE.md")).toBe("/home/me/.claude/CLAUDE.md");
     expect(resolve("~/.codex/AGENTS.md")).toBe("/home/me/.codex/AGENTS.md");
     expect(resolve("~/.agents/skills/x/SKILL.md")).toBe("/home/me/.agents/skills/x/SKILL.md");
+    expect(resolve("~/.cursor/mcp.json")).toBe("/home/me/.cursor/mcp.json");
+    expect(resolve("~/.copilot/agents/a.md")).toBe("/home/me/.copilot/agents/a.md");
     expect(resolve("~/.claude/CLAUDE.md", false)).toBeUndefined();
   });
 
@@ -130,6 +132,10 @@ describe("resolveSource (POSIX)", () => {
       "~/.claude/.credentials.json",
       "~/.claude/./.CREDENTIALS.json",
       "~/.codex/auth.json",
+      "~/.copilot/config.json",
+      "~/.copilot/agents/../config.json",
+      "~/.cursor/cli-config.json",
+      "~/.cursor/projects/x/agent-transcripts/a/a.jsonl",
       "~//etc/passwd",
     ]) {
       expect(resolve(file), file).toBeUndefined();

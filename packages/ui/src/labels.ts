@@ -28,7 +28,7 @@ const VENDOR: Record<string, [name: string, mono: string]> = {
   codex: ["Codex", "CX"],
   "copilot-cli": ["Copilot CLI", "CP"],
   opencode: ["OpenCode", "OC"],
-  cursor: ["Cursor", "CU"],
+  cursor: ["Cursor (Grok Build)", "CR"],
   custom: ["Custom", "CU"],
 };
 

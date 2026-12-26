@@ -8,6 +8,7 @@ export const PUBLISHED = [
   "adapter-claude-code",
   "adapter-codex",
   "adapter-copilot-cli",
+  "adapter-cursor",
   "adapter-custom",
   "engine",
   "store",

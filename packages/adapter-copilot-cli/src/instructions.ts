@@ -1,9 +1,11 @@
 import { posix } from "node:path";
+import type { Place } from "@daedalyze/adapter-kit";
 import {
   asString,
   asStringList,
   atImports,
   countLines,
+  globList,
   HOME_PREFIX,
   leavesRepo,
   markNotLoaded,
@@ -21,7 +23,6 @@ import {
 } from "@daedalyze/adapter-kit";
 import type { Edge, InstructionNode, IRNode } from "@daedalyze/ir";
 import { headerOf, join, launchPathOf, VENDOR } from "./common.ts";
-import type { Place } from "./places.ts";
 
 /**
  * Instruction files as Copilot CLI finds them (compared with 1.0.129, see
@@ -66,16 +67,6 @@ export interface Instructions {
   diagnostics: SourceDiagnostic[];
 }
 
-/** `a, b` and lists of globs; a comma inside braces belongs to the glob. */
-function globsOf(value: unknown): string[] {
-  const parts = (text: string) => text.match(/(?:\{[^}]*\}|[^,{]|\{)+/g) ?? [];
-  const all = Array.isArray(value) ? value.filter((v) => typeof v === "string") : [value];
-  return all
-    .flatMap((v) => (typeof v === "string" ? parts(v) : []))
-    .map((glob) => glob.trim())
-    .filter(Boolean);
-}
-
 /** One of these stands for every file, and the instruction loads at start. */
 const EVERYTHING = new Set(["**", "*", "**/*"]);
 
@@ -106,7 +97,7 @@ function scopeOf(text: string): Scope {
     const line = new RegExp(`^${name}:[ \\t]+(\\S.*)$`, "m").exec(text.split(/^---\s*$/m)[1] ?? "");
     return line?.[1]?.trim().replace(/^(["'])(.*)\1$/, "$2");
   };
-  const globs = globsOf(field("applyTo") ?? field("paths"));
+  const globs = globList(field("applyTo") ?? field("paths"));
   return {
     paths: globs.length === 1 && EVERYTHING.has(globs[0] ?? "") ? [] : globs.map(fromRoot),
     // Documented for the cloud agent, and followed by the CLI too.

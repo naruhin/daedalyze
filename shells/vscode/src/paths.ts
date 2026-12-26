@@ -49,15 +49,29 @@ export async function resolveInsideReal(root: string, file: string): Promise<str
 }
 
 /** Directories of the user layer that the adapters read, relative to the home directory. */
-export const USER_LAYER_DIRS: readonly string[] = [".claude", ".codex", ".agents"];
+export const USER_LAYER_DIRS: readonly string[] = [
+  ".claude",
+  ".codex",
+  ".agents",
+  ".copilot",
+  ".cursor",
+];
 
 /** Files in those directories that are never opened: credentials. */
 const USER_LAYER_SECRETS: readonly string[] = [".claude/.credentials.json", ".codex/auth.json"];
 
+/** In these the account and the sessions are next to the harness: only what the adapters read is opened. */
+const USER_LAYER_ONLY: Readonly<Record<string, RegExp>> = {
+  ".copilot":
+    /^\.copilot\/(copilot-instructions\.md$|(settings|mcp-config)\.json$|(instructions|skills|agents|hooks|installed-plugins)\/)/,
+  ".cursor": /^\.cursor\/((mcp|hooks)\.json$|(rules|skills|agents|commands|plugins\/local)\/)/,
+};
+
 /** Case-insensitive: refusing too much is fine on a case-sensitive disk. */
 function isSecret(homeRelative: string): boolean {
   const path = homeRelative.replace(/\\/g, "/").toLowerCase();
-  return USER_LAYER_SECRETS.includes(path);
+  const only = USER_LAYER_ONLY[path.split("/")[0] ?? ""];
+  return USER_LAYER_SECRETS.includes(path) || (only !== undefined && !only.test(path));
 }
 
 /** Where the files reported by the server may live. */
@@ -96,7 +110,7 @@ function resolveUserLayer(
  * Resolves a file reported by the server or the UI. Repo-relative files must
  * stay inside the workspace folder ({@link resolveInside}); `~/…` files of the
  * user layer are allowed only when `roots.home` is set, and only inside
- * `~/.claude`, `~/.codex` or `~/.agents` (credentials excepted). Lexical only.
+ * {@link USER_LAYER_DIRS} (credentials excepted). Lexical only.
  */
 export function resolveSource(
   roots: SourceRoots,

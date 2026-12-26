@@ -45,7 +45,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I9  | `dz doctor`                           | Important    | S    | Specified            | —          | Done        |
 | I10 | Custom harnesses in any layout        | Important    | L    | Partly (`custom`)    | —          | Done        |
 | I11 | Copilot CLI adapter                   | Important    | L    | Yes                  | M1         | In progress |
-| I12 | Cursor adapter                        | Important    | L    | Partly (vendors)     | M1         | Deferred    |
+| I12 | Cursor adapter                        | Important    | L    | Specified            | M1         | In progress |
 | I13 | Grok adapter                          | Important    | L    | New                  | M1         | Deferred    |
 | I14 | Comparing models                      | Important    | M    | Specified            | —          | Done        |
 | I15 | Scenarios in CI by a label            | Important    | M    | Specified            | —          | In progress |
@@ -65,7 +65,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): I12. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order** (since 2026-12-26): N1, N6, N4. I7 and I11 wait for keys, the check of I12 for an account; they can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -84,7 +84,7 @@ The README promises six things. Every one needs a command that does it.
 | Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `policy`, `coverage`, `usage`, `report` | N1, N6         |
 | Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model`, Tests   | —              |
 | Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`, also against another machine       | Export to OTLP |
-| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                     | I12            |
+| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                     | —              |
 | Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action                   | —              |
 
 Launch is not hosting or deployment of agents: that stays a non-goal of `SPEC.md`.
@@ -622,7 +622,9 @@ what is not supported; the documentation has an example config for each supporte
 **Problem.** Cursor has rules, skills, subagents and hooks of its own, and also reads `.claude/` and
 `.codex/` directories. A user cannot see which components it gets from where.
 
-**State.** Deferred. Studied on 2026-12-25; no code yet.
+**State.** Statics and research done on 2026-12-26: `packages/adapter-cursor`, what is read and what is not checked in
+[ADAPTERS.md](ADAPTERS.md), sessions and runs in [SPEC.md](SPEC.md#cursor-sessions-and-runs-research). Traces and Live are not planned: the transcripts
+have no times, tokens and results. Open: a comparison with a running Cursor, which needs an account, and writing.
 
 **What the study found**
 
@@ -640,7 +642,7 @@ what is not supported; the documentation has an example config for each supporte
   `.claude/settings.json`. All that match run. The names of events and tools of Claude Code are translated.
 - MCP: `.cursor/mcp.json` and `~/.cursor/mcp.json`.
 - What comes from `.claude/`, `.codex/` and `.grok/` depends on a setting of the app, on by default.
-- Sessions: `~/.cursor/projects/<project>/agent-transcripts/`. The format was not seen.
+- Sessions: `~/.cursor/projects/<project>/agent-transcripts/`.
 - `cursor-agent` runs no prompt without an account, so nothing above is checked against a real run. It comes from the
   documentation and, for the place of the sessions, from the code of 2026.12.23.
 

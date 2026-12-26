@@ -6,7 +6,7 @@
   <description><![CDATA[
     <p>See what your coding agents load, what they actually use, and what is broken in their setup.</p>
     <p>Daedalyze analyses the agent harness of the open project (<code>CLAUDE.md</code>, <code>AGENTS.md</code>,
-    <code>.claude/</code>, <code>.codex/</code>, <code>.github/</code>, <code>.mcp.json</code>): the instructions, rules, skills, agents,
+    <code>.claude/</code>, <code>.codex/</code>, <code>.github/</code>, <code>.cursor/</code>, <code>.mcp.json</code>): the instructions, rules, skills, agents,
     hooks and MCP servers of <b>Claude Code</b>, <b>Codex</b> and <b>GitHub Copilot CLI</b>. It connects them with the session logs on your machine.</p>
     <ul>
       <li>What each agent loads at session start, in tokens, and whether past sessions used it</li>

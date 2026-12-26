@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      { "command": ".cursor/hooks/guard.sh", "matcher": "curl|wget", "failClosed": true }
+    ],
+    "afterFileEdit": [{ "command": ".cursor/hooks/format.sh" }],
+    "stop": [{ "type": "prompt", "prompt": "Are the tests green?" }]
+  }
+}

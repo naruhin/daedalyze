@@ -1,0 +1,6 @@
+---
+globs: **/*.tsx, src/ui/**
+alwaysApply: false
+---
+
+- Use named exports, not default exports.

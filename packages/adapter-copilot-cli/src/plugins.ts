@@ -1,5 +1,14 @@
 import { posix } from "node:path";
-import { asString, countLines, nodeId } from "@daedalyze/adapter-kit";
+import {
+  asString,
+  type Base,
+  countLines,
+  inside,
+  insideRepo,
+  nodeId,
+  type Place,
+  placeOfDir,
+} from "@daedalyze/adapter-kit";
 import type { PluginNode } from "@daedalyze/ir";
 import {
   isRecord,
@@ -11,8 +20,7 @@ import {
   type Source,
   VENDOR,
 } from "./common.ts";
-import { type Base, inside, type Place, placeOfDir } from "./places.ts";
-import { insideRepo, type Settings, type SettingsFile } from "./settings.ts";
+import type { Settings, SettingsFile } from "./settings.ts";
 
 /**
  * Plugins as Copilot CLI finds them (compared with 1.0.129, see `test/reality`):

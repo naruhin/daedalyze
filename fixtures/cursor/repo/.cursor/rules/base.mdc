@@ -1,0 +1,10 @@
+---
+description: Ignored, since the rule always applies
+alwaysApply: true
+---
+
+# Base
+
+- Always run `pnpm test` before a commit.
+- Never edit files in `dist/`.
+- See @docs/style.md for the style.

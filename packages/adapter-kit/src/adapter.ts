@@ -696,7 +696,7 @@ export interface OwnParts {
  * how a vendor loads, prioritises and runs them lives behind this interface.
  */
 export interface HarnessAdapter {
-  /** Vendor id: "claude-code", "codex", "copilot-cli", "opencode", ... */
+  /** Vendor id: "claude-code", "codex", "copilot-cli", "cursor", ... */
   id: string;
   /** Semver range of the vendor CLI this adapter was verified against. */
   upstream: string;
@@ -706,6 +706,11 @@ export interface HarnessAdapter {
    * a kind the other vendor lacks as having no counterpart, not as missing.
    */
   kinds?: readonly NodeKind[];
+  /**
+   * What counts for the vendor but is in no file, as a sentence for the user:
+   * numbers without it would look complete.
+   */
+  notInFiles?: string;
 
   /**
    * Components the vendor ships itself. Trace events that name them are not

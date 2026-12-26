@@ -1,7 +1,7 @@
+import type { Place } from "@daedalyze/adapter-kit";
 import { asStringList } from "@daedalyze/adapter-kit";
 import type { Layer } from "@daedalyze/ir";
 import { type Json, jsonOf, type Source } from "./common.ts";
-import type { Place } from "./places.ts";
 
 /** Settings of a repository, weakest first. */
 const FILES: readonly [file: string, layer: Layer, own: boolean][] = [
@@ -74,13 +74,4 @@ export async function readSettings(
     repo: (key) => union(own, key),
     user: (key) => union([user], key),
   };
-}
-
-/** A path relative to the repository or a plugin, normalised; null for any that leaves it. */
-export function insideRepo(dir: string): string | null {
-  const path = dir
-    .replace(/\\/g, "/")
-    .replace(/^(?:\.\/)+/, "")
-    .replace(/\/+$/, "");
-  return path === "" || /^(?:\/|~|[A-Za-z]:)|(?:^|\/)\.\.(?:\/|$)/.test(path) ? null : path;
 }

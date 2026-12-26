@@ -61,6 +61,12 @@ export function CountUserLayer({
   );
 }
 
+/** Under the number of one vendor: what counts for it but is in no file. */
+export function NotInFilesNote({ vendor }: { vendor: string }) {
+  const text = useRpc("initialize").data?.vendors.find((v) => v.vendors.includes(vendor));
+  return text?.notInFiles ? <p className="dz-layernote">{text.notInFiles}</p> : null;
+}
+
 /** Under a number of the project alone: what it leaves out. Nothing once the user layer is read. */
 export function UserLayerNote() {
   const read = useUserLayer();

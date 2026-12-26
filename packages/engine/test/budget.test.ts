@@ -110,6 +110,17 @@ describe("nodeText", () => {
     expect(full?.length).toBeGreaterThan(0);
   });
 
+  it("lists a rule by its description, and drops its header from the text", async () => {
+    const cursor = new SourceReader({ root: join(fixtures, "cursor/repo") });
+    const { nodes } = HarnessIR.parse(
+      JSON.parse(readFileSync(join(fixtures, "cursor/expected/cursor.ir.json"), "utf8")),
+    );
+    const rule = nodes.find((n) => n.kind === "instruction" && n.name.endsWith("migrations.mdc"));
+    if (!rule) throw new Error("no rule");
+    expect(await nodeText(rule, "metadata", cursor)).toMatch(/: Database migrations: how/);
+    expect(await nodeText(rule, "full", cursor)).not.toContain("alwaysApply");
+  });
+
   it("knows nothing about MCP tool schemas or hooks", async () => {
     const server = golden.nodes.find((n) => n.kind === "mcpServer");
     const hook = golden.nodes.find((n) => n.kind === "hook");
