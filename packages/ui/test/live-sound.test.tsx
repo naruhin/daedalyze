@@ -5,11 +5,11 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type FeedEvent, LiveModel } from "../src/screens/live/model.ts";
 import { useSound } from "../src/screens/live/sound/index.ts";
-import { type Part, type Song, score } from "../src/screens/live/sound/score.ts";
+import { ALARM, COMPACTION, type Part, type Song, score } from "../src/screens/live/sound/score.ts";
 
 const parts = (...kinds: string[]): Part[] => kinds.map((kind) => ({ key: kind, kind, from: 0 }));
 const KINDS = ["agent", "tool", "mcpServer", "skill", "hook", "command", "instruction", "document"];
-const SONGS: Song[] = ["cat", "concert", "oiia"];
+const SONGS: Song[] = ["cat", "concert", "oiia", "bunker"];
 
 describe("The score", () => {
   it("is silent without a call", () => {
@@ -64,6 +64,32 @@ describe("The score", () => {
       score("concert", i, parts("skill")).find((n) => n.voice === "guitar"),
     ).map((n) => n?.midi);
     expect([...tune].reverse()).toEqual(tune);
+  });
+
+  it("gives every kind of room in the bunker a noise of its own", () => {
+    const base = new Set(["hum", "bass", "hat"]);
+    const noise = (kind: string) =>
+      Array.from({ length: 16 }, (_, i) => score("bunker", i, parts(kind)))
+        .flat()
+        .filter((n) => !base.has(n.voice))
+        .map((n) => `${n.voice}${n.midi ?? ""}`)
+        .join(" ");
+    const all = KINDS.map(noise);
+    expect(all).not.toContain("");
+    expect(new Set(all).size).toBe(KINDS.length);
+  });
+
+  it("plays only the raid at a compaction, and nothing after its end", () => {
+    const long = ALARM.bunker ?? 0;
+    const alarm = { key: COMPACTION, kind: COMPACTION, from: 8 };
+    const voices = Array.from({ length: long }, (_, i) =>
+      score("bunker", 8 + i, [...parts("tool", "skill"), alarm]),
+    ).map((notes) => notes.map((n) => n.voice));
+    expect(voices[0]).toEqual(["boom"]);
+    expect(voices.flat()).toContain("siren");
+    expect(voices.flat()).not.toContain("hum");
+    // The last sound begins before the raid is over.
+    expect(voices.at(-1)).toEqual([]);
   });
 
   it("does not sing a long call to the end", () => {
@@ -184,6 +210,31 @@ describe("The sound of a look", () => {
     expect(heard()).toBeGreaterThan(0);
     rerender(<Probe look="concert" of={of} status="busy" frozen />);
     expect(heard()).toBe(0);
+  });
+
+  it("sounds the alarm for a compaction that is seen, in a look that has one", () => {
+    // The band outlives a test: its clock must not go back to before the last one.
+    vi.setSystemTime(Date.now() + 3_600_000);
+    const compacted = () => {
+      const m = calling();
+      const event = { ts: "2026-12-20T10:00:01Z", agentPath: ["main"], refs: [] };
+      const more = { type: "context.compacted", tokensBefore: 9, tokensAfter: 1, trigger: "auto" };
+      return { m, now: () => m.fold([{ seq: 2, event: { ...event, ...more } }] as never) };
+    };
+    const extra = (look: string) => {
+      const { m, now } = compacted();
+      const { rerender, unmount } = render(<Probe look={look} of={m} status="idle" />);
+      act(() => void window.dispatchEvent(new Event("pointerdown")));
+      pass(10_000);
+      const before = started;
+      now();
+      rerender(<Probe look={look} of={m} status="idle" />);
+      pass(10_000);
+      unmount();
+      return started - before;
+    };
+    expect(extra("concert")).toBe(0);
+    expect(extra("bunker")).toBeGreaterThan(10);
   });
 
   it("says nothing on its own when a page opens with it, nor when it is off", () => {

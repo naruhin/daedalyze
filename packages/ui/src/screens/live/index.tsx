@@ -590,7 +590,11 @@ function Session({
                 type="button"
                 className="lv-sound"
                 aria-pressed={sound.on}
-                title="Whoever has a call is heard; no calls, no sound"
+                title={
+                  sound.alarm
+                    ? "Whoever has a call is heard, and so is a compaction; else no sound"
+                    : "Whoever has a call is heard; no calls, no sound"
+                }
                 onClick={() => sound.turn(!sound.on)}
               >
                 <Icon name={sound.on ? "sound" : "mute"} size={16} />

@@ -531,6 +531,14 @@
   background: #ffffff;
   color: #17212b;
 }
+.lv-doors[data-look="bunker"] {
+  border: 2px solid #8b8f8a;
+  border-left: 14px solid #f2b632;
+  border-radius: 6px;
+  background: #17120f;
+  color: #fff4d8;
+  font-family: var(--dz-mono);
+}
 .lv-doors[data-look="oiia"] {
   border: 0;
   border-radius: 0;

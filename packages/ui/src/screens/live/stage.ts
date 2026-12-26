@@ -38,6 +38,7 @@ export const BACK_MS = 750;
 const GAP_MS = 90;
 const RING_MS = 600;
 const WORDS_MS = 1500;
+export const SQUEEZE_MS = 1400;
 /** More at once is only noise: older ones make room. */
 const MAX_ALIVE = 90;
 
@@ -67,6 +68,8 @@ export function orbits(runs: number): { ring: number; turn: number }[] {
 
 export class Stage {
   private anims: Anim[] = [];
+  /** How long a compaction is seen: a look may tell more of it than rings do. */
+  squeezeMs = SQUEEZE_MS;
   /** When the flight out of a call ends; its result waits for it. */
   private readonly arrivals = new Map<string, number>();
   /** When the first thing reaches a node: until then it stays as it was. */
@@ -137,8 +140,12 @@ export class Stage {
           this.add({ kind: "inward", node: e.agent }, start, 800);
           break;
         case "compacted":
-          this.add({ kind: "squeeze", node: e.agent }, start, 1400);
-          this.add({ kind: "words", node: e.agent, text: "compacted" }, start, 2200);
+          this.add({ kind: "squeeze", node: e.agent }, start, this.squeezeMs);
+          this.add(
+            { kind: "words", node: e.agent, text: "compacted" },
+            start,
+            this.squeezeMs + 800,
+          );
           break;
         case "error":
           this.add({ kind: "shatter", node: e.agent }, start, 800);

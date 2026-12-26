@@ -52,6 +52,8 @@ export interface Scene {
   drops: readonly Drop[];
   /** The main agent, in pixels of the screen. */
   main: Point;
+  /** Where the graph ends at the top, in its own units; only for a look with a `head`. */
+  top?: number | undefined;
   /** Milliseconds the session has worked while this canvas was open: stops when it waits. */
   now: number;
   /** 1 while the session works, 0 while it waits; soft in between. */
@@ -102,9 +104,27 @@ export interface Body {
   sun: Point;
 }
 
+/** A compaction: a part of the context of an agent is gone. */
+export interface Squeeze {
+  ctx: CanvasRenderingContext2D;
+  /** The agent it happens to. */
+  key: string;
+  p: Point;
+  r: number;
+  /** Everything else that stands on the graph: keep off it. */
+  others: readonly (Point & { r: number })[];
+  /** From 0 to 1 once; with reduced motion it stands in the middle. */
+  t: number;
+  color: string;
+  /** One pixel of the screen, in units of the graph. */
+  px: number;
+}
+
 export interface Look {
   /** The share of the height for the graph; the rest is scenery. */
   room: number;
+  /** The same at the top, for what stands above the graph; none without it. */
+  head?: number;
   /** Colours of its own, whatever the theme is. */
   own?: Tones;
   /** Another way for the links than a curve. */
@@ -112,6 +132,10 @@ export interface Look {
   link(link: Link): void;
   /** Draws the node, and returns the colour for its icon, or none when it needs no icon. */
   body(body: Body): string | undefined;
+  /** A compaction, over the graph. Without it rings press in on the agent. */
+  squeeze?(squeeze: Squeeze): void;
+  /** How long that takes, in milliseconds. */
+  squeezeMs?: number;
   /** The finished graph, still without words. */
   take?(ctx: CanvasRenderingContext2D, size: Size): void;
   /** Paints the scenery under the finished frame. */

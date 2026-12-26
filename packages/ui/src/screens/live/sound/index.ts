@@ -3,7 +3,17 @@
 import type { LiveSessionInfo } from "@daedalyze/server/protocol";
 import { useEffect, useRef, useState } from "react";
 import { isHeld, type LiveModel, openCalls } from "../model.ts";
-import { HELLO, isSong, type Part, PHRASE, type Song, STEP_MS, score } from "./score.ts";
+import {
+  ALARM,
+  COMPACTION,
+  HELLO,
+  isSong,
+  type Part,
+  PHRASE,
+  type Song,
+  STEP_MS,
+  score,
+} from "./score.ts";
 import { type Desk, deskOf, play } from "./voices.ts";
 
 /** Notes are given to the sound card this long before they are heard. */
@@ -64,6 +74,21 @@ class Band {
     if (this.desk) this.start();
   }
 
+  /** A compaction, for a song that has a scene for it; it starts anew with every one. */
+  alarm(): void {
+    const long = this.song && ALARM[this.song];
+    if (!long) return;
+    const until = this.step + long;
+    this.parts.set(COMPACTION, {
+      key: COMPACTION,
+      kind: COMPACTION,
+      from: this.step,
+      until,
+      open: false,
+    });
+    if (this.desk) this.start();
+  }
+
   private start(): void {
     if (this.timer !== undefined) return;
     this.timer = setInterval(() => this.tick(), TICK_MS);
@@ -118,6 +143,8 @@ export interface Sound {
   /** The look has a sound. */
   has: boolean;
   on: boolean;
+  /** A compaction is heard too. */
+  alarm: boolean;
   turn: (on: boolean) => void;
   /** Plays a phrase of one component. */
   play: (key: string, kind: string) => void;
@@ -135,7 +162,9 @@ export function useSound(
   const song = on && isSong(look) ? look : undefined;
   /** After the first picture a change of the song is a choice of the user. */
   const opened = useRef(false);
-  const uses = useRef<{ of: LiveModel; count: Map<string, number> } | undefined>(undefined);
+  const uses = useRef<
+    { of: LiveModel; count: Map<string, number>; compactions: number } | undefined
+  >(undefined);
 
   useEffect(() => {
     band.set(song);
@@ -171,12 +200,17 @@ export function useSound(
     if (more.length <= JOIN)
       for (const [key] of more)
         if (!calls.some((c) => c.target === key)) band.join(key, kindOf(key));
-    uses.current = { of: model, count };
+    const compactions = model.totals.compactions;
+    // Only the one that is seen: a jump to another moment passes many.
+    const seen = uses.current?.of === model ? uses.current.compactions : compactions;
+    if (compactions === seen + 1 && more.length <= JOIN) band.alarm();
+    uses.current = { of: model, count, compactions };
   });
 
   return {
     has: isSong(look),
     on,
+    alarm: isSong(look) && ALARM[look] !== undefined,
     turn: (next) => {
       setOn(next);
       try {

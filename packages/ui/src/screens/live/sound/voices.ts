@@ -150,6 +150,48 @@ function struck(
   wave(desk, type, hz, at, stop).connect(f).connect(g);
 }
 
+/** Iron that is struck: its tones do not fit to each other. */
+function clank(desk: Desk, { loud }: Note, at: number): void {
+  for (const [i, part] of [1, 1.47, 2.09, 2.76, 4.2].entries()) {
+    const { g, stop } = shape(desk, at, loud / (1 + i * 0.7), 0.001, at, 0.34 / (1 + i * 0.45));
+    wave(desk, "sine", 640 * part, at, stop).connect(g);
+  }
+  hiss(desk, at, loud * 0.5, 0.03, filter(desk, "highpass", 4200));
+}
+
+/** A siren turned by hand: it takes its time to rise, and falls again. */
+function siren(desk: Desk, { midi = 69, loud }: Note, at: number, long: number): void {
+  const hz = hertz(midi);
+  const { g, stop } = shape(desk, at, loud, 0.12, at + long * 0.86, long * 0.18);
+  const horn = filter(desk, "bandpass", 1150, 0.8);
+  horn.connect(g);
+  for (const [type, off] of [
+    ["sawtooth", 1],
+    ["square", 1.006],
+  ] as const) {
+    const osc = wave(desk, type, hz * 0.6 * off, at, stop);
+    osc.frequency.exponentialRampToValueAtTime(hz * 1.25 * off, at + long * 0.45);
+    osc.frequency.setValueAtTime(hz * 1.25 * off, at + long * 0.55);
+    osc.frequency.exponentialRampToValueAtTime(hz * 0.6 * off, stop);
+    osc.connect(horn);
+  }
+}
+
+/** A voice from a small loudspeaker: the mouth moves, and no word comes through. */
+function mumble(desk: Desk, { midi = 57, loud }: Note, at: number, long: number): void {
+  const hz = hertz(midi);
+  const { g, stop } = shape(desk, at, loud, 0.02, at + long * 0.6, long * 0.4);
+  const tin = filter(desk, "highpass", 380, 0.7);
+  tin.connect(g);
+  const throat = wave(desk, "sawtooth", hz * 1.05, at, stop);
+  throat.frequency.exponentialRampToValueAtTime(hz * 0.95, stop);
+  const mouth = filter(desk, "bandpass", 520, 3.5);
+  mouth.frequency.setValueAtTime(520, at);
+  mouth.frequency.linearRampToValueAtTime(1250, at + long * 0.35);
+  mouth.frequency.linearRampToValueAtTime(600, stop);
+  throat.connect(mouth).connect(tin);
+}
+
 const VOICES: Record<Voice, (desk: Desk, note: Note, at: number, long: number) => void> = {
   cat,
   oiia,
@@ -178,6 +220,36 @@ const VOICES: Record<Voice, (desk: Desk, note: Note, at: number, long: number) =
     struck(desk, "sine", note, at, long, 4);
     const high = { ...note, midi: (note.midi ?? 81) + 19, loud: note.loud * 0.3 };
     struck(desk, "sine", high, at, long * 0.4, 4);
+  },
+  clank,
+  siren,
+  mumble,
+  tick: (desk, { loud }, at) => hiss(desk, at, loud, 0.028, filter(desk, "bandpass", 3400, 1.4)),
+  steam: (desk, { loud }, at, long) => {
+    const { g, stop } = shape(desk, at, loud, 0.05, at + long * 0.3, long * 0.7);
+    const src = desk.ctx.createBufferSource();
+    src.buffer = desk.noise;
+    src.loop = true;
+    src.connect(filter(desk, "highpass", 2600, 0.7)).connect(g);
+    src.start(at, (at * 7.3) % 1);
+    src.stop(stop);
+  },
+  morse: (desk, { midi = 81, loud }, at, long) => {
+    const { g, stop } = shape(desk, at, loud, 0.006, at + long, 0.02);
+    wave(desk, "sine", hertz(midi), at, stop).connect(g);
+  },
+  hum: (desk, { midi = 45, loud }, at, long) => {
+    const { g, stop } = shape(desk, at, loud, 0.25, at + long - 0.1, 0.4);
+    const f = filter(desk, "lowpass", 260, 0.8);
+    f.connect(g);
+    for (const off of [-0.05, 0.05]) wave(desk, "sawtooth", hertz(midi + off), at, stop).connect(f);
+  },
+  boom: (desk, { loud }, at, long) => {
+    const { g, stop } = shape(desk, at, loud, 0.004, at + 0.05, long);
+    const osc = wave(desk, "sine", 110, at, stop);
+    osc.frequency.exponentialRampToValueAtTime(34, at + 0.4);
+    osc.connect(g);
+    hiss(desk, at, loud * 0.9, long * 0.8, filter(desk, "lowpass", 620, 0.7));
   },
   choir: (desk, { midi = 57, loud }, at, long) => {
     const { g, stop } = shape(desk, at, loud, 0.22, at + long - 0.1, 0.35);
