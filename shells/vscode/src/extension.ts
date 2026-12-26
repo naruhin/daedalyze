@@ -10,7 +10,13 @@ import { CancellationTokenSource } from "vscode-jsonrpc";
 import { ComponentsProvider } from "./components.ts";
 import { type DiagnosticSeverity, groupFindings } from "./diagnostics.ts";
 import { HarnessPanel } from "./panel.ts";
-import { resolveSource, resolveSourceReal, type SourceRoots, safeLine } from "./paths.ts";
+import {
+  movedUserLayer,
+  resolveSource,
+  resolveSourceReal,
+  type SourceRoots,
+  safeLine,
+} from "./paths.ts";
 import { errorPayload, type SendRequest } from "./relay.ts";
 import { type FailureCause, probeNode, ServerClient, serveArgs } from "./server.ts";
 import type { ComponentItem } from "./tree.ts";
@@ -44,6 +50,7 @@ function sourceRoots(root: vscode.WorkspaceFolder): SourceRoots {
   return {
     workspace: root.uri.fsPath,
     home: (config().get<boolean>("userLayer") ?? false) ? homedir() : undefined,
+    moved: movedUserLayer(process.env, root.uri.fsPath),
   };
 }
 

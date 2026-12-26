@@ -371,7 +371,7 @@ class HarnessService(private val project: Project) : Disposable {
     fun open(file: String, line: Int) {
         AppExecutorUtil.getAppExecutorService().execute {
             val home = Path.of(System.getProperty("user.home")).takeIf { DaedalyzeSettings.values.userLayer }
-            val target = root?.let { HarnessFiles.resolve(it, home, file) }
+            val target = root?.let { HarnessFiles.resolve(it, home, file, HarnessFiles.moved(EnvironmentUtil.getEnvironmentMap(), it)) }
             val virtual = target?.let { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(it) }
             if (virtual == null) {
                 notification("\"$file\" was not opened: it is not a file of this project.", NotificationType.WARNING).notify(project)

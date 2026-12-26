@@ -68,6 +68,7 @@ const USER_AGENT_DIR = ".copilot/agents";
 export const adapter: HarnessAdapter = {
   id: VENDOR,
   upstream: ">=1.0.129",
+  homeVariable: { name: "COPILOT_HOME", directory: ".copilot" },
   cli: { command: "copilot" },
   harnessFiles: {
     upward: [
@@ -104,6 +105,21 @@ export const adapter: HarnessAdapter = {
   detect,
   parse,
   diagnose,
+  /**
+   * `.github/copilot/settings.json` has no key for permissions, so a repository cannot
+   * give one (1.0.129). Those of a person are in files this adapter leaves closed.
+   */
+  forbiddenGrants: async (_ir, _repo, _layers, denied) => ({
+    grants: [],
+    unread: [],
+    unsure: denied.map((pattern) => ({
+      denied: pattern,
+      reason:
+        "the settings of a repository cannot give copilot-cli a permission, and those a person has given it are not read",
+      recommendation:
+        "Nothing to change in the repository. Everyone can look in ~/.copilot/permissions-config.json themselves.",
+    })),
+  }),
   managedDir,
   resolveContext,
   traceSources,
@@ -242,7 +258,7 @@ async function collect(repo: RepoRef, layers: LayerSet): Promise<Found> {
     .user("ignoredSkillsLocations")
     .flatMap((dir) => absolute(dir, from, home) ?? []);
   const isIgnored = ({ place, dir }: Base) =>
-    ignored.some((path) => inside(path, resolve(place.root, dir)) !== null);
+    ignored.some((path) => inside(path, place.path(dir)) !== null);
   const skillPlaces: SkillPlace[] = [
     ...upward(SKILL_DIRS),
     ...named("skillDirectories").map((dir) => ({ place: own, dir })),

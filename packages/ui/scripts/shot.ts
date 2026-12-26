@@ -1,6 +1,6 @@
 /**
  * Screenshots of the demo build in headless Chrome or Edge, one per route:
- *   pnpm --filter @daedalyze/ui shot [route ...] [--dark] [--size 1400,900] [--query k=v] [--port 4719]
+ *   pnpm --filter @daedalyze/ui shot [route ...] [--dark] [--size 1400,900] [--scale 0.8] [--query k=v] [--port 4719]
  * Routes: context, item, sessions, session, vendors, map, firstrun, notfound
  * (old tab names still open). Queries add place and demo flags (demo.tsx):
  * `--query node=<id>`, `--query vendor=codex --query session=<id>`,
@@ -13,6 +13,7 @@
  * `--motion` leaves animations on (else reduced motion is asked for, so that a
  * shot is a still frame); `--after 1500,3000` takes a shot at each of these
  * times after the load, with the time in the name.
+ * `--scale 0.8` draws the same page with fewer pixels.
  * Writes to packages/ui/shots/<route>[-<queries>][-<w>x<h>][-dark].png. Builds dist-demo first.
  */
 import { execFileSync, spawn } from "node:child_process";
@@ -31,10 +32,13 @@ const size = (sizeAt >= 0 ? args[sizeAt + 1] : undefined) ?? "1400,900";
 const extra = args.flatMap((a, i) => (args[i - 1] === "--query" ? [a] : []));
 const afterAt = args.indexOf("--after");
 const portAt = args.indexOf("--port");
+const scaleAt = args.indexOf("--scale");
+const scale = scaleAt >= 0 ? Number(args[scaleAt + 1]) : 1;
 const port = portAt >= 0 ? Number(args[portAt + 1]) : 4719;
 const tabs = args.filter(
   (a, i) =>
-    !a.startsWith("--") && !["--size", "--query", "--port", "--after"].includes(args[i - 1] ?? ""),
+    !a.startsWith("--") &&
+    !["--size", "--query", "--port", "--after", "--scale"].includes(args[i - 1] ?? ""),
 );
 // Each port builds into its own directory, so parallel runs do not clash.
 const env = { ...process.env, DZ_DEMO_OUT: `dist-demo/${port}` };
@@ -219,7 +223,7 @@ try {
   await page.send("Emulation.setDeviceMetricsOverride", {
     width,
     height,
-    deviceScaleFactor: 1,
+    deviceScaleFactor: scale,
     mobile: false,
   });
   await page.send("Emulation.setEmulatedMedia", {

@@ -80,6 +80,28 @@ export interface SourceRoots {
   workspace: string;
   /** The home directory, only while `daedalyze.userLayer` is on: `~/…` files. */
   home?: string | undefined;
+  /** Directories of the user layer that are not in the home, by their name there. */
+  moved?: Readonly<Record<string, string>>;
+}
+
+/** Variables that move a directory of the user layer, as the adapters declare them. */
+const USER_LAYER_VARIABLES: Readonly<Record<string, string>> = {
+  ".claude": "CLAUDE_CONFIG_DIR",
+  ".codex": "CODEX_HOME",
+  ".copilot": "COPILOT_HOME",
+};
+
+/** What those variables say; a relative path starts at `cwd`, where the server runs. */
+export function movedUserLayer(
+  env: Readonly<Record<string, string | undefined>>,
+  cwd: string,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(USER_LAYER_VARIABLES).flatMap(([dir, name]) => {
+      const value = env[name];
+      return value ? [[dir, nodePath.resolve(cwd, value)]] : [];
+    }),
+  );
 }
 
 /** Whether `file` is a user-layer path as the server reports it (`~/.claude/…`). */
@@ -92,18 +114,19 @@ export function isUserLayerFile(file: string): boolean {
  * Returns the resolved path and the directory it must stay in.
  */
 function resolveUserLayer(
-  home: string,
+  { home, moved }: Pick<SourceRoots, "home" | "moved">,
   file: string,
   api: PathApi,
 ): { target: string; dir: string } | undefined {
-  const rel = file.slice(2);
-  const target = resolveInside(home, rel, api);
+  if (!home) return undefined;
+  const target = resolveInside(home, file.slice(2), api);
   if (!target) return undefined;
   const parts = api.relative(api.resolve(home), target).split(/[\\/]/);
   const first = parts[0] ?? "";
   if (parts.length < 2 || !USER_LAYER_DIRS.includes(first)) return undefined;
   if (isSecret(parts.join("/"))) return undefined;
-  return { target, dir: api.resolve(home, first) };
+  const dir = moved?.[first] ?? api.resolve(home, first);
+  return { target: api.resolve(dir, ...parts.slice(1)), dir };
 }
 
 /**
@@ -119,7 +142,7 @@ export function resolveSource(
 ): string | undefined {
   if (typeof file !== "string") return undefined;
   if (isUserLayerFile(file)) {
-    return roots.home ? resolveUserLayer(roots.home, file, api)?.target : undefined;
+    return resolveUserLayer(roots, file, api)?.target;
   }
   return resolveInside(roots.workspace, file, api);
 }
@@ -135,8 +158,7 @@ export async function resolveSourceReal(
 ): Promise<string | undefined> {
   if (typeof file !== "string") return undefined;
   if (!isUserLayerFile(file)) return resolveInsideReal(roots.workspace, file);
-  if (!roots.home) return undefined;
-  const resolved = resolveUserLayer(roots.home, file, nodePath);
+  const resolved = resolveUserLayer(roots, file, nodePath);
   if (!resolved) return undefined;
   try {
     const [realDir, realTarget] = await Promise.all([

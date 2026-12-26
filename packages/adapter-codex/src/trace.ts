@@ -4,7 +4,7 @@ import {
   asObject,
   digestOf,
   firstJsonLine,
-  homeDirOf,
+  homeDiskPath,
   isPathUnder,
   type JsonLine,
   type JsonObject,
@@ -169,7 +169,7 @@ export async function traceSources(
       ? [options.from]
       : await rolloutFiles(options.from);
   } else {
-    files = await rolloutFiles(join(homeDirOf(repo), ".codex", "sessions"));
+    files = await rolloutFiles(homeDiskPath(repo, ".codex/sessions"));
   }
   const all = await headers(files);
   const roots = all.filter((h) => !h.parent || !all.some((p) => p.id === h.parent));

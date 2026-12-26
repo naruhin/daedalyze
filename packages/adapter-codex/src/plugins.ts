@@ -20,6 +20,8 @@ import {
 } from "@daedalyze/adapter-kit";
 import type { Edge, HookNode, IRNode, Layer, McpServerNode, PluginNode } from "@daedalyze/ir";
 import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser";
+import { eventLabel } from "./hook-review.ts";
+import { type HookState, noteApproval } from "./layers.ts";
 import type { AllowsServer } from "./managed.ts";
 
 /**
@@ -143,6 +145,8 @@ export async function addPlugins(
     /** Why no plugin of this marketplace may load, if so. */
     blocked(marketplace: string): string | undefined;
     allowsServer: AllowsServer;
+    /** What the user's config says about hooks; undefined when it was not read. */
+    hookStates: readonly HookState[] | undefined;
   },
 ): Promise<void> {
   /** Per plugin id: the node of the strongest config and the merged settings. */
@@ -217,6 +221,13 @@ export async function addPlugins(
       takenServers: servers,
       policies,
       allowsServer: (name, server) => options.allowsServer(name, server, id),
+      approve: (hook, file, at) => {
+        const state = options.hookStates?.find((s) => s.at === at && s.file === `${id}:${file}`);
+        noteApproval(hook, options.hookStates !== undefined, state?.state);
+        // Codex also compares the files of the plugin with the reviewed ones.
+        if (hook.ext?.approval === "given") hook.ext.approval = "unknown";
+        if (state?.state.enabled === false) markNotLoaded(hook, "disabled");
+      },
     });
     nodes.push(...found);
     for (const child of found) edges.push({ type: "contains", from: node.id, to: child.id });
@@ -231,11 +242,14 @@ async function readPlugin(
     takenServers,
     policies,
     allowsServer,
+    approve,
   }: {
     namespaces: Set<string>;
     takenServers: Set<string>;
     policies: Json;
     allowsServer: AllowsServer;
+    /** `file` and `at` as in the keys of `[hooks.state]`. */
+    approve(hook: HookNode, file: string, at: string): void;
   },
 ): Promise<IRNode[]> {
   const nodes: IRNode[] = [];
@@ -343,18 +357,21 @@ async function readPlugin(
 
   // Hooks.
   const hooks: HookNode[] = [];
-  const addHooks = (source: Source, value: unknown, path: (string | number)[]) => {
+  const addHooks = (source: Source, value: unknown, path: (string | number)[], key?: string) => {
     if (!isRecord(value)) return;
-    hooks.push(
-      ...hooksFromEventMap({
-        vendor: VENDOR,
-        layer: LAYER,
-        file: source.file,
-        events: value.hooks,
-        rangeOf: (event, group, index) =>
-          rangeIn(source.text, [...path, "hooks", event, group, "hooks", index]),
-      }),
-    );
+    const file = key ?? source.file.slice(`${HOME_PREFIX}${root}/`.length);
+    for (const hook of hooksFromEventMap({
+      vendor: VENDOR,
+      layer: LAYER,
+      file: source.file,
+      events: value.hooks,
+      rangeOf: (event, group, index) =>
+        rangeIn(source.text, [...path, "hooks", event, group, "hooks", index]),
+    })) {
+      const [, group, index] = /:(\d+)\.(\d+)$/.exec(hook.name) ?? [];
+      approve(hook, file, `${eventLabel(hook.rawEvent)}:${group}:${index}`);
+      hooks.push(hook);
+    }
   };
   const extensions = isRecord(m.extensions) ? m.extensions["com.openai"] : undefined;
   const holder = portable ? (isRecord(extensions) ? extensions : {}) : m;
@@ -371,7 +388,8 @@ async function readPlugin(
       if (source) addHooks(source, json(source), []);
     }
   } else if (inline.some((h) => isRecord(h.value))) {
-    for (const h of inline) addHooks(manifest, h.value, h.path);
+    for (const [i, h] of inline.entries())
+      addHooks(manifest, h.value, h.path, `plugin.json#hooks[${i}]`);
   } else if (!portable) {
     const source = await read(`${root}/hooks/hooks.json`);
     if (source) addHooks(source, json(source), []);

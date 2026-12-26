@@ -13,6 +13,7 @@ import {
   linkTarget,
   listDir,
   listHomeDir,
+  markNotLoaded,
   missingHookScripts,
   nodeId,
   parseFrontmatter,
@@ -56,6 +57,7 @@ import { headless } from "./headless.ts";
 import { addImports } from "./imports.ts";
 import { followTrace, liveSessions } from "./live.ts";
 import { applyManagedPolicy, managedDir, parseManagedLayer } from "./managed.ts";
+import { type ConfiguredServer, mcpLists } from "./mcp-lists.ts";
 import { model } from "./model.ts";
 import { otherRuns } from "./other-runs.ts";
 import { overrideEdges } from "./overrides.ts";
@@ -112,13 +114,14 @@ const DEFAULT_LAYERS: LayerSet = ["project", "local"];
  * - Of several components of one name only the strongest loads (see
  *   `overrides.ts`).
  *
- * `CLAUDE_CONFIG_DIR` is read for the session logs and the running sessions only
- * (`sessionsHomeOf` in `trace.ts`); the user layer is still read from `~/.claude`.
+ * `CLAUDE_CONFIG_DIR` moves `~/.claude`, and `~/.claude.json` into it (checked with
+ * `claude mcp list` of 2.1.358). Paths in the IR stay `~/.claude/...`.
  */
 export const adapter: HarnessAdapter = {
   id: VENDOR,
   upstream: ">=2.1.0",
   cli: { command: "claude" },
+  homeVariable: { name: "CLAUDE_CONFIG_DIR", directory: ".claude", files: [".claude.json"] },
   harnessFiles: {
     upward: [
       ".claude/agents/**",
@@ -311,6 +314,8 @@ class Sink {
   readonly edges: Edge[] = [];
   /** `.mcp.json` servers turned off by `disabledMcpjsonServers` of any settings layer. */
   readonly disabledMcpjson = new Set<string>();
+  /** MCP servers as they are configured, secrets included: only to compare them, never for the IR. */
+  readonly servers: ConfiguredServer[] = [];
   /** What was skipped or could not be read, for `diagnose`. */
   readonly diagnostics: SourceDiagnostic[] = [];
   constructor(readonly ruleOptions: RuleOptions) {}
@@ -513,8 +518,13 @@ async function collect(repo: RepoRef, layers: LayerSet): Promise<Sink> {
   });
 
   const prefix = launch === "" ? "" : `${launch}/`;
+  const configured = (node: McpServerNode, raw: unknown, name = node.name): McpServerNode => {
+    sink.servers.push({ node, name, raw });
+    return node;
+  };
   if (wants("project")) {
-    sink.nodes.push(...(await mcpServers(repo, `${prefix}.mcp.json`)));
+    for (const node of await mcpServers(repo, `${prefix}.mcp.json`))
+      sink.nodes.push(configured(node, node.raw));
   }
   const settings: [string, Layer][] = [
     [`${prefix}.claude/settings.json`, "project"],
@@ -534,21 +544,24 @@ async function collect(repo: RepoRef, layers: LayerSet): Promise<Sink> {
         addSkill: (source, dirName) => addSkill(sink, source, "", dirName, undefined),
         addAgent: (source) => addAgent(sink, source, ""),
         addPlugin: (source, name, value) => addPlugin(sink, source, name, value),
-        mcpNode: (name, raw, source) => mcpNode(name, redactServer(raw), "managed", source),
+        mcpNode: (name, raw, source) =>
+          configured(mcpNode(name, redactServer(raw), "managed", source), raw),
         rangeOf: rangeOfJson,
       })
     : undefined;
 
   if (wants("user")) {
     await parseUserLayer(repo, launch, sink);
-    sink.nodes.push(...(await claudeJsonServers(repo, launch, sink)));
+    for (const { node, raw } of await claudeJsonServers(repo, launch, sink))
+      sink.nodes.push(configured(node, raw));
     // Enabled plugins of every settings layer; their files are in the home directory.
     await addPluginContents(repo, sink.nodes, sink.edges, {
       addSkill: (source, owner, dirName) => addSkill(sink, source, owner, dirName, undefined),
       addAgent: (source, owner) => addAgent(sink, source, owner),
       addCommand: (source, name) => addCommand(sink, source, name),
       // Plugin files may be edited locally; server entries are redacted like `~/.claude.json`.
-      mcpNode: (name, raw, source) => mcpNode(name, redactServer(raw), "plugin", source),
+      mcpNode: (name, raw, source, called) =>
+        configured(mcpNode(name, redactServer(raw), "plugin", source), raw, called),
     });
   }
   // A turned-off project server never starts, so its tools are never in context.
@@ -562,6 +575,12 @@ async function collect(repo: RepoRef, layers: LayerSet): Promise<Sink> {
   }
   if (mode === "managed-only") keepManagedOnly(sink.nodes);
   if (policy) applyManagedPolicy(policy, sink.nodes, sink.edges);
+  // A server that is refused makes room for a weaker one of its name.
+  const refusal = await mcpLists(repo, layers);
+  for (const server of refusal ? sink.servers : []) {
+    const reason = server.node.load === "never" ? undefined : refusal?.(server);
+    if (reason) markNotLoaded(server.node, reason);
+  }
   sink.edges.push(...overrideEdges(sink.nodes));
   // After the overrides: a component that lost to another one is not what the list means.
   sink.edges.push(...frontmatterReferences(sink.nodes));
@@ -855,18 +874,17 @@ const CLAUDE_JSON = ".claude.json";
  * MCP servers of the user scope (top-level `mcpServers`) and of the local scope
  * (`projects[<launch dir>].mcpServers`) in `~/.claude.json`, plus the
  * `.mcp.json` servers turned off for the launch directory. Nothing else of the
- * file is read into the IR.
+ * file is read into the IR; `raw` is the entry with its secrets.
  */
 async function claudeJsonServers(
   repo: RepoRef,
   launch: string,
   sink: Sink,
-): Promise<McpServerNode[]> {
+): Promise<{ node: McpServerNode; raw: unknown }[]> {
   const cwd = launch === "" ? repo.root : join(repo.root, launch);
   const part = await readHomeJsonPart(repo, CLAUDE_JSON, (root) => {
     const data = root && typeof root === "object" ? (root as Record<string, unknown>) : {};
-    const servers: { layer: Layer; path: string[]; name: string; raw: Record<string, unknown> }[] =
-      [];
+    const servers: { layer: Layer; path: string[]; name: string; raw: unknown }[] = [];
     const take = (map: unknown, layer: Layer, path: string[]) => {
       if (!map || typeof map !== "object" || Array.isArray(map)) return;
       for (const name of Object.keys(map).sort()) {
@@ -874,7 +892,7 @@ async function claudeJsonServers(
           layer,
           path: [...path, name],
           name,
-          raw: redactServer((map as Record<string, unknown>)[name]),
+          raw: (map as Record<string, unknown>)[name],
         });
       }
     };
@@ -895,9 +913,13 @@ async function claudeJsonServers(
   if (!part) return [];
   for (const name of part.value.disabled) sink.disabledMcpjson.add(name);
   const file = `${HOME_PREFIX}${CLAUDE_JSON}`;
-  return part.value.servers.map((s) =>
-    mcpNode(s.name, s.raw, s.layer, { file, range: part.range(s.path) ?? [1, 1] }),
-  );
+  return part.value.servers.map((s) => ({
+    node: mcpNode(s.name, redactServer(s.raw), s.layer, {
+      file,
+      range: part.range(s.path) ?? [1, 1],
+    }),
+    raw: s.raw,
+  }));
 }
 
 export default adapter;

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import {
+  movedUserLayer,
   resolveInside,
   resolveInsideReal,
   resolveSource,
@@ -140,6 +141,26 @@ describe("resolveSource (POSIX)", () => {
     ]) {
       expect(resolve(file), file).toBeUndefined();
     }
+  });
+});
+
+describe("a user layer that variables move", () => {
+  it("opens the files where they are, and refuses the same ones", () => {
+    const moved = movedUserLayer({ CODEX_HOME: "/data/codex", COPILOT_HOME: "" }, "/work/repo");
+    expect(Object.keys(moved)).toEqual([".codex"]);
+    const roots = {
+      workspace: "/work/repo",
+      home: "/home/me",
+      moved: { ".codex": "/data/codex" },
+    };
+    const resolve = (file: string) => resolveSource(roots, file, path.posix);
+    expect(resolve("~/.codex/AGENTS.md")).toBe("/data/codex/AGENTS.md");
+    expect(resolve("~/.claude/CLAUDE.md")).toBe("/home/me/.claude/CLAUDE.md");
+    for (const file of ["~/.codex/auth.json", "~/.codex/../x", "~/.codex", "~/.ssh/id_rsa"])
+      expect(resolve(file), file).toBeUndefined();
+    expect(
+      resolveSource({ workspace: "/work/repo", moved: roots.moved }, "~/.codex/x.md", path.posix),
+    ).toBeUndefined();
   });
 });
 

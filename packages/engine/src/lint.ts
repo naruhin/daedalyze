@@ -583,6 +583,11 @@ export const LINT_RULES: readonly LintRule[] = [
     "A source is in the home directory, which is read only when asked.",
   ),
   sourceRule("shared-files", "info", "A source describes files that a vendor reads itself."),
+  sourceRule(
+    "hook-not-approved",
+    "info",
+    "A hook does not run on this machine before the user has reviewed it.",
+  ),
   ...POLICY_RULES,
 ];
 

@@ -111,6 +111,16 @@ class HarnessFilesTest {
                 "~/.claude/.credentials.json", "~/.claude/.CREDENTIALS.json", "~/.claude/../work/secret.txt", "~/work/secret.txt", "~",
                 "~/.cursor/cli-config.json"))
                 assertNull(bad, HarnessFiles.resolve(root, home, bad))
+
+            // The usual place does not count where a variable names another one.
+            val work = Files.createDirectories(home.resolve("elsewhere/claude"))
+            Files.writeString(work.resolve("settings.json"), "{}")
+            Files.writeString(work.resolve(".credentials.json"), "x")
+            val moved = HarnessFiles.moved(mapOf("CLAUDE_CONFIG_DIR" to work.toString(), "CODEX_HOME" to ""), root)
+            assertEquals(mapOf(".claude" to work), moved)
+            assertEquals(work.resolve("settings.json"), HarnessFiles.resolve(root, home, "~/.claude/settings.json", moved))
+            assertNull(HarnessFiles.resolve(root, home, "~/.claude/CLAUDE.md", moved))
+            assertNull(HarnessFiles.resolve(root, home, "~/.claude/.credentials.json", moved))
         } finally {
             home.toFile().deleteRecursively()
         }

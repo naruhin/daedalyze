@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { reviewHashes } from "../src/hook-review.ts";
 import { adapter } from "../src/index.ts";
 
 const bases: string[] = [];
@@ -65,6 +66,73 @@ describe("codex: the user layer", () => {
     });
     expect(node("mcpServer:user:db")).toMatchObject({ ext: { notLoaded: "overridden" } });
     expect(node("mcpServer:user:web")).toMatchObject({ url: "https://example.com/mcp" });
+  });
+
+  it("says which hooks wait for a review", async () => {
+    const raw = { type: "command", command: "x" };
+    const hash = reviewHashes({ rawEvent: "Stop", raw })?.hashes[0];
+    const other = { type: "command", command: "y" };
+    const state = (key: string, lines: string) => `[hooks.state.'${key}']\n${lines}\n`;
+    const file = join("{root}", ".codex", "hooks.json");
+    const files = {
+      "repo/.codex/hooks.json": JSON.stringify({
+        hooks: { Stop: [{ hooks: [raw, other, raw, raw] }], PreToolUse: [{ hooks: [other] }] },
+      }),
+      "home/.codex/config.toml": [
+        state(`${file}:stop:0:0`, `trusted_hash = "${hash}"`),
+        state(`${file}:stop:0:1`, `trusted_hash = "${hash}"`),
+        state(`${file}:stop:0:3`, "enabled = false"),
+      ].join(""),
+    };
+    const { at, node } = await place(files);
+    const approvals = [0, 1, 2].map((i) => node(`hook:project:Stop:*:0.${i}`)?.ext?.approval);
+    expect(approvals).toEqual(["given", "changed", "missing"]);
+    const found = await adapter.diagnose?.(at, ["user", "project"]);
+    expect(found?.map((d) => [d.code, d.message])).toEqual([
+      [
+        "hook-not-approved",
+        "2 hooks of .codex/hooks.json wait for your approval, so Codex does not run them: PreToolUse:*:0.0, Stop:*:0.2",
+      ],
+      [
+        "hook-not-approved",
+        "1 hook of .codex/hooks.json changed after you approved it, so Codex does not run it: Stop:*:0.1",
+      ],
+    ]);
+
+    // Without the user's config nothing is claimed.
+    const alone = await adapter.parse(at);
+    const hooks = alone.nodes.filter((n) => n.kind === "hook");
+    expect(new Set(hooks.map((n) => n.ext?.approval))).toEqual(new Set(["unknown"]));
+    expect(await adapter.diagnose?.(at)).toEqual([]);
+  });
+
+  it("says of a hook of a plugin only what the config settles", async () => {
+    const raw = { type: "command", command: "x" };
+    const hash = reviewHashes({ rawEvent: "Stop", raw })?.hashes[0];
+    const state = (at: string, line: string) =>
+      `[hooks.state."p@m:hooks/hooks.json:stop:0:${at}"]\n${line}\n`;
+    const plugin = "home/.codex/plugins/cache/m/p/1.0.0";
+    const { node } = await place({
+      [`${plugin}/.codex-plugin/plugin.json`]: '{"name": "p", "version": "1.0.0"}',
+      [`${plugin}/hooks/hooks.json`]: JSON.stringify({
+        hooks: { Stop: [{ hooks: [raw, raw, raw, raw] }] },
+      }),
+      "home/.codex/config.toml": [
+        '[plugins."p@m"]\nenabled = true\n',
+        // Its files may have changed since, which is not looked at.
+        state("0", `trusted_hash = "${hash}"`),
+        state("1", 'trusted_hash = "sha256:0"'),
+        state("2", "enabled = false"),
+      ].join(""),
+    });
+    const hooks = [0, 1, 2, 3].map((i) => node(`hook:plugin:p:Stop:*:0.${i}`));
+    expect(hooks.map((h) => h?.ext?.approval)).toEqual([
+      "unknown",
+      "changed",
+      "missing",
+      "missing",
+    ]);
+    expect(hooks[2]?.ext?.notLoaded).toBe("disabled");
   });
 
   it("does not follow an agent of the config to a file that stays closed", async () => {

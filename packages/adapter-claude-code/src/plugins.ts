@@ -1,9 +1,9 @@
-import { posix, relative, sep } from "node:path";
+import { posix } from "node:path";
 import {
   asString,
   countLines,
   HOME_PREFIX,
-  homeDirOf,
+  homePathOf,
   hooksFromEventMap,
   insidePlugin,
   isSensitiveHomePath,
@@ -51,7 +51,13 @@ export interface PluginBuilders {
   addSkill(source: PluginSource, owner: string, dirName: string): void;
   addAgent(source: PluginSource, owner: string): void;
   addCommand(source: PluginSource, name: string): void;
-  mcpNode(name: string, raw: unknown, source: McpServerNode["source"]): McpServerNode;
+  /** `called` is the name Claude Code registers the server under. */
+  mcpNode(
+    name: string,
+    raw: unknown,
+    source: McpServerNode["source"],
+    called: string,
+  ): McpServerNode;
 }
 
 interface Install {
@@ -99,9 +105,8 @@ async function rootOf(
 ): Promise<string | null> {
   const candidates: string[] = [];
   if (install?.installPath) {
-    const rel = relative(homeDirOf(repo), install.installPath).split(sep).join("/");
-    if (rel !== "" && !rel.startsWith("..") && !posix.isAbsolute(rel) && !/^[A-Za-z]:/.test(rel))
-      candidates.push(rel);
+    const rel = homePathOf(repo, install.installPath);
+    if (rel) candidates.push(rel);
   }
   const at = id.lastIndexOf("@");
   if (at > 0 && install?.version) {
@@ -302,10 +307,12 @@ async function readPlugin(
       if (!isRecord(map[server])) continue;
       servers.set(
         server,
-        build.mcpNode(`plugin_${ns}_${server}`, map[server], {
-          file: source.file,
-          range: rangeIn(source.text, [...path, server]),
-        }),
+        build.mcpNode(
+          `plugin_${ns}_${server}`,
+          map[server],
+          { file: source.file, range: rangeIn(source.text, [...path, server]) },
+          `plugin:${ns}:${server}`,
+        ),
       );
     }
   };

@@ -54,6 +54,9 @@
       "handler": {
         "type": "command",
         "command": "./scripts/guard-bash.sh"
+      },
+      "ext": {
+        "approval": "unknown"
       }
     },
     {

@@ -5,7 +5,6 @@ import {
   type Detection,
   type HarnessAdapter,
   HOME_PREFIX,
-  homeDirOf,
   type LayerSet,
   launchDirOf,
   lineAt,
@@ -32,11 +31,13 @@ import {
   type IRNode,
 } from "@daedalyze/ir";
 import { resolveContext } from "./context.ts";
+import { forbiddenGrants } from "./grants.ts";
 import { handsOn } from "./handoff.ts";
 import { headless } from "./headless.ts";
 import {
   agentsOf,
   fallbackNames,
+  hookStates,
   hooksOf,
   serversOf,
   sessionOf,
@@ -50,6 +51,7 @@ import { type CodexConfig, unrestrictedShell } from "./permissions.ts";
 import { addPlugins, pluginOverrides } from "./plugins.ts";
 import { runs } from "./runs.ts";
 import {
+  homeSkillFiles,
   managedSkills,
   projectSkills,
   SKILL_DIRS,
@@ -105,6 +107,7 @@ const DEFAULT_LAYERS: LayerSet = ["project"];
 export const adapter: HarnessAdapter = {
   id: VENDOR,
   upstream: ">=0.1.0",
+  homeVariable: { name: "CODEX_HOME", directory: ".codex" },
   cli: { command: "codex" },
   harnessFiles: {
     upward: [
@@ -130,6 +133,8 @@ export const adapter: HarnessAdapter = {
   detect,
   parse,
   diagnose,
+  forbiddenGrants: async (_ir, repo, layers, denied) =>
+    forbiddenGrants(await sessionOf(repo, launchPathOf(launchDirOf(repo)), layers), denied),
   managedDir,
   resolveContext,
   traceSources,
@@ -198,7 +203,7 @@ async function diagnose(
   }
   if (layers.includes("user")) {
     for (const place of SKILL_DIRS)
-      await skillFiles(homeDirOf(repo), place, (path, target) =>
+      await homeSkillFiles(repo, place, (path, target) =>
         found.push(unreadLink(VENDOR, `${HOME_PREFIX}${path}`, target)),
       );
   }
@@ -210,7 +215,35 @@ async function diagnose(
   const { dirs, requirements } = await sessionOf(repo, launchPathOf(launch), layers);
   const configs: CodexConfig[] = dirs.flatMap(({ config }) => config ?? []);
   found.push(...(await unreadHooks(dirs)));
+  if (layers.includes("user")) found.push(...waitingHooks((await parse(repo, layers)).nodes));
   found.push(...unrestrictedShell(VENDOR, configs, shellLimits(requirements)));
+  return found;
+}
+
+/** Hooks Codex leaves out because the user has not reviewed them, one finding for a file. */
+function waitingHooks(nodes: readonly IRNode[]): SourceDiagnostic[] {
+  const found: SourceDiagnostic[] = [];
+  const hooks = nodes.filter((n) => n.kind === "hook" && n.ext?.notLoaded === undefined);
+  for (const approval of ["missing", "changed"] as const) {
+    const waiting = hooks.filter((hook) => hook.ext?.approval === approval);
+    for (const file of new Set(waiting.map((hook) => hook.source.file))) {
+      const here = waiting.filter((hook) => hook.source.file === file);
+      const [first] = here;
+      if (!first) continue;
+      const one = here.length === 1;
+      const them = one ? "it" : "them";
+      const count = one ? "1 hook" : `${here.length} hooks`;
+      const names = here.map((hook) => hook.name).join(", ");
+      found.push({
+        code: "hook-not-approved",
+        vendor: VENDOR,
+        message: `${count} of ${file} ${approval === "missing" ? (one ? "waits for your approval" : "wait for your approval") : `changed after you approved ${them}`}, so Codex does not run ${them}: ${names}`,
+        recommendation: "Start Codex in this repository and review the hooks with /hooks.",
+        source: first.source,
+        ...(one ? { nodeId: first.id } : {}),
+      });
+    }
+  }
   return found;
 }
 
@@ -417,6 +450,7 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
           ? undefined
           : "marketplaces",
     allowsServer,
+    hookStates: hookStates(dirs),
   });
   if (requirements?.data.allow_managed_hooks_only === true)
     for (const node of nodes)

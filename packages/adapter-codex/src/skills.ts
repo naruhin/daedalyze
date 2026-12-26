@@ -3,8 +3,10 @@ import {
   asString,
   countLines,
   HOME_PREFIX,
-  homeDirOf,
-  isSensitiveHomePath,
+  type HomeSpot,
+  homeDiskPath,
+  homeSpot,
+  isClosedHomePath,
   type LinkTarget,
   linkTarget,
   listDir,
@@ -71,6 +73,16 @@ export async function skillFiles(
   return files;
 }
 
+/** `skillFiles` of a directory in the home, as home-relative paths. */
+export async function homeSkillFiles(
+  repo: RepoRef,
+  base: string,
+  onUnread: (path: string, target: "outside" | "missing") => void,
+): Promise<void> {
+  const at = homeSpot(repo, base);
+  await skillFiles(at.root, at.rel, (path, target) => onUnread(at.shown(path), target));
+}
+
 /** Name and description of a SKILL.md, also where YAML stumbles over a colon. */
 function metadata(text: string): Record<string, unknown> {
   const { data, yaml } = parseFrontmatter(text);
@@ -97,7 +109,7 @@ const USER_PLACES: readonly SkillPlace[] = [
 
 export const projectSkills = (root: string, owners: readonly string[]): Promise<SkillNode[]> =>
   skillsIn(
-    root,
+    under(root),
     "project",
     owners.flatMap((owner) => SKILL_DIRS.map((dir) => ({ base: join(owner, dir), owner }))),
   );
@@ -105,15 +117,16 @@ export const projectSkills = (root: string, owners: readonly string[]): Promise<
 /** `bundled`: whether the skills that come with Codex are on. */
 export const userSkills = (repo: RepoRef, bundled: boolean): Promise<SkillNode[]> =>
   skillsIn(
-    homeDirOf(repo),
+    (path) => homeSpot(repo, path),
     "user",
     USER_PLACES.filter((place) => bundled || !place.bundled),
+    (path) => isClosedHomePath(repo, path),
   );
 
 /** Skills an organization puts into the system directory. */
 export async function managedSkills(repo: RepoRef): Promise<SkillNode[]> {
   const dir = repo.managedDirs?.[VENDOR];
-  return dir ? readable(skillsIn(dir, "managed", [{ base: "skills", owner: "" }]), []) : [];
+  return dir ? readable(skillsIn(under(dir), "managed", [{ base: "skills", owner: "" }]), []) : [];
 }
 
 const PREFIX: Partial<Record<Layer, string>> = {
@@ -121,21 +134,28 @@ const PREFIX: Partial<Record<Layer, string>> = {
   managed: managedFile(VENDOR, ""),
 };
 
+const under =
+  (root: string) =>
+  (rel: string): HomeSpot => ({ root, rel, shown: (path) => path });
+
 async function skillsIn(
-  root: string,
+  locate: (path: string) => HomeSpot,
   layer: Layer,
   places: readonly SkillPlace[],
+  isClosed: (path: string) => boolean = () => false,
 ): Promise<SkillNode[]> {
   const prefix = PREFIX[layer] ?? "";
   const nodes: SkillNode[] = [];
   const taken = new Map<string, number>();
   for (const { base, owner, bundled } of places) {
-    for (const file of await skillFiles(root, base)) {
+    const { root, rel, shown } = locate(base);
+    for (const path of await skillFiles(root, rel)) {
       // A link in the home directory may lead to a file that stays closed.
-      if (layer === "user" && isSensitiveHomePath(await realFile(root, file))) continue;
-      const text = await readText(root, file);
+      if (isClosed(shown(await realFile(root, path)))) continue;
+      const text = await readText(root, path);
       if (text === null) continue;
-      const dir = file.slice(0, -"/SKILL.md".length);
+      const file = shown(path);
+      const dir = path.slice(0, -"/SKILL.md".length);
       const data = metadata(text);
       const plain = asString(data.name) ?? dir.slice(dir.lastIndexOf("/") + 1);
       const name = owner === "" ? plain : `${owner}:${plain}`;
@@ -176,7 +196,7 @@ export function switchSkillsOff(skills: readonly SkillNode[], config: unknown, r
   for (const skill of skills) {
     const { file } = skill.source;
     const path = file.startsWith(HOME_PREFIX)
-      ? joinPath(homeDirOf(repo), file.slice(HOME_PREFIX.length))
+      ? homeDiskPath(repo, file.slice(HOME_PREFIX.length))
       : (managedDiskPath(repo, file) ?? joinPath(repo.root, file));
     const plain = plainName(skill);
     const entry = (config as { name?: unknown; path?: unknown; enabled?: unknown }[]).findLast(

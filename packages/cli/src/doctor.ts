@@ -5,6 +5,7 @@
  * of a key it says whether it is set, never its value.
  */
 import { accessSync, constants, existsSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { customSources } from "@daedalyze/adapter-custom";
 import {
@@ -24,7 +25,7 @@ import {
   imageSpec,
   missingCredentials,
 } from "@daedalyze/runner";
-import { hintConfig, type SandboxHooks, traceState } from "@daedalyze/server";
+import { hintConfig, movedHomeOf, type SandboxHooks, traceState } from "@daedalyze/server";
 import { inspectStore, type StoreKind, storeLocations, TraceStore } from "@daedalyze/store";
 import type { Command } from "commander";
 import {
@@ -44,7 +45,16 @@ import { compareWithFile } from "./snapshot.ts";
 import { plainText } from "./style.ts";
 
 export type CheckId =
-  "node" | "config" | "harness" | "store" | "logs" | "cli" | "docker" | "image" | "credentials";
+  | "node"
+  | "config"
+  | "harness"
+  | "home"
+  | "store"
+  | "logs"
+  | "cli"
+  | "docker"
+  | "image"
+  | "credentials";
 
 export interface Check {
   id: CheckId;
@@ -218,6 +228,32 @@ function harnessChecks({ vendors, diagnostics, errors, failure }: Found): Check[
         advice: d.recommendation,
       });
   return checks;
+}
+
+/** Where the user layer of a vendor is read from, and what says so. */
+function homeCheck(
+  { id, homeVariable: variable }: HarnessAdapter,
+  used: boolean,
+  home: string | undefined,
+  { env }: Machine,
+): Check[] {
+  if (!variable) return [];
+  const moved = home ? undefined : movedHomeOf(env)[variable.directory]?.path;
+  if (!used && !moved) return [];
+  const line = { id: "home" as const, vendor: id };
+  const isDirectory = !moved || statSync(moved, { throwIfNoEntry: false })?.isDirectory();
+  if (!isDirectory)
+    return [
+      {
+        ...line,
+        status: "warning",
+        text: `${variable.name} names ${moved}, which is not a directory`,
+        advice: `Create it or correct ${variable.name}: until then nothing of the user is read for ${vendorName(id)}.`,
+      },
+    ];
+  const dir = moved ?? join(resolve(home ?? homedir()), variable.directory);
+  const why = moved ? variable.name : home ? "--home" : `${variable.name} is not set`;
+  return [{ ...line, status: "ok", text: `user files of ${vendorName(id)}: ${dir} (${why})` }];
 }
 
 // ---------- stores and logs ----------
@@ -477,6 +513,7 @@ export async function doctor(
       nodeCheck(machine),
       ...configChecks(found),
       ...harnessChecks(found),
+      ...ADAPTERS.flatMap((a) => homeCheck(a, found.adapters.includes(a), options.home, machine)),
       ...stores,
       logs,
       // Whatever the vendor of the harness is: the judge asks one CLI for all of them.
@@ -508,7 +545,7 @@ function doctorText(checks: readonly Check[]): string {
 const LEVEL: Record<Check["status"], Level> = { ok: "ok", warning: "warn", problem: "error" };
 
 const GROUPS: [title: string, ids: readonly CheckId[]][] = [
-  ["Basics", ["node", "config", "harness"]],
+  ["Basics", ["node", "config", "harness", "home"]],
   ["Sessions and results", ["store", "logs"]],
   ["Runs and model calls", ["cli", "docker", "image", "credentials"]],
 ];

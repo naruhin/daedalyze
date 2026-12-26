@@ -203,6 +203,38 @@ describe("policy", () => {
     ]);
   });
 
+  it("gives the reason of the vendor, for a breach what settles it", () => {
+    const yaml = `policy: { permissions: { deny: ["Bash(curl *)", "Bash(rm *)"] } }`;
+    const { findings } = found(ir(), yaml, [
+      {
+        id: "x",
+        permissions: {
+          grants: [
+            {
+              denied: "Bash(curl *)",
+              by: "mode",
+              digest: ruleDigest("m"),
+              settledBy: "A strict rule",
+            },
+          ],
+          unread: [],
+          unsure: [
+            { denied: "Bash(rm *)", reason: "the sandbox decides", recommendation: "Decide." },
+          ],
+        },
+      },
+    ]);
+    expect(findings.map((f) => [f.code, f.subject])).toEqual([
+      ["policy/permission", ruleDigest("m")],
+      ["policy/not-checked", "x:Bash(rm *)"],
+    ]);
+    expect(findings[0]?.recommendation).toContain("A strict rule settles it");
+    expect(findings[1]).toMatchObject({
+      message: "not checked: whether x allows Bash(rm *); the sandbox decides",
+      recommendation: "Decide.",
+    });
+  });
+
   it("refuses a config that would check nothing", () => {
     for (const yaml of [
       "policy: { mcp_server: { allow: [] } }",

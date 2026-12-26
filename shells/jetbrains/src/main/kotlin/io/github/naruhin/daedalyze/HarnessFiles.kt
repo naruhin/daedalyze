@@ -30,6 +30,18 @@ object HarnessFiles {
 
     private val USER_DIRS = setOf(".claude", ".codex", ".agents", ".copilot", ".cursor")
 
+    /** Variables that move one of them out of the home, as the adapters declare them. */
+    private val VARIABLES = mapOf(".claude" to "CLAUDE_CONFIG_DIR", ".codex" to "CODEX_HOME", ".copilot" to "COPILOT_HOME")
+
+    /** Where those variables lead; a relative path starts at [directory], where the server runs. */
+    fun moved(environment: Map<String, String>, directory: Path): Map<String, Path> = VARIABLES.mapNotNull { (dir, name) ->
+        try {
+            environment[name]?.takeIf { it.isNotEmpty() }?.let { dir to directory.resolve(it) }
+        } catch (_: InvalidPathException) {
+            null
+        }
+    }.toMap()
+
     /** Never opened. */
     private val SECRETS = setOf(".claude/.credentials.json", ".codex/auth.json")
 
@@ -47,14 +59,14 @@ object HarnessFiles {
     /**
      * An existing file the server or the UI named: project-relative and inside
      * [root], or `~/…` inside the user layer when [home] is given (credentials
-     * excepted). Symlinks may not lead out. `null` for anything else.
+     * excepted), where [moved] names the directories that are not in it. Symlinks may not lead out. `null` for anything else.
      */
-    fun resolve(root: Path, home: Path?, file: String): Path? {
+    fun resolve(root: Path, home: Path?, file: String, moved: Map<String, Path> = emptyMap()): Path? {
         if (!file.startsWith("~")) return inside(root, file)
         if (home == null || !(file.startsWith("~/") || file.startsWith("~\\"))) return null
         val parts = file.drop(2).split('/', '\\')
         if (parts.size < 2 || parts[0] !in USER_DIRS) return null
-        val directory = home.resolve(parts[0])
+        val directory = moved[parts[0]] ?: home.resolve(parts[0])
         val target = inside(directory, parts.drop(1).joinToString("/")) ?: return null
         val real = directory.toRealPath().relativize(target.toRealPath()).joinToString("/").lowercase()
         return target.takeIf { !isSecret("${parts[0]}/$real") }

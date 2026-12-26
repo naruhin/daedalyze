@@ -2019,10 +2019,9 @@ function usageIndex(harness: Harness, store: TraceStore): UsageIndex {
     sessions: new Map(),
   };
   const names = new Map(harness.ir.nodes.map((n) => [n.id, n.name]));
-  const home = homeOf(harness);
   const options = {
     root: harness.repo.root,
-    ...(home ? { home } : {}),
+    ...homeOf(harness),
     builtins: builtinsByVendor(),
   };
   for (const session of store.sessions({ under: harness.repo.root })) {
