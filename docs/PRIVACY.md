@@ -9,8 +9,9 @@
   mocks replace them.
 - `dz launch` is the exception: it starts the CLI of the vendor on your machine, without a sandbox, as you would yourself. The
   hooks and MCP servers of the repository run then. It starts nothing else, passes on only what you put after `--`, and asks before
-  the first start in a repository. The answer is kept in `launched.json` in the user data directory: the path of the
-  repository and the date. A trial (`--patch`, `--without`) makes a git worktree in `trials/` of the same directory. The command
+  the first start of a vendor in a repository and whenever what runs there has changed. The answer is kept in `launched.json` in the user data directory: the
+  path of the repository, the vendor, the date, and for each hook, MCP server and other command its name, its file, a digest, and the paths and digests
+  of the scripts it names. The commands themselves and the values of variables are not kept. A trial (`--patch`, `--without`) makes a git worktree in `trials/` of the same directory. The command
   removes it when the session never started, or after you said yes; otherwise it stays until you remove it.
 - Your personal files (`~/.claude`, `~/.codex`, `~/.agents`) are read only when you ask: `--user` on the command
   line, **Count personal settings** in the browser (until `dz ui` stops), or the setting of the IDE. Files with

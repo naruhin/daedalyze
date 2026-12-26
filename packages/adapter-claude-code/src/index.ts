@@ -57,6 +57,7 @@ import { addImports } from "./imports.ts";
 import { followTrace, liveSessions } from "./live.ts";
 import { applyManagedPolicy, managedDir, parseManagedLayer } from "./managed.ts";
 import { model } from "./model.ts";
+import { otherRuns } from "./other-runs.ts";
 import { overrideEdges } from "./overrides.ts";
 import { unrestrictedShell } from "./permissions.ts";
 import { addPluginContents } from "./plugins.ts";
@@ -245,6 +246,7 @@ export const adapter: HarnessAdapter = {
   diagnose,
   forbiddenGrants: (ir, repo, layers, denied) =>
     forbiddenGrants(ir, repo, layers, denied, rangeOfJson),
+  otherRuns: (ir, repo) => otherRuns(ir, repo, rangeOfJson),
   resolveContext,
   traceSources,
   importTrace,
