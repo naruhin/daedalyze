@@ -48,7 +48,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I12 | Cursor adapter                        | Important    | L    | Specified            | M1         | In progress |
 | I13 | Grok adapter                          | Important    | L    | New                  | M1         | Deferred    |
 | I14 | Comparing models                      | Important    | M    | Specified            | —          | Done        |
-| I15 | Scenarios in CI by a label            | Important    | M    | Specified            | —          | In progress |
+| I15 | Scenarios in CI by a label            | Important    | M    | Specified            | —          | Done        |
 | I16 | Usage counted for the whole team      | Important    | M    | Specified            | —          | Done        |
 | I17 | Team policy                           | Important    | L    | Specified            | —          | Done        |
 | I18 | Comparing two machines                | Important    | M    | Specified            | I9         | Done        |
@@ -746,7 +746,7 @@ expensive loop, but no task covers it.
 - The model is pinned, so that a new one does not look like a regression of the harness.
 
 **State.** Built on 2026-12-26: `dz run --base <ref>`, `dz report --scenarios <file>` and `run-label` of the Action ([SPEC](SPEC.md#ci),
-[how to set it up](../action/README.md#scenarios-on-a-label)). Tried on 2026-12-26 in a test repository: a skill without its rules went from 1.00 to between 0.25 and 0.33 in three scenarios (40 runs, $0.79), and a later push started nothing. Open: a pull request from a fork.
+[how to set it up](../action/README.md#scenarios-on-a-label)). Tried on 2026-12-26 in a test repository: a skill without its rules went from 1.00 to between 0.25 and 0.33 in three scenarios (40 runs, $0.79), and a later push started nothing. With the label on a pull request from a fork no scenario ran, and the key was empty there.
 
 **Done when.** In a test repository a pull request that breaks a skill gets a comment with the lower score, and one from a
 fork starts no scenario.
