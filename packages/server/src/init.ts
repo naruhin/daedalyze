@@ -6,7 +6,7 @@ import { BLUEPRINTS, type BlueprintName } from "./blueprints.ts";
 import { ownFilesOf } from "./create.ts";
 import { type Change, refusalsOf, withPatch } from "./edit.ts";
 import { ADAPTERS, type Harness, type HarnessOptions, loadHarness } from "./host.ts";
-import type { CreateRefusal, TransferLoss } from "./protocol.ts";
+import type { CreateRefusal, InitFacts, TransferLoss } from "./protocol.ts";
 import { starterText } from "./starter.ts";
 
 /**
@@ -20,24 +20,7 @@ export interface InitOptions {
   blueprint?: BlueprintName;
 }
 
-export type InitPlan =
-  | {
-      change: Change;
-      /** The vendors it is for. */
-      vendors: string[];
-      /** Who needs no file, and what stays as it is. */
-      notes: string[];
-      /** What a vendor has no place for. */
-      losses: (TransferLoss & { vendor: string })[];
-      /** The skill that starts a blueprint, and what only the texts ask for. */
-      start?: string;
-      asked: string[];
-      /** What the vendors hold themselves to, by the list of tools of an agent. */
-      held: string[];
-      /** The dataset of the scenarios. */
-      dataset?: string;
-    }
-  | { refused: CreateRefusal[] };
+export type InitPlan = (InitFacts & { change: Change }) | { refused: CreateRefusal[] };
 
 /** One component, for whichever vendor. */
 interface Part {

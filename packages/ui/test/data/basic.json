@@ -67,6 +67,49 @@
             "here": false
           }
         ],
+        "blueprints": [
+          {
+            "name": "chain",
+            "summary": "a change goes through three agents, one after the other: plan, build, review",
+            "skill": "feature-chain",
+            "order": "chain",
+            "agents": [
+              {
+                "name": "chain-planner",
+                "description": "First step of the feature-chain skill: writes the plan of a change.",
+                "readOnly": true
+              },
+              {
+                "name": "chain-builder",
+                "description": "Second step of the feature-chain skill: makes the change that was planned.",
+                "readOnly": false
+              },
+              {
+                "name": "chain-reviewer",
+                "description": "Third step of the feature-chain skill: reviews the change that was built.",
+                "readOnly": true
+              }
+            ]
+          },
+          {
+            "name": "evaluator",
+            "summary": "one agent does the work, another checks it, until it is right or three rounds are over",
+            "skill": "refine-loop",
+            "order": "loop",
+            "agents": [
+              {
+                "name": "refine-worker",
+                "description": "Does the work in the refine-loop skill, and repairs what the check found.",
+                "readOnly": false
+              },
+              {
+                "name": "refine-checker",
+                "description": "Checks a result against the criteria in the refine-loop skill.",
+                "readOnly": true
+              }
+            ]
+          }
+        ],
         "watch": {
           "state": "off"
         }
@@ -2515,18 +2558,18 @@
             "startedAt": "2026-12-02T10:00:00.000Z",
             "endedAt": "2026-12-02T10:00:32.000Z",
             "events": 32,
-            "importedAt": "2026-12-26T11:12:49.267Z",
+            "importedAt": "2026-12-26T11:58:23.358Z",
             "importer": "4",
             "sources": [
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
                 "size": 8438,
-                "mtimeMs": 1798283568303
+                "mtimeMs": 1798286302430
               },
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
                 "size": 2476,
-                "mtimeMs": 1798283568304
+                "mtimeMs": 1798286302430
               }
             ],
             "summary": {
@@ -2557,18 +2600,18 @@
             "startedAt": "2026-12-01T10:00:01Z",
             "endedAt": "2026-12-01T10:00:34Z",
             "events": 41,
-            "importedAt": "2026-12-26T11:12:49.258Z",
+            "importedAt": "2026-12-26T11:58:23.348Z",
             "importer": "6",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
                 "size": 15726,
-                "mtimeMs": 1798283568300
+                "mtimeMs": 1798286302428
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
                 "size": 2010,
-                "mtimeMs": 1798283568299
+                "mtimeMs": 1798286302427
               }
             ],
             "summary": {
@@ -2599,18 +2642,18 @@
             "startedAt": "2026-11-01T09:00:00Z",
             "endedAt": "2026-11-01T09:00:07Z",
             "events": 16,
-            "importedAt": "2026-12-26T11:12:49.260Z",
+            "importedAt": "2026-12-26T11:58:23.351Z",
             "importer": "6",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
                 "size": 4011,
-                "mtimeMs": 1798283568301
+                "mtimeMs": 1798286302429
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
                 "size": 513,
-                "mtimeMs": 1798283568298
+                "mtimeMs": 1798286302426
               }
             ],
             "summary": {
@@ -2650,18 +2693,18 @@
           "startedAt": "2026-12-02T10:00:00.000Z",
           "endedAt": "2026-12-02T10:00:32.000Z",
           "events": 32,
-          "importedAt": "2026-12-26T11:12:49.267Z",
+          "importedAt": "2026-12-26T11:58:23.358Z",
           "importer": "4",
           "sources": [
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
               "size": 8438,
-              "mtimeMs": 1798283568303
+              "mtimeMs": 1798286302430
             },
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
               "size": 2476,
-              "mtimeMs": 1798283568304
+              "mtimeMs": 1798286302430
             }
           ]
         },
@@ -2891,7 +2934,7 @@
             "type": "tool.call",
             "callId": "call_2",
             "tool": "shell",
-            "inputDigest": "sha256:974cf0d7839d2a9ebf3cb9b7e4f98b46af1e6cd8e3d7f328a05d7af71c39d839",
+            "inputDigest": "sha256:b9355b8527ca77490be208525afabb93fc131557247d98115b7288623b39d4e7",
             "paths": ["/w/basic/.agents/skills/security-checklist/SKILL.md"],
             "index": 5
           },
@@ -3615,18 +3658,18 @@
           "startedAt": "2026-12-01T10:00:01Z",
           "endedAt": "2026-12-01T10:00:34Z",
           "events": 41,
-          "importedAt": "2026-12-26T11:12:49.258Z",
+          "importedAt": "2026-12-26T11:58:23.348Z",
           "importer": "6",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
               "size": 15726,
-              "mtimeMs": 1798283568300
+              "mtimeMs": 1798286302428
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
               "size": 2010,
-              "mtimeMs": 1798283568299
+              "mtimeMs": 1798286302427
             }
           ]
         },
@@ -3891,7 +3934,7 @@
             "type": "tool.call",
             "callId": "tu_read",
             "tool": "Read",
-            "inputDigest": "sha256:1f6191ccce37d02ea0556816b1626e352f9e90768e92185309096b2a791646d0",
+            "inputDigest": "sha256:1f753ee31c4432eec09b46c2c7516881ca35f77014ff03ba33dd10dc84f37ccd",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 4
           },
@@ -4273,7 +4316,7 @@
             "type": "tool.call",
             "callId": "tu_edit",
             "tool": "Edit",
-            "inputDigest": "sha256:c34ec1720543c9f4fb446e9c77eb7aaaa2bf64a6e2835708cfc4d36995071a61",
+            "inputDigest": "sha256:86afeef25b756273ee0a24644f252e9b8991f5651609e7e252da12868187e6da",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 24
           },
@@ -4513,7 +4556,7 @@
             "type": "tool.call",
             "callId": "tu_grep",
             "tool": "Grep",
-            "inputDigest": "sha256:f08471567aa7765721251be6a344ef8756b09169c78920591f2f76513681982a",
+            "inputDigest": "sha256:bd7b97767f1315a924e1e7d54fe3f4a7146ed37f10a8eb03e2319b10df79d601",
             "index": 37
           },
           {
@@ -4881,18 +4924,18 @@
           "startedAt": "2026-11-01T09:00:00Z",
           "endedAt": "2026-11-01T09:00:07Z",
           "events": 16,
-          "importedAt": "2026-12-26T11:12:49.260Z",
+          "importedAt": "2026-12-26T11:58:23.351Z",
           "importer": "6",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
               "size": 4011,
-              "mtimeMs": 1798283568301
+              "mtimeMs": 1798286302429
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
               "size": 513,
-              "mtimeMs": 1798283568298
+              "mtimeMs": 1798286302426
             }
           ]
         },
@@ -5149,7 +5192,7 @@
             "type": "tool.call",
             "callId": "tu_ls",
             "tool": "LS",
-            "inputDigest": "sha256:49ed2d73e8b1a00164f48c999a4196fc700d0afc50d4b749c74dd1a50780f519",
+            "inputDigest": "sha256:5985d8f977eadeb782b4f15ca5588c77dc7cf5d06961e54f316c458f5dbdd76a",
             "index": 6
           },
           {
@@ -8750,6 +8793,7 @@
     "live/events",
     "create/plan",
     "transfer/plan",
+    "init/plan",
     "edit/apply",
     "trace/import"
   ]

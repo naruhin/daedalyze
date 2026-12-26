@@ -2460,13 +2460,43 @@ button.dz-stat:hover {
   display: block;
   margin-top: 8px;
 }
-.dz-palette .dz-newform input[type="checkbox"] {
+.dz-newform .dz-flows {
+  display: grid;
+  gap: 8px;
+}
+.dz-newform .dz-flow {
+  align-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--dz-border-strong);
+  border-radius: var(--dz-radius);
+  cursor: pointer;
+}
+.dz-newform .dz-flow:has(input:checked) {
+  border-color: var(--dz-accent);
+}
+.dz-flow-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+  font-family: var(--dz-mono);
+  font-size: 12px;
+  color: var(--dz-fg-2);
+}
+.dz-flow-step i {
+  margin-left: 6px;
+  font-family: var(--dz-font);
+  font-style: normal;
+  color: var(--dz-muted);
+}
+.dz-palette .dz-newform input:is([type="checkbox"], [type="radio"]) {
   flex: none;
   accent-color: var(--dz-accent);
   width: auto;
   height: auto;
 }
-.dz-palette .dz-newform :is(input:not([type="checkbox"]), select, textarea) {
+.dz-palette .dz-newform :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
   display: block;
   width: 100%;
   height: 32px;

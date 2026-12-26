@@ -263,6 +263,14 @@ function useEntries(open: boolean): PaletteEntry[] {
         run: () => useNew.getState().open(),
         focuses: true,
       },
+      {
+        id: "action:workflow",
+        title: "New workflow",
+        sub: "agents that plan, build and review, or do and check",
+        right: "dz init --blueprint",
+        run: () => useNew.getState().open({ kind: "workflow" }),
+        focuses: true,
+      },
       ...(traces
         ? [
             {

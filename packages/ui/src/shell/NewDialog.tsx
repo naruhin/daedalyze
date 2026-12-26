@@ -1,15 +1,18 @@
 import { NEW_KINDS, type NewComponent, type NewKind } from "@daedalyze/server/protocol";
 import { useMutation } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { useRpc, useTransport } from "../api.ts";
 import { kindLabel, vendorLabel } from "../labels.ts";
 import { useUi } from "../store.ts";
 import { type NewStart, useNew } from "./newState.ts";
+import { VendorPicker } from "./VendorPicker.tsx";
+import { WorkflowBody } from "./WorkflowBody.tsx";
 import { ChangeView, onCtrlEnter, Problem, useChange, WriteDialog, WriteFoot } from "./writing.tsx";
 
 /**
- * The form for a new component, the same as `dz new`: the server works out for
+ * The form for a new component, the same as `dz new`, or for a workflow of several
+ * agents (`WorkflowBody.tsx`): the server works out for
  * whom it is (`create/plan`), then the files are shown and written like any
  * other change (`writing.tsx`). Mounted once by the App; open it with
  * `useNew.getState().open()`.
@@ -22,8 +25,68 @@ export function NewDialog() {
   const [status, setStatus] = useState("");
   return (
     <WriteDialog open={start !== undefined} close={close} status={status}>
-      {start && <NewBody start={start} onWritten={setStatus} />}
+      {start && <NewForm start={start} onWritten={setStatus} />}
     </WriteDialog>
+  );
+}
+
+interface BodyProps {
+  start: NewStart;
+  onWritten: (status: string) => void;
+}
+
+/** One component, or a workflow of several agents. */
+function NewForm({ start, onWritten }: BodyProps) {
+  const [kind, setKind] = useState(start.kind);
+  // The choice is in both forms: when the one takes the place of the other, it keeps the focus.
+  const swapped = useRef(false);
+  const kindPicker = (
+    <KindPicker
+      kind={kind}
+      focus={swapped}
+      onPick={(next) => {
+        swapped.current = (kind === "workflow") !== (next === "workflow");
+        setKind(next);
+      }}
+    />
+  );
+  return kind === "workflow" ? (
+    <WorkflowBody kindPicker={kindPicker} onWritten={onWritten} />
+  ) : (
+    <NewBody kind={kind} kindPicker={kindPicker} start={start} onWritten={onWritten} />
+  );
+}
+
+function KindPicker({
+  kind,
+  focus,
+  onPick,
+}: {
+  kind: NewStart["kind"];
+  focus: RefObject<boolean>;
+  onPick: (kind: NewStart["kind"]) => void;
+}) {
+  const select = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (focus.current) select.current?.focus();
+    focus.current = false;
+  }, [focus]);
+  return (
+    <label>
+      Kind
+      <select
+        ref={select}
+        value={kind}
+        onChange={(e) => onPick(e.target.value as NewStart["kind"])}
+      >
+        {NEW_KINDS.map((k) => (
+          <option key={k} value={k}>
+            {kindLabel(k)}
+          </option>
+        ))}
+        <option value="workflow">Workflow</option>
+      </select>
+    </label>
   );
 }
 
@@ -41,11 +104,15 @@ const lines = (text: string): string[] =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-function NewBody({ start, onWritten }: { start: NewStart; onWritten: (status: string) => void }) {
+function NewBody({
+  kind,
+  kindPicker,
+  start,
+  onWritten,
+}: BodyProps & { kind: NewKind; kindPicker: ReactNode }) {
   const transport = useTransport();
   const close = useNew((s) => s.close);
   const creates = useRpc("initialize").data?.creates ?? [];
-  const [kind, setKind] = useState(start.kind);
   const [name, setName] = useState(start.name);
   const [description, setDescription] = useState("");
   const [text, setText] = useState("");
@@ -84,7 +151,7 @@ function NewBody({ start, onWritten }: { start: NewStart; onWritten: (status: st
   const planned = plan.data && "patch" in plan.data ? plan.data : undefined;
   const refused = plan.data && "refused" in plan.data ? plan.data : undefined;
   const change = useChange({
-    ops: planned?.patch.ops ?? [],
+    change: { ops: planned?.patch.ops ?? [] },
     ready: planned !== undefined,
     onWritten: (files, shown) => {
       onWritten(`Written: ${files.join(", ")}`);
@@ -126,16 +193,7 @@ function NewBody({ start, onWritten }: { start: NewStart; onWritten: (status: st
             if (dirty) show();
           }}
         >
-          <label>
-            Kind
-            <select value={kind} onChange={(e) => setKind(e.target.value as NewKind)}>
-              {NEW_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {kindLabel(k)}
-                </option>
-              ))}
-            </select>
-          </label>
+          {kindPicker}
           <label>
             {instruction ? "Path" : "Name"}
             <input
@@ -165,27 +223,7 @@ function NewBody({ start, onWritten }: { start: NewStart; onWritten: (status: st
               loaded in every session.
             </small>
           )}
-          {!instruction && (
-            <fieldset>
-              <legend>For</legend>
-              {creates.map(({ vendor }) => (
-                <label key={vendor}>
-                  <input
-                    type="checkbox"
-                    checked={vendors.includes(vendor)}
-                    onChange={(e) =>
-                      setPicked(
-                        creates
-                          .map((c) => c.vendor)
-                          .filter((v) => (v === vendor ? e.target.checked : vendors.includes(v))),
-                      )
-                    }
-                  />
-                  {vendorLabel(vendor)}
-                </label>
-              ))}
-            </fieldset>
-          )}
+          {!instruction && <VendorPicker creates={creates} vendors={vendors} onPick={setPicked} />}
           <label data-wide="">
             Text (optional: without it the file gets a start to fill in)
             <textarea

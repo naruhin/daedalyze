@@ -70,6 +70,52 @@ describe("create/plan", () => {
   });
 });
 
+describe("init/plan", () => {
+  const init = { blueprint: "chain", vendors: ["claude-code", "codex"] };
+
+  it("says what a workflow is, and writes it with its scenarios by the id of the preview", async () => {
+    expect((await service.initialize()).blueprints).toMatchObject([
+      {
+        name: "chain",
+        order: "chain",
+        skill: "feature-chain",
+        agents: [{ readOnly: true }, {}, {}],
+      },
+      { name: "evaluator", order: "loop", skill: "refine-loop" },
+    ]);
+    const plan = await call("init/plan", init);
+    expect(plan).toMatchObject({ vendors: init.vendors, start: "feature-chain", dataset: "chain" });
+    expect(plan).not.toHaveProperty("change");
+    const { losses, asked, held } = plan as { losses: object[]; asked: string[]; held: string[] };
+    expect(losses).toMatchObject([{ vendor: "codex" }, { vendor: "codex" }]);
+    expect(held[0]).toContain("claude-code: no tool to change files");
+    expect(asked.length).toBeGreaterThan(0);
+
+    const { preview: shown } = (await call("edit/preview", { init })) as { preview: EditPreview };
+    const files = shown.files.map((f) => f.file);
+    expect(files).toContain(".claude/agents/chain-planner.md");
+    expect(files).toContain(".daedalyze/scenarios/chain/leaves-a-question-alone.yaml");
+    await expect(call("edit/apply", { init, id: "0".repeat(64) })).rejects.toMatchObject({
+      code: ErrorCodes.Stale,
+    });
+    const written = (await call("edit/apply", { init, id: shown.id })) as { files: string[] };
+    expect(written.files.sort()).toEqual(files.sort());
+    // Done already: the same question changes nothing.
+    expect(await call("edit/preview", { init })).toMatchObject({ preview: { files: [] } });
+  });
+
+  it("takes no contents from the client, and says why something cannot be made", async () => {
+    const scenarios = [{ file: ".daedalyze/scenarios/x.yaml", text: "prompt: x" }];
+    await expect(call("edit/preview", { init, scenarios })).rejects.toThrow();
+    await expect(call("edit/preview", { init, ops: [] })).rejects.toThrow();
+    await expect(call("init/plan", { blueprint: "constructor" })).rejects.toThrow();
+    const refused = [{ reason: expect.stringContaining("no harness for grok") }];
+    const other = { blueprint: "chain", vendors: ["grok"] };
+    expect(await call("init/plan", other)).toEqual({ refused });
+    expect(await call("edit/preview", { init: other })).toMatchObject({ refused });
+  });
+});
+
 describe("edit/preview", () => {
   it("foresees findings, tokens and components, which come true", async () => {
     const op: IRPatchOp = { op: "setField", id: agent, field: "description", value: "Reviews" };

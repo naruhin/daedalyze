@@ -145,6 +145,60 @@ describe("the form for a new component", () => {
     expect(sent("edit/preview")).toEqual([]);
   });
 
+  it("makes a workflow: who does what, what nothing enforces, then the files", async () => {
+    const SKILL = "claude-code:skill:project:refine-loop";
+    const { transport, sent } = server();
+    const made = [{ id: SKILL, kind: "skill" as const, name: "refine-loop" }];
+    const { request } = transport;
+    transport.request = ((method: Method, params: never, signal: AbortSignal) => {
+      if (method === "init/plan") {
+        void request(method, params, signal).catch(() => {});
+        return Promise.resolve({
+          vendors: ["claude-code"],
+          notes: ["codex reads x itself"],
+          losses: [{ vendor: "codex", what: "read-only refine-checker", reason: "it cannot" }],
+          asked: ["that it stops after three rounds"],
+          held: ["claude-code: no tool to change files for refine-checker"],
+          start: "refine-loop",
+          dataset: "evaluator",
+        });
+      }
+      const answer = request(method, params, signal);
+      return method === "edit/preview"
+        ? answer.then(() => ({
+            preview: { ...preview, components: { added: made, removed: [] } },
+          }))
+        : answer;
+    }) as typeof request;
+    renderWith(<App />, transport);
+    fireEvent.click(await screen.findByRole("button", { name: "New component" }));
+    fireEvent.change(await screen.findByLabelText("Kind"), { target: { value: "workflow" } });
+    const dialog = await screen.findByRole("dialog", { name: "New workflow" });
+    // The other form took the place of the first one.
+    expect(document.activeElement).toBe(screen.getByLabelText("Kind"));
+    expect(dialog.textContent).toContain("chain-plannerreads only");
+    expect(dialog.textContent).toContain("hands the work to the agents");
+    fireEvent.click(screen.getByRole("radio", { name: /^Do and check/ }));
+    fireEvent.click(box("Codex"));
+    fireEvent.click(button("Show the files"));
+    await waitFor(() => expect(button("Write").disabled).toBe(false));
+    const init = { blueprint: "evaluator", vendors: ["claude-code"] };
+    expect(sent("init/plan")).toEqual([init]);
+    expect(sent("edit/preview")).toEqual([{ init }]);
+    expect(dialog.textContent).toContain("Claude Code: no tool to change files");
+    expect(dialog.textContent).toContain("Codex, read-only refine-checker: it cannot");
+    expect(dialog.textContent).toContain("only asked for that it stops after three rounds");
+    expect(dialog.textContent).toContain("dz run --dataset evaluator --dry-run");
+
+    // Another choice is not in the preview, so it cannot be written.
+    fireEvent.click(box("Codex"));
+    expect(button("Write").disabled).toBe(true);
+    fireEvent.click(box("Codex"));
+    fireEvent.click(button("Write"));
+    await waitFor(() => expect(useUi.getState()).toMatchObject({ route: "item", nodeId: SKILL }));
+    expect(sent("edit/apply")).toEqual([{ init, id: ID }]);
+  });
+
   it("starts a harness from the empty repository", async () => {
     const init = recorded<object>("initialize");
     const { transport, sent } = server();

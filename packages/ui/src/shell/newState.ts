@@ -3,7 +3,7 @@ import { create } from "zustand";
 
 /** What the form starts with. */
 export interface NewStart {
-  kind: NewKind;
+  kind: NewKind | "workflow";
   name: string;
 }
 

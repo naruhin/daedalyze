@@ -1,6 +1,7 @@
 import { ConfigError, type IRPatchOp } from "@daedalyze/adapter-kit";
 import { MAX_SESSION_NAME } from "@daedalyze/store";
 import { z } from "zod";
+import { BLUEPRINT_NAMES } from "./blueprints.ts";
 import { UsageError } from "./host.ts";
 import { MAX_WAIT_MS } from "./live.ts";
 import { ErrorCodes, type Method, NEW_KINDS, type Notifications } from "./protocol.ts";
@@ -95,6 +96,12 @@ const editOps = z
   )
   .min(1)
   .max(100);
+
+const initParams = z.strictObject({
+  blueprint: z.enum(BLUEPRINT_NAMES),
+  vendors: z.array(vendor).max(100).optional(),
+});
+const previewId = z.string().regex(/^[0-9a-f]{64}$/);
 
 /** A patch as `edit/preview` takes it, e.g. from a file; throws a `UsageError`. */
 export function parsePatch(value: unknown): { ops: IRPatchOp[] } {
@@ -197,8 +204,12 @@ const PARAMS: Record<Method, z.ZodType> = {
     to: vendor,
     description: z.string().max(100_000).optional(),
   }),
-  "edit/preview": z.strictObject({ ops: editOps }),
-  "edit/apply": z.strictObject({ ops: editOps, id: z.string().regex(/^[0-9a-f]{64}$/) }),
+  "init/plan": initParams,
+  "edit/preview": z.union([z.strictObject({ ops: editOps }), z.strictObject({ init: initParams })]),
+  "edit/apply": z.union([
+    z.strictObject({ ops: editOps, id: previewId }),
+    z.strictObject({ init: initParams, id: previewId }),
+  ]),
 };
 
 type Handler = (service: HarnessService, params: never, context: CallContext) => Promise<unknown>;
@@ -230,6 +241,7 @@ const HANDLERS: Record<Method, Handler> = {
   "rules/get": (s, p) => s.rules(p),
   "create/plan": (s, p) => s.createPlan(p),
   "transfer/plan": (s, p) => s.transferPlan(p),
+  "init/plan": (s, p) => s.initPlan(p),
   "edit/preview": (s, p) => s.editPreview(p),
   "edit/apply": (s, p) => s.editApply(p),
   "trace/import": (s, p, c) =>

@@ -43,7 +43,7 @@ function FixBody({ row, onWritten }: { row: QueueRow; onWritten: (status: string
   const group = useId();
   const fix = fixes[chosen];
   const change = useChange({
-    ops: fix ? opsOf(fix, typed) : [],
+    change: { ops: fix ? opsOf(fix, typed) : [] },
     ready: fix !== undefined && (!fix.input || typed !== ""),
     onWritten: (files, shown) => {
       onWritten(`Written: ${files.join(", ")}`);
