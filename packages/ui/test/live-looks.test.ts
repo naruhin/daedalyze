@@ -4,7 +4,7 @@
  * looks draw on a canvas that writes down what it is told, and two moments are compared.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sayCalls, sayEnd } from "../src/screens/live/LiveCanvas.tsx";
+import { dressed, sayCalls, sayEnd } from "../src/screens/live/LiveCanvas.tsx";
 import { LOOKS, makeLook, storedLook, storeLook } from "../src/screens/live/looks/index.ts";
 import {
   type Body,
@@ -94,6 +94,46 @@ describe.each(drawn)("The look %s", (_, look) => {
   });
 });
 
+describe.each(drawn.filter(([, look]) => look.squeeze))("A compaction in %s", (_, look) => {
+  function squeeze(t: number): string {
+    const { ctx, told } = recorder();
+    const at = { key: "a:main", p: { x: 0, y: 0 }, r: 30, others: [{ x: 180, y: 0, r: 20 }] };
+    look.squeeze?.({ ...at, ctx, t, color: "#0f0", px: 1 });
+    return told.join("\n");
+  }
+
+  it("goes on with its own time only, so that it stands with reduced motion", () => {
+    expect(squeeze(0.5)).toBe(squeeze(0.5));
+    expect(squeeze(0.3)).not.toBe(squeeze(0.5));
+    expect(look.squeezeMs).toBeGreaterThan(0);
+  });
+});
+
+describe("Raiders of Bunker", () => {
+  /** Where the crates and raiders were drawn: the origins of their drawings. */
+  function origins(others: { x: number; y: number; r: number }[]): number[][] {
+    const { ctx, told } = recorder();
+    const at = { key: "a:main", p: { x: 0, y: 0 }, r: 30, others };
+    makeLook("bunker")?.squeeze?.({ ...at, ctx, t: 0.16, color: "#0f0", px: 1 });
+    return told
+      .map((line) => /^translate\((-?[\d.]+), (-?[\d.]+)\)/.exec(line))
+      .flatMap((m) => (m ? [[Number(m[1]), Number(m[2])]] : []));
+  }
+
+  it("come from both sides", () => {
+    const xs = origins([]).map(([x = 0]) => x);
+    expect(Math.min(...xs)).toBeLessThan(-100);
+    expect(Math.max(...xs)).toBeGreaterThan(100);
+  });
+
+  it("do not break in where a room is", () => {
+    const room = { x: 180, y: 0, r: 40 };
+    const far = ([x = 0, y = 0]: number[]) => Math.hypot(x - room.x, y - room.y);
+    expect(Math.min(...origins([]).map(far))).toBeLessThan(room.r);
+    expect(Math.min(...origins([room]).map(far))).toBeGreaterThan(room.r);
+  });
+});
+
 describe("The ground of Blocks", () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -125,6 +165,36 @@ describe("The ground of Blocks", () => {
     const [before, after] = [clouds(0, 5000), clouds(0, 6000)];
     const seen = before.filter((x) => x > 0 && x < 1400);
     expect(seen.filter((x) => near(after, x))).toEqual([]);
+  });
+});
+
+describe("The colours of a look with a ground of its own", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** How bright a failure is, on a page of a light or a dark theme. */
+  function failure(look: "space" | "metro", page: { dark: boolean; error: string }): number {
+    const state = { fillStyle: "" };
+    const digits = () => state.fillStyle.match(/[0-9a-f]{2}/gi) ?? [];
+    const data = () => [...digits().map((v) => Number.parseInt(v, 16)), 255];
+    const ctx = Object.assign(state, {
+      fillRect: () => {},
+      getImageData: () => ({ data: data() }),
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
+    const kind = () => "#8944ab";
+    const base = { ...page, warn: "#8f5200", ok: "#1d7a35", info: "#0066cc", kind, of: kind };
+    const { error } = dressed(base as never, makeLook(look));
+    return [1, 3, 5].reduce((sum, at) => sum + Number.parseInt(error.slice(at, at + 2), 16), 0);
+  }
+
+  it("are brighter on a dark look when the page is light", () => {
+    const [light, dark] = [
+      { dark: false, error: "#c9001a" },
+      { dark: true, error: "#ff6961" },
+    ];
+    expect(failure("space", light)).toBeGreaterThan(0xc9 + 0x1a + 150);
+    expect(failure("space", dark)).toBe(0xff + 0x69 + 0x61);
+    expect(failure("metro", dark)).toBeLessThan(0xff + 0x69 + 0x61);
   });
 });
 

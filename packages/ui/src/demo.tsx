@@ -171,7 +171,8 @@ const level = LEVELS.find((l) => l.value === query.get("level"));
 if (level) storeDetail({ ...storedDetail(), level: level.value });
 
 const root = document.getElementById("root");
-if (root && query.get("route") === "look") showSheet(root, query.get("look") ?? "template");
+if (root && query.get("route") === "look")
+  showSheet(root, query.get("look") ?? "template", query.get("tools")?.split(","));
 else if (root) {
   createRoot(root).render(
     <StrictMode>

@@ -63,6 +63,12 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - The GitHub Action can run the scenarios before and after a change on a pull request: name a label in `run-label`, and setting it runs the scenarios and puts the scores into
   the comment (`dz report --scenarios`). Off by default, and never for pull requests from forks.
 - `dz run` stores every run as it ends, so an interrupted program no longer loses runs that were paid for.
+- Live has a new look, Bunker: a shelter under a dead land, with a keeper in the command post and a room for every kind of component, and
+  for tools by what they do: a terminal, a library, a radar, a periscope. Couriers run through the tunnels while a call runs, and at a compaction
+  raiders break in and carry the context away. It has a sound: a slow band on the radio, a noise for every kind of room, and a siren at a
+  compaction. A look can draw a compaction of its own and scenery above the graph now.
+- Fixed: failures and denied calls were hardly readable on the dark looks of Live when the page has a light theme.
+- Fixed: in the calm themes an MCP server had no light around it on Live while it worked.
 - Fixed: a run stopped with `Ctrl+C` while its sandbox was starting went on until its timeout.
 - Fixed: a run cut off by a stop counted as a failure with the score 0. It has no score now.
 - Fixed: scenarios that the newest batch did not get to were shown as not run, although an older batch had their result.

@@ -16,6 +16,7 @@ import type { LiveSessionInfo } from "@daedalyze/server/protocol";
 import { useEffect, useRef } from "react";
 import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { kindLabel } from "../../labels.ts";
+import { colorIn, themeReader } from "../../themeColor.ts";
 import {
   aspectOf,
   type Colors,
@@ -59,7 +60,7 @@ import {
   shownRun,
 } from "./model.ts";
 import type { View } from "./player.ts";
-import { type Anim, ease, orbits, progress, ringsOf, Stage } from "./stage.ts";
+import { type Anim, ease, orbits, progress, ringsOf, SQUEEZE_MS, Stage } from "./stage.ts";
 import { callTokens, duration, isUntold, shortPath, tintOf, waitText } from "./text.ts";
 import { placed, type Spot, STATE_WORD, STEP, type Work } from "./works.ts";
 
@@ -118,8 +119,13 @@ export function liveColors(el: HTMLElement, ctx: CanvasRenderingContext2D | null
     ...plain,
     kind: (kind: string) => (kind === "tool" ? plain.fg2 : plain.kind(kind)),
   };
-  const style = getComputedStyle(el);
-  const v = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+  const v = themeReader(el);
+  const tints = new Map<number, string>();
+  const tint = (n: number) => {
+    const known = tints.get(n) ?? colorIn(el, tintOf(n));
+    tints.set(n, known);
+    return known;
+  };
   let dark = false;
   if (ctx) {
     ctx.fillStyle = base.bg;
@@ -138,10 +144,7 @@ export function liveColors(el: HTMLElement, ctx: CanvasRenderingContext2D | null
     parts: Object.fromEntries(
       Object.entries(PART_TOKEN).map(([key, name]) => [key, v(name, base.muted)]),
     ),
-    of: (node) =>
-      node.tint === undefined
-        ? base.kind(node.kind)
-        : tintOf(node.tint, (name) => v(name, base.fg)),
+    of: (node) => (node.tint === undefined ? base.kind(node.kind) : tint(node.tint)),
     dark,
   };
 }
@@ -150,9 +153,11 @@ export function liveColors(el: HTMLElement, ctx: CanvasRenderingContext2D | null
 export function dressed(base: LiveColors, look: Look | undefined): LiveColors {
   const { own } = look ?? {};
   if (!own) return base;
-  const kind = (name: string) => (name === "tool" ? own.fg2 : base.kind(name));
-  // The colours of the page may be made for a dark ground.
-  const strong = (color: string) => (own.dark ? color : mix(color, own.fg, 0.45));
+  // The colours of the page may be made for the other ground: dark ones on a dark look.
+  const dim = own.dark && !base.dark;
+  const seen = (color: string) => (dim ? mix(color, own.fg, 0.3) : color);
+  const kind = (name: string) => (name === "tool" ? own.fg2 : seen(base.kind(name)));
+  const strong = (color: string) => (own.dark && base.dark ? color : mix(color, own.fg, 0.45));
   return {
     ...base,
     ...own,
@@ -161,7 +166,7 @@ export function dressed(base: LiveColors, look: Look | undefined): LiveColors {
     ok: strong(base.ok),
     info: strong(base.info),
     kind,
-    of: (node) => (node.tint === undefined ? kind(node.kind) : base.of(node)),
+    of: (node) => (node.tint === undefined ? kind(node.kind) : seen(base.of(node))),
   };
 }
 
@@ -299,6 +304,8 @@ export function LiveCanvas(props: Props) {
     /** The works, their places in the row, and where the row is. */
     works: [] as (Round & { key: Spot; work: Work })[],
     row: undefined as number | undefined,
+    /** Where the graph ends at the top, for a look with scenery above it. */
+    top: undefined as number | undefined,
     door: undefined as Work | undefined,
     props,
   });
@@ -461,6 +468,7 @@ export function LiveCanvas(props: Props) {
   useEffect(() => {
     const s = state.current;
     s.look = makeLook(props.look ?? "classic");
+    s.stage.squeezeMs = s.look?.squeezeMs ?? SQUEEZE_MS;
     if (wrap.current && canvas.current)
       s.colors = dressed(liveColors(wrap.current, canvas.current.getContext("2d")), s.look);
     s.sim.aspect = aspectOf(room());
@@ -591,6 +599,7 @@ export function LiveCanvas(props: Props) {
     }
     for (const n of s.sim.nodes) s.positions.set(n.key, { x: n.x, y: n.y });
     if (standWorks(still)) moving = true;
+    if (standTop(still)) moving = true;
     if (!s.drag) {
       const to = s.follow ? fitted() : s.goal?.();
       if (to) {
@@ -641,6 +650,18 @@ export function LiveCanvas(props: Props) {
       return { key: `w:${work.id}`, work, r: WORK_R * grow, x: p.x * grow, y };
     });
     return Math.abs(low - row) > 0.5;
+  }
+
+  /** Keeps the scenery above the graph over its highest component; true while it moves. */
+  function standTop(still: boolean): boolean {
+    const s = state.current;
+    if (!s.look?.head || s.sim.nodes.length === 0) {
+      s.top = undefined;
+      return false;
+    }
+    const high = Math.min(...s.sim.nodes.map((n) => n.y - Math.max(n.r + LABEL_H, n.halo ?? 0)));
+    s.top = s.top === undefined || still ? high : s.top + (high - s.top) * 0.08;
+    return Math.abs(high - s.top) > 0.5;
   }
 
   /** Pixels the works take when the graph is seen from afar, and the part of their size left to them. */
@@ -1499,6 +1520,7 @@ export function LiveCanvas(props: Props) {
         lights: ["agent", "mcpServer", "instruction", "skill", "hook"].map(c.kind),
         drops,
         main: { x: w / 2 + x + (main?.x ?? 0) * k, y: h / 2 + y + (main?.y ?? 0) * k },
+        top: s.top,
         now: s.flow,
         busy: s.busy,
       });
@@ -1635,6 +1657,14 @@ export function LiveCanvas(props: Props) {
         break;
       }
       case "squeeze": {
+        if (s.look?.squeeze) {
+          ctx.save();
+          const others = [...s.sim.nodes.filter((n) => n.key !== a.node), ...s.works];
+          const at = { key: a.node, p: node, r: node.r, others };
+          s.look.squeeze({ ctx, ...at, t: still ? 0.5 : t, color, px });
+          ctx.restore();
+          return;
+        }
         // Rings press in from outside and leave the agent smaller.
         ctx.strokeStyle = c.accent;
         for (let i = 0; i < 4; i++) {
@@ -1684,7 +1714,7 @@ export function LiveCanvas(props: Props) {
     const { size, look, over } = state.current;
     const ends = (side: string, of: (o: Cover) => number) =>
       over.filter((o) => o.side === side).map(of);
-    const head = Math.max(0, ...ends("top", (o) => o.y + o.h));
+    const head = Math.max(0, ...ends("top", (o) => o.y + o.h)) + size.h * (look?.head ?? 0);
     const foot = Math.min(size.h * (look?.room ?? 1), ...ends("bottom", (o) => o.y));
     const h = Math.max(foot - head, size.h / 2);
     /** `y`: how far its middle is below that of the canvas. */

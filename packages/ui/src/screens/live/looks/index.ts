@@ -1,5 +1,6 @@
 /** The looks of the Live canvas, and the one that was chosen last. */
 import { Blocks } from "./blocks.ts";
+import { Bunker } from "./bunker.ts";
 import { Cat } from "./cat.ts";
 import { Circuit } from "./circuit.ts";
 import { Concert } from "./concert.ts";
@@ -124,6 +125,14 @@ const ENTRIES = [
     title: "Stickers: a tongue is out while a call runs, and a frog nobody called sleeps",
     door: "frog",
     make: () => new Frogs(),
+  },
+  {
+    value: "bunker",
+    label: "Bunker",
+    title:
+      "Couriers run through a tunnel while a call runs; raiders steal the context at a compaction",
+    door: "room",
+    make: () => new Bunker(),
   },
 ] as const satisfies readonly Entry[];
 

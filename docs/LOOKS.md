@@ -29,6 +29,7 @@ Was called:                 awake, still
 Works now:                  what moves in place
 Ground:                     what lies under the graph; calm, darker or lighter than the nodes
 A work with a link is a:    a push, a build or a pod under the graph: one word for "Click a ... with an arrow"
+A compaction:               rings that press in on the agent, or a scene of its own
 Sound:                      none, or what is heard while a call runs
 ```
 
@@ -63,15 +64,17 @@ Sound:                      none
    [`looks/look.ts`](../packages/ui/src/screens/live/looks/look.ts), next to helpers for colours, lights, ways and
    layers.
 
-| Part    | Needed | What it does                                                                                |
-| ------- | ------ | ------------------------------------------------------------------------------------------- |
-| `room`  | yes    | The share of the height for the graph: `1`, or less to leave room for scenery at the bottom |
-| `own`   | no     | Colours of its own; without them the look follows the theme of the page                     |
-| `way`   | no     | How a link runs: a curve by default, or `slantWay` and `pieceWay` for straight pieces       |
-| `link`  | yes    | One link: `open` while a call runs, `warm` from 1 to 0 after the answer                     |
-| `body`  | yes    | One component; returns the colour for the icon of its kind, or nothing to leave it out      |
-| `take`  | no     | The finished graph without words, for effects over all of it, such as a reflection          |
-| `under` | yes    | What lies under the graph                                                                   |
+| Part      | Needed | What it does                                                                                   |
+| --------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `room`    | yes    | The share of the height for the graph: `1`, or less to leave room for scenery at the bottom    |
+| `head`    | no     | The same at the top, for scenery above the graph; `under` gets its edge as `top`               |
+| `own`     | no     | Colours of its own; without them the look follows the theme of the page                        |
+| `way`     | no     | How a link runs: a curve by default, or `slantWay` and `pieceWay` for straight pieces          |
+| `link`    | yes    | One link: `open` while a call runs, `warm` from 1 to 0 after the answer                        |
+| `body`    | yes    | One component; returns the colour for the icon of its kind, or nothing to leave it out         |
+| `take`    | no     | The finished graph without words, for effects over all of it, such as a reflection             |
+| `under`   | yes    | What lies under the graph                                                                      |
+| `squeeze` | no     | A compaction of an agent, for `squeezeMs` milliseconds; without it rings press in on the agent |
 
 What the canvas adds itself, so leave room for it:
 
@@ -124,7 +127,8 @@ sends them, so check them on the sheet.
 - **The sign.** The line "Click a ... with an arrow" can be dressed as the look: `.lv-doors[data-look="<name>"]` in
   [`live.css`](../packages/ui/src/screens/live/live.css).
 - **Sound.** Notes are written in [`sound/score.ts`](../packages/ui/src/screens/live/sound/score.ts): add the look to
-  `Song` and `isSong`, its step, phrase and greeting, and its notes to `score`. Without a call there is silence. Start
+  `Song` and `isSong`, its step, phrase and greeting, and its notes to `score`. Without a call there is silence;
+  only a compaction may sound without one (`ALARM`). Start
   without a sound, and add it when the picture is done.
 
 ## 4. Before the pull request
