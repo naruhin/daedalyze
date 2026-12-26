@@ -1,11 +1,5 @@
 // @vitest-environment happy-dom
-import type {
-  CreatePlan,
-  EditPreview,
-  Method,
-  NewComponent,
-  NewFile,
-} from "@daedalyze/server/protocol";
+import type { CreatePlan, EditPreview, Method, NewFile } from "@daedalyze/server/protocol";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { App } from "../src/App.tsx";
