@@ -125,6 +125,8 @@ shows that before it starts, and writes proposals for `dataset accept`.
   run; the original is never touched.
 - Shows the plan and a cost estimate from past runs, and starts only after `y` or `--yes`.
   `--max-cost` (per batch) and `max_cost_usd` (per scenario) stop new runs once reached.
+- Shows the cost the vendor CLI reports, by the price list of that CLI. The sandbox has a pinned version of it (the plan names
+  it), and for a model that came out later the cost can be far too high or too low.
 - Starts a run once more when its connection was lost, and says so in the line of the run.
 - Starts the vendor CLI in Docker. Each run gets an empty home directory, an internal network
   whose only way out is a proxy that allows HTTPS to the vendor API (npm is told to stay offline, so that an

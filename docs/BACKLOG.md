@@ -497,8 +497,8 @@ criterion on both vendors.
 **Done when.** The flow is tested with the fake vendor, including a cancel, the cost limit and a lost
 connection.
 
-**State.** Done on 2026-12-26: "Runs from the UI" in `SPEC.md`. Checked with the fake vendor, in Chrome and Opera GX; a paid run with a
-real vendor from the UI was not made yet.
+**State.** Done on 2026-12-26: "Runs from the UI" in `SPEC.md`. Checked with the fake vendor, in Chrome and Opera GX, and with
+real runs on Claude Code.
 
 ### I9. `dz doctor`
 
@@ -722,7 +722,7 @@ but one dataset cannot be run on two models with one command.
 - The model is stored with the run. `runs compare` does not look at it today (`keyOf` in `runner/src/repeat.ts`), so the key
   needs it too.
 
-**State.** Built on 2026-12-26 ([SPEC](SPEC.md#comparing-models), [Testing a harness](TESTING.md)). Open: a run on two real models.
+**State.** Built on 2026-12-26 ([SPEC](SPEC.md#comparing-models), [Testing a harness](TESTING.md)) and checked the same day with two real models.
 
 **Done when.** Two runs with the fake vendor, where the second model breaks a rule, give a report that names the scenario and
 the rule.

@@ -28,7 +28,7 @@ const line = (entry: Record<string, unknown>) =>
   JSON.stringify({
     sessionId: RUN,
     cwd: "/work",
-    version: "2.1.288",
+    version: "2.1.358",
     isSidechain: false,
     ...entry,
   });
