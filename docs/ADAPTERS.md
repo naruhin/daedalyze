@@ -48,8 +48,13 @@ Known gaps: managed settings of Claude Code that are not files (the claude.ai co
 profile, the Windows registry); requirements of Codex that are not
 files (the cloud, a macOS profile), managed settings of Copilot that are not files (the Windows registry, a macOS
 profile, those of the server); further directories of Copilot from `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` and
-`COPILOT_SKILLS_DIRS`; and whether the user has reviewed a hook, without which Codex does not run it. Nodes defined in TOML
+`COPILOT_SKILLS_DIRS`. Nodes defined in TOML
 point at the whole file (`ext.rangePrecision: "file"`).
+
+Codex runs a hook of the user, a project or a plugin only after a review with `/hooks`, and keeps a hash of the hook in
+`[hooks.state]` of the user's `config.toml`. `ext.approval` of a hook tells how that stands: `given`, `missing`, `changed` since the review, or
+`unknown`. It is `unknown` without `--user`, and for a reviewed hook of a plugin, since Codex also compares the files of the plugin. Hooks of the organization
+need no review. The hash is compared with what Codex 0.166 and 0.180 compute (`test/reality/hook-hashes.json`).
 
 Codex reads `.codex/` of every directory from the root to the launch directory. Hooks of all of them run. An MCP
 server defined in several is merged key by key: the node at the closest file has the values in force and lists the

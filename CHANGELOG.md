@@ -22,6 +22,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `COPILOT_HOME` count everywhere: with `--user`, for session logs, on the Live screen and when an IDE opens
   a file. Before, only the sessions of Claude Code followed. Paths are still shown as `~/.codex/...`, `--home` goes first, and `dz doctor` says
   which directory is read and why.
+- Codex runs a hook only after you have reviewed it with `/hooks`. With `--user`, `dz lint` names the hooks that wait for that, or have changed since
+  (`sources/hook-not-approved`). In JSON each hook has `ext.approval`; without `--user` it is `unknown`.
 - The README shows `dz run --base`: whether a change of the harness made the work better or worse.
 
 ## 0.4.1 (2026-12-26)

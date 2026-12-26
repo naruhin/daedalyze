@@ -113,6 +113,7 @@ export interface LoadedItem {
  * - `undeclared-directory`: looks like a harness, but no source describes it;
  * - `home-not-read`: a source is in the home directory, and the user layer is not read;
  * - `shared-files`: a described source names files a vendor reads itself, and they are counted there;
+ * - `hook-not-approved`: the vendor runs a hook only after the user has reviewed it, which is open;
  * - `missing-hook-script`: a hook runs a file of the repository that is not there;
  * - `unrestricted-shell`: the settings let the agent run any command unasked or without a sandbox.
  */
@@ -124,6 +125,7 @@ export interface SourceDiagnostic {
     | "undeclared-directory"
     | "home-not-read"
     | "shared-files"
+    | "hook-not-approved"
     | "missing-hook-script"
     | "unrestricted-shell";
   /** Instead of the default level of the rule, when this case is graver or milder. */

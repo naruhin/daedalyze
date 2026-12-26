@@ -38,7 +38,7 @@ Nothing is open: 0.4.1 went to npm, the VS Code Marketplace, Open VSX and the Je
 ### Technical debt (can be done without the maintainer)
 
 - Claude Code: managed settings that are not files.
-- Codex: requirements that are not files, whether the user has reviewed a hook.
+- Codex: requirements that are not files, whether the files of a plugin are still those the user reviewed.
 
 ## Phase 2. Order of work
 

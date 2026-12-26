@@ -37,6 +37,7 @@ import { headless } from "./headless.ts";
 import {
   agentsOf,
   fallbackNames,
+  hookStates,
   hooksOf,
   serversOf,
   sessionOf,
@@ -214,7 +215,35 @@ async function diagnose(
   const { dirs, requirements } = await sessionOf(repo, launchPathOf(launch), layers);
   const configs: CodexConfig[] = dirs.flatMap(({ config }) => config ?? []);
   found.push(...(await unreadHooks(dirs)));
+  if (layers.includes("user")) found.push(...waitingHooks((await parse(repo, layers)).nodes));
   found.push(...unrestrictedShell(VENDOR, configs, shellLimits(requirements)));
+  return found;
+}
+
+/** Hooks Codex leaves out because the user has not reviewed them, one finding for a file. */
+function waitingHooks(nodes: readonly IRNode[]): SourceDiagnostic[] {
+  const found: SourceDiagnostic[] = [];
+  const hooks = nodes.filter((n) => n.kind === "hook" && n.ext?.notLoaded === undefined);
+  for (const approval of ["missing", "changed"] as const) {
+    const waiting = hooks.filter((hook) => hook.ext?.approval === approval);
+    for (const file of new Set(waiting.map((hook) => hook.source.file))) {
+      const here = waiting.filter((hook) => hook.source.file === file);
+      const [first] = here;
+      if (!first) continue;
+      const one = here.length === 1;
+      const them = one ? "it" : "them";
+      const count = one ? "1 hook" : `${here.length} hooks`;
+      const names = here.map((hook) => hook.name).join(", ");
+      found.push({
+        code: "hook-not-approved",
+        vendor: VENDOR,
+        message: `${count} of ${file} ${approval === "missing" ? (one ? "waits for your approval" : "wait for your approval") : `changed after you approved ${them}`}, so Codex does not run ${them}: ${names}`,
+        recommendation: "Start Codex in this repository and review the hooks with /hooks.",
+        source: first.source,
+        ...(one ? { nodeId: first.id } : {}),
+      });
+    }
+  }
   return found;
 }
 
@@ -421,6 +450,7 @@ async function parse(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<
           ? undefined
           : "marketplaces",
     allowsServer,
+    hookStates: hookStates(dirs),
   });
   if (requirements?.data.allow_managed_hooks_only === true)
     for (const node of nodes)

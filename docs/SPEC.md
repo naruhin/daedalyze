@@ -392,7 +392,7 @@ Differences from the original plan:
 Not implemented and still to be done:
 
 - Claude Code: managed settings that are not files (the claude.ai console, a macOS profile, the Windows registry; they outrank the files), a plugin MCP server dropped because another server has its endpoint, `@path` imports (the content of an import is loaded together with `CLAUDE.md`, so it is `always`, not `instructed`), reading of `AGENTS.md` by Claude Code itself when there is no `CLAUDE.md`, `settings.local.json` in the root of the git repository (except on Windows).
-- Codex: apps of plugins (`.app.json`), requirements from the cloud or a macOS profile, `[[remote_sandbox_config]]`, whether a hook was reviewed by the user.
+- Codex: apps of plugins (`.app.json`), requirements from the cloud or a macOS profile, `[[remote_sandbox_config]]`, whether the files of a plugin are still those the user reviewed.
 - Claude Code auto memory (`~/.claude/projects/<p>/memory/MEMORY.md`) is loaded at start but lies in the forbidden `projects/`. This is a deliberate blind spot for the sake of privacy.
 
 ### Context composition by vendor (`resolveContext`)

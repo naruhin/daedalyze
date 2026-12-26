@@ -28,6 +28,7 @@ import {
 import type { AgentNode, Edge, HookNode, IRNode, Layer, McpServerNode } from "@daedalyze/ir";
 import { findNodeAtLocation, parseTree } from "jsonc-parser";
 import { parse as parseToml } from "smol-toml";
+import { approvalOf, eventLabel } from "./hook-review.ts";
 import { type AllowsServer, type Requirements, readManaged } from "./managed.ts";
 
 /**
@@ -237,7 +238,7 @@ function eventMap(text: string): { events: unknown } | { problem: string } {
 export async function hooksOf(dirs: readonly ConfigDir[]): Promise<HookNode[]> {
   const nodes: HookNode[] = [];
   const off = setting(dirs, "features", "hooks") === false;
-  const switchedOff = hooksSwitchedOff(dirs);
+  const states = hookStates(dirs);
   for (const { layer, owner, dir, config, read, absolute } of dirs) {
     const file = `${dir}/hooks.json`;
     const text = await read(file);
@@ -279,29 +280,45 @@ export async function hooksOf(dirs: readonly ConfigDir[]): Promise<HookNode[]> {
       const name = qualified(owner, hook.name);
       const node = { ...hook, name, id: nodeId(VENDOR, "hook", layer, name) };
       const [, group, index] = /:(\d+)\.(\d+)(?:@[\w.]+)?$/.exec(hook.name) ?? [];
-      const event = hook.rawEvent.replace(/(?<=[a-z])(?=[A-Z])/g, "_").toLowerCase();
-      const isThis = (key: HookKey) =>
-        key.at === `${event}:${group}:${index}` && samePath(key.file, absolute(hook.source.file));
-      if (off || switchedOff.some(isThis)) markNotLoaded(node, "disabled");
+      const at = `${eventLabel(hook.rawEvent)}:${group}:${index}`;
+      const state = states?.find(
+        (s) => s.at === at && samePath(s.file, absolute(hook.source.file)),
+      )?.state;
+      // Those of the organization run without a review.
+      if (layer !== "managed") noteApproval(node, states !== undefined, state);
+      if (off || (layer !== "managed" && state?.enabled === false)) markNotLoaded(node, "disabled");
       nodes.push(node);
     }
   }
   return nodes;
 }
 
-interface HookKey {
+export interface HookState {
+  /** A path, or `<plugin>:<path in the plugin>`. */
   file: string;
+  /** `<event>:<group>:<index>`. */
   at: string;
+  state: Json;
 }
 
-/** `[hooks.state."<file>:<event>:<group>:<index>"]` with `enabled = false`, in the user's config. */
-function hooksSwitchedOff(dirs: readonly ConfigDir[]): HookKey[] {
-  const hooks = dirs.find((dir) => dir.layer === "user")?.config?.data.hooks;
-  const state = isRecord(hooks) && isRecord(hooks.state) ? hooks.state : {};
-  return Object.entries(state).flatMap(([key, value]) => {
+/** `[hooks.state."<file>:<event>:<group>:<index>"]` of the user's config; undefined when it was not read. */
+export function hookStates(dirs: readonly ConfigDir[]): HookState[] | undefined {
+  const user = dirs.find((dir) => dir.layer === "user");
+  if (!user) return undefined;
+  const hooks = user.config?.data.hooks;
+  const states = isRecord(hooks) && isRecord(hooks.state) ? hooks.state : {};
+  return Object.entries(states).flatMap(([key, state]) => {
     const [, file, at] = /^(.*):([a-z_]+:\d+:\d+)$/.exec(key) ?? [];
-    return file && at && isRecord(value) && value.enabled === false ? [{ file, at }] : [];
+    return file && at && isRecord(state) ? [{ file, at, state }] : [];
   });
+}
+
+/** Writes into `ext.approval` whether the user has let Codex run the hook. */
+export function noteApproval(node: HookNode, known: boolean, state: unknown): void {
+  const { rawEvent, matcher, raw } = node;
+  const hook = { rawEvent, raw, ...(matcher === undefined ? {} : { matcher }) };
+  const approval = approvalOf(hook, state);
+  if (approval) node.ext = { ...node.ext, approval: known ? approval : "unknown" };
 }
 
 /** `hooks.json` files Codex drops as a whole. */
