@@ -454,7 +454,7 @@ logs, the CLI that answers model calls, Docker with the sandbox image, and the c
 2. The other runs `dz doctor --user --against ann.json` in the same repository.
 
 ```
-Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.3.0). 2 differences.
+Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.4.0). 2 differences.
   1. Claude Code skill deploy (project) is overridden in the file by Claude Code skill deploy (user), not here
   2. Claude Code instruction ~/.claude/CLAUDE.md (user) is only here: loaded always, ~6 tokens
 ```

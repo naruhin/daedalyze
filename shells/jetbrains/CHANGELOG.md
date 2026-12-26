@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-26)
 
 - **New component**, the **+** at the top of the panel: a form that creates a skill, an agent, a command or an instruction for the
   vendors of the repository. It shows the files and writes them once you confirm.
@@ -18,6 +18,9 @@
 - Fixed: the panel did not refresh after a change of the files of Copilot CLI in `.github/`.
 - Fixed: an agent with the same instructions in Claude Code and Codex always counted as diverged.
 - Context and the page of a component show the share of each item in the tokens at start, and its place by size.
+- Live has a new look, Bunker, with a sound of its own.
+- Fixed: failures and denied calls were hardly readable on the dark looks of Live in a light theme.
+- Fixed: scenarios that the newest batch did not get to were shown as not run, although an older batch had their result.
 
 ## 0.3.0 (2026-12-26)
 

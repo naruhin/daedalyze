@@ -5,6 +5,7 @@ See what your coding agents load, what they actually use, and what is broken in 
 Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS.md`, `.claude/`,
 `.codex/`, `.github/`, `.mcp.json`: instructions, rules, skills, agents, hooks and MCP servers of
 **Claude Code**, **Codex** and **GitHub Copilot CLI** — and connects it with the session logs on your machine.
+The files of Cursor (`.cursor/`) are read too, its sessions are not.
 
 ## What you get
 
@@ -21,17 +22,19 @@ Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS
 - **Sessions.** Imported sessions with their outcome and context growth; a session page with a
   context chart synced to the lanes of agents and tools.
 - **Structure.** The whole harness as a graph: what each agent loads, may invoke and may delegate
-  to, and which of those links the sessions used.
+  to, and which of those links the sessions used. **Add skill**, **Add agent** and **Hand work to…** build a chain of agents there.
 - **Usage map.** Agents, components and sessions, coloured by the tokens they cost.
 - **Trends.** Past sessions week by week, and before and after a commit that changed the harness.
 - **Live.** A session of Claude Code, Codex or Copilot CLI that runs now, on the graph of its harness: calls, failures and
   denials as they happen, and the tokens each of them added. It only watches. **Notify me** tells when a
   session waits for you, ended, may be stuck or is close to a compaction; you choose which. Past sessions can be replayed on the same graph.
-- **New component.** **+** at the top creates a skill, an agent, a command or an instruction for the vendors of the
+- **New component.** **+** at the top creates a skill, an agent, a command, an instruction, a hook or an MCP server for the vendors of the
   repository, and shows the files before anything is written. **Workflow** in
   the same form makes several agents that share a task.
 - **Vendors.** What differs between the vendors, such as Claude Code and Codex, in the same repository. A component one of them
   lacks can be copied to it; what is lost on the way is named first.
+- **Tests.** Scenarios, tasks with the result you expect, run with the real agent in a Docker sandbox. The runs, the estimate and the cost limit
+  come first, and **Stop** ends them. This calls a model with the key in the environment of the editor and costs money.
 - **Components view** in the activity bar: components by vendor and kind with token counts
   (`≈` marks a local estimate). Click to open the file.
 - **Problems panel.** Lint, budget, log and drift findings next to your other diagnostics.
@@ -46,9 +49,9 @@ choice is yours alone: it is not a setting that a repository could bring along.
 
 ## Privacy
 
-- Everything runs locally, in a Node.js process the extension starts. No telemetry.
-- Files of the harness change only through **Fix**, **New component** and **Copy to**, exactly as you saw and confirmed. The hooks, plugins and
-  MCP servers of the repository are never run.
+- Everything runs locally, in a Node.js process the extension starts. No telemetry. Only scenarios started on the **Tests** screen call a model.
+- Files of the harness change only through **Fix**, **New component**, **Hand work to** and **Copy to**, exactly as you saw and confirmed. The hooks and plugins
+  of the repository run only inside the Docker sandbox of the scenarios you start; its MCP servers never run.
 - Session logs are reduced to sizes, digests, tool and skill names and file paths. The text of
   your prompts and of tool results is not stored.
 - Your personal files (`~/.claude`, `~/.codex`, `~/.copilot`, `~/.cursor`, `~/.agents`) are read only when you turn on

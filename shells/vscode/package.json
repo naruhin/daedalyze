@@ -2,7 +2,7 @@
   "name": "daedalyze-vscode",
   "displayName": "Daedalyze",
   "description": "Analyse the agentic harness of a repository: components, context budgets, findings and sessions of Claude Code, Codex and Copilot CLI",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "daedalyze",
   "private": true,
   "license": "Apache-2.0",
@@ -56,7 +56,7 @@
     "virtualWorkspaces": false,
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Daedalyze only reads the harness files. The Node.js path cannot be set by an untrusted workspace.",
+      "description": "Daedalyze reads the harness files. It changes them, or runs scenarios in a Docker sandbox, only when you confirm. The Node.js path cannot be set by an untrusted workspace.",
       "restrictedConfigurations": [
         "daedalyze.nodePath"
       ]
