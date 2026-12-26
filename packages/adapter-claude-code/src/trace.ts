@@ -1,11 +1,10 @@
 import { readdir, readFile, stat } from "node:fs/promises";
-import { homedir } from "node:os";
-import { basename, dirname, join, posix, resolve } from "node:path";
+import { basename, dirname, join, posix } from "node:path";
 import {
   asObject,
   digestOf,
   firstJsonLine,
-  homeDirOf,
+  homeDiskPath,
   isPathUnder,
   type JsonLine,
   type MinedPrompt,
@@ -249,16 +248,8 @@ async function sourceOf(main: string): Promise<TraceSource | null> {
   return { path: main, sessionId, files: [main, ...(await subagentFiles(main, sessionId))] };
 }
 
-/**
- * The directory Claude Code keeps its session logs and its registry of running sessions in:
- * `CLAUDE_CONFIG_DIR` when this process was started with one, else `~/.claude`. Another home
- * than the user's own (`--home`, tests) names that home and nothing else.
- */
-export function sessionsHomeOf(repo: RepoRef): string {
-  const home = homeDirOf(repo);
-  const named = resolve(home) === resolve(homedir()) ? process.env.CLAUDE_CONFIG_DIR : undefined;
-  return named || join(home, ".claude");
-}
+/** The directory Claude Code keeps its session logs and its registry of running sessions in. */
+export const sessionsHomeOf = (repo: RepoRef): string => homeDiskPath(repo, ".claude");
 
 /** Log directories whose encoded name matches the repository root or a directory below it. */
 export async function projectDirs(repo: RepoRef): Promise<string[]> {

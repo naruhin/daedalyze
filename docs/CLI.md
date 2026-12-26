@@ -451,6 +451,8 @@ logs, the CLI that answers model calls, Docker with the sandbox image, and the c
 - It changes nothing, uses no network and starts no vendor CLI. Of a key it says that it is set, never its value; whether
   the key works only shows in a run.
 - `--store` and `--run-store` name other files to check.
+- For each vendor it says where the files of the user are read from, and why: the usual directory, `--home`, or the variable of the vendor
+  (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`). A variable that names no directory is a warning.
 
 ### Compare two machines
 

@@ -114,13 +114,14 @@ const DEFAULT_LAYERS: LayerSet = ["project", "local"];
  * - Of several components of one name only the strongest loads (see
  *   `overrides.ts`).
  *
- * `CLAUDE_CONFIG_DIR` is read for the session logs and the running sessions only
- * (`sessionsHomeOf` in `trace.ts`); the user layer is still read from `~/.claude`.
+ * `CLAUDE_CONFIG_DIR` moves `~/.claude`, and `~/.claude.json` into it (checked with
+ * `claude mcp list` of 2.1.358). Paths in the IR stay `~/.claude/...`.
  */
 export const adapter: HarnessAdapter = {
   id: VENDOR,
   upstream: ">=2.1.0",
   cli: { command: "claude" },
+  homeVariable: { name: "CLAUDE_CONFIG_DIR", directory: ".claude", files: [".claude.json"] },
   harnessFiles: {
     upward: [
       ".claude/agents/**",

@@ -68,6 +68,7 @@ const USER_AGENT_DIR = ".copilot/agents";
 export const adapter: HarnessAdapter = {
   id: VENDOR,
   upstream: ">=1.0.129",
+  homeVariable: { name: "COPILOT_HOME", directory: ".copilot" },
   cli: { command: "copilot" },
   harnessFiles: {
     upward: [
@@ -257,7 +258,7 @@ async function collect(repo: RepoRef, layers: LayerSet): Promise<Found> {
     .user("ignoredSkillsLocations")
     .flatMap((dir) => absolute(dir, from, home) ?? []);
   const isIgnored = ({ place, dir }: Base) =>
-    ignored.some((path) => inside(path, resolve(place.root, dir)) !== null);
+    ignored.some((path) => inside(path, place.path(dir)) !== null);
   const skillPlaces: SkillPlace[] = [
     ...upward(SKILL_DIRS),
     ...named("skillDirectories").map((dir) => ({ place: own, dir })),

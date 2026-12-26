@@ -1,9 +1,9 @@
-import { posix, relative, sep } from "node:path";
+import { posix } from "node:path";
 import {
   asString,
   countLines,
   HOME_PREFIX,
-  homeDirOf,
+  homePathOf,
   hooksFromEventMap,
   insidePlugin,
   isSensitiveHomePath,
@@ -105,9 +105,8 @@ async function rootOf(
 ): Promise<string | null> {
   const candidates: string[] = [];
   if (install?.installPath) {
-    const rel = relative(homeDirOf(repo), install.installPath).split(sep).join("/");
-    if (rel !== "" && !rel.startsWith("..") && !posix.isAbsolute(rel) && !/^[A-Za-z]:/.test(rel))
-      candidates.push(rel);
+    const rel = homePathOf(repo, install.installPath);
+    if (rel) candidates.push(rel);
   }
   const at = id.lastIndexOf("@");
   if (at > 0 && install?.version) {

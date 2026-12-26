@@ -4,7 +4,7 @@ import {
   asObject,
   digestOf,
   firstJsonLine,
-  homeDirOf,
+  homeDiskPath,
   isPathUnder,
   type JsonLine,
   type JsonObject,
@@ -76,7 +76,7 @@ export async function traceSources(
   const files =
     from && basename(from) === LOG
       ? [from]
-      : await logsIn(from ?? join(homeDirOf(repo), ".copilot", "session-state"));
+      : await logsIn(from ?? homeDiskPath(repo, ".copilot/session-state"));
   const sources = await Promise.all(
     files.map(async (path): Promise<TraceSource[]> => {
       // A directory without a log, or one that cannot be read, is no session.

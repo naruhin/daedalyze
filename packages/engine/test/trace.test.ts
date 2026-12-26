@@ -105,6 +105,11 @@ describe("bindEvents", () => {
       "~/.claude/CLAUDE.md",
     );
     expect(relativeToRepo("/elsewhere/x", { root: "/w/basic" })).toBe("/elsewhere/x");
+    // A directory of the vendor that is not in the home, or under another name in it.
+    for (const path of ["/data/codex", "/home/u/.codex-work"]) {
+      const options = { root: "/w/basic", home: "/home/u", moved: { ".codex": { path } } };
+      expect(relativeToRepo(`${path}/AGENTS.md`, options)).toBe("~/.codex/AGENTS.md");
+    }
   });
 });
 

@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import type { DockerExec } from "@daedalyze/runner";
 import { HarnessService } from "@daedalyze/server";
 import { LabelStore, RunStore, TraceStore } from "@daedalyze/store";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Check, type CheckId, doctor, findCommand, type Machine } from "../src/doctor.ts";
 import { EXIT, run } from "../src/index.ts";
 import { nodeIsOld } from "../src/node-version.ts";
@@ -169,6 +169,33 @@ describe("dz doctor: each check", () => {
     expect(found.map((c) => c.status)).toEqual(["ok", "warning"]);
     expect(found[1]?.text).toContain(".ai/ looks like a harness");
     expect(found[1]?.advice).toContain("`root: .ai`");
+  });
+
+  it("user files: says where they are read from and why", async () => {
+    const codex = put("codex/config.toml").replace(/[\\/]config\.toml$/, "");
+    expect(of(await checks(), "home").map((c) => c.text)).toEqual([
+      `user files of Claude Code: ${at("home", ".claude")} (--home)`,
+    ]);
+    // os.homedir() reads USERPROFILE on Windows and HOME elsewhere.
+    vi.stubEnv("USERPROFILE", at("home"));
+    vi.stubEnv("HOME", at("home"));
+    const env = { CODEX_HOME: codex, CLAUDE_CONFIG_DIR: at("missing") };
+    const found = of(await checks({ env }, { home: undefined }), "home");
+    expect(found).toHaveLength(2);
+    expect(found[0]).toMatchObject({ status: "warning", vendor: "claude-code" });
+    expect(found[0]?.text).toBe(
+      `CLAUDE_CONFIG_DIR names ${at("missing")}, which is not a directory`,
+    );
+    expect(found[1]).toMatchObject({
+      status: "ok",
+      vendor: "codex",
+      text: `user files of Codex: ${codex} (CODEX_HOME)`,
+    });
+    const usual = of(await checks({}, { home: undefined }), "home");
+    vi.unstubAllEnvs();
+    expect(usual[0]?.text).toBe(
+      `user files of Claude Code: ${at("home", ".claude")} (CLAUDE_CONFIG_DIR is not set)`,
+    );
   });
 
   it("stores: missing ones are fine", async () => {

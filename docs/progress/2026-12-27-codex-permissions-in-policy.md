@@ -5,8 +5,8 @@
   `allowed_permission_profiles` and `[rules]` of `requirements.toml` count.
 - The rules files are Starlark. `command-rules.ts` reads calls with plain values and runs nothing; a file with a loop, a function or a sum
   is `policy/not-checked` with its name.
-- Compared with `codex execpolicy check` of 0.166 in a container without network: 39 files with 9 commands each. No answer differs; 3 files
-  that Codex reads are left out here (a loop, a code such as `\\x69`), which is said, not guessed.
+- Compared with `codex execpolicy check` of 0.166 in a container without network: 39 files with 9 commands each. No answer differs; 2 files
+  that Codex reads are left out here (a loop, a code such as `\x69`), which is said, not guessed.
 - From the source of Codex: when it refuses one rules file, it goes without all of them, and only the rules of the organization are left. So
   next to a file that is not read no other file settles a command.
 - In its sandbox Codex runs commands unasked. That is neither a breach nor proof that the policy holds, so it is `policy/not-checked` with this

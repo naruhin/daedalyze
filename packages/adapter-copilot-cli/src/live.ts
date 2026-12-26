@@ -7,7 +7,7 @@ import {
   type FollowBatch,
   type FollowOptions,
   firstJsonLine,
-  homeDirOf,
+  homeDiskPath,
   isPathUnder,
   JsonlTail,
   type JsonObject,
@@ -38,7 +38,7 @@ const RECENT_LOG_MS = 2 * 60_000;
 /** Process ids start over after a boot; the clock may be adjusted meanwhile. */
 const BOOT_SLACK_MS = 60_000;
 
-const stateDir = (repo: RepoRef) => join(homeDirOf(repo), ".copilot", "session-state");
+const stateDir = (repo: RepoRef) => homeDiskPath(repo, ".copilot/session-state");
 
 function isRunning(pid: number): boolean {
   try {

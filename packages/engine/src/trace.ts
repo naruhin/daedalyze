@@ -2,6 +2,7 @@ import {
   type BuiltinName,
   hookLogGap,
   isBuiltin,
+  type RepoRef,
   type TraceGaps,
   type VendorBuiltins,
 } from "@daedalyze/adapter-kit";
@@ -29,6 +30,8 @@ export interface BindOptions {
   root: string;
   /** Home directory; logged paths under it are compared as `~/...`. */
   home?: string;
+  /** Directories vendors keep elsewhere, by their usual path in the home; see `RepoRef.movedHome`. */
+  moved?: RepoRef["movedHome"];
   /** Components each vendor ships, by vendor id. */
   builtins?: Record<string, VendorBuiltins>;
 }
@@ -48,10 +51,18 @@ const slashes = (path: string): string => path.replace(/\\/g, "/").replace(/\/+$
 const normPath = (path: string): string => (caseless ? slashes(path).toLowerCase() : slashes(path));
 
 /** Repo-relative (or `~/`) form of a logged path, comparable with `SourceRef.file`. */
-export function relativeToRepo(path: string, options: Pick<BindOptions, "root" | "home">): string {
+export function relativeToRepo(
+  path: string,
+  options: Pick<BindOptions, "root" | "home" | "moved">,
+): string {
   const file = slashes(path);
   const root = slashes(options.root);
   if (normPath(file).startsWith(`${normPath(root)}/`)) return file.slice(root.length + 1);
+  for (const [name, moved] of Object.entries(options.moved ?? {})) {
+    const dir = slashes(moved.path);
+    if (!moved.file && normPath(file).startsWith(`${normPath(dir)}/`))
+      return `~/${name}/${file.slice(dir.length + 1)}`;
+  }
   if (options.home) {
     const home = slashes(options.home);
     if (normPath(file).startsWith(`${normPath(home)}/`)) return `~/${file.slice(home.length + 1)}`;

@@ -13,7 +13,7 @@ import { bindEvents } from "@daedalyze/engine";
 import type { TraceEvent } from "@daedalyze/ir";
 import type { SessionLabel } from "@daedalyze/store";
 import { callText } from "./call-text.ts";
-import { ADAPTERS, builtinsByVendor, type Harness, homeOf } from "./host.ts";
+import { ADAPTERS, builtinsByVendor, type Harness, homeOf, homeRef } from "./host.ts";
 import type {
   LiveEventsParams,
   LiveEventsResult,
@@ -117,7 +117,7 @@ export class LiveSessions {
   }
 
   private async repo(): Promise<RepoRef> {
-    return { root: (await this.harness()).repo.root, homeDir: this.home ?? homedir() };
+    return { root: (await this.harness()).repo.root, ...homeRef(this.home) };
   }
 
   async list(params: LiveListParams = {}, signal?: AbortSignal): Promise<LiveListResult> {
@@ -312,7 +312,6 @@ export class LiveSessions {
       entry.events.clear();
     }
     if (batch.events.length === 0) return;
-    const home = homeOf(harness);
     const paths = { root: harness.repo.root, home: this.home ?? homedir() };
     const named = ({ name, group }: RunName): RunName => ({
       ...(name ? { name: callText(name, paths, NAME) } : {}),
@@ -323,7 +322,7 @@ export class LiveSessions {
       batch.events.map((e) => e.event),
       {
         root: harness.repo.root,
-        ...(home ? { home } : {}),
+        ...homeOf(harness),
         builtins: builtinsByVendor(),
       },
     );

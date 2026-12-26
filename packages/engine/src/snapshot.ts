@@ -105,8 +105,15 @@ export function settingsOf(node: IRNode, clean: (text: string) => string): strin
   return digest(JSON.stringify(canonical(settings, clean)));
 }
 
-/** Writes `.` and `~` for the repository and the home directory, however they are spelled. */
-export function withoutPlaces(root: string, home: string): (text: string) => string {
+/**
+ * Writes `.` and `~` for the repository and the home directory, however they are spelled, and
+ * the usual path in the home for a directory a vendor keeps elsewhere.
+ */
+export function withoutPlaces(
+  root: string,
+  home: string,
+  moved: RepoRef["movedHome"] = {},
+): (text: string) => string {
   const spelled = (dir: string) => {
     const parts = dir.split(/[\\/]+/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     return parts.join("[\\\\/]+").replace(/(?:\[\\\\\/\]\+)+$/, "");
@@ -121,8 +128,15 @@ export function withoutPlaces(root: string, home: string): (text: string) => str
     return (text) => text.replace(re, sign);
   };
   // The repository is often below the home directory, so it goes first.
-  const [first, second] = [place(root, "."), place(home, "~")];
-  return (text) => second(first(text));
+  const places = [
+    place(root, "."),
+    // The longest first: one of them may be in another.
+    ...Object.entries(moved)
+      .sort(([, a], [, b]) => b.path.length - a.path.length)
+      .map(([name, { path }]) => place(path, `~/${name}`)),
+    place(home, "~"),
+  ];
+  return (text) => places.reduce((out, clean) => clean(out), text);
 }
 
 /**
@@ -136,7 +150,7 @@ export async function snapshotComponents(
   counter: TokenCounter,
 ): Promise<{ components: SnapshotComponent[]; files: Map<string, string> }> {
   const reader = new SourceReader(repo);
-  const clean = withoutPlaces(repo.root, home);
+  const clean = withoutPlaces(repo.root, home, repo.movedHome);
   const instructions = new Set(
     ir.nodes.filter((n) => n.kind === "instruction").map((n) => `${n.vendor}\0${n.source.file}`),
   );

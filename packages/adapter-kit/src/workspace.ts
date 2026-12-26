@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { posix } from "node:path";
+import { basename, dirname, join, posix, relative, sep } from "node:path";
 import { findNodeAtLocation, parseTree } from "jsonc-parser";
 import type { RepoRef } from "./adapter.ts";
 import { listDir, readText, walk } from "./fs.ts";
@@ -98,6 +98,72 @@ export function homeDirOf(repo: RepoRef): string {
   return repo.homeDir ?? homedir();
 }
 
+/** The path in `root`, "" for the root itself; null when it is not in it. */
+export function inside(root: string, path: string): string | null {
+  const rel = relative(root, path).split(sep).join("/");
+  return rel === ".." || rel.startsWith("../") || posix.isAbsolute(rel) || /^[A-Za-z]:/.test(rel)
+    ? null
+    : rel;
+}
+
+/** Where a home-relative path is on the disk. */
+export interface HomeSpot {
+  /** What links may not lead out of: the home, or a directory moved out of it. */
+  root: string;
+  /** The path in `root`. */
+  rel: string;
+  /** The home-relative form of a path in `root`, as source files have it. */
+  shown(path: string): string;
+}
+
+const homeRelative = (rel: string): string =>
+  posix.normalize(rel.replace(/\\/g, "/")).replace(/\/$/, "");
+
+const isAtOrIn = (path: string, dir: string) => path === dir || path.startsWith(`${dir}/`);
+
+/** Looks up a home-relative path, also in a directory a vendor keeps elsewhere. */
+export function homeSpot(repo: RepoRef, rel: string): HomeSpot {
+  const home = homeDirOf(repo);
+  const moves = Object.entries(repo.movedHome ?? {});
+  if (moves.length === 0) return { root: home, rel, shown: (path) => path };
+  const shownIn = (root: string) => (path: string) => homePathOf(repo, join(root, path)) ?? path;
+  const wanted = homeRelative(rel);
+  const [name, moved] = moves.find(([dir]) => isAtOrIn(wanted, dir)) ?? [];
+  if (name === undefined || !moved) return { root: home, rel, shown: shownIn(home) };
+  const below = wanted.slice(name.length + 1);
+  // Links between the home and a directory in it stay allowed, whatever its name is.
+  const inHome = inside(home, join(moved.path, below));
+  if (inHome !== null) return { root: home, rel: inHome, shown: shownIn(home) };
+  const root = moved.file ? dirname(moved.path) : moved.path;
+  return { root, rel: moved.file ? basename(moved.path) : below, shown: shownIn(root) };
+}
+
+/** The absolute path of a home-relative one. */
+export function homeDiskPath(repo: RepoRef, rel: string): string {
+  const at = homeSpot(repo, rel);
+  return join(at.root, at.rel);
+}
+
+/**
+ * The home-relative form of an absolute path, as source files have it; null for
+ * one outside the home. The usual directory of a vendor that uses another one
+ * has none: its name stands for the other.
+ */
+export function homePathOf(repo: RepoRef, path: string): string | null {
+  const moves = Object.entries(repo.movedHome ?? {});
+  const found = moves
+    .flatMap(([name, moved]) => {
+      const rel = inside(moved.path, path);
+      if (rel === null || (moved.file && rel !== "")) return [];
+      return [{ shown: rel === "" ? name : `${name}/${rel}`, below: rel.length }];
+    })
+    // The closest one: a file that moved into a directory is not a part of it.
+    .sort((a, b) => a.below - b.below)[0];
+  if (found) return found.shown;
+  const rel = inside(homeDirOf(repo), path);
+  return rel === null || moves.some(([name]) => isAtOrIn(rel, name)) ? null : rel;
+}
+
 /**
  * Home-relative paths an adapter must never open: credentials, transcripts,
  * history, caches and per-session state of Claude Code, Codex, Copilot CLI and Cursor, and where
@@ -106,7 +172,8 @@ export function homeDirOf(repo: RepoRef): string {
  * can leak them into the IR.
  */
 const SENSITIVE_HOME = [
-  /^\.claude\.json$/,
+  // With `CLAUDE_CONFIG_DIR` it is in the directory, with its copies.
+  /^\.claude(\/\.claude)?\.json/,
   /^\.claude\/\.credentials\.json$/,
   /^\.claude\/(history\.jsonl|stats-cache\.json|policy-limits\.json|remote-settings[^/]*\.json)$/,
   /^\.claude\/(projects|sessions|session-env|shell-snapshots|file-history|paste-cache|image-cache|uploads|tasks|todos|plans|debug|child-logs|backups|feedback|feedback-bundles|usage-data|statsig|logs|jobs|daemon|agent-memory)(\/|$)/,
@@ -130,13 +197,22 @@ export function isSensitiveHomePath(rel: string): boolean {
   return path.startsWith("..") || SENSITIVE_HOME.some((pattern) => pattern.test(path));
 }
 
+/** `isSensitiveHomePath`, also for a path into a directory that stands for another one. */
+export function isClosedHomePath(repo: RepoRef, rel: string): boolean {
+  if (isSensitiveHomePath(rel)) return true;
+  if (!repo.movedHome) return false;
+  const shown = homePathOf(repo, join(homeDirOf(repo), homeRelative(rel)));
+  return shown !== null && isSensitiveHomePath(shown);
+}
+
 /** Prefix that marks a source file of the user layer. */
 export const HOME_PREFIX = "~/";
 
 /** Reads a home-relative file, refusing sensitive paths. */
 export async function readHomeText(repo: RepoRef, rel: string): Promise<string | null> {
-  if (isSensitiveHomePath(rel)) throw new Error(`refusing to read sensitive home path ~/${rel}`);
-  return readText(homeDirOf(repo), rel);
+  if (isClosedHomePath(repo, rel)) throw new Error(`refusing to read sensitive home path ~/${rel}`);
+  const at = homeSpot(repo, rel);
+  return readText(at.root, at.rel);
 }
 
 /** A manifest path (`./x`) resolved inside the plugin root, or null when it leaves it. */
@@ -168,7 +244,8 @@ export async function readHomeJsonPart<T>(
 ): Promise<HomeJsonPart<T> | null> {
   const path = posix.normalize(rel.replace(/\\/g, "/"));
   if (path.startsWith("..")) throw new Error(`refusing to read outside home: ~/${rel}`);
-  const text = await readText(homeDirOf(repo), path, { part: true });
+  const at = homeSpot(repo, path);
+  const text = await readText(at.root, at.rel, { part: true });
   if (text === null) return null;
   let root: unknown;
   try {
@@ -194,13 +271,16 @@ export async function walkHome(
   rel: string,
   match: (path: string, name: string) => boolean,
 ): Promise<string[]> {
-  if (isSensitiveHomePath(rel)) return [];
-  return walk(
-    homeDirOf(repo),
-    rel,
-    (path, name) => !isSensitiveHomePath(path) && match(path, name),
-    (path) => !isSensitiveHomePath(path),
+  if (isClosedHomePath(repo, rel)) return [];
+  const at = homeSpot(repo, rel);
+  const isOpen = (path: string) => !isClosedHomePath(repo, at.shown(path));
+  const files = await walk(
+    at.root,
+    at.rel,
+    (path, name) => isOpen(path) && match(at.shown(path), name),
+    isOpen,
   );
+  return files.map(at.shown);
 }
 
 /** Lists a home-relative directory, without sensitive entries. */
@@ -208,7 +288,8 @@ export async function listHomeDir(
   repo: RepoRef,
   rel: string,
 ): Promise<{ name: string; isDirectory: boolean }[]> {
-  if (isSensitiveHomePath(rel)) return [];
-  const entries = await listDir(homeDirOf(repo), rel);
-  return entries.filter((entry) => !isSensitiveHomePath(posix.join(rel, entry.name)));
+  if (isClosedHomePath(repo, rel)) return [];
+  const at = homeSpot(repo, rel);
+  const entries = await listDir(at.root, at.rel);
+  return entries.filter((entry) => !isClosedHomePath(repo, posix.join(rel, entry.name)));
 }

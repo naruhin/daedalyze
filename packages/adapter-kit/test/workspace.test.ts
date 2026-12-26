@@ -1,10 +1,13 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   discoverRoots,
+  homeDiskPath,
+  homePathOf,
+  isClosedHomePath,
   isSensitiveHomePath,
   launchDirOf,
   placeOf,
@@ -44,6 +47,46 @@ describe("discoverRoots", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("a vendor directory elsewhere than in the home", () => {
+  const home = resolve("/home/me");
+  const claude = (path: string) => ({
+    root: resolve("/repo"),
+    homeDir: home,
+    movedHome: {
+      ".claude": { path },
+      ".claude.json": { path: join(path, ".claude.json"), file: true as const },
+    },
+  });
+
+  it("is found by its usual path, and its files have that path", () => {
+    for (const path of [
+      resolve("/data/claude"),
+      join(home, ".claude-work"),
+      join(home, ".claude"),
+    ]) {
+      const repo = claude(path);
+      expect(homeDiskPath(repo, ".claude/skills/a")).toBe(join(path, "skills/a"));
+      expect(homeDiskPath(repo, ".claude")).toBe(path);
+      expect(homeDiskPath(repo, ".claude.json")).toBe(join(path, ".claude.json"));
+      expect(homeDiskPath(repo, ".codex/a")).toBe(join(home, ".codex/a"));
+      expect(homePathOf(repo, join(path, "skills/a"))).toBe(".claude/skills/a");
+      expect(homePathOf(repo, join(path, ".claude.json"))).toBe(".claude.json");
+      expect(homePathOf(repo, join(home, ".codex/a"))).toBe(".codex/a");
+    }
+    // The name stands for the other directory, so the one in the usual place has none.
+    expect(homePathOf(claude(resolve("/data")), join(home, ".claude/a"))).toBeNull();
+    expect(homePathOf(claude(resolve("/data")), resolve("/other"))).toBeNull();
+  });
+
+  it("keeps its private files closed under either path", () => {
+    const repo = claude(join(home, "work"));
+    for (const rel of ["work/.credentials.json", "work/.claude.json", ".claude/projects/x"])
+      expect(isClosedHomePath(repo, rel), rel).toBe(true);
+    expect(isClosedHomePath(repo, "work/CLAUDE.md")).toBe(false);
+    expect(isClosedHomePath({ root: repo.root, homeDir: home }, "work/.claude.json")).toBe(false);
   });
 });
 
