@@ -29,6 +29,7 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   the runs.
 - The GitHub Action can do this on a pull request: name a label in `run-label`, and setting it runs the scenarios and puts the scores into
   the comment (`dz report --scenarios`). Off by default, and never for pull requests from forks.
+- Fixed: checkboxes and radio buttons of the web UI did not follow the theme in browsers that draw their own, such as Opera GX.
 - Fixed: `dz drift` compared the whole TOML file of a Codex agent, so an agent with the same instructions in Claude Code and Codex
   always counted as diverged. It now compares the instructions, and `dz budget` counts only them for the agent.
 
