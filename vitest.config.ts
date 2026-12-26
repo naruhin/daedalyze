@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
+    globalSetup: "./test/own-data.ts",
     // The macOS machines of CI are several times slower than a developer's computer.
     testTimeout: process.env.CI ? 20_000 : 5_000,
     // Many tests start git and write files. On 28 threads the default number of workers made them
