@@ -151,6 +151,26 @@ describe("lint rules", () => {
     expect(findings[0]?.message).toContain("below-launch-dir");
   });
 
+  it("tell of a file that is not loaded once, with what helps", () => {
+    const file = (name: string, notLoaded: string): IRNode => ({
+      ...base(`v:instruction:project:${name}`, name),
+      kind: "instruction",
+      load: "never",
+      ext: { notLoaded },
+    });
+    const findings = lint(
+      ir([
+        file("a", "not-mdc"),
+        file("b", "no-metadata"),
+        file("c", "same-text"),
+        file("d", "empty"),
+      ]),
+    );
+    expect(findings.map((f) => [f.source.file, f.recommendation])).toEqual([
+      ["d", "Delete the empty file or write the guidance into it."],
+    ]);
+  });
+
   it("report a link to a deprecated agent", () => {
     const agent = (name: string, status?: "deprecated"): IRNode => ({
       ...base(`v:agent:project:${name}`, `${name}.md`),

@@ -88,12 +88,13 @@ export function usageText(
   line: ContextLine,
   vendorSessions: number,
   kind: string,
+  logsRead = true,
 ): { text: string; tone?: "dead" | "muted" } {
   const u = line.usage;
   if (!u) {
     return vendorSessions
       ? { text: "Not judged by the logs", tone: "muted" }
-      : { text: "Usage unknown: import sessions", tone: "muted" };
+      : { text: `Usage unknown${logsRead ? ": import sessions" : ""}`, tone: "muted" };
   }
   if (!u.observable || u.uses === null) {
     return { text: "Always on · logs can't show use", tone: "muted" };

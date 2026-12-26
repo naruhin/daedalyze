@@ -336,17 +336,18 @@ interface HarnessAdapter {
 - `headless` describes the vendor's CLI for a run in the runner's sandbox: the npm package and version, authorization variables, the launch command (`invocation`), allowed hosts, files for an empty home directory and reading of the outcome (`collect`: status, cost, events from the session log, tool inputs, the last answer). The `supports` field says which limits the CLI enforces itself.
 - `run` is a fallback for a vendor that launches itself, without the runner's sandbox.
 - `write` turns an IR patch into minimal file edits that preserve formatting and comments. It does not write files itself. An edit is a replacement or an insertion of lines (`range`, `newText`), a new file (`create`) or a deletion of a file. The operations are `remove`, `setText`, `setField` and `create` (see "Editing"). What the adapter cannot express it refuses with a reason for each operation; one refused operation refuses the whole patch. Ablation uses `remove`. A `create` of a skill can name files of another skill to copy next to it (`copies`); a script stays executable.
+- `notInFiles` is a sentence about what counts for the vendor but is in no file, such as rules set in its app. It is shown next to the numbers, which would look complete without it.
 - `instructionFile` says where the vendor keeps an instruction for a directory or for path patterns, or why it has no such place. `ownParts` names the metadata fields and the pieces of text that another vendor would not understand. Both serve `dz transfer`, so that no adapter has to know another vendor.
 
 ### Base vendors
 
-| Vendor                                                                                | Instructions                                                                                                 | Agents and skills                                                                      | Hooks                                                   | Instruction loading                      | Headless                              |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------- | ------------------------------------- |
-| [Claude Code](https://code.claude.com/docs/en/hooks)                                  | CLAUDE.md, `.claude/rules/`                                                                                  | `.claude/agents/*.md`, `.claude/skills/`                                               | declarative, `settings.json`                            | observed (the `InstructionsLoaded` hook) | `claude -p`                           |
-| [Codex](https://developers.openai.com/codex/config-advanced)                          | AGENTS.md                                                                                                    | `.codex/agents/*.toml`, `.agents/skills/`                                              | declarative, `hooks.json` or `[hooks]` in `config.toml` | computed                                 | `codex exec`                          |
-| [Copilot CLI](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, AGENTS.md, CLAUDE.md, GEMINI.md | `.github/agents/*.agent.md`, `.github/skills/`, those of `.claude/`, `.agents/skills/` | declarative, `.github/hooks/*.json`                     | computed                                 | `copilot -p --output-format json`     |
-| [Cursor](https://cursor.com/docs/skills.md)                                           | `.cursor/rules/*.mdc`, AGENTS.md                                                                             | `.cursor/agents/`, `.cursor/skills/`, `.agents/skills/`                                | declarative, `.cursor/hooks.json`                       | computed                                 | to be clarified during implementation |
-| [OpenCode](https://opencode.ai/docs/config)                                           | AGENTS.md                                                                                                    | `.opencode/agents/*.md`, `.opencode/skills/`                                           | code, plugins `.opencode/plugins/*.ts`                  | computed                                 | `opencode run --format json`          |
+| Vendor                                                                                | Instructions                                                                                                 | Agents and skills                                                                                 | Hooks                                                   | Instruction loading                      | Headless                                                 |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------- |
+| [Claude Code](https://code.claude.com/docs/en/hooks)                                  | CLAUDE.md, `.claude/rules/`                                                                                  | `.claude/agents/*.md`, `.claude/skills/`                                                          | declarative, `settings.json`                            | observed (the `InstructionsLoaded` hook) | `claude -p`                                              |
+| [Codex](https://developers.openai.com/codex/config-advanced)                          | AGENTS.md                                                                                                    | `.codex/agents/*.toml`, `.agents/skills/`                                                         | declarative, `hooks.json` or `[hooks]` in `config.toml` | computed                                 | `codex exec`                                             |
+| [Copilot CLI](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, AGENTS.md, CLAUDE.md, GEMINI.md | `.github/agents/*.agent.md`, `.github/skills/`, those of `.claude/`, `.agents/skills/`            | declarative, `.github/hooks/*.json`                     | computed                                 | `copilot -p --output-format json`                        |
+| [Cursor](https://docs.grok.com/build/agents-window/rules.md)                          | `.cursor/rules/**/*.mdc`, AGENTS.md, CLAUDE.md                                                               | `.cursor/agents/`, `.cursor/skills/`, those of `.claude/`, `.codex/`, `.grok/`, `.agents/skills/` | declarative, `.cursor/hooks.json`                       | computed                                 | `cursor-agent -p --output-format stream-json`, not built |
+| [OpenCode](https://opencode.ai/docs/config)                                           | AGENTS.md                                                                                                    | `.opencode/agents/*.md`, `.opencode/skills/`                                                      | code, plugins `.opencode/plugins/*.ts`                  | computed                                 | `opencode run --format json`                             |
 
 The table records the state as of December 2026 according to the vendors' documentation. Formats change quickly, so every cell is rechecked when the adapter is written.
 
@@ -547,6 +548,24 @@ The file is no documented format. The description comes from logs that 1.0.129 w
 | Instructions | `system.notification` of the kind `instruction_discovered`, for those that load by path only                                                                 | `instruction.loaded`              |
 | Hooks        | `hook.start` and `hook.end` by event, one pair for calls made at once                                                                                        | `hook.fired` for each call        |
 | Permission   | `permission.completed`; nothing is logged with `--allow-all`                                                                                                 | `permission.requested`            |
+
+### Cursor sessions and runs (research)
+
+The Cursor adapter reads the harness only. What follows was found on 2026-12-26 in the code of `cursor-agent` 2026.12.23 and in the documentation; no session was seen, since that needs an account.
+
+**Transcripts are not enough for traces and Live.**
+
+| Question    | What is there                                                                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Location    | `~/.cursor/projects/<project>/agent-transcripts/<id>/<id>.jsonl`; the code can also write `.txt` and `.json`                                         |
+| Lines       | `{role, message: {content}}` with parts `text` and `tool_use` (`name`, `input`); `turn_ended` with `status` and `error`; `metadata` with an overview |
+| Missing     | times, tokens, the model, ids of tool calls, results of tools, the working directory                                                                 |
+| Differences | thinking is merged into the text, parts that are too large are dropped                                                                               |
+| Stability   | no documented format; the file is written anew, not appended, and old ones are deleted                                                               |
+
+Without results nothing tells whether a call failed; without tokens there is no context size; without times there is no order between a parent and its subagents. A trace could only count which tools, skills and agents were called. Traces and Live stay out until Cursor documents a format or writes more. Hooks (`postToolUse`, `subagentStop`, ...) carry most of this and are the other way to it, but they would have to be added to the harness of the user.
+
+**`cursor-agent -p` is mostly enough for `run`.** With `--output-format stream-json` it writes JSON lines: `system/init` (`cwd`, `session_id`, `model`), `user`, `assistant`, `thinking`, `tool_call` started and completed with `call_id` and `timestamp_ms`, usage of each model call (input, output and cache tokens) and `result` with duration and usage. There is no price, so `--max-cost` would need the prices from elsewhere. It needs a login or `CURSOR_API_KEY`; `CURSOR_CONFIG_DIR` and `CURSOR_DATA_DIR` move its directories. Two things speak against building it now: `cursor-agent` does not read everything the editor reads, so a run would not test the same harness, and it is called the legacy CLI next to `grok`.
 
 ### The `custom` adapter
 
@@ -1881,11 +1900,11 @@ The main risk of the project is its size: seven groups of features, four vendors
 ### Open questions
 
 - [ ] The project name and the CLI name; `daedalyze` is a working name.
-- [ ] Where and in what format Cursor and OpenCode store session logs, and how stable the format is (Codex and Copilot CLI: see the sections on their logs).
+- [ ] Where and in what format OpenCode stores session logs, and how stable the format is (Codex, Copilot CLI and Cursor: see their sections).
 - [x] Whether Copilot CLI has a non-interactive mode with machine-readable output sufficient for `run`. Yes: `copilot -p … --output-format json` writes events as JSON lines (checked with 1.0.129).
 - [ ] Granularity of `Rule`: a list item, a paragraph or extraction by a model.
 - [ ] How to isolate custom `script` graders.
-- [x] Whether a Cursor adapter is needed in the base set. Yes (2026-12-23): statics first, traces and runs after research. Cursor is now Grok Build with a separate terminal program, so there are two adapters, both deferred; see I12 and I13 in [`BACKLOG.md`](BACKLOG.md).
+- [x] Whether a Cursor adapter is needed in the base set. Yes (2026-12-23): statics first, traces and runs after research. Cursor is now Grok Build with a separate terminal program, so there are two adapters: this one reads the harness since 2026-12-26, the other is deferred; see I12 and I13 in [`BACKLOG.md`](BACKLOG.md).
 - [ ] The exchange format with native Claude Code evals: a two-way converter or import only.
 - [ ] A SQLite driver that works the same in the npm package and in the compiled binary.
 
@@ -1900,6 +1919,8 @@ Vendor documentation used to compile the table of base adapters; during implemen
 - [Codex: customization](https://developers.openai.com/codex/concepts/customization)
 - [GitHub Copilot: customization cheat sheet](https://docs.github.com/en/copilot/reference/customization-cheat-sheet)
 - [GitHub Copilot: about hooks](https://docs.github.com/en/copilot/concepts/agents/hooks)
-- [Cursor: skills](https://cursor.com/docs/skills.md)
+- [Cursor (Grok Build): rules](https://docs.grok.com/build/agents-window/rules.md)
+- [Cursor (Grok Build): skills](https://docs.grok.com/build/agents-window/skills.md)
+- [Cursor (Grok Build): hooks](https://docs.grok.com/build/agents-window/hooks.md)
 - [OpenCode: config](https://opencode.ai/docs/config)
 - [OpenCode: plugins](https://opencode.ai/v2/docs/build/plugins)

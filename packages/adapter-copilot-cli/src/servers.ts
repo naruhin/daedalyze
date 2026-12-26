@@ -1,3 +1,4 @@
+import type { Place } from "@daedalyze/adapter-kit";
 import {
   asString,
   markNotLoaded,
@@ -18,7 +19,6 @@ import {
   type Source,
   VENDOR,
 } from "./common.ts";
-import type { Place } from "./places.ts";
 import type { Plugin } from "./plugins.ts";
 import type { Policy } from "./policy.ts";
 

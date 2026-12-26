@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "tracker": { "command": "npx", "args": ["-y", "tracker-mcp"], "env": { "TOKEN": "${env:TRACKER}" } },
+    "docs": { "url": "https://docs.example.com/mcp" }
+  }
+}

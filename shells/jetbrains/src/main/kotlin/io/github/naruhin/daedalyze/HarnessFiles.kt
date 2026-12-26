@@ -7,24 +7,42 @@ import java.nio.file.Path
 /** Which files belong to the harness, and which reported files may be opened: as in shells/vscode/src/{watch,paths}.ts. */
 object HarnessFiles {
     /** Entries of a project root that show it has a harness. */
-    val MARKERS = listOf("CLAUDE.md", "AGENTS.md", ".claude", ".codex", ".mcp.json")
+    val MARKERS = listOf("CLAUDE.md", "AGENTS.md", ".claude", ".codex", ".mcp.json", ".cursor", ".cursorrules", ".github/copilot-instructions.md")
 
     private val EXCLUDED = Regex("""(^|/)(node_modules|\.git)(/|$)""")
-    private val INSTRUCTION = Regex("""(^|/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENTS\.override\.md)$""")
+    private val INSTRUCTION = Regex("""(^|/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENTS\.override\.md|GEMINI\.md)$""")
     private val DIRECTORY = Regex("""(^|/)(\.claude|\.codex|\.agents)(/|$)""")
+
+    /** Directories that hold more than the harness: only the places the adapters of Cursor and Copilot CLI read. */
+    private val SHARED = Regex(
+        """(^|/)(\.cursor|\.github|\.cursor/(rules|skills|agents|commands)(/.*)?|\.cursor/(hooks|mcp)\.json|""" +
+            """\.grok/(skills|agents)(/.*)?|\.github/(instructions|agents|skills|hooks|copilot)(/.*)?|""" +
+            """\.github/(copilot-instructions\.md|mcp\.json))$""",
+    )
     private val CACHE = Regex("""^\.daedalyze/cache(/|$)""")
 
     /** Whether a change of this project-relative path (with `/`) can change the harness. */
     fun isHarnessFile(path: String): Boolean = when {
         path.isEmpty() || path.startsWith("../") || EXCLUDED.containsMatchIn(path) || CACHE.containsMatchIn(path) -> false
-        path == ".mcp.json" || path == ".daedalyze" || path.startsWith(".daedalyze/") -> true
-        else -> INSTRUCTION.containsMatchIn(path) || DIRECTORY.containsMatchIn(path)
+        path == ".mcp.json" || path == ".cursorrules" || path == ".daedalyze" || path.startsWith(".daedalyze/") -> true
+        else -> INSTRUCTION.containsMatchIn(path) || DIRECTORY.containsMatchIn(path) || SHARED.containsMatchIn(path)
     }
 
-    private val USER_DIRS = setOf(".claude", ".codex", ".agents")
+    private val USER_DIRS = setOf(".claude", ".codex", ".agents", ".copilot", ".cursor")
 
     /** Never opened. */
     private val SECRETS = setOf(".claude/.credentials.json", ".codex/auth.json")
+
+    /** In these the account and the sessions are next to the harness: only what the adapters read is opened. */
+    private val ONLY = mapOf(
+        ".copilot" to Regex(
+            """^\.copilot/(copilot-instructions\.md$|(settings|mcp-config)\.json$|(instructions|skills|agents|hooks|installed-plugins)/)""",
+        ),
+        ".cursor" to Regex("""^\.cursor/((mcp|hooks)\.json$|(rules|skills|agents|commands|plugins/local)/)"""),
+    )
+
+    private fun isSecret(path: String): Boolean =
+        path in SECRETS || ONLY[path.substringBefore('/')]?.containsMatchIn(path) == false
 
     /**
      * An existing file the server or the UI named: project-relative and inside
@@ -39,7 +57,7 @@ object HarnessFiles {
         val directory = home.resolve(parts[0])
         val target = inside(directory, parts.drop(1).joinToString("/")) ?: return null
         val real = directory.toRealPath().relativize(target.toRealPath()).joinToString("/").lowercase()
-        return target.takeIf { "${parts[0]}/$real" !in SECRETS }
+        return target.takeIf { !isSecret("${parts[0]}/$real") }
     }
 
     private fun inside(root: Path, file: String): Path? = try {

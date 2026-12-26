@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "tracker": { "command": "tracker-mcp", "args": ["--token", "abc"] },
+    "notes": { "url": "https://notes.example.com/mcp?key=abc", "headers": { "Authorization": "Bearer abc" } }
+  }
+}

@@ -215,6 +215,23 @@ const side = (node: IRNode): DriftSide => ({
 });
 
 /**
+ * What another component of the same vendor stands for: overridden, or with a
+ * text that is loaded from another file. The other one is compared.
+ */
+function replacedIn(ir: HarnessIR, named: ReadonlySet<string>): Set<string> {
+  const ids = new Set(
+    ir.nodes.flatMap(({ id, ext }) =>
+      (ext?.notLoaded === "overridden" || ext?.notLoaded === "same-text") && !named.has(id)
+        ? [id]
+        : [],
+    ),
+  );
+  for (const { type, from, to } of ir.edges)
+    if (type === "contains" && ids.has(from) && !named.has(to)) ids.add(to);
+  return ids;
+}
+
+/**
  * Matches the components of every pair of vendors: manual pairs from the
  * config, then equal keys (names; event and matcher for hooks; the directory
  * for instructions), then equal normalized texts, then the most similar texts
@@ -243,9 +260,10 @@ export async function drift(
   const forbidden = new Set(config.unmatch.map(([a, b]) => pairKey(a, b)));
   const single = new Set(config.single);
 
+  const replaced = replacedIn(ir, new Set(config.match.flat()));
   const entries: Entry[] = [];
   for (const node of ir.nodes) {
-    if (!familyOf(node.kind)) continue;
+    if (!familyOf(node.kind) || replaced.has(node.id)) continue;
     entries.push({ node, key: keyOf(node), text: await comparedText(node, reader) });
   }
   const vendors = [...new Set(entries.map((e) => e.node.vendor))].sort();
@@ -304,7 +322,11 @@ export async function drift(
       const b = right.find((r) => !usedR.has(r) && forced.has(pairKey(a.node.id, r.node.id)));
       if (b) pair(a, b, "manual");
     }
-    // Equal keys; several candidates with one key are told apart by text.
+    // Equal keys; several candidates with one key are told apart by text, on either side.
+    for (const a of free().l) {
+      const b = free().r.find((r) => r.key === a.key && r.text === a.text && allowed(a, r));
+      if (a.key !== undefined && b) pair(a, b, "name");
+    }
     for (const a of free().l) {
       if (a.key === undefined) continue;
       const candidates = free().r.filter((b) => b.key === a.key && allowed(a, b));

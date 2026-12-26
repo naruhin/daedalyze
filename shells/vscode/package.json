@@ -45,6 +45,9 @@
     "workspaceContains:.claude",
     "workspaceContains:.codex",
     "workspaceContains:.mcp.json",
+    "workspaceContains:.cursor",
+    "workspaceContains:.cursorrules",
+    "workspaceContains:.github/copilot-instructions.md",
     "onCommand:daedalyze.open",
     "onCommand:daedalyze.import",
     "onCommand:daedalyze.reload"
@@ -188,7 +191,7 @@
       {
         "view": "daedalyze.components",
         "when": "workbenchState != empty && !daedalyze.noNode",
-        "contents": "No agent setup in this folder yet. Daedalyze looks for CLAUDE.md, AGENTS.md, .claude/, .codex/ and .mcp.json in the first folder of the workspace.\n[Open Daedalyze](command:daedalyze.open)\nIt shows a small CLAUDE.md to start with. Once there is one, it appears here.\n[Reload](command:daedalyze.reload)"
+        "contents": "No agent setup in this folder yet. Daedalyze looks for CLAUDE.md, AGENTS.md, .claude/, .codex/, .cursor/, .mcp.json and the files of Copilot CLI in .github/ in the first folder of the workspace.\n[Open Daedalyze](command:daedalyze.open)\nIt shows a small CLAUDE.md to start with. Once there is one, it appears here.\n[Reload](command:daedalyze.reload)"
       }
     ],
     "walkthroughs": [
@@ -273,7 +276,7 @@
         "daedalyze.userLayer": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Also count your personal files (`~/.claude`, `~/.codex`, `~/.agents`), which agents load in every project. Files with credentials are never opened.",
+          "markdownDescription": "Also count your personal files (`~/.claude`, `~/.codex`, `~/.copilot`, `~/.cursor`, `~/.agents`), which agents load in every project. Files with credentials are never opened.",
           "scope": "window"
         },
         "daedalyze.problems": {

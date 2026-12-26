@@ -75,6 +75,13 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - Fixed: checkboxes and radio buttons of the web UI did not follow the theme in browsers that draw their own, such as Opera GX.
 - Fixed: `dz drift` compared the whole TOML file of a Codex agent, so an agent with the same instructions in Claude Code and Codex
   always counted as diverged. It now compares the instructions, and `dz budget` counts only them for the agent.
+- Cursor (Grok Build): its rules, skills, subagents, commands, hooks and MCP servers are read, also those it takes from `.claude/`, `.codex/` and
+  `.agents/`, with what wins over what, and compared with the other tools. `dz lint` names rules Cursor leaves out, such as a `.md` file in
+  `.cursor/rules`. What is set in the app or by a team is not in files, and the output says so. It follows the documentation and was not compared
+  with a running Cursor; sessions are not read, and nothing is written for it. If you described `.cursor` as a custom source, you can remove that
+  entry; until then its files count once.
+- `dz drift` compares the component that is in effect, not one that another of the same tool replaces, and no longer calls a copy with the
+  same text missing.
 
 ## 0.3.0 (2026-12-26)
 

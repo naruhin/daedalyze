@@ -1,0 +1,5 @@
+---
+alwaysApply: false
+---
+
+- Tag a release only from `main`.

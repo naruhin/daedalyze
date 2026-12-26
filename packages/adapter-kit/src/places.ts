@@ -1,21 +1,13 @@
 import { posix, relative, resolve, sep } from "node:path";
-import {
-  HOME_PREFIX,
-  homeDirOf,
-  isSensitiveHomePath,
-  listDir,
-  managedFile,
-  type RepoRef,
-  readable,
-  readText,
-  realFile,
-  walkLinked,
-} from "@daedalyze/adapter-kit";
 import type { Layer } from "@daedalyze/ir";
+import type { RepoRef } from "./adapter.ts";
+import { listDir, readText, realFile, walkLinked } from "./fs.ts";
+import { managedFile, readable } from "./managed.ts";
+import { HOME_PREFIX, homeDirOf, isSensitiveHomePath } from "./workspace.ts";
 
 export type OnUnread = (path: string, target: "outside" | "missing") => void;
 
-/** A tree of files the CLI reads from: the repository, the home or a directory of the organization. */
+/** A tree of files a vendor reads from: the repository, the home or a directory of the organization. */
 export interface Place {
   layer: Layer;
   /** Its absolute path. */
@@ -103,4 +95,25 @@ export function inside(root: string, path: string): string | null {
 export function absolute(dir: string, from: Base, home: Place | null): string | null {
   if (/^~(?:[\\/]|$)/.test(dir)) return home && resolve(home.root, `.${dir.slice(1)}`);
   return resolve(from.place.root, from.dir, dir);
+}
+
+/** A path in a directory, "" for the root of the place. */
+export const join = (dir: string, name: string): string => (dir === "" ? name : `${dir}/${name}`);
+
+/** The root and every directory down to the launch directory, root first. */
+export const launchPathOf = (launch: string): string[] => [
+  "",
+  ...launch
+    .split("/")
+    .filter(Boolean)
+    .map((_, i, parts) => parts.slice(0, i + 1).join("/")),
+];
+
+/** A path relative to the repository or a plugin, normalised; null for any that leaves it. */
+export function insideRepo(dir: string): string | null {
+  const path = dir
+    .replace(/\\/g, "/")
+    .replace(/^(?:\.\/)+/, "")
+    .replace(/\/+$/, "");
+  return path === "" || /^(?:\/|~|[A-Za-z]:)|(?:^|\/)\.\.(?:\/|$)/.test(path) ? null : path;
 }

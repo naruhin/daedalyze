@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path
 import { adapter as claudeCode } from "@daedalyze/adapter-claude-code";
 import { adapter as codex } from "@daedalyze/adapter-codex";
 import { adapter as copilotCli } from "@daedalyze/adapter-copilot-cli";
+import { adapter as cursor } from "@daedalyze/adapter-cursor";
 import { adapter as custom, usedByPlaces } from "@daedalyze/adapter-custom";
 import {
   CONFIG_FILE,
@@ -67,7 +68,7 @@ import type { ChangedFile } from "./protocol.ts";
  */
 
 /** Built-in adapters. Third-party adapters load only from explicit config (phase 1+). */
-export const ADAPTERS: readonly HarnessAdapter[] = [claudeCode, codex, copilotCli, custom];
+export const ADAPTERS: readonly HarnessAdapter[] = [claudeCode, codex, copilotCli, cursor, custom];
 
 /** An error of configuration or environment: exit code 3, JSON-RPC error `ConfigError`. */
 export class UsageError extends Error {}

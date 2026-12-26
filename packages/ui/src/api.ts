@@ -170,6 +170,15 @@ export function useAutoImport(): void {
   }, [vendors, here, mutate]);
 }
 
+/**
+ * Whether importing sessions can tell the use of the vendor's components. Those of
+ * a custom source are used in the sessions of other vendors. True until the server has said.
+ */
+export function useLogsRead(vendor: string): boolean {
+  const info = useRpc("initialize").data?.vendors.find((v) => v.vendors.includes(vendor));
+  return !info || info.traces || info.adapter === "custom";
+}
+
 /** `workspace/reload`: reads the harness files again. */
 export function useReload() {
   const transport = useTransport();

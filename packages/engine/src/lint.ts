@@ -219,6 +219,19 @@ const sourceRule = (
   },
 });
 
+/** What helps an instruction file that is not loaded, by the reason. */
+const NOT_LOADED: Record<string, string> = {
+  shadowed: "The override file in the same directory replaces it; merge the two or delete one.",
+  setting:
+    "The settings leave only managed instructions on; change the setting or delete the file.",
+  empty: "Delete the empty file or write the guidance into it.",
+  excluded: "Its excludeAgent leaves this agent out; take the field away if that is not meant.",
+  "pattern-outside-directory":
+    "Its patterns start from the root of the repository; write the directory in front of them.",
+  "not-in-editor":
+    "The editor does not read this directory; set the rule in the app, or move it into the repository.",
+};
+
 export const LINT_RULES: readonly LintRule[] = [
   {
     code: "security/remote-script-hook",
@@ -441,24 +454,15 @@ export const LINT_RULES: readonly LintRule[] = [
         if (node.kind !== "instruction" || node.load !== "never" || typeof reason !== "string") {
           return [];
         }
-        // The text is in the context, from the other file.
-        if (reason === "same-text") return [];
+        // The text is in the context, from the other file; or `sources/invalid-metadata` tells it.
+        if (["same-text", "no-metadata", "not-mdc"].includes(reason)) return [];
         return [
           {
             ...at(node),
             message: `${node.source.file} is not loaded (${reason})`,
             recommendation:
-              reason === "shadowed"
-                ? "The override file in the same directory replaces it; merge the two or delete one."
-                : reason === "setting"
-                  ? "The settings leave only managed instructions on; change the setting or delete the file."
-                  : reason === "empty"
-                    ? "Delete the empty file or write the guidance into it."
-                    : reason === "excluded"
-                      ? "Its excludeAgent leaves this agent out; take the field away if that is not meant."
-                      : reason === "pattern-outside-directory"
-                        ? "Its patterns start from the root of the repository; write the directory in front of them."
-                        : "It only applies when the session starts in or below its directory; move shared guidance up.",
+              NOT_LOADED[reason] ??
+              "It only applies when the session starts in or below its directory; move shared guidance up.",
           },
         ];
       });

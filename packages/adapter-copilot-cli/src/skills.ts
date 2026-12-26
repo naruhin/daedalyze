@@ -1,3 +1,4 @@
+import type { Base, OnUnread } from "@daedalyze/adapter-kit";
 import {
   asString,
   countLines,
@@ -9,7 +10,6 @@ import {
 } from "@daedalyze/adapter-kit";
 import type { CommandNode, Edge, SkillNode } from "@daedalyze/ir";
 import { headerOf, join, makeUnique, type Source, VENDOR } from "./common.ts";
-import type { Base, OnUnread } from "./places.ts";
 import type { Policy } from "./policy.ts";
 
 /**

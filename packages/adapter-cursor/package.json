@@ -1,0 +1,36 @@
+{
+  "name": "@daedalyze/adapter-cursor",
+  "version": "0.3.0",
+  "description": "Daedalyze adapter for Cursor",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/naruhin/daedalyze.git",
+    "directory": "packages/adapter-cursor"
+  },
+  "homepage": "https://github.com/naruhin/daedalyze#readme",
+  "bugs": "https://github.com/naruhin/daedalyze/issues",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@daedalyze/adapter-kit": "workspace:*",
+    "@daedalyze/ir": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22.15"
+  }
+}

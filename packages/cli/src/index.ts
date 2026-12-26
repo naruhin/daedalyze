@@ -70,6 +70,7 @@ import {
   budgetView,
   linkedTokens,
   lintView,
+  notInFiles,
   scanView,
 } from "./views.ts";
 
@@ -129,6 +130,7 @@ function scanText(harness: Harness, ir: HarnessIR): string {
       const tokens = counted ? `   ${padStart(group.tokens, 6)} tokens` : "";
       out.push(`  ${pad(key, 28)} ${padStart(group.count, 4)}${tokens}`);
     }
+    if (part.adapter.notInFiles) out.push(`  ${part.adapter.notInFiles}`);
   }
   for (const { adapter, files } of harness.apart)
     out.push(
@@ -199,6 +201,8 @@ function budgetText(reports: { vendor: string; report: BudgetReport }[], nothing
         );
     }
     for (const finding of report.findings) out.push(`  ${finding.level}: ${finding.message}`);
+    const more = notInFiles(vendor);
+    if (more) out.push(`  ${more}`);
     out.push("");
   }
   const method = reports[0]?.report.counter;
@@ -358,7 +362,7 @@ export function program(
       .description("context composition at session start and budget thresholds"),
     ["text", "json"],
   )
-    .option("--vendor <id>", "only this adapter (claude-code, codex, copilot-cli)")
+    .option("--vendor <id>", "only this adapter (claude-code, codex, copilot-cli, cursor)")
     .option("--agent <name>", "only this agent; default: the main agent and every agent")
     .addOption(
       new Option("--tokens <method>", "token counting").choices(["local", "api"]).default("local"),

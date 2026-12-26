@@ -638,6 +638,7 @@ export class HarnessService {
         files: part.files,
         ...(part.adapter.kinds ? { kinds: [...part.adapter.kinds] } : {}),
         traces: Boolean(part.adapter.traceSources && part.adapter.importTrace),
+        ...(part.adapter.notInFiles ? { notInFiles: part.adapter.notInFiles } : {}),
       })),
       tokens: { method: this.counter.method === "api" ? "api" : "local", id: this.counter.id },
       creates: createsOf(harness),

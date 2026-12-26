@@ -123,7 +123,9 @@ export function activate(context: vscode.ExtensionContext): void {
     if (!target) {
       void vscode.window.showWarningMessage(
         `Daedalyze did not open "${file}": it is not a file inside the workspace folder${
-          file.startsWith("~") ? " or the user layer (~/.claude, ~/.codex, ~/.agents)" : ""
+          file.startsWith("~")
+            ? " or the user layer (~/.claude, ~/.codex, ~/.copilot, ~/.cursor, ~/.agents)"
+            : ""
         }.`,
       );
       return;

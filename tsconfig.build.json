@@ -13,6 +13,7 @@
     "packages/adapter-claude-code/src",
     "packages/adapter-codex/src",
     "packages/adapter-copilot-cli/src",
+    "packages/adapter-cursor/src",
     "packages/adapter-custom/src",
     "packages/engine/src",
     "packages/store/src",

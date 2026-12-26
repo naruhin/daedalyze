@@ -32,6 +32,29 @@ const summary = (items: DriftItem[]) =>
   items.map((i) => [i.family, i.status, i.by ?? "-", ...i.sides.map((s) => s.name)]);
 
 describe("drift", () => {
+  it("compares what is in effect, not what it replaces", async () => {
+    const parse = (vendor: string) =>
+      HarnessIR.parse(
+        JSON.parse(readFileSync(join(fixtures, `cursor/expected/${vendor}.ir.json`), "utf8")),
+      );
+    const cursor = parse("cursor");
+    // The other vendor has only the files of `.claude/`, and none of them is replaced there.
+    const other = cursor.nodes
+      .filter((n) => n.source.file.startsWith(".claude/") || n.source.file === "CLAUDE.md")
+      .filter((n) => n.kind !== "rule")
+      .map(
+        ({ ext: _, ...n }) => ({ ...n, id: `v${n.id}`, vendor: "v" }) as (typeof cursor.nodes)[0],
+      );
+    const both = { ...cursor, vendors: ["cursor", "v"], nodes: [...cursor.nodes, ...other] };
+    const { items } = await drift(both, new SourceReader({ root: join(fixtures, "cursor/repo") }));
+    const of = (name: string) =>
+      items.filter((i) => i.sides.some((s) => s.name === name)).map((i) => i.status);
+    expect(of("verifier")).toEqual(["diverged"]);
+    expect(of("release")).toEqual(["diverged"]);
+    // Cursor takes the same text from AGENTS.md.
+    expect(of("CLAUDE.md")).toEqual(["same"]);
+  });
+
   it("pairs components by name, then text, then similarity", async () => {
     const report = await drift(ir, reader());
     expect(report.vendors).toEqual(["claude-code", "codex"]);

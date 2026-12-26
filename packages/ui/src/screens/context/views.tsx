@@ -29,6 +29,8 @@ export interface ItemsModel {
   findings: ReadonlyMap<string, Finding[]>;
   /** Imported sessions of the vendor. */
   sessions: number;
+  /** Whether importing sessions can tell the use. */
+  logsRead: boolean;
   /** Sum of known sizes (without the what-if). */
   total: number;
   /** Origin of the token counts. */
@@ -55,7 +57,7 @@ export function ItemCards({ model }: { model: ItemsModel }) {
           model.lines.length > 2 &&
           line.tokens / Math.max(model.total, 1) >= BIG_SHARE;
         const flag = worstOf(model.findings.get(line.nodeId) ?? []);
-        const use = usageText(line, model.sessions, line.kind);
+        const use = usageText(line, model.sessions, line.kind, model.logsRead);
         const body = node?.tokens?.count;
         const name = node?.name ?? line.name;
         return (

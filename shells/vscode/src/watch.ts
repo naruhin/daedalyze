@@ -4,10 +4,11 @@
  * cannot express the exclusions).
  */
 export const HARNESS_GLOB =
-  "{**/CLAUDE.md,**/CLAUDE.local.md,**/AGENTS.md,**/AGENTS.override.md,.mcp.json,**/.claude,**/.claude/**,**/.codex,**/.codex/**,**/.agents,**/.agents/**,.daedalyze,.daedalyze/**}";
+  "{**/CLAUDE.md,**/CLAUDE.local.md,**/AGENTS.md,**/AGENTS.override.md,**/GEMINI.md,.cursorrules,.mcp.json,**/.claude,**/.claude/**,**/.codex,**/.codex/**,**/.agents,**/.agents/**,**/.cursor,**/.cursor/**,**/.grok/**,**/.github,**/.github/**,.daedalyze,.daedalyze/**}";
 
 const EXCLUDED = /(^|\/)(node_modules|\.git)(\/|$)/;
-const INSTRUCTION = /(^|\/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENTS\.override\.md)$/;
+const INSTRUCTION =
+  /(^|\/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENTS\.override\.md|GEMINI\.md)$/;
 /**
  * The harness directories and everything in them. Nested directories count too:
  * skills of a subdirectory load when a file there is touched. The directory
@@ -15,6 +16,9 @@ const INSTRUCTION = /(^|\/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENTS\.over
  * event for the folder, without its children.
  */
 const DIRECTORY = /(^|\/)(\.claude|\.codex|\.agents)(\/|$)/;
+/** Directories that hold more than the harness: only the places the adapters of Cursor and Copilot CLI read. */
+const SHARED =
+  /(^|\/)(\.cursor|\.github|\.cursor\/(rules|skills|agents|commands)(\/.*)?|\.cursor\/(hooks|mcp)\.json|\.grok\/(skills|agents)(\/.*)?|\.github\/(instructions|agents|skills|hooks|copilot)(\/.*)?|\.github\/(copilot-instructions\.md|mcp\.json))$/;
 /** Our own trace store, run results and token cache change while we work. */
 const CACHE = /^\.daedalyze\/cache(\/|$)/;
 
@@ -25,10 +29,12 @@ export function isHarnessFile(relative: string): boolean {
   if (CACHE.test(path)) return false;
   return (
     path === ".mcp.json" ||
+    path === ".cursorrules" ||
     path === ".daedalyze" ||
     path.startsWith(".daedalyze/") ||
     INSTRUCTION.test(path) ||
-    DIRECTORY.test(path)
+    DIRECTORY.test(path) ||
+    SHARED.test(path)
   );
 }
 

@@ -75,6 +75,15 @@ importers:
         specifier: ^3.3.1
         version: 3.3.1
 
+  packages/adapter-cursor:
+    dependencies:
+      '@daedalyze/adapter-kit':
+        specifier: workspace:*
+        version: link:../adapter-kit
+      '@daedalyze/ir':
+        specifier: workspace:*
+        version: link:../ir
+
   packages/adapter-custom:
     dependencies:
       '@daedalyze/adapter-kit':
@@ -142,6 +151,9 @@ importers:
       '@daedalyze/adapter-copilot-cli':
         specifier: workspace:*
         version: link:../adapter-copilot-cli
+      '@daedalyze/adapter-cursor':
+        specifier: workspace:*
+        version: link:../adapter-cursor
       '@daedalyze/adapter-custom':
         specifier: workspace:*
         version: link:../adapter-custom
@@ -224,6 +236,9 @@ importers:
       '@daedalyze/adapter-copilot-cli':
         specifier: workspace:*
         version: link:../adapter-copilot-cli
+      '@daedalyze/adapter-cursor':
+        specifier: workspace:*
+        version: link:../adapter-cursor
       '@daedalyze/adapter-custom':
         specifier: workspace:*
         version: link:../adapter-custom

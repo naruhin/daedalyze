@@ -1,8 +1,8 @@
 sources:
   - adapter: custom
-    id: cursor-files
-    root: .cursor
-    usedBy: [cursor] # not read by Daedalyze itself
+    id: windsurf-files
+    root: .windsurf
+    usedBy: [windsurf] # not read by Daedalyze itself
     entities:
       instruction:
-        files: ["rules/**/*.mdc"]
+        files: ["rules/**/*.md"]

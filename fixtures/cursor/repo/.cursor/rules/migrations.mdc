@@ -1,0 +1,6 @@
+---
+description: Database migrations: how to write one
+alwaysApply: false
+---
+
+- Every migration must have `up` and `down`.

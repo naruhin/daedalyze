@@ -168,23 +168,23 @@ sources:
 
 ## A tool that Daedalyze does not read
 
-The files of Cursor, Windsurf or Cline, described as a source. Rules are checked and compared with other tools; what is
+The files of Windsurf, Cline or Roo Code, described as a source. Rules are checked and compared with other tools; what is
 in the context at start is not known, so nothing is counted, and `dz lint` says so.
 
 ```text
-.cursor/rules/style.mdc
+.windsurf/rules/style.md
 ```
 
 ```yaml
 # tool-without-an-adapter
 sources:
   - adapter: custom
-    id: cursor-files
-    root: .cursor
-    usedBy: [cursor] # not read by Daedalyze itself
+    id: windsurf-files
+    root: .windsurf
+    usedBy: [windsurf] # not read by Daedalyze itself
     entities:
       instruction:
-        files: ["rules/**/*.mdc"]
+        files: ["rules/**/*.md"]
 ```
 
 ## A harness in the home directory

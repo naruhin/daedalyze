@@ -5,35 +5,48 @@ import type { RepoRef } from "./adapter.ts";
 import { listDir, readText, walk } from "./fs.ts";
 
 /** Entries whose presence marks a directory as a harness root. */
-const ROOT_MARKERS = [".claude", ".codex", ".agents", ".opencode", "CLAUDE.md", "AGENTS.md"];
-
-/** `.github` marks one only with an entry of a harness in it. */
-const GITHUB = ".github";
-const GITHUB_MARKERS = [
-  "copilot-instructions.md",
-  "instructions",
-  "agents",
-  "skills",
-  "hooks",
-  "copilot",
-  "mcp.json",
+const ROOT_MARKERS = [
+  ".claude",
+  ".codex",
+  ".agents",
+  ".opencode",
+  "CLAUDE.md",
+  "AGENTS.md",
+  ".cursorrules",
 ];
+
+/** These mark one only with an entry of a harness in them. */
+const SHARED: Readonly<Record<string, readonly string[]>> = {
+  ".github": [
+    "copilot-instructions.md",
+    "instructions",
+    "agents",
+    "skills",
+    "hooks",
+    "copilot",
+    "mcp.json",
+  ],
+  ".cursor": ["rules", "skills", "agents", "commands", "hooks.json", "mcp.json"],
+};
 
 /**
  * Repo-relative directories that carry harness configuration of any vendor:
- * `.claude/`, `.codex/`, `.agents/`, `.opencode/`, `CLAUDE.md` or `AGENTS.md`,
- * or a `.github/` with files for Copilot.
+ * `.claude/`, `.codex/`, `.agents/`, `.opencode/`, `CLAUDE.md`, `AGENTS.md` or
+ * `.cursorrules`, or a `.github/` with files for Copilot, or a `.cursor/` with
+ * more than settings of the editor.
  * The root is `"."`. Dependency and VCS directories are skipped.
  */
 export async function discoverRoots(repo: RepoRef): Promise<string[]> {
   const roots = new Set<string>();
+  const shared = Object.keys(SHARED);
   const check = async (dir: string): Promise<void> => {
-    const found = await listDir(repo.root, dir, [...ROOT_MARKERS, GITHUB]);
-    const github = found.some((e) => e.name === GITHUB)
-      ? await listDir(repo.root, posix.join(dir, GITHUB), GITHUB_MARKERS)
-      : [];
-    if (github.length > 0 || found.some((e) => e.name !== GITHUB))
+    for (const { name } of await listDir(repo.root, dir, [...ROOT_MARKERS, ...shared])) {
+      const inside = SHARED[name];
+      if (inside && (await listDir(repo.root, posix.join(dir, name), inside)).length === 0)
+        continue;
       roots.add(dir === "" ? "." : dir);
+      return;
+    }
   };
   await check("");
   const dirs = new Set<string>();
@@ -46,11 +59,9 @@ export async function discoverRoots(repo: RepoRef): Promise<string[]> {
     }
     return false;
   });
-  for (const dir of [...dirs].sort()) {
-    if (dir.split("/").some((segment) => ROOT_MARKERS.includes(segment) || segment === GITHUB))
-      continue;
-    await check(dir);
-  }
+  const markers = new Set([...ROOT_MARKERS, ...shared]);
+  for (const dir of [...dirs].sort())
+    if (!dir.split("/").some((segment) => markers.has(segment))) await check(dir);
   return [...roots].sort((a, b) => (a === "." ? -1 : b === "." ? 1 : a.localeCompare(b, "en")));
 }
 
@@ -89,7 +100,7 @@ export function homeDirOf(repo: RepoRef): string {
 
 /**
  * Home-relative paths an adapter must never open: credentials, transcripts,
- * history, caches and per-session state of Claude Code, Codex and Copilot CLI, and where
+ * history, caches and per-session state of Claude Code, Codex, Copilot CLI and Cursor, and where
  * other programs keep keys. Checked on every read and walk of the home
  * directory, so neither a bug in an adapter nor the config of a repository
  * can leak them into the IR.
@@ -106,6 +117,8 @@ const SENSITIVE_HOME = [
   /^\.copilot\/(config|permissions-config|providers)\.json$/,
   /^\.copilot\/(session-store\.db|command-history)/,
   /^\.copilot\/(session-state|logs|mcp-oauth-config|mcp-secrets|plugin-data|ide)(\/|$)/,
+  /^\.cursor\/(?!(?:rules|skills|agents|commands|plugins)(?:\/|$)|(?:mcp|hooks)\.json$).+/,
+  /^\.cursor\/plugins\/(?!local(?:\/|$)).+/,
   /\.heapsnapshot$/,
   /^\.(ssh|gnupg|aws|azure|kube|docker|password-store)(\/|$)/,
   /^\.config\/(gcloud|gh|github-copilot|op)(\/|$)/,

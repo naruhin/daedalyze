@@ -41,3 +41,13 @@ export function wildcardsMeet(a: string, b: string): boolean {
   }
   return below[0] ?? false;
 }
+
+/** `a, b` and lists of globs; a comma inside braces belongs to the glob. */
+export function globList(value: unknown): string[] {
+  const parts = (text: string) => text.match(/(?:\{[^}]*\}|[^,{]|\{)+/g) ?? [];
+  const all = Array.isArray(value) ? value.filter((v) => typeof v === "string") : [value];
+  return all
+    .flatMap((v) => (typeof v === "string" ? parts(v) : []))
+    .map((glob) => glob.trim())
+    .filter(Boolean);
+}

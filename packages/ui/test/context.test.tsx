@@ -67,6 +67,27 @@ const hero = () => screen.getByRole("heading", { level: 1 }).closest("header") a
 const items = () => screen.findByRole("list", { name: "Items loaded at session start" });
 
 describe("Context screen", () => {
+  it("says what is in no file, and asks for no sessions it cannot read", async () => {
+    const init = recorded<InitializeResult>("initialize");
+    const vendors = init.vendors.map((v) => ({
+      ...v,
+      traces: false,
+      notInFiles: "Rules of your team are not counted here.",
+    }));
+    const transport = fakeTransport({
+      initialize: () => ({ ...init, vendors }),
+      "sessions/list": () => ({ total: 0, sessions: [] }),
+      "context/get": (p) => ({
+        ...recorded<ContextResult>("context/get", p as Record<string, unknown>),
+        sessions: 0,
+      }),
+    });
+    renderWith(<ContextScreen />, transport);
+    expect(await screen.findByText("Rules of your team are not counted here.")).toBeTruthy();
+    expect(screen.getByText(/its session logs are not read/)).toBeTruthy();
+    expect(screen.queryByText(/import sessions/)).toBeNull();
+  });
+
   it("shows the loadout of the first agent: header, total, bar and cards", async () => {
     const transport = fakeTransport();
     renderWith(<ContextScreen />, transport);
@@ -443,6 +464,7 @@ describe("Context model", () => {
     expect(usageText({ ...line, usage: undefined }, 0, "agent").text).toBe(
       "Usage unknown: import sessions",
     );
+    expect(usageText({ ...line, usage: undefined }, 0, "agent", false).text).toBe("Usage unknown");
     expect(
       usageText({ ...line, usage: { uses: 0, sessions: 0, observable: true } }, 3, "hook").text,
     ).toBe("Never fired · 0 / 3 sessions");

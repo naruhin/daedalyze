@@ -65,6 +65,8 @@ export interface VendorInfo {
   kinds?: NodeKind[];
   /** The adapter imports session logs. */
   traces: boolean;
+  /** What counts for the vendor but is in no file, as a sentence for the user. */
+  notInFiles?: string;
 }
 
 export interface InitializeResult {

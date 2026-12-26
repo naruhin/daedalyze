@@ -12,6 +12,9 @@
   differ. It names what is lost on the way before anything is written.
 - The **Tests** screen runs scenarios in Docker: it shows the runs, the estimate and the cost limit first, then the progress, and can stop them.
   The key comes from the environment of the IDE.
+- Cursor (Grok Build): its rules, skills, subagents, commands, hooks and MCP servers are shown, also those it takes from `.claude/` and `.codex/`.
+  What is set in the app or by a team is not in files, and Context says so. Its sessions are not read.
+- Fixed: the panel did not refresh after a change of the files of Copilot CLI in `.github/`.
 - Fixed: an agent with the same instructions in Claude Code and Codex always counted as diverged.
 
 ## 0.3.0 (2026-12-26)

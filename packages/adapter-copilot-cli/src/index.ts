@@ -1,14 +1,23 @@
 import { resolve } from "node:path";
 import {
+  absolute,
+  type Base,
   type Detection,
   type HarnessAdapter,
+  homePlace,
+  inside,
+  insideRepo,
   type LayerSet,
   launchDirOf,
   listDir,
+  managedPlace,
   missingHookScripts,
+  type OnUnread,
+  placeOfDir,
   type RepoRef,
   readConfig,
   readText,
+  repoPlace,
   type SourceDiagnostic,
   sortIR,
   unreadLink,
@@ -22,21 +31,11 @@ import { headlessOf } from "./headless.ts";
 import { HOOK_RUNS, hookDirs, hooksOf, hookWords } from "./hooks.ts";
 import { instructionsOf } from "./instructions.ts";
 import { followTrace, liveSessions } from "./live.ts";
-import {
-  absolute,
-  type Base,
-  homePlace,
-  inside,
-  managedPlace,
-  type OnUnread,
-  placeOfDir,
-  repoPlace,
-} from "./places.ts";
 import { type Plugin, pluginsOf } from "./plugins.ts";
 import { managedDir, POLICIES, policyOf } from "./policy.ts";
 import { runs } from "./runs.ts";
 import { serversOf } from "./servers.ts";
-import { insideRepo, readSettings } from "./settings.ts";
+import { readSettings } from "./settings.ts";
 import { COMMAND_DIR, SKILL_DIRS, type SkillPlace, skillFiles, skillsOf } from "./skills.ts";
 import { importTrace, minePrompts, SHELLS, traceSources } from "./trace.ts";
 import { instructionFile, ownParts, write } from "./write.ts";

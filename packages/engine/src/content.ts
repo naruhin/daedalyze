@@ -32,14 +32,14 @@ export class SourceReader {
 }
 
 /** Kinds whose name and description are listed for selection. */
-const LISTED = new Set<IRNode["kind"]>(["skill", "agent", "command"]);
+const LISTED = new Set<IRNode["kind"]>(["skill", "agent", "command", "instruction"]);
 
 /**
  * The text a node puts into the model context, or `null` when it is not known
  * statically or is not context at all.
  *
  * - `name`: the name and the file path.
- * - `metadata` of skills, agents and commands: `name: description`.
+ * - `metadata` of skills, agents, commands and instructions: `name: description`.
  * - `full` of Markdown nodes: the body without frontmatter (frontmatter is
  *   configuration, not prompt), cut to the node's line range when the node
  *   covers only part of its file.
@@ -55,7 +55,9 @@ export async function nodeText(
   if (part === "name")
     return node.kind === "mcpServer" ? null : `${node.name} (${node.source.file})`;
   if (part === "metadata" && LISTED.has(node.kind)) {
-    const description = "description" in node ? (node.description ?? "") : "";
+    const description = String(
+      ("description" in node ? node.description : node.ext?.description) ?? "",
+    );
     return description === "" ? node.name : `${node.name}: ${description}`;
   }
   switch (node.kind) {
@@ -80,7 +82,7 @@ export async function nodeText(
   const [start, end] = node.source.range;
   const whole = start <= 1 && end >= lines.length - (text.endsWith("\n") ? 1 : 0);
   const slice = whole ? text : lines.slice(start - 1, end).join("\n");
-  if (node.kind === "rule" || !node.source.file.endsWith(".md")) return slice;
+  if (node.kind === "rule" || !/\.(?:mdc?|markdown)$/.test(node.source.file)) return slice;
   return whole ? parseFrontmatter(slice).body : slice;
 }
 

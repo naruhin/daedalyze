@@ -296,20 +296,20 @@ with your login: `claude`, `codex` or `copilot`.
 
 ### Supported agents
 
-|                                            | Claude Code | Codex                              | Copilot CLI                        |
-| ------------------------------------------ | ----------- | ---------------------------------- | ---------------------------------- |
-| Instructions, rules, skills, agents, hooks | ✅          | ✅                                 | ✅                                 |
-| MCP servers and plugins                    | ✅          | ✅                                 | ✅                                 |
-| Your personal files, with `--user`         | ✅          | ✅                                 | ✅                                 |
-| Files an organization sets, with `--user`  | ✅          | ✅                                 | ✅                                 |
-| Import of past sessions                    | ✅          | ✅, without hook runs              | ✅                                 |
-| Watching a running session                 | ✅          | ✅, without waits and hook runs    | ✅                                 |
-| Changing the harness                       | ✅          | ✅                                 | ✅                                 |
-| Scenario runs in Docker                    | ✅          | built, not tried with a real model | built, not tried with a real model |
+|                                            | Claude Code | Codex                              | Copilot CLI                        | Cursor (Grok Build)                 |
+| ------------------------------------------ | ----------- | ---------------------------------- | ---------------------------------- | ----------------------------------- |
+| Instructions, rules, skills, agents, hooks | ✅          | ✅                                 | ✅                                 | ✅, not compared with a running one |
+| MCP servers and plugins                    | ✅          | ✅                                 | ✅                                 | ✅, not those of a marketplace      |
+| Your personal files, with `--user`         | ✅          | ✅                                 | ✅                                 | ✅                                  |
+| Files an organization sets, with `--user`  | ✅          | ✅                                 | ✅                                 | hooks only                          |
+| Import of past sessions                    | ✅          | ✅, without hook runs              | ✅                                 | —                                   |
+| Watching a running session                 | ✅          | ✅, without waits and hook runs    | ✅                                 | —                                   |
+| Changing the harness                       | ✅          | ✅                                 | ✅                                 | —                                   |
+| Scenario runs in Docker                    | ✅          | built, not tried with a real model | built, not tried with a real model | —                                   |
 
-Copilot CLI also reads the files of other tools, so it counts as a tool of the repository only when a file is
-written for it, such as `.github/copilot-instructions.md`. Otherwise `dz budget --vendor copilot-cli` shows what it
-would load.
+Copilot CLI and Cursor also read the files of other tools, so each counts as a tool of the repository only when a file is
+written for it, such as `.github/copilot-instructions.md` or `.cursor/rules/style.mdc`. Otherwise `dz budget --vendor copilot-cli`
+or `--vendor cursor` shows what it would load. Rules set in the Cursor app or by a team are not in files, so they are not counted.
 
 A harness in a layout of your own, such as `.ai/` or `~/.ai`, can be described in `.daedalyze/config.yaml`: see
 [Custom harness](docs/custom-harness.md) and the [example configs](docs/custom-harness-examples.md) for eight layouts.
@@ -319,7 +319,7 @@ The exact files and the known gaps are in [Adapters](docs/ADAPTERS.md).
 
 ```mermaid
 flowchart LR
-  config["Harness files<br/>CLAUDE.md, AGENTS.md,<br/>.claude, .codex, .github, .mcp.json"] --> adapters
+  config["Harness files<br/>CLAUDE.md, AGENTS.md,<br/>.claude, .codex, .github, .cursor, .mcp.json"] --> adapters
   logs["Session logs"] --> adapters
   adapters["Adapters<br/>one per vendor"] --> model["One common model"]
   model --> engine["Engine<br/>tokens, lint, coverage, drift"]
@@ -339,7 +339,7 @@ be compared.
 - **Nothing is executed.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
   `dz run`, `dz prove` and `dz optimize --verify`; its MCP servers never run. The one exception is `dz launch`, which starts
   the CLI of the vendor for you, and asks first.
-- **Your personal files only when you ask.** `~/.claude`, `~/.codex`, `~/.copilot` and `~/.agents` count with `--user` or the
+- **Your personal files only when you ask.** `~/.claude`, `~/.codex`, `~/.copilot`, `~/.cursor` and `~/.agents` count with `--user` or the
   setting of the UI. Files with credentials are never opened.
 - **No prompt text from imported sessions.** Import keeps sizes, digests, names and paths.
 
@@ -361,6 +361,7 @@ before 1.0.
 - [x] Starting a harness, also from a blueprint of agents: `dz init`
 - [x] Starting a session on a checked harness: `dz launch`
 - [x] GitHub Copilot CLI, custom harnesses in any layout
+- [x] Cursor: what it loads
 - [x] One command that proves a component: `dz prove`
 - [ ] Scenario runs verified on Codex and Copilot CLI
 - [ ] Comparing models on one harness
@@ -405,6 +406,7 @@ welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities a
 | `@daedalyze/adapter-claude-code` | Config, context, session logs and the headless CLI of Claude Code                              |
 | `@daedalyze/adapter-codex`       | Config, context, rollouts and the headless CLI of Codex                                        |
 | `@daedalyze/adapter-copilot-cli` | Config, context, session logs and the headless CLI of GitHub Copilot CLI                       |
+| `@daedalyze/adapter-cursor`      | Config and context of Cursor (Grok Build)                                                      |
 | `@daedalyze/adapter-custom`      | IR from a neutral layout (e.g. `.ai/`) described in `.daedalyze/config.yaml`                   |
 | `@daedalyze/engine`              | Token counting, context budget, lint rules, SARIF, graph export, binding of logs to the config |
 | `@daedalyze/store`               | Imported sessions and run results in SQLite (`node:sqlite`)                                    |

@@ -1,0 +1,4 @@
+{
+  "enabledPlugins": { "helper@acme": true, "off@acme": false },
+  "hooks": { "Stop": [{ "hooks": [{ "type": "command", "command": "say done" }] }] }
+}

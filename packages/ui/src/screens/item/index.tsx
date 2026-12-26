@@ -8,7 +8,7 @@
 import type { ComponentResult, MarksResult, SessionRef } from "@daedalyze/server/protocol";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { keyOf, useOpener, useRpc, useTransport } from "../../api.ts";
+import { keyOf, useLogsRead, useOpener, useRpc, useTransport } from "../../api.ts";
 import { formatLocation, formatNumber, formatOffset, plural, shortId } from "../../format.ts";
 import {
   agentLabel,
@@ -114,7 +114,10 @@ function useOpenAtFirstUse(nodeId: string): (ref: SessionRef) => void {
   );
 }
 
-function status(data: ComponentResult): {
+function status(
+  data: ComponentResult,
+  logsRead: boolean,
+): {
   word: string;
   tone: "ok" | "dead" | "warn" | "muted";
   detail: string;
@@ -122,7 +125,11 @@ function status(data: ComponentResult): {
   const u = data.usage;
   const hook = data.node.kind === "hook";
   if (!u.vendorSessions)
-    return { word: "No sessions", tone: "muted", detail: "Import sessions to judge its use" };
+    return {
+      word: "No sessions",
+      tone: "muted",
+      detail: logsRead ? "Import sessions to judge its use" : "Its session logs are not read",
+    };
   if (!u.observable)
     return { word: "Not trackable", tone: "muted", detail: "Logs can't show when it is used" };
   if (u.uses === 0 && data.atStart.length > 0)
@@ -170,7 +177,8 @@ function ItemPage({ data }: { data: ComponentResult }) {
   const location = { file: node.source.file, line };
   const open = opener(location);
   const rows = useMemo(() => buildQueue(data.findings, nameOf), [data.findings, nameOf]);
-  const st = status(data);
+  const logsRead = useLogsRead(node.vendor);
+  const st = status(data, logsRead);
   const u = data.usage;
   const hook = node.kind === "hook";
   const description = "description" in node ? node.description : undefined;
@@ -352,8 +360,10 @@ function ItemPage({ data }: { data: ComponentResult }) {
                   </>
                 ) : u.vendorSessions ? (
                   "not visible in logs"
-                ) : (
+                ) : logsRead ? (
                   "no sessions imported"
+                ) : (
+                  "session logs not read"
                 )}
               </span>
             </Panel>
@@ -481,7 +491,9 @@ function ItemPage({ data }: { data: ComponentResult }) {
             ) : (
               <p className="ld-note">
                 {!u.vendorSessions
-                  ? "No sessions imported for this vendor."
+                  ? logsRead
+                    ? "No sessions imported for this vendor."
+                    : "Its session logs are not read."
                   : u.observable
                     ? "Never used in any session."
                     : "Logs can't show this kind of use."}
@@ -503,8 +515,9 @@ function ItemPage({ data }: { data: ComponentResult }) {
             />
             {!u.vendorSessions ? (
               <p className="ld-note">
-                No {vendorLabel(node.vendor)} session is imported yet: import sessions to see its
-                use.
+                {logsRead
+                  ? `No ${vendorLabel(node.vendor)} session is imported yet: import sessions to see its use.`
+                  : `Daedalyze does not read the session logs of ${vendorLabel(node.vendor)}, so its use is not known.`}
               </p>
             ) : sessions.isPending ? (
               <Loading what="sessions" />
