@@ -3,6 +3,11 @@ import type { StructureLink, StructureLinkType } from "@daedalyze/server/protoco
 /** What the link types are called: as a filter, from the source, from the target. */
 export const LINK_META: Record<StructureLinkType, { label: string; out: string; in: string }> = {
   loads: { label: "Loads at start", out: "Loads at start", in: "Loaded at start by" },
+  asks: {
+    label: "Asked for in a text",
+    out: "Asked to hand work to",
+    in: "Is asked for by",
+  },
   canInvoke: { label: "Can invoke", out: "Can invoke", in: "Can be invoked by" },
   canDelegate: { label: "Can delegate", out: "Can delegate to", in: "Takes work from" },
   canUse: { label: "Can use", out: "Can use", in: "Used by" },
@@ -21,6 +26,7 @@ export const LINK_ORDER: readonly StructureLinkType[] = [
   "matches",
   "overrides",
   "scopedTo",
+  "asks",
   "canInvoke",
   "canDelegate",
   "canUse",
@@ -30,16 +36,18 @@ export const LINK_ORDER: readonly StructureLinkType[] = [
 /**
  * How certain a link is, which decides its colour and stroke: `used` the
  * imported sessions went along it; `set` the config makes it so (loaded at
- * start, a file that names another); `can` the model may choose it.
+ * start, a file that names another); `asked` a text asks the model for it, which
+ * can leave it out; `can` the model may choose it.
  */
-export type Relation = "used" | "set" | "can";
+export type Relation = "used" | "set" | "asked" | "can";
 
 /** From the least to the most certain: the order they are drawn in. */
-export const RELATIONS: readonly Relation[] = ["can", "set", "used"];
+export const RELATIONS: readonly Relation[] = ["can", "asked", "set", "used"];
 
 export const RELATION_TOKEN: Record<Relation, string> = {
   used: "--dz-link-used",
   set: "--dz-link-set",
+  asked: "--dz-link-asked",
   can: "--dz-link-can",
 };
 
@@ -47,9 +55,11 @@ export const RELATION_TOKEN: Record<Relation, string> = {
 export const relationOfType = (type: StructureLinkType): Relation =>
   type === "used"
     ? "used"
-    : type === "canInvoke" || type === "canDelegate" || type === "canUse"
-      ? "can"
-      : "set";
+    : type === "asks"
+      ? "asked"
+      : type === "canInvoke" || type === "canDelegate" || type === "canUse"
+        ? "can"
+        : "set";
 
 /**
  * The relation a link is shown with, `undefined` when it is hidden. A used

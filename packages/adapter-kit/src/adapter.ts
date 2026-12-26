@@ -1,4 +1,5 @@
 import type {
+  AgentNode,
   HarnessIR,
   IRNode,
   Layer,
@@ -143,6 +144,16 @@ export interface HookRuns {
   events?: Readonly<Record<string, string>>;
   /** By event as named in the config: the names a matcher may also use for a tool of the logs. */
   tools?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
+}
+
+/** What a vendor says about one component having an agent started. */
+export interface HandsOn {
+  /** `unknown`: the vendor does not say, or it depends on what no file here shows. */
+  can: "yes" | "no" | "unknown";
+  /** What decides it, as a clause: "its list of tools has no Agent". */
+  reason: string;
+  /** The list of tools that would allow it, when the present one does not. */
+  tools?: string[];
 }
 
 /** Names the vendor provides without any config file. */
@@ -770,6 +781,11 @@ export interface HarnessAdapter {
    * in the list of an agent. Absent when one agent cannot be limited.
    */
   readTools?: readonly string[];
+  /**
+   * Whether the vendor lets a component have an agent started. That it does so
+   * is up to the model: only the text asks for it. Absent when it is not known.
+   */
+  handsOn?(from: IRNode, to: AgentNode): HandsOn;
   /** For the preview of a new hook or MCP server. */
   runs?: RunFacts;
   /** JSON Schemas the editor builds its forms from. */

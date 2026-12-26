@@ -32,6 +32,7 @@ import {
   type IRNode,
 } from "@daedalyze/ir";
 import { resolveContext } from "./context.ts";
+import { handsOn } from "./handoff.ts";
 import { headless } from "./headless.ts";
 import {
   agentsOf,
@@ -128,6 +129,7 @@ export const adapter: HarnessAdapter = {
   write,
   instructionFile,
   ownParts,
+  handsOn,
   runs,
   // As named in tool.call events of Codex 0.166-0.175; older sessions also have shell and local_shell.
   builtins: {

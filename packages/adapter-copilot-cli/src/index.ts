@@ -17,6 +17,7 @@ import { type Edge, type HarnessIR, IR_SCHEMA_VERSION, type IRNode } from "@daed
 import { AGENT_DIRS, agentsOf, serverReferences } from "./agents.ts";
 import { join, launchPathOf, VENDOR } from "./common.ts";
 import { resolveContext } from "./context.ts";
+import { handsOn } from "./handoff.ts";
 import { headlessOf } from "./headless.ts";
 import { HOOK_RUNS, hookDirs, hooksOf, hookWords } from "./hooks.ts";
 import { instructionsOf } from "./instructions.ts";
@@ -92,6 +93,7 @@ export const adapter: HarnessAdapter = {
   write,
   instructionFile,
   ownParts,
+  handsOn,
   runs,
   readTools: ["read", "search"],
   // What 1.0.129 offers the model, and what the documentation of December 2026 lists.

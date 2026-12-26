@@ -388,7 +388,9 @@ export function GraphCanvas(props: Props) {
           ? [0.1 * px, (width + 3) * px]
           : st.relation === "can"
             ? [4 * px, 4.5 * px]
-            : [],
+            : st.relation === "asked"
+              ? [11 * px, 4 * px]
+              : [],
       );
       ctx.beginPath();
       ctx.moveTo(st.a.x, st.a.y);
@@ -790,7 +792,9 @@ export function strandText(relation: Relation, strand: Strand): string {
     return n > 1 ? `${LINK_META[t].label.toLowerCase()} (${n})` : LINK_META[t].label.toLowerCase();
   });
   if (relation === "used") types.unshift(`used ${plural(strand.uses, "time")}`);
-  if (strand.assumed) types.push("the vendor docs do not say for sure");
+  if (relation === "asked")
+    types.push(strand.assumed ? "it may not work" : "the model can leave it out");
+  else if (strand.assumed) types.push("the vendor docs do not say for sure");
   const text = types.join(" · ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

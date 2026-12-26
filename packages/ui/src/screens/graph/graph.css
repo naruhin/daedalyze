@@ -5,11 +5,12 @@
  */
 /*
  * The links by how certain they are: used in the sessions, set by the
- * config, only possible. Also told apart by the stroke.
+ * config, asked for in a text, only possible. Also told apart by the stroke.
  */
 :root {
   --dz-link-used: var(--dz-chart-2);
   --dz-link-set: var(--dz-chart-1);
+  --dz-link-asked: var(--dz-chart-4);
   --dz-link-can: var(--dz-muted);
 }
 .dz-gswitches {
@@ -320,6 +321,21 @@ span.dz-gotoggle {
 .dz-sd-group li {
   padding: 2px 0;
   overflow-wrap: anywhere;
+}
+.dz-sd-asked {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 8px;
+  font-size: 12px;
+  color: var(--dz-fg-2);
+}
+.dz-sd-asked q {
+  overflow-wrap: anywhere;
+}
+.dz-sd-asked-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .dz-sd-facts-line {
   font-size: 12px;

@@ -254,6 +254,14 @@ const PARAMS: Record<Method, z.ZodType> = {
     to: vendor,
     description: z.string().max(100_000).optional(),
   }),
+  "handoff/plan": z.strictObject({
+    from: nodeId,
+    to: z.string().max(1000),
+    vendors: z.array(vendor).max(100).optional(),
+    task: z.string().max(10_000).optional(),
+    before: z.string().max(1000).nullable().optional(),
+    remove: z.literal(true).optional(),
+  }),
   "init/plan": initParams,
   "edit/preview": z.union([z.strictObject({ ops: editOps }), z.strictObject({ init: initParams })]),
   "edit/apply": z.union([
@@ -291,6 +299,7 @@ const HANDLERS: Record<Method, Handler> = {
   "rules/get": (s, p) => s.rules(p),
   "create/plan": (s, p) => s.createPlan(p),
   "transfer/plan": (s, p) => s.transferPlan(p),
+  "handoff/plan": (s, p) => s.handOffPlan(p),
   "init/plan": (s, p) => s.initPlan(p),
   "edit/preview": (s, p) => s.editPreview(p),
   "edit/apply": (s, p) => s.editApply(p),

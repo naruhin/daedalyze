@@ -44,6 +44,7 @@ import {
   StoppedError,
 } from "./edit.ts";
 import { matchesSearch, searchWords } from "./event-search.ts";
+import { handOffPlan, handOffsOf } from "./handoff.ts";
 import { hintConfig } from "./hint-config.ts";
 import {
   ADAPTERS,
@@ -94,6 +95,8 @@ import {
   type EventsResult,
   type Finding,
   type FindingsResult,
+  type HandOffParams,
+  type HandOffPlan,
   type HintsResult,
   type ImportParams,
   type ImportProgressNotification,
@@ -772,6 +775,11 @@ export class HarnessService {
     return transferPlan(this.options, params);
   }
 
+  /** Who hands work to whom, changed, as a patch for `edit/preview`. Writes nothing. */
+  handOffPlan(params: HandOffParams): Promise<HandOffPlan> {
+    return handOffPlan(this.options, params);
+  }
+
   /** What a workflow of several agents would create here. Writes nothing. */
   async initPlan(params: InitParams): Promise<InitPlanResult> {
     const plan = await initPlan(this.options, params);
@@ -1368,6 +1376,24 @@ export class HarnessService {
       if (!links.has(k)) links.set(k, { type: e.type, from, to });
     }
 
+    for (const { from: source, to: agent, asked } of await handOffsOf(harness)) {
+      const from = end(source.id);
+      const to = end(agent.id);
+      if (!from || !to) continue;
+      const delegates = links.has(linkKey("canDelegate", from, to));
+      const uses =
+        "agent" in from && !delegates
+          ? index.edges.get(`${from.agent}\u0000${agent.id}`)?.uses
+          : undefined;
+      links.set(linkKey("asks", from, to), {
+        type: "asks",
+        from,
+        to,
+        asked,
+        ...(uses ? { uses } : {}),
+      });
+    }
+
     // The logs: sessions per agent, agents only the logs know, and uses no link explains.
     for (const a of agents) {
       const ran = index.agents.get(a.key)?.sessions.size;
@@ -1425,6 +1451,8 @@ export class HarnessService {
         (a, b) =>
           a.type.localeCompare(b.type) ||
           endText(a.from).localeCompare(endText(b.from)) ||
+          // The steps of a text in their order.
+          (a.asked?.line ?? 0) - (b.asked?.line ?? 0) ||
           endText(a.to).localeCompare(endText(b.to)),
       ),
       sessions,

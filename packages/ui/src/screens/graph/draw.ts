@@ -38,6 +38,7 @@ export function readColors(el: HTMLElement): Colors {
     link: {
       used: v(RELATION_TOKEN.used, "#d18616"),
       set: v(RELATION_TOKEN.set, "#3794ff"),
+      asked: v(RELATION_TOKEN.asked, "#bf5af2"),
       can: v(RELATION_TOKEN.can, muted),
     },
     fg: v("--dz-fg", "#ddd"),

@@ -6,6 +6,8 @@
   vendors of the repository. It shows the files and writes them once you confirm.
 - **Hook** and **MCP server** in the same form. It shows what will run, when and with which rights before the files, and writes no secrets.
 - **Workflow** in the same form: agents that plan, build and review a change, or do a task and check it.
+- **Structure** builds workflows: **Add skill**, **Add agent**, and **Hand work to…** in the details of a component. It shows which links
+  only a text asks for, and whether the vendor allows them.
 - The Vendors screen carries a component over to another vendor: **Copy to Codex** where it is missing, an arrow each way where two
   differ. It names what is lost on the way before anything is written.
 - Fixed: an agent with the same instructions in Claude Code and Codex always counted as diverged.

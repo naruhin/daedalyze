@@ -24,6 +24,7 @@ dz new skill <name> [path] -d "..." --text text.md  # with a text; - reads stand
 dz new instruction CLAUDE.md [path]                 # the path says for which vendor it is
 dz new hook <event> [path] --command "node scripts/check.mjs" --matcher Bash   # what runs comes before the files
 dz new mcp <name> [path] --command "npx -y docs-mcp@1.2.3" --env DOCS_TOKEN    # or --url; secrets by name only
+dz handoff <component> <agent> [path] --task "..."  # a step in its text that hands work to an agent; also --before, --remove
 dz transfer <component> [path] --to codex           # carry it over to another vendor; says what is lost on the way
 
 # Work
@@ -135,6 +136,15 @@ is started to try it.
 - `dz edit --patch` with a hook or a server is held to the same rules.
 
 ## Transferring
+
+`dz handoff <component> <agent>` has a skill, command or agent hand work to an agent. No vendor has a setting for the order of agents, so
+it becomes a numbered step in the text, for every vendor that has both.
+
+- `--task` says what the agent is to do, in a few words. `--before <agent>` and `--last` choose the place; a step that is there moves.
+- `--remove` takes a step away. Words written by hand stay: the output names the file and the line.
+- The output says for each vendor whether it allows this: `allowed`, `NOT SURE` or `NOT ALLOWED`, and why. An agent with a list of tools gets the
+  tool it needs. All of it is only asked for: the model can leave a step out.
+- To build a chain: `dz new skill`, `dz new agent` for each step, then one `dz handoff` for each. On the Structure screen the same are buttons.
 
 `dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule or agent over to `claude-code`, `codex` or
 `copilot-cli`. What is lost on the way comes first, then the files, as with [`dz edit`](#editing); it writes once you confirm.
