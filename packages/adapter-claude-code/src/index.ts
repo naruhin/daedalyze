@@ -353,6 +353,7 @@ async function diagnose(
   layers: LayerSet = DEFAULT_LAYERS,
 ): Promise<SourceDiagnostic[]> {
   const { nodes, diagnostics } = await collect(repo, DEFAULT_LAYERS);
+  const all = layers === DEFAULT_LAYERS ? nodes : (await collect(repo, layers)).nodes;
   const launch = launchDirOf(repo);
   return [
     ...diagnostics,
@@ -362,7 +363,7 @@ async function diagnose(
       variables: { CLAUDE_PROJECT_DIR: launch },
       words: hookWords,
     })),
-    ...(await unrestrictedShell(repo, layers, rangeOfJson)),
+    ...(await unrestrictedShell(repo, all, layers, rangeOfJson)),
   ];
 }
 
