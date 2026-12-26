@@ -23,7 +23,12 @@
         "description": "Reviews a change for correctness and style. Use after code was modified.",
         "developer_instructions": "You review the diff you are given. Report concrete problems with file and line.\nDo not modify files.\n"
       },
-      "description": "Reviews a change for correctness and style. Use after code was modified."
+      "description": "Reviews a change for correctness and style. Use after code was modified.",
+      "ext": {
+        "textAt": [
+          "developer_instructions"
+        ]
+      }
     },
     {
       "id": "codex:hook:project:PreToolUse:^Bash$:0.0",

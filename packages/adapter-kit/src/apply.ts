@@ -64,6 +64,8 @@ export interface FileChange {
   after: string | null;
   /** Set when a link is deleted: where it leads. */
   link?: string;
+  /** Set for a new file that is a script to start. Means nothing on Windows. */
+  executable?: true;
 }
 
 const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code ?? "";
@@ -165,6 +167,7 @@ export async function resolveEdits(
     } else if ("create" in edit) {
       if (change.before !== null || change.after !== null) throw invalid("exists already");
       change.after = edit.create;
+      if (edit.executable) change.executable = true;
     } else {
       if (change.after === null) throw invalid("does not exist");
       const [start, end] = edit.range;
@@ -181,7 +184,10 @@ export async function resolveEdits(
 export function changesDigest(changes: readonly FileChange[]): string {
   const key = [...changes]
     .sort((a, b) => (a.target < b.target ? -1 : a.target > b.target ? 1 : 0))
-    .map((c) => [c.file, c.target, c.link ?? null, c.before, c.after]);
+    .map((c) => [
+      ...[c.file, c.target, c.link ?? null, c.before, c.after],
+      ...(c.executable ? ["executable"] : []),
+    ]);
   return createHash("sha256").update(JSON.stringify(key)).digest("hex");
 }
 
@@ -289,6 +295,11 @@ export async function writeChanges(root: string, changes: readonly FileChange[])
             return true;
           },
         });
+        if (c.executable) {
+          // Whoever may read it may start it, as git does it.
+          const { mode } = await stat(path);
+          await chmod(path, (mode & 0o777) | ((mode & 0o444) >> 2));
+        }
       } else {
         const temp = prepared.get(c) as string;
         const { mode } = await stat(path);

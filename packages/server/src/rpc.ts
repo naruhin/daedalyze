@@ -80,6 +80,15 @@ const editOps = z
           name: z.string().min(1).max(1000),
           fields: z.partialRecord(editField, editValue).optional(),
           text: editText,
+          copies: z
+            .array(
+              z.strictObject({
+                path: z.string().min(1).max(1000),
+                from: z.string().min(1).max(1000),
+              }),
+            )
+            .max(1000)
+            .optional(),
         }),
       ]),
     ]),
@@ -183,6 +192,11 @@ const PARAMS: Record<Method, z.ZodType> = {
     vendors: z.array(vendor).max(100).optional(),
     local: z.boolean().optional(),
   }),
+  "transfer/plan": z.strictObject({
+    id: nodeId,
+    to: vendor,
+    description: z.string().max(100_000).optional(),
+  }),
   "edit/preview": z.strictObject({ ops: editOps }),
   "edit/apply": z.strictObject({ ops: editOps, id: z.string().regex(/^[0-9a-f]{64}$/) }),
 };
@@ -215,6 +229,7 @@ const HANDLERS: Record<Method, Handler> = {
   "tests/get": (s, p) => s.tests(p),
   "rules/get": (s, p) => s.rules(p),
   "create/plan": (s, p) => s.createPlan(p),
+  "transfer/plan": (s, p) => s.transferPlan(p),
   "edit/preview": (s, p) => s.editPreview(p),
   "edit/apply": (s, p) => s.editApply(p),
   "trace/import": (s, p, c) =>

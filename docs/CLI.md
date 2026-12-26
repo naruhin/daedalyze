@@ -20,6 +20,7 @@ dz doctor [path]             # Node.js, config, stores, session logs, Docker, cr
 dz new skill <name> [path] -d "When to use it"      # for every vendor of the repository; also agent, command
 dz new skill <name> [path] -d "..." --text text.md  # with a text; - reads standard input
 dz new instruction CLAUDE.md [path]                 # the path says for which vendor it is
+dz transfer <component> [path] --to codex           # carry it over to another vendor; says what is lost on the way
 
 # Work
 dz launch [vendor] [path]                  # checks the harness, then starts claude, codex or copilot in this terminal
@@ -86,6 +87,22 @@ at session start, and writes once you confirm, as [`dz edit`](#editing) does.
 - An instruction is named by its path: `CLAUDE.md`, `AGENTS.md`, `.claude/rules/api.md`. This works in a repository without
   a harness too; there the other kinds need `--vendor`. `--local` is for `CLAUDE.local.md`.
 - In the web UI and the IDEs the same is a form: **+** in the top bar, or "New component" in the palette (`Ctrl+K`).
+
+## Transferring
+
+`dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule or agent over to `claude-code`, `codex` or
+`copilot-cli`. What is lost on the way comes first, then the files, as with [`dz edit`](#editing); it writes once you confirm.
+
+- Lost is what the other vendor would not understand: fields such as `allowed-tools`, pieces of text such as `$ARGUMENTS`, the
+  model and the tool list of an agent, files of a skill that are no text.
+- If the other vendor has a counterpart, that one gets the text and the description. Its other fields stay as they are, and files
+  next to a skill that differ are named, not replaced.
+- A command becomes a skill for Codex, which has no commands in a repository. A skill needs a description: give one with `-d`.
+- A rule, found by a part of its text, goes into the counterpart of its file.
+- It is refused with the reason when the vendor reads the file itself, as Copilot CLI does with `.claude/skills`, when it has the same
+  already, or when it has no place for it, such as an instruction for path patterns in Codex.
+- `--from` picks the vendor when several have a component of that name. Hooks and MCP servers cannot be carried over yet.
+- After a transfer without losses `dz drift` calls the two the same. In the web UI and the IDEs the buttons are on the Vendors screen.
 
 ## Launching
 

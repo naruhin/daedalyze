@@ -37,7 +37,7 @@ import { serversOf } from "./servers.ts";
 import { insideRepo, readSettings } from "./settings.ts";
 import { COMMAND_DIR, SKILL_DIRS, type SkillPlace, skillFiles, skillsOf } from "./skills.ts";
 import { importTrace, minePrompts, SHELLS, traceSources } from "./trace.ts";
-import { write } from "./write.ts";
+import { instructionFile, ownParts, write } from "./write.ts";
 
 export { resolveContext } from "./context.ts";
 export { COPILOT_CLI_VERSION } from "./headless.ts";
@@ -89,6 +89,8 @@ export const adapter: HarnessAdapter = {
   followTrace,
   headless: headlessOf(parse),
   write,
+  instructionFile,
+  ownParts,
   // What 1.0.129 offers the model, and what the documentation of December 2026 lists.
   builtins: {
     tools: [

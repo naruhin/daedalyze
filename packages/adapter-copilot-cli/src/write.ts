@@ -4,6 +4,7 @@ import {
   type EditValue,
   editFrontmatter,
   type FieldPlace,
+  fieldsOutsideIR,
   type HarnessAdapter,
   isPlainName,
   isSkillName,
@@ -171,6 +172,23 @@ function create(op: CreateFile): { file: string; text: TextEdit } | Cannot {
   }
   return { file, text: markdownComponent(metadata, text) };
 }
+
+/** AGENTS.md of a directory, which others read too, or a file of `.github/instructions` for what paths match. */
+export const instructionFile: NonNullable<HarnessAdapter["instructionFile"]> = ({
+  dir,
+  name,
+  paths,
+}) =>
+  paths
+    ? `.github/instructions/${name}.instructions.md`
+    : dir
+      ? `${dir}/AGENTS.md`
+      : ".github/copilot-instructions.md";
+
+export const ownParts: NonNullable<HarnessAdapter["ownParts"]> = (node) => ({
+  fields: fieldsOutsideIR(node, ["applyTo"]),
+  syntax: [],
+});
 
 export const write: NonNullable<HarnessAdapter["write"]> = (ir, patch, repo) =>
   patchEdits(ir, patch, repo, {

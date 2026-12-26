@@ -213,6 +213,15 @@ describe("writing changes", () => {
     expect(statSync(join(root, "run.sh")).mode & 0o777).toBe(0o755);
   });
 
+  it.skipIf(process.platform === "win32")("makes a new script executable", async () => {
+    await applyFileEdits(root, [
+      { file: "go.sh", create: "go\n", executable: true },
+      { file: "plain.sh", create: "go\n" },
+    ]);
+    expect(statSync(join(root, "go.sh")).mode & 0o100).toBe(0o100);
+    expect(statSync(join(root, "plain.sh")).mode & 0o111).toBe(0);
+  });
+
   it("stops before the first write when a file changed since", async () => {
     put("a.md", "1\n2\n");
     put("b.md", "1\n2\n");

@@ -6,6 +6,7 @@ import {
   editFrontmatter,
   eventMapPath,
   type FieldPlace,
+  fieldsOutsideIR,
   type HarnessAdapter,
   isPlainName,
   isSkillName,
@@ -134,6 +135,17 @@ function text(node: IRNode): TextPlace | { cannot: string } {
       return { cannot: `a ${node.kind} has no text` };
   }
 }
+
+/** Codex has one AGENTS.md for a directory, and nothing for files by pattern. */
+export const instructionFile: NonNullable<HarnessAdapter["instructionFile"]> = ({ dir, paths }) =>
+  paths
+    ? { cannot: "Codex cannot limit an instruction to the files a pattern matches" }
+    : `${dir ? `${dir}/` : ""}AGENTS.md`;
+
+export const ownParts: NonNullable<HarnessAdapter["ownParts"]> = (node) => ({
+  fields: fieldsOutsideIR(node, ["developer_instructions"]),
+  syntax: [],
+});
 
 export const write: NonNullable<HarnessAdapter["write"]> = (ir, patch, repo) =>
   patchEdits(ir, patch, repo, {

@@ -8,7 +8,6 @@ describe("groupFindings", () => {
     const { findings } = recorded("findings/list");
     const grouped = groupFindings(findings);
     expect([...grouped.keys()].sort()).toEqual([
-      ".claude/agents/code-reviewer.md",
       ".claude/commands/release-notes.md",
       ".claude/settings.json",
       "CLAUDE.md",

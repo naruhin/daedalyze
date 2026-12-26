@@ -5,11 +5,13 @@ import {
   editFrontmatter,
   eventMapPath,
   type FieldPlace,
+  fieldsOutsideIR,
   type HarnessAdapter,
   isPlainName,
   isSkillName,
   type MetadataChange,
   markdownComponent,
+  matchesIn,
   patchEdits,
   type Removal,
   type TextEdit,
@@ -142,6 +144,29 @@ function create(op: CreateFile): { file: string; text: TextEdit } | { cannot: st
   }
   return { file, text: markdownComponent(metadata, text) };
 }
+
+/** CLAUDE.md of a directory, or a file of `.claude/rules` for what paths match. */
+export const instructionFile: NonNullable<HarnessAdapter["instructionFile"]> = ({
+  dir,
+  name,
+  paths,
+}) => `${dir && !paths ? `${dir}/` : ""}${paths ? `.claude/rules/${name}.md` : "CLAUDE.md"}`;
+
+/** Arguments and values Claude Code puts in, output of a command, imports of a file. */
+const SYNTAX = {
+  called: [/\$ARGUMENTS\b(?:\[\d+\])?/g, /(?<=^|\s)!`[^`\n]+`/gm],
+  any: [/\$\{CLAUDE_\w+\}/g],
+  instruction: [/(?<=^|\s)@(?:~\/|\.{1,2}\/)?[\w-][\w./-]*\.\w+\b/gm],
+};
+
+export const ownParts: NonNullable<HarnessAdapter["ownParts"]> = (node, text) => ({
+  fields: fieldsOutsideIR(node),
+  syntax: matchesIn(text, [
+    ...SYNTAX.any,
+    ...(node.kind === "skill" || node.kind === "command" ? SYNTAX.called : []),
+    ...(node.kind === "instruction" ? SYNTAX.instruction : []),
+  ]),
+});
 
 export const write: NonNullable<HarnessAdapter["write"]> = (ir, patch, repo) =>
   patchEdits(ir, patch, repo, { vendor: "claude-code", remove: removal, text, field, create });

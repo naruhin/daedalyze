@@ -190,6 +190,25 @@
   white-space: nowrap;
 }
 
+.dz-vcopies {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+.dz-vcopy {
+  min-width: 26px;
+  height: 24px;
+  border: 1px solid var(--dz-border-strong);
+  border-radius: var(--dz-radius);
+  background: var(--dz-bg);
+  color: var(--dz-fg-2);
+  cursor: pointer;
+}
+.dz-vcopy:is(:hover, :focus-visible) {
+  border-color: var(--c);
+  color: var(--dz-fg);
+}
 .dz-vempty {
   display: grid;
   place-items: center;
@@ -251,6 +270,10 @@
   .dz-vrow {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
+  }
+  /* The pair stands one above the other. */
+  .dz-vcopy {
+    transform: rotate(90deg);
   }
   .dz-vs-side[data-right] {
     flex-direction: row;

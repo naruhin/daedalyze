@@ -965,6 +965,7 @@ export interface Methods {
   "tests/get": [TestsParams | undefined, TestsResult];
   "rules/get": [RulesParams | undefined, RulesResult];
   "create/plan": [NewComponent, CreatePlan];
+  "transfer/plan": [TransferParams, TransferPlan];
   "edit/preview": [EditParams, EditResult];
   "edit/apply": [EditApplyParams, EditApplied];
 }
@@ -1059,6 +1060,40 @@ export interface NewComponent {
   /** The layer that is not shared with others. */
   local?: boolean;
 }
+
+/** Kinds that can be carried over to another vendor. */
+export const TRANSFER_KINDS = ["instruction", "rule", "skill", "command", "agent"] as const;
+
+/** `transfer/plan`: carry a component over to another vendor. */
+export interface TransferParams {
+  id: string;
+  /** Vendor that gets it. */
+  to: string;
+  /** For a component without one, where the target needs it. */
+  description?: string;
+}
+
+/** Something of the component the other vendor will not have. */
+export interface TransferLoss {
+  what: string;
+  reason: string;
+}
+
+export type TransferPlan =
+  | {
+      patch: { ops: IRPatchOp[] };
+      /** The counterpart that is changed; absent when a new component is made. */
+      replaces?: string;
+      losses: TransferLoss[];
+      notes: string[];
+      /** `drift` calls the two the same afterwards. */
+      same: boolean;
+    }
+  | {
+      refused: string;
+      /** It can be done once this is given. */
+      needs?: "description";
+    };
 
 /** A vendor something can be created for. */
 export interface Creates {

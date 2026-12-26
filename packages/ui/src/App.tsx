@@ -12,6 +12,7 @@ import { CommandPalette } from "./shell/Palette.tsx";
 import { SCREENS } from "./shell/routes.tsx";
 import { SessionNameDialog } from "./shell/SessionName.tsx";
 import { TopBar } from "./shell/TopBar.tsx";
+import { TransferDialog } from "./shell/TransferDialog.tsx";
 import { ROUTE_TITLES, useUi } from "./store.ts";
 
 /**
@@ -42,6 +43,7 @@ export function App() {
       <CommandPalette />
       <FixDialog />
       <NewDialog />
+      <TransferDialog />
       <SessionNameDialog />
       <HelpDialog />
     </div>

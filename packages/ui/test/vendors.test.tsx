@@ -25,8 +25,8 @@ describe("Vendors model", () => {
     const rows = pairRows(drift(), "claude-code", "codex");
     expect(rows).toHaveLength(13);
     expect(countStatuses(rows)).toEqual({
-      same: 8,
-      diverged: 2,
+      same: 9,
+      diverged: 1,
       only: 3,
       intended: 0,
       noCounterpart: 0,
@@ -77,8 +77,8 @@ describe("Vendors screen", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Claude Code" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Codex" })).toBeTruthy();
-    expect(screen.getByText("= 8 identical")).toBeTruthy();
-    expect(screen.getByText("≠ 2 out of sync")).toBeTruthy();
+    expect(screen.getByText("= 9 identical")).toBeTruthy();
+    expect(screen.getByText("≠ 1 out of sync")).toBeTruthy();
     expect(screen.getByText("○ 3 in one vendor only")).toBeTruthy();
     await waitFor(() => expect(screen.getAllByText("152").length).toBeGreaterThan(0));
     expect(screen.getByText("≠ 96%")).toBeTruthy();
@@ -106,7 +106,7 @@ describe("Vendors screen", () => {
   it("hides the matches with Only differences", async () => {
     renderWith(<VendorsScreen />);
     await screen.findByText("≠ 96%");
-    expect(screen.getAllByText("= same").length).toBe(8);
+    expect(screen.getAllByText("= same").length).toBe(9);
     fireEvent.click(screen.getByRole("radio", { name: "Only differences" }));
     expect(screen.queryAllByText("= same")).toHaveLength(0);
     expect(screen.queryByRole("heading", { name: "MCP servers" })).toBeNull();

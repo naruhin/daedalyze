@@ -112,7 +112,7 @@ describe("daedalyze report", () => {
     expect(stdout).toContain(
       "[`.claude/skills/new-skill/SKILL.md:1`](https://example.test/blob/abc/.claude/skills/new-skill/SKILL.md#L1)",
     );
-    expect(stdout).toContain("Claude Code and Codex side by side: 2 differ");
+    expect(stdout).toContain("Claude Code and Codex side by side: 1 differ");
   });
 
   it("says so when no agent's context changed", async () => {

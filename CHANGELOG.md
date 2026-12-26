@@ -15,6 +15,12 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   login. An error of `lint` or a crossed budget stops the start, `--force` starts anyway, `--check` only checks. `--live` opens
   the Live screen for this session, and what is after `--` goes to the CLI. It is no sandbox, so it lists the hooks and
   MCP servers of the repository and asks before the first start there.
+- `dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule or agent over to Claude Code, Codex or Copilot
+  CLI. It names first what is lost on the way, then shows the files and writes them once you confirm. A counterpart that is there gets
+  the text; without one a new component is made, with the text files next to a skill.
+- The Vendors screen has the same as buttons: **Copy to Codex** where a component is missing, an arrow each way where two differ.
+- Fixed: `dz drift` compared the whole TOML file of a Codex agent, so an agent with the same instructions in Claude Code and Codex
+  always counted as diverged. It now compares the instructions, and `dz budget` counts only them for the agent.
 
 ## 0.3.0 (2026-12-26)
 

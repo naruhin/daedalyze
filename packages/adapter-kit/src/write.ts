@@ -1,4 +1,4 @@
-import { dirname } from "node:path";
+import { dirname, posix } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { HarnessIR, HookNode, IRNode } from "@daedalyze/ir";
 import { applyEdits, type JSONPath, modify } from "jsonc-parser";
@@ -13,7 +13,7 @@ import type {
   WriteResult,
 } from "./adapter.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
-import { countLines, linkTarget, readText, walk } from "./fs.ts";
+import { countLines, isExecutable, linkTarget, readText, walk } from "./fs.ts";
 import { changedLines } from "./lines.ts";
 import { addRule, editBody, editRule, type MetadataChange, type TextEdit } from "./metadata.ts";
 
@@ -65,6 +65,30 @@ type Cannot = { cannot: string };
 
 /** A `create` operation other than that of a rule, which goes into an existing file. */
 export type CreateFile = Extract<IRPatchOp, { op: "create"; name: string }>;
+
+/** Metadata of a component that the IR has a field for, by the usual names. */
+const IN_THE_IR: Partial<Record<IRNode["kind"], readonly string[]>> = {
+  instruction: ["paths"],
+  skill: ["name", "description"],
+  command: ["name", "description"],
+  agent: ["name", "description", "tools", "model"],
+};
+
+/** Names of the metadata of a component the IR has no field for; `known` are names of this vendor it has. */
+export function fieldsOutsideIR(node: IRNode, known: readonly string[] = []): string[] {
+  const { raw } = node;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return [];
+  const inIR = [...(IN_THE_IR[node.kind] ?? []), ...known];
+  return Object.keys(raw).filter((key) => !inIR.includes(key));
+}
+
+/** Every different match of the patterns in a text, code included. */
+export const matchesIn = (text: string, patterns: readonly RegExp[]): string[] => [
+  ...new Set(patterns.flatMap((p) => [...text.matchAll(p)].map((m) => m[0].trim()))),
+];
+
+/** Text that cannot be copied as text: it is no UTF-8, or has a zero byte. */
+export const isBinary = (text: string): boolean => /[\0\uFFFD]/.test(text);
 
 /** What the operations of a patch mean in the files of one vendor. */
 export interface PatchRules {
@@ -127,6 +151,7 @@ export async function patchEdits(
   const refused: WriteRefusal[] = [];
   const deleted = new Set<string>();
   const created = new Map<string, string>();
+  const executable = new Set<string>();
   /** Values deleted at a path, by file. */
   const values = new Map<string, { ops: number[]; paths: JSONPath[]; edit: ValueRemover }>();
   const claims: Claim[] = [];
@@ -139,6 +164,36 @@ export async function patchEdits(
       texts.set(file, text === null ? null : toLf(text));
     }
     return texts.get(file) ?? null;
+  };
+
+  /** The files that go next to a new skill. Only what belongs to a skill can be copied. */
+  const copiesOf = async (
+    op: CreateFile,
+    file: string,
+  ): Promise<{ files: [string, string][] } | Cannot> => {
+    const files: [string, string][] = [];
+    if (op.copies?.length && op.kind !== "skill")
+      return { cannot: "only a skill has files next to it" };
+    for (const { path, from } of op.copies ?? []) {
+      const to = `${posix.dirname(file)}/${path}`;
+      const owner = ir.nodes.find(
+        (n) =>
+          n.kind === "skill" &&
+          !outsideReason(n) &&
+          n.source.file.endsWith("/SKILL.md") &&
+          from.startsWith(`${posix.dirname(n.source.file)}/`),
+      );
+      if (!isPlainPath(from) || !owner) return { cannot: `${from} is no file of a skill` };
+      if (!isPlainPath(path) || created.has(to) || to === file)
+        return { cannot: `${path} cannot be put next to it` };
+      if ((await textOf(to)) !== null) return { cannot: `${to} exists already` };
+      const text = await readText(repo.root, from);
+      if (text === null) return { cannot: `${from} does not exist` };
+      if (isBinary(text)) return { cannot: `${from} is no text` };
+      files.push([to, text]);
+      if (await isExecutable(repo.root, from)) executable.add(to);
+    }
+    return { files };
   };
 
   for (const [index, op] of patch.ops.entries()) {
@@ -215,7 +270,14 @@ export async function patchEdits(
         )
       )
         cannot("there is one of this name already");
-      else created.set(made.file, made.text);
+      else {
+        const copies = await copiesOf(op, made.file);
+        if ("cannot" in copies) cannot(copies.cannot);
+        else {
+          created.set(made.file, made.text);
+          for (const [file, text] of copies.files) created.set(file, text);
+        }
+      }
       continue;
     }
     const node = ir.nodes.find((n) => n.id === op.id);
@@ -380,7 +442,11 @@ export async function patchEdits(
   for (const { edit } of accepted) if (edit) edits.push(edit);
   edits.push(...removedValues);
   for (const [file, text] of [...created].sort(([a], [b]) => (a < b ? -1 : 1)))
-    edits.push({ file, create: text });
+    edits.push({
+      file,
+      create: text,
+      ...(executable.has(file) ? { executable: true as const } : {}),
+    });
   return { edits };
 }
 

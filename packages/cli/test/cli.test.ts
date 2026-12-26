@@ -180,7 +180,7 @@ describe("daedalyze budget", () => {
     const out = JSON.parse(stdout);
     expect(out.reports).toHaveLength(1);
     expect(out.reports[0].vendor).toBe("codex");
-    expect(out.reports[0].report.total).toBe(209);
+    expect(out.reports[0].report.total).toBe(180);
   });
 
   it("exits 1 when a threshold is exceeded", async () => {
@@ -230,12 +230,15 @@ describe("daedalyze drift", () => {
   it("lists diverged and one-vendor components, and the same ones with --all", async () => {
     const { code, stdout } = await daedalyze("drift", repo("basic"));
     expect(code).toBe(EXIT.ok);
-    expect(stdout).toContain("claude-code ↔ codex: 8 same, 2 diverged, 3 in one only");
-    expect(stdout).toMatch(/agent\s+code-reviewer .* ↔ {2}reviewer .* 0\.92, by similar/);
+    expect(stdout).toContain("claude-code ↔ codex: 9 same, 1 diverged, 3 in one only");
+    expect(stdout).toMatch(/instruction CLAUDE\.md .* ↔ {2}AGENTS\.md .* 0\.96/);
     expect(stdout).toContain("command     release-notes (.claude/commands/release-notes.md:1)");
     expect(stdout).toContain("PostToolUse Edit|Write → npx biome format --write");
-    expect(stdout).toContain("8 same (--all lists them)");
-    expect((await daedalyze("drift", repo("basic"), "--all")).stdout).toContain("same:");
+    expect(stdout).toContain("9 same (--all lists them)");
+    // Of the agents the instructions are compared, not the TOML of the one with the Markdown of the other.
+    expect((await daedalyze("drift", repo("basic"), "--all")).stdout).toMatch(
+      /same:[\s\S]*agent\s+code-reviewer .* ↔ {2}reviewer .* 1\.00, by text/,
+    );
   });
 
   it("prints JSON and fails on findings at the chosen level", async () => {
@@ -252,7 +255,7 @@ describe("daedalyze drift", () => {
     expect(out.formatVersion).toBe(FORMAT_VERSION);
     expect(out.vendors).toEqual(["claude-code", "codex"]);
     expect(out.findings.filter((f: { code: string }) => f.code === "drift/diverged")).toHaveLength(
-      2,
+      1,
     );
   });
 

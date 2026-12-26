@@ -72,7 +72,10 @@ export async function nodeText(
   if (text === null) return null;
   // Prose held in a JSON or TOML string: the adapter says where, line ranges cannot.
   if (node.kind === "rule" && /\.(?:json|toml)$/.test(node.source.file)) return node.text;
-  if (Array.isArray(node.ext?.textAt)) return textAt(text, node.ext.textAt);
+  if (Array.isArray(node.ext?.textAt))
+    return node.source.file.endsWith(".toml")
+      ? valueAt(node.raw, node.ext.textAt)
+      : textAt(text, node.ext.textAt);
   const lines = text.split("\n");
   const [start, end] = node.source.range;
   const whole = start <= 1 && end >= lines.length - (text.endsWith("\n") ? 1 : 0);
@@ -81,11 +84,15 @@ export async function nodeText(
   return whole ? parseFrontmatter(slice).body : slice;
 }
 
+function valueAt(data: unknown, path: unknown[]): string | null {
+  let value = data;
+  for (const key of path) value = (value as Record<string, unknown> | undefined)?.[String(key)];
+  return typeof value === "string" ? value : null;
+}
+
 function textAt(json: string, path: unknown[]): string | null {
   try {
-    let value: unknown = JSON.parse(json);
-    for (const key of path) value = (value as Record<string, unknown> | undefined)?.[String(key)];
-    return typeof value === "string" ? value : null;
+    return valueAt(JSON.parse(json), path);
   } catch {
     return null;
   }

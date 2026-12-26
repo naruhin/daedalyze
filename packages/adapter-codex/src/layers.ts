@@ -489,6 +489,10 @@ function agentNode(
     raw: kept,
     ...(description ? { description } : {}),
     ...(model ? { model } : {}),
+    // The rest of the file is metadata, which the instructions are not to be compared or counted with.
+    ...(typeof raw.developer_instructions === "string"
+      ? { ext: { textAt: ["developer_instructions"] } }
+      : {}),
   };
 }
 
@@ -509,13 +513,13 @@ async function declaredAgents(place: ConfigDir): Promise<AgentNode[]> {
     // Without a file, or with one that is out of reach, the table is all there is.
     if (file === undefined || (await place.outside(file))) {
       const node = agentNode(place, name, table, inConfig);
-      nodes.push({ ...node, ext: { ...IMPRECISE, ...declared } });
+      nodes.push({ ...node, ext: { ...node.ext, ...IMPRECISE, ...declared } });
       continue;
     }
     const text = await place.read(file);
     if (text === null) {
       const node = agentNode(place, name, table, inConfig);
-      node.ext = { ...IMPRECISE, ...declared };
+      node.ext = { ...node.ext, ...IMPRECISE, ...declared };
       markNotLoaded(node, "missing-file", { missingFile: file });
       nodes.push(node);
       continue;
@@ -530,7 +534,7 @@ async function declaredAgents(place: ConfigDir): Promise<AgentNode[]> {
         range: [1, countLines(text)],
       },
     );
-    nodes.push({ ...node, ext: declared });
+    nodes.push({ ...node, ext: { ...node.ext, ...declared } });
   }
   return nodes;
 }

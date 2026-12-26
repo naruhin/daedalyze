@@ -121,7 +121,7 @@ describe("Context screen", () => {
         /none: every item the logs can show was used/,
       ),
     ).toBeTruthy();
-    await waitFor(() => expect(within(tile("To fix") as HTMLElement).getByText("3")).toBeTruthy());
+    await waitFor(() => expect(within(tile("To fix") as HTMLElement).getByText("2")).toBeTruthy());
     expect(within(tile("Sessions") as HTMLElement).getByText("2")).toBeTruthy();
     useSessionsList.setState({ scrollTop: 300 });
     fireEvent.click(
@@ -139,9 +139,9 @@ describe("Context screen", () => {
     expect(within(guide).getByText("0 of 3 done")).toBeTruthy();
     // One line with the next step; the others unfold.
     expect(within(guide).getByText(/Next: set a token limit/)).toBeTruthy();
-    expect(within(guide).queryByText(/^3 to fix/)).toBeNull();
+    expect(within(guide).queryByText(/^2 to fix/)).toBeNull();
     fireEvent.click(within(guide).getByRole("button", { name: "All steps" }));
-    expect(within(guide).getByText(/^3 to fix/)).toBeTruthy();
+    expect(within(guide).getByText(/^2 to fix/)).toBeTruthy();
     fireEvent.click(within(guide).getByRole("button", { name: "Show the setting" }));
     const snippet = await screen.findByText(/^budgets:/);
     await waitFor(() => expect(document.activeElement?.contains(snippet)).toBe(true));

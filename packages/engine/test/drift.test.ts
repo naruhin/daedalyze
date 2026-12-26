@@ -39,8 +39,9 @@ describe("drift", () => {
       summary(report.items.filter((i) => i.status === status));
     expect(byStatus("diverged")).toEqual([
       ["instruction", "diverged", "name", "CLAUDE.md", "AGENTS.md"],
-      ["agent", "diverged", "similar", "code-reviewer", "reviewer"],
     ]);
+    // The instructions of an agent are compared, not the TOML around them.
+    expect(byStatus("same")).toContainEqual(["agent", "same", "text", "code-reviewer", "reviewer"]);
     // The path-scoped rule file and the nested AGENTS.md cover the same directory.
     expect(byStatus("same")).toContainEqual([
       "instruction",
@@ -64,10 +65,23 @@ describe("drift", () => {
     ]);
     expect(report.findings.map((f) => f.code).sort()).toEqual([
       "drift/diverged",
-      "drift/diverged",
       "drift/missing",
       "drift/missing",
       "drift/missing",
+    ]);
+
+    const nodes = ir.nodes.map((n) =>
+      n.id === "codex:agent:project:reviewer"
+        ? { ...n, description: "Reviews a change for correctness. Use after code was modified." }
+        : n,
+    );
+    const { items } = await drift({ ...ir, nodes }, reader());
+    expect(summary(items)).toContainEqual([
+      "agent",
+      "diverged",
+      "similar",
+      "code-reviewer",
+      "reviewer",
     ]);
   });
 
