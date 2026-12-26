@@ -1,0 +1,13 @@
+{"id":"claude-code:agent:project:planner","load":"on-invoke","tokens":5,"text":"d3e7ea9654404251","settings":"7e05b739afe838c0"}
+{"id":"claude-code:agent:project:reviewer","load":"on-invoke","tokens":5,"text":"92f677837be0f27e","settings":"093ff0ef0ff07f59"}
+{"id":"claude-code:agent:user:planner","personal":true,"outside":true,"load":"never","tokens":4,"text":"5545f88d9b6fc20f","settings":"d33075347b2ac70c","notLoaded":"overridden","overriddenBy":"claude-code:agent:project:planner"}
+{"id":"claude-code:command:project:lint-fix","load":"never","tokens":6,"text":"b29eaba84c7d52da","settings":"ad231f7bee1e192f","notLoaded":"overridden","overriddenBy":"claude-code:skill:project:lint-fix"}
+{"id":"claude-code:command:user:standup","personal":true,"outside":true,"load":"on-invoke","tokens":7,"text":"059eee7f0e74188c","settings":"814a111b2fd994d8"}
+{"id":"claude-code:hook:project:Stop:*:0.0","load":"never","settings":"006f25ff03c7ad78"}
+{"id":"claude-code:instruction:project:CLAUDE.md","load":"always","tokens":13,"text":"44069c90b8e13689","settings":"f99252420d6159c3"}
+{"id":"claude-code:instruction:user:~/.claude/CLAUDE.md","personal":true,"outside":true,"load":"always","tokens":7,"text":"c8a40755f057e51b","settings":"f99252420d6159c3"}
+{"id":"claude-code:mcpServer:project:docs","load":"always","settings":"0e956fab0b649634"}
+{"id":"claude-code:plugin:project:audit@acme-tools","load":"never","settings":"2e6698fe966364f8"}
+{"id":"claude-code:skill:project:deploy","load":"never","tokens":7,"text":"f917faf7164bd7ee","settings":"924da31d07bd22e6","notLoaded":"overridden","overriddenBy":"claude-code:skill:user:deploy"}
+{"id":"claude-code:skill:project:lint-fix","load":"on-invoke","tokens":9,"text":"313142448906cae7","settings":"433d02ed5b163ad0"}
+{"id":"claude-code:skill:user:deploy","personal":true,"outside":true,"load":"on-invoke","tokens":5,"text":"93f5987e5b195d58","settings":"60b3dc0817b5894d"}

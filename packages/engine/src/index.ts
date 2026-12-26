@@ -15,6 +15,7 @@ export {
   policyConfig,
 } from "./policy.ts";
 export * from "./sarif.ts";
+export * from "./snapshot.ts";
 export * from "./tokens.ts";
 export * from "./trace.ts";
 export * from "./usage.ts";
