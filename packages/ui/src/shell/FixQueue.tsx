@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useOpener } from "../api.ts";
+import { useOpener, useRpc } from "../api.ts";
 import { Button, ErrorView, Segmented, SourceLink } from "../components.tsx";
 import { formatLocation, plural, shortId } from "../format.ts";
 import { agentLabel, vendorLabel } from "../labels.ts";
@@ -251,7 +251,31 @@ export function FixQueue({
           </Button>
         </p>
       )}
+      {!preview && <Accepted />}
     </section>
+  );
+}
+
+/** What the exceptions of the config accept: not to fix, but not hidden either. */
+function Accepted() {
+  const accepted = useRpc("findings/list").data?.accepted ?? [];
+  if (accepted.length === 0) return null;
+  return (
+    <details className="mt-3 text-xs text-muted">
+      <summary>{accepted.length} accepted by an exception in the config</summary>
+      <ul className="mt-2 grid gap-2">
+        {accepted.map((f) => (
+          <li key={`${f.code} ${f.message} ${f.location.file}:${f.location.range[0]}`}>
+            <div>{f.message}</div>
+            <div>
+              Reason: {f.reason}
+              {f.until && ` · until ${f.until}`}
+            </div>
+            <SourceLink location={{ file: f.location.file, line: f.location.range[0] }} />
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

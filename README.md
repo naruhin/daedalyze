@@ -179,7 +179,8 @@ and `--usage` judges by them.
 
 `dz lint` finds broken references, duplicated rules and [security risks](docs/CLI.md#security-rules): hooks that run a
 downloaded script, secrets in the config, MCP servers without a pinned version. Every finding says what to do, and
-`dz lint --fix` makes the changes that need no decision.
+`dz lint --fix` makes the changes that need no decision. A [policy of your team](docs/CLI.md#policy-of-a-team) adds which MCP
+servers and permissions are fine, and one repository can hold it for many.
 
 <img src="docs/assets/screens/cli-lint.svg" alt="dz lint: an error for a hook that runs a downloaded script, warnings for unrestricted shell access and an unpinned MCP server, each with its file and a recommendation" width="876">
 

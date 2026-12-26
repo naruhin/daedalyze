@@ -21,5 +21,6 @@ export * from "./references.ts";
 export * from "./rules.ts";
 export * from "./shared-files.ts";
 export * from "./shell.ts";
+export * from "./wildcards.ts";
 export * from "./workspace.ts";
 export * from "./write.ts";

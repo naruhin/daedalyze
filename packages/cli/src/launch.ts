@@ -9,8 +9,8 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { constants } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import type { HarnessAdapter } from "@daedalyze/adapter-kit";
-import { type LintFinding, lint, lintConfig, type TokenCounter } from "@daedalyze/engine";
-import { budgetReports, HarnessService } from "@daedalyze/server";
+import type { LintFinding, TokenCounter } from "@daedalyze/engine";
+import { budgetReports, HarnessService, lintHarness } from "@daedalyze/server";
 import { type Command, Option } from "commander";
 import {
   type CommonOptions,
@@ -144,10 +144,10 @@ function cliCheck(adapter: HarnessAdapter, command: string, found: Program | nul
 // ---------- the checks of the harness ----------
 
 /** Errors that concern a session of this vendor: those of another product's files do not. */
-function lintCheck(harness: Harness, vendor: string): LaunchCheck {
+async function lintCheck(harness: Harness, vendor: string): Promise<LaunchCheck> {
   const others = new Set(LAUNCHABLE.map((a) => a.id).filter((id) => id !== vendor));
   const vendors = new Map(harness.ir.nodes.map((n) => [n.id, n.vendor]));
-  const findings = lint(harness.ir, lintConfig(harness.config), harness.diagnostics).filter(
+  const findings = (await lintHarness(harness)).findings.filter(
     (f) => !others.has(f.vendor ?? vendors.get(f.nodeId ?? "") ?? ""),
   );
   const errors = findings.filter((f) => f.level === "error");
@@ -446,7 +446,7 @@ export function registerLaunchCommand(
         const found = programOf(cli, hooks);
         const counter = tokens.counter();
         const checks = [
-          lintCheck(harness, adapter.id),
+          await lintCheck(harness, adapter.id),
           await budgetCheck(harness, adapter.id, counter),
           cliCheck(adapter, cli, found),
         ];

@@ -5,6 +5,7 @@
 
 import { basename } from "node:path";
 import {
+  type AcceptedFinding,
   type BudgetReport,
   type CoverageReport,
   type DriftItem,
@@ -104,7 +105,23 @@ export function scanView(harness: Harness, ir: HarnessIR, terminal: Terminal): s
   return page.text();
 }
 
-export function lintView(findings: readonly LintFinding[], terminal: Terminal): string {
+/** What the exceptions of the config accept, so that nobody takes it for absent. */
+export const acceptedLines = (accepted: readonly AcceptedFinding[]): string[] =>
+  accepted.length === 0
+    ? []
+    : [
+        `accepted by an exception: ${accepted.length}`,
+        ...accepted.map(
+          (f) =>
+            `  ${f.message}  [${f.code}]: ${f.reason.replace(/\s+/g, " ").trim()}${f.until ? ` (until ${f.until})` : ""}`,
+        ),
+      ];
+
+export function lintView(
+  findings: readonly LintFinding[],
+  terminal: Terminal,
+  accepted: readonly AcceptedFinding[] = [],
+): string {
   const page = new Page(terminal);
   page.heading("Findings");
   if (findings.length === 0) page.level("ok", "No findings.");
@@ -114,6 +131,7 @@ export function lintView(findings: readonly LintFinding[], terminal: Terminal): 
   });
   page.line();
   page.line(page.levels(findings));
+  if (accepted.length > 0) page.note(...acceptedLines(accepted));
   page.line();
   return page.text();
 }

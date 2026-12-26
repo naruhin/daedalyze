@@ -7,8 +7,6 @@ import {
   type CoverageRow,
   type FixableFinding,
   graphView,
-  lint,
-  lintConfig,
   localCounter,
   orderEvents,
   type TokenCounter,
@@ -59,6 +57,7 @@ import {
   type HarnessOptions,
   homeOf,
   importTraces,
+  lintHarness,
   readHarness,
   repositorySessions,
   sameReading,
@@ -895,7 +894,8 @@ export class HarnessService {
     const findings: Finding[] = [];
     /** What fixes are worked out from besides the finding itself. */
     const basis = new Map<Finding, Pick<FixableFinding, "field">>();
-    for (const f of lint(harness.ir, lintConfig(harness.config), harness.diagnostics)) {
+    const { findings: fromLint, accepted } = await lintHarness(harness);
+    for (const f of fromLint) {
       // A duplicate costs its own size again at every start it is loaded at.
       const impact =
         f.code === "context/duplicate-rule" && f.nodeId
@@ -996,7 +996,19 @@ export class HarnessService {
     findings.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
     const counts = { error: 0, warn: 0, info: 0 };
     for (const f of findings) counts[f.level] += 1;
-    return { findings, counts };
+    return {
+      findings,
+      counts,
+      accepted: accepted.map(({ code, level, message, nodeId, source, reason, until }) => ({
+        code,
+        level,
+        message,
+        ...(nodeId ? { nodeId } : {}),
+        location: source,
+        reason,
+        ...(until ? { until } : {}),
+      })),
+    };
   }
 
   async overview(): Promise<Overview> {

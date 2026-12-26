@@ -119,3 +119,23 @@ describe("a finding from the logs", () => {
     });
   });
 });
+
+describe("findings that an exception accepts", () => {
+  it("are named below the queue with their reason", async () => {
+    const accepted = {
+      code: "policy/mcp-server",
+      level: "error",
+      message: "MCP server x is npm:x, which the policy does not allow",
+      location: { file: ".mcp.json", range: [3, 5] },
+      reason: "a trial",
+      until: "2027-03-01",
+    };
+    const counts = { error: 0, warn: 0, info: 0 };
+    renderWith(
+      <FixQueue />,
+      fakeTransport({ "findings/list": () => ({ findings: [], counts, accepted: [accepted] }) }),
+    );
+    expect(await screen.findByText("1 accepted by an exception in the config")).toBeTruthy();
+    expect(screen.getByText("Reason: a trial · until 2027-03-01")).toBeTruthy();
+  });
+});

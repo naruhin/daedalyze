@@ -180,9 +180,23 @@ export interface FindingImpact {
   sessions?: number;
 }
 
+/** A finding that an exception of `.daedalyze/config.yaml` accepts. */
+export interface AcceptedResult {
+  code: string;
+  level: LintLevel;
+  message: string;
+  nodeId?: string;
+  location: SourceRef;
+  reason: string;
+  /** The day it comes back. */
+  until?: string;
+}
+
 export interface FindingsResult {
   findings: Finding[];
   counts: Record<LintLevel, number>;
+  /** Absent in answers of older servers. */
+  accepted?: AcceptedResult[];
 }
 
 // ---------- context ----------

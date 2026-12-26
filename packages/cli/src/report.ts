@@ -1,11 +1,12 @@
 import { writeFileSync } from "node:fs";
 import {
+  type AcceptedFinding,
   type DriftFinding,
   type DriftReport,
   type LintFinding,
   type LintLevel,
-  lint,
   lintConfig,
+  policyChanges,
   type TokenCounter,
   toSarif,
   type UsageBasis,
@@ -21,6 +22,7 @@ import {
   componentChanges,
   driftReport,
   type FindingChange,
+  lintHarness,
   type VendorReport,
 } from "@daedalyze/server";
 import { type Command, Option } from "commander";
@@ -69,7 +71,12 @@ export interface Report {
   budget: { reports: VendorReport[]; delta: BudgetDelta | null; crossed: CrossedLimit[] };
   /** Components added, removed and edited, also those no session loads at start; `null` without a base. */
   changes: ComponentChange[] | null;
+  /** With a base the rules, exceptions and policy of the base count, not those of the head. */
   lint: FindingChange<LintFinding>;
+  /** Findings of the head that an exception accepts. */
+  accepted: AcceptedFinding[];
+  /** What the change does to rules, exceptions and policy; it counts once it is merged. */
+  policyChanges: string[];
   drift: {
     vendors: string[];
     counts: Record<string, number>;
@@ -91,6 +98,7 @@ function driftCounts(report: DriftReport): Record<string, number> {
 
 interface Side {
   lint: LintFinding[];
+  accepted: AcceptedFinding[];
   drift: DriftReport;
   budget: VendorReport[];
 }
@@ -119,9 +127,16 @@ function crossedLimits(head: readonly VendorReport[], base: readonly VendorRepor
   );
 }
 
-async function analyse(harness: Harness, counter: TokenCounter, lenient: boolean): Promise<Side> {
+async function analyse(
+  harness: Harness,
+  counter: TokenCounter,
+  lenient: boolean,
+  judgedBy?: Harness,
+): Promise<Side> {
+  const { findings, accepted } = await lintHarness(harness, judgedBy?.config);
   return {
-    lint: lint(harness.ir, lintConfig(harness.config), harness.diagnostics),
+    lint: findings,
+    accepted,
     drift: await driftReport(harness),
     budget: await budgetReports(harness, {}, counter, lenient),
   };
@@ -167,7 +182,8 @@ export async function buildReport(
   options: ReportOptions,
   load: (dir: string) => Promise<Harness>,
 ): Promise<Report> {
-  const head = await analyse(harness, counter, false);
+  let head: Side;
+  let policyChange: string[] = [];
   let base: Side | null = null;
   let ref: Report["base"] = null;
   let changes: ComponentChange[] | null = null;
@@ -176,12 +192,14 @@ export async function buildReport(
     try {
       const before = await load(tree.dir);
       base = await analyse(before, counter, true);
+      head = await analyse(harness, counter, false, before);
+      policyChange = policyChanges(lintConfig(before.config), lintConfig(harness.config));
       changes = await componentChanges(before, harness, counter);
       ref = { ref: tree.ref, commit: tree.commit };
     } finally {
       tree.cleanup();
     }
-  }
+  } else head = await analyse(harness, counter, false);
   const lintChange = compareFindings(base?.lint ?? null, head.lint);
   const driftChange = compareFindings(base?.drift.findings ?? null, head.drift.findings);
 
@@ -215,6 +233,8 @@ export async function buildReport(
     },
     changes,
     lint: lintChange,
+    accepted: head.accepted,
+    policyChanges: policyChange,
     drift: {
       vendors: head.drift.vendors,
       counts: driftCounts(head.drift),

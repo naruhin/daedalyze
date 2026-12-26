@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   AgentNode,
   HarnessIR,
@@ -112,6 +113,33 @@ export interface SourceDiagnostic {
   /** The node concerned, when it is known. */
   nodeId?: string;
 }
+
+/** What the settings of a vendor allow of the permissions that a policy forbids. */
+export interface ForbiddenGrants {
+  grants: ForbiddenGrant[];
+  /** Patterns that mean nothing to this vendor, so nothing can be said of them. */
+  unread: string[];
+}
+
+export interface ForbiddenGrant {
+  /** The pattern of the policy. */
+  denied: string;
+  /** `rule`: an allow rule; `mode`: the permission mode; `default`: the vendor never asks for it. */
+  by: "rule" | "mode" | "default";
+  /**
+   * `ruleDigest` of the rule. Its text stays in the adapter, since rules may
+   * hold tokens.
+   */
+  digest: string;
+  /** Absent for `default`, which is written nowhere. */
+  source?: SourceRef;
+  /** The component that brings the rule, when it is not the settings. */
+  nodeId?: string;
+}
+
+/** Stands for a permission rule that must not be shown; the same for the same text. */
+export const ruleDigest = (rule: string): string =>
+  `sha256:${createHash("sha256").update(rule.trim()).digest("hex").slice(0, 16)}`;
 
 export interface AdapterCapabilities {
   /** Whether "instruction X was loaded" is seen in traces or derived from vendor rules. */
@@ -706,6 +734,17 @@ export interface HarnessAdapter {
    * those of `parse`; files outside the repository are looked at only for them.
    */
   diagnose?(repo: RepoRef, layers?: LayerSet): Promise<SourceDiagnostic[]>;
+  /**
+   * Which of the `denied` permissions the agent has without being asked, in the
+   * rule syntax of the vendor. A shared rule that denies one or asks for it
+   * settles it. Absent when the permissions of the vendor are not read.
+   */
+  forbiddenGrants?(
+    ir: HarnessIR,
+    repo: RepoRef,
+    layers: LayerSet,
+    denied: readonly string[],
+  ): Promise<ForbiddenGrants>;
   /** Vendor loading semantics: what is in context at the given point. */
   resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[];
 

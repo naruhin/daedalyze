@@ -18,8 +18,6 @@ import {
   type FixableFinding,
   fixer,
   fixPatch,
-  lint,
-  lintConfig,
   type TokenCounter,
 } from "@daedalyze/engine";
 import { unifiedDiff } from "@daedalyze/runner";
@@ -32,6 +30,7 @@ import {
   driftReport,
   type Harness,
   type HarnessOptions,
+  lintHarness,
   loadHarness,
 } from "./host.ts";
 import type { EditFile, EditFinding, EditPreview, EditResult } from "./protocol.ts";
@@ -197,7 +196,7 @@ export async function fixesFor(harness: Harness): Promise<FixesOf> {
 }
 
 async function findingsOf(harness: Harness): Promise<EditFinding[]> {
-  const fromLint = lint(harness.ir, lintConfig(harness.config), harness.diagnostics);
+  const fromLint = (await lintHarness(harness)).findings;
   const fromDrift = (await driftReport(harness)).findings;
   const shaped =
     (source: "lint" | "drift") =>

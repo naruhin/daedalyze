@@ -50,6 +50,7 @@ import {
 import { findNodeAtLocation, parse as parseJsonc, parseTree } from "jsonc-parser";
 import { instructionMode, keepManagedOnly } from "./agents-md.ts";
 import { frontmatterReferences, resolveContext } from "./context.ts";
+import { forbiddenGrants } from "./grants.ts";
 import { handsOn } from "./handoff.ts";
 import { headless } from "./headless.ts";
 import { addImports } from "./imports.ts";
@@ -231,6 +232,8 @@ export const adapter: HarnessAdapter = {
   detect,
   parse,
   diagnose,
+  forbiddenGrants: (ir, repo, layers, denied) =>
+    forbiddenGrants(ir, repo, layers, denied, rangeOfJson),
   resolveContext,
   traceSources,
   importTrace,
