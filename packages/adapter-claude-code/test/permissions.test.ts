@@ -14,8 +14,10 @@ interface Files {
   project?: unknown;
   local?: unknown;
   managed?: unknown;
+  /** Files of the test directory by path, as they are. */
+  texts?: Record<string, string>;
 }
-const PLACES: Record<keyof Files, string> = {
+const PLACES: Record<Exclude<keyof Files, "texts">, string> = {
   user: "home/.claude/settings.json",
   project: "repo/.claude/settings.json",
   local: "repo/.claude/settings.local.json",
@@ -23,14 +25,18 @@ const PLACES: Record<keyof Files, string> = {
 };
 
 /** `level file:line` of each finding about the shell. */
-async function found(files: Files, all = true) {
+async function found({ texts = {}, ...files }: Files, all = true) {
   const dir = mkdtempSync(join(tmpdir(), "dz-permissions-"));
   temps.push(dir);
   mkdirSync(join(dir, "repo"));
   for (const [layer, content] of Object.entries(files)) {
-    const file = join(dir, PLACES[layer as keyof Files]);
+    const file = join(dir, PLACES[layer as keyof typeof PLACES]);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(content, null, 2));
+  }
+  for (const [path, text] of Object.entries(texts)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
   }
   const repo = {
     root: join(dir, "repo"),
@@ -116,5 +122,74 @@ describe("a shell without limits", () => {
   it("shows nothing of the other rules", async () => {
     const allow = ["Bash(curl -H 'Authorization: Bearer hidden')", "Bash"];
     expect(JSON.stringify(await found({ local: permissions({ allow }) }))).not.toContain("hidden");
+  });
+});
+
+describe("a shell without limits in a skill or command", () => {
+  const SKILL = "repo/.claude/skills/ship/SKILL.md";
+  const FOUND = ["default .claude/skills/ship/SKILL.md:4"];
+  const skill = (field: string, path = SKILL) => ({
+    texts: { [path]: `---\nname: ship\ndescription: Ships it\n${field}\n---\nShip it.\n` },
+  });
+
+  it.each([
+    ["one name", "allowed-tools: Bash"],
+    ["commas", "allowed-tools: Read, Bash, Edit"],
+    ["spaces", "allowed-tools: Read Bash(git *) Bash"],
+    ["a list in a line", 'allowed-tools: [Read, "Bash(*)"]'],
+    ["a list", "allowed-tools:\n  - Read\n  - Bash"],
+    ["PowerShell", "allowed-tools: PowerShell(*)"],
+  ])("is found in %s", async (_, field) => {
+    expect(await brief(skill(field), false)).toEqual(FOUND);
+  });
+
+  it.each([
+    ["some commands", "allowed-tools: Bash(git *), Bash(npm test *), Read"],
+    ["a list of commands", 'allowed-tools:\n  - "Bash(git add *)"'],
+    ["other tools", "allowed-tools: Read, BashOutput, mcp__docs__Bash"],
+    ["a tool that is taken away", "allowed-tools: Bash\ndisallowed-tools: Bash"],
+    ["no field", "model: haiku"],
+  ])("is not %s", async (_, field) => {
+    expect(await brief(skill(field), false)).toEqual([]);
+  });
+
+  it("names both shells in one finding", async () => {
+    const [finding, more] = await found(skill("allowed-tools: Bash, PowerShell"), false);
+    expect(finding?.message).toContain("Bash and PowerShell");
+    expect(more).toBeUndefined();
+  });
+
+  it("is found in a command, and in a skill of the user when that layer is read", async () => {
+    const command = skill("allowed-tools: Bash", "repo/.claude/commands/ship.md");
+    expect(await brief(command, false)).toEqual(["default .claude/commands/ship.md:4"]);
+    const own = skill("allowed-tools: Bash", "home/.claude/skills/ship/SKILL.md");
+    expect(await brief(own)).toEqual(["default ~/.claude/skills/ship/SKILL.md:4"]);
+    expect(await brief(own, false)).toEqual([]);
+  });
+
+  it("is not reported again when the settings open the shell", async () => {
+    const both = {
+      ...skill("allowed-tools: Bash"),
+      project: permissions({ allow: ["Bash"] }),
+    };
+    expect(await brief(both, false)).toEqual(["default .claude/settings.json:4"]);
+    // The other shell is still closed there.
+    const other = { ...skill("allowed-tools: PowerShell"), project: both.project };
+    expect(await brief(other, false)).toEqual(["default .claude/settings.json:4", ...FOUND]);
+    expect(await brief({ ...skill("allowed-tools: Bash"), user: BYPASS })).toEqual([
+      "error ~/.claude/settings.json:3",
+    ]);
+  });
+
+  it.each([
+    ["a rule that asks", { project: permissions({ ask: ["Bash"] }) }],
+    ["a rule that denies", { user: permissions({ deny: ["Bash(*)"] }) }],
+    ["the organization", { managed: { allowManagedPermissionRulesOnly: true } }],
+    [
+      "a sandbox nothing may leave",
+      { project: { sandbox: { enabled: true, allowUnsandboxedCommands: false } } },
+    ],
+  ])("is held by %s", async (_, settings) => {
+    expect(await brief({ ...skill("allowed-tools: Bash"), ...settings })).toEqual([]);
   });
 });

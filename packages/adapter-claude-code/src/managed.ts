@@ -29,7 +29,7 @@ import { parse as parseJsonc } from "jsonc-parser";
  *
  * Only the files are read. Policies delivered from the claude.ai console, by a
  * macOS profile or in the Windows registry are not, and they outrank the files.
- * `allowedMcpServers` and `deniedMcpServers` are not applied.
+ * `allowedMcpServers` and `deniedMcpServers` are in `mcp-lists.ts`.
  */
 
 const VENDOR = "claude-code";

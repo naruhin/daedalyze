@@ -40,7 +40,7 @@ interface Rule {
   what?: string;
 }
 
-function ruleOf(text: string): Rule | undefined {
+export function ruleOf(text: string): Rule | undefined {
   const [, name = "", what] = /^([\w*-]+)(?:\((.*)\))?$/s.exec(text.trim()) ?? [];
   const tool = name === "Task" ? "Agent" : name;
   if (!TOOLS.test(tool)) return undefined;
@@ -105,7 +105,7 @@ function covers(by: Rule, rule: Rule): boolean {
 }
 
 /** `Bash(git add *), Read` or `Bash(git add *) Read`. */
-function toolList(value: unknown): string[] {
+export function toolList(value: unknown): string[] {
   const items = typeof value === "string" ? [value] : (asStringList(value) ?? []);
   return items.flatMap((item) => item.match(/[\w*-]+(?:\([^)]*\))?/g) ?? []);
 }

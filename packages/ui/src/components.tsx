@@ -492,19 +492,6 @@ export function KindSwatch({ kind, className = "" }: { kind: string; className?:
   );
 }
 
-/** Value of a theme variable, resolved; for canvas charts that cannot use CSS. */
-export function cssVar(name: string, fallback = "#888888"): string {
-  if (typeof document === "undefined") return fallback;
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return value || fallback;
-}
-
-/** The user asked for less motion: charts draw without animation, the graph fits without a pan. */
-export function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-}
-
 /**
  * Changes when the colours change: the theme switch (`data-theme`), a
  * VS Code theme change (body class, the variables on `<html>`), the OS scheme
@@ -535,39 +522,6 @@ export function useThemeKey(): number {
   }, []);
   return key;
 }
-
-export const CHART_COLORS = [
-  "--dz-chart-1",
-  "--dz-chart-2",
-  "--dz-chart-3",
-  "--dz-chart-4",
-  "--dz-chart-5",
-  "--dz-chart-6",
-] as const;
-
-/**
- * Colours and switches of a canvas chart, resolved now; call it in the effect
- * that depends on `useThemeKey()`. `animation` is off for reduced motion.
- */
-export function chartTheme() {
-  return {
-    bg: cssVar("--dz-bg"),
-    fg: cssVar("--dz-fg"),
-    fg2: cssVar("--dz-fg-2"),
-    muted: cssVar("--dz-muted"),
-    border: cssVar("--dz-border"),
-    borderStrong: cssVar("--dz-border-strong"),
-    panel: cssVar("--dz-panel"),
-    raised: cssVar("--dz-raised"),
-    accent: cssVar("--dz-accent"),
-    error: cssVar("--dz-error"),
-    warn: cssVar("--dz-warn"),
-    font: cssVar("--dz-font", "sans-serif"),
-    series: CHART_COLORS.map((c) => cssVar(c)),
-    animation: !prefersReducedMotion(),
-  };
-}
-export type ChartTheme = ReturnType<typeof chartTheme>;
 
 /**
  * Stable colour variable of a node kind across screens. No kind is the accent
