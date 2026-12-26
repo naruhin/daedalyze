@@ -51,7 +51,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I15 | Scenarios in CI by a label            | Important    | M    | Specified            | —          | In progress |
 | I16 | Usage counted for the whole team      | Important    | M    | Specified            | —          | Done        |
 | I17 | Team policy                           | Important    | L    | Specified            | —          | Done        |
-| I18 | Comparing two machines                | Important    | M    | New                  | I9         | Not started |
+| I18 | Comparing two machines                | Important    | M    | Specified            | I9         | Done        |
 | D1  | `dz new`: creating components         | Important    | M    | Specified            | M1         | Done        |
 | D2  | `dz init` and blueprints              | Important    | L    | Partly (Blueprints)  | D1, I1     | Done        |
 | D3  | Creating hooks and MCP servers        | Important    | M    | Specified            | D1         | Done        |
@@ -65,7 +65,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): I18 → I12. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order** (since 2026-12-26): I12. I7 and I11 wait for keys and can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -83,7 +83,7 @@ The README promises six things. Every one needs a command that does it.
 | Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure                      | Rest of canvas |
 | Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `policy`, `coverage`, `usage`, `report` | N1, N6         |
 | Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model`, Tests   | —              |
-| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                                     | Export to OTLP |
+| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`, also against another machine       | Export to OTLP |
 | Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                     | I12            |
 | Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action                   | —              |
 

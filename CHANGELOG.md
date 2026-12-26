@@ -48,6 +48,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   `dz optimize` and `dz report` judge by the merged counts with `--usage <file>`, and the GitHub Action has the input `usage`: the comment on a pull
   request says how often a removed or edited component was used. The files hold counts only, no prompts, commands, session ids or names, and
   nothing is sent.
+- `dz snapshot --out <file>` writes what your machine loads in a repository, and `dz doctor --against <file>` says how another machine differs: another
+  commit, uncommitted harness files, a personal skill that overrides the one of the project, other versions, missing components. The file has names, sizes and
+  digests, no texts, values or paths. Your own components are in it only with `--user`, and `--hide-personal` leaves out their names.
 - `policy` in `.daedalyze/config.yaml` says which MCP servers a repository may have, which permissions are forbidden and which components it
   needs. A breach is a finding of `dz lint`, also in the web UI, in SARIF and in pull requests. A server counts by its package, address or
   command line, not by its name. Permissions are checked for Claude Code; for other tools the output says that they are not. It checks and

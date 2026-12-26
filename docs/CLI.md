@@ -15,6 +15,8 @@ dz graph  [path]             # --format json|dot|mermaid, --rules to include rul
 
 # Check the setup
 dz doctor [path]             # Node.js, config, stores, session logs, Docker, credentials: what is missing, what to do
+dz snapshot [path] --user --out ann.json     # what this machine loads here, as a file; shows it first
+dz doctor [path] --user --against ann.json   # how this machine differs from the one of that file
 
 # Create
 dz init [path] --vendor claude-code --vendor codex  # the smallest harness; as few files as they need
@@ -397,6 +399,27 @@ logs, the CLI that answers model calls, Docker with the sandbox image, and the c
 - It changes nothing, uses no network and starts no vendor CLI. Of a key it says that it is set, never its value; whether
   the key works only shows in a run.
 - `--store` and `--run-store` name other files to check.
+
+### Compare two machines
+
+"The agent follows the rule for me, but not for you." The repository is the same, so the difference is on the machines:
+
+1. One of you runs `dz snapshot --user --out ann.json` in the repository and passes the file on.
+2. The other runs `dz doctor --user --against ann.json` in the same repository.
+
+```
+Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.3.0). 2 differences.
+  1. Claude Code skill deploy (project) is overridden in the file by Claude Code skill deploy (user), not here
+  2. Claude Code instruction ~/.claude/CLAUDE.md (user) is only here: loaded always, ~6 tokens
+```
+
+- First come another commit and harness files that are not committed, then overridden components, other versions, missing
+  components and those with another text or other settings. The exit code is 1 with differences.
+- Without `--user` on both sides your settings outside the repository are not compared, and the output says so.
+- The file has names, sizes and digests, no texts, no values of settings and no paths of your machine. `dz snapshot` shows the names
+  of your own components before it writes; `--hide-personal` puts numbers there.
+- The version of a vendor CLI is that of the newest imported session, so run `dz trace import` first.
+- Permissions and the model are not compared. A difference is a fact, no proof of why an agent acted otherwise.
 
 ## Common options
 
