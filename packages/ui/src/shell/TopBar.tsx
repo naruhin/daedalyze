@@ -21,6 +21,7 @@ import { Kbd, OriginTag } from "../ui/primitives.tsx";
 import { changeNote, watchProblem } from "./changes.ts";
 import { HelpMenu } from "./Help.tsx";
 import { Nav, ScreenMenu } from "./Nav.tsx";
+import { useNew } from "./newState.ts";
 import { settingUri, useSetUserLayer, useUserLayer } from "./UserLayer.tsx";
 
 const THEME_SETTING_URI = settingUri("daedalyze.theme");
@@ -438,6 +439,15 @@ export function TopBar() {
         <Icon name="search" size={16} />
         <span className="dz-label">Find item, file, session</span>
         <Kbd>{shortcuts ? "/" : "Ctrl K"}</Kbd>
+      </button>
+      <button
+        type="button"
+        className="dz-iconbtn"
+        onClick={() => useNew.getState().open()}
+        aria-label="New component"
+        title="New component: a skill, an agent, a command or an instruction"
+      >
+        <Icon name="plus" size={16} />
       </button>
       <div className="dz-top-actions">
         {traces && (

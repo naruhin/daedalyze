@@ -3,7 +3,7 @@ import { MAX_SESSION_NAME } from "@daedalyze/store";
 import { z } from "zod";
 import { UsageError } from "./host.ts";
 import { MAX_WAIT_MS } from "./live.ts";
-import { ErrorCodes, type Method, type Notifications } from "./protocol.ts";
+import { ErrorCodes, type Method, NEW_KINDS, type Notifications } from "./protocol.ts";
 import { type HarnessService, MAX_MARKS, RpcError } from "./service.ts";
 
 export interface CallContext {
@@ -175,6 +175,14 @@ const PARAMS: Record<Method, z.ZodType> = {
     })
     .strict()
     .optional(),
+  "create/plan": z.strictObject({
+    kind: z.enum(NEW_KINDS),
+    name: z.string().min(1).max(1000),
+    fields: z.partialRecord(editField, editValue).optional(),
+    text: editText.optional(),
+    vendors: z.array(vendor).max(100).optional(),
+    local: z.boolean().optional(),
+  }),
   "edit/preview": z.strictObject({ ops: editOps }),
   "edit/apply": z.strictObject({ ops: editOps, id: z.string().regex(/^[0-9a-f]{64}$/) }),
 };
@@ -206,6 +214,7 @@ const HANDLERS: Record<Method, Handler> = {
   "live/events": (s, p, c) => s.liveEvents(p, c.signal),
   "tests/get": (s, p) => s.tests(p),
   "rules/get": (s, p) => s.rules(p),
+  "create/plan": (s, p) => s.createPlan(p),
   "edit/preview": (s, p) => s.editPreview(p),
   "edit/apply": (s, p) => s.editApply(p),
   "trace/import": (s, p, c) =>

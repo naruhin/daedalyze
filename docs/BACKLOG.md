@@ -52,7 +52,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I16 | Usage counted for the whole team      | Important    | M    | New                  | —          | Not started |
 | I17 | Team policy                           | Important    | L    | Partly (Static lint) | —          | Not started |
 | I18 | Comparing two machines                | Important    | M    | New                  | I9         | Not started |
-| D1  | `dz new`: creating components         | Important    | M    | Specified            | M1         | In progress |
+| D1  | `dz new`: creating components         | Important    | M    | Specified            | M1         | Done        |
 | D2  | `dz init` and blueprints              | Important    | L    | Partly (Blueprints)  | D1, I1     | Not started |
 | D3  | Creating hooks and MCP servers        | Important    | M    | Partly (Editing)     | D1         | Not started |
 | L1  | `dz launch`                           | Important    | M    | Specified            | I9         | Not started |
@@ -64,7 +64,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): D1 → L1 → I1 → D2 → I15 → D3 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I1
+**Suggested order** (since 2026-12-26): L1 → I1 → D2 → I15 → D3 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I1
 comes before D2, because a blueprint has to compile to two vendors. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
@@ -80,7 +80,7 @@ The README promises six things. Every one needs a command that does it.
 
 | Word    | What it means here                                                                 | Done                                           | Open           |
 | ------- | ---------------------------------------------------------------------------------- | ---------------------------------------------- | -------------- |
-| Design  | Make a harness, or a part of it, that does not exist yet                           | What-if, `create` in `dz edit --patch`         | D1, D2, D3     |
+| Design  | Make a harness, or a part of it, that does not exist yet                           | What-if, `dz new` and its form                 | D2, D3         |
 | Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `report` | N1, I16, N6    |
 | Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`      | I8, I14        |
 | Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                  | Export to OTLP |

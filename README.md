@@ -321,7 +321,7 @@ be compared.
 ## Privacy
 
 - **Local, no telemetry.** The few commands that use the network are opt-in and say what they send.
-- **Nothing is written unasked.** Only `dz new`, `dz edit`, `dz lint --fix`, `dz optimize --apply` and **Fix** in the web UI change
+- **Nothing is written unasked.** Only `dz new`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, **Fix** and **New component** in the web UI change
   the harness, and only as you confirmed.
 - **Nothing is executed.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
   `dz run`, `dz prove` and `dz optimize --verify`; its MCP servers never run.

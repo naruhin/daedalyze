@@ -80,6 +80,7 @@ at session start, and writes once you confirm, as [`dz edit`](#editing) does.
 - Without `--text` the file gets a start with `TODO` lines to fill in.
 - An instruction is named by its path: `CLAUDE.md`, `AGENTS.md`, `.claude/rules/api.md`. This works in a repository without
   a harness too; there the other kinds need `--vendor`. `--local` is for `CLAUDE.local.md`.
+- In the web UI and the IDEs the same is a form: **+** in the top bar, or "New component" in the palette (`Ctrl+K`).
 
 ## Editing
 

@@ -2,18 +2,14 @@
  * Nothing to analyse: no adapter recognised the repository. Says what was
  * looked for and gives the smallest file to start with.
  */
+import { starterText } from "@daedalyze/server/starter";
 import { useState } from "react";
 import { useReload, useRpc } from "../api.ts";
 import { Button, EmptyState, PageHeader } from "../ui/index.ts";
+import { useNew } from "./newState.ts";
 
-export const STARTER = `# About this project
-
-- What it is, in one sentence.
-
-## Rules
-
-- Run the tests before you finish a change.
-`;
+const FIRST = { kind: "instruction", name: "CLAUDE.md" } as const;
+const STARTER = starterText(FIRST);
 
 /** No adapter found a harness; false until the server has answered. */
 export function useNoHarness(): boolean {
@@ -39,15 +35,17 @@ export function NoHarness() {
           title="Start with one instruction file"
           hint={
             <>
-              Save this as <code>CLAUDE.md</code> for Claude Code or <code>AGENTS.md</code> for
-              Codex at the root of the repository, then reload.
+              Create <code>CLAUDE.md</code> for Claude Code or <code>AGENTS.md</code> for Codex
+              here, or save this under one of these names at the root of the repository and reload.
               <pre className="dz-start-code">{STARTER}</pre>
             </>
           }
           actions={
             <>
+              <Button onClick={() => useNew.getState().open(FIRST)}>Create it here</Button>
               {clipboard && (
                 <Button
+                  kind="secondary"
                   onClick={() =>
                     void clipboard.writeText(STARTER).then(
                       () => setCopied(true),

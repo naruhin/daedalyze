@@ -1,80 +1,20 @@
-import type { EditField, EditValue, IRPatch, IRPatchOp } from "@daedalyze/adapter-kit";
+import type { IRPatchOp } from "@daedalyze/adapter-kit";
 import { refusalsOf, withPatch } from "./edit.ts";
 import { ADAPTERS, type Harness, type HarnessOptions, loadHarness } from "./host.ts";
+import type {
+  CreateNote,
+  CreatePlan,
+  CreateRefusal,
+  Creates,
+  NewComponent,
+  NewKind,
+} from "./protocol.ts";
+import { starterText } from "./starter.ts";
 
 /**
  * A new component as one patch for the vendors it is for. Like every patch it
  * becomes a preview, and only that is written.
  */
-
-/** Kinds that can be created. Hooks and MCP servers run code and need a preview of their own. */
-export const NEW_KINDS = ["skill", "agent", "command", "instruction"] as const;
-export type NewKind = (typeof NEW_KINDS)[number];
-
-export interface NewComponent {
-  kind: NewKind;
-  /** Of an instruction: its path in the repository. */
-  name: string;
-  fields?: Partial<Record<EditField, EditValue>>;
-  /** Default: a start with lines to fill in. */
-  text?: string;
-  /** Default: the vendors that have files of their own here. */
-  vendors?: readonly string[];
-  /** The layer that is not shared with others. */
-  local?: boolean;
-}
-
-export interface CreateNote {
-  vendor: string;
-  text: string;
-}
-
-export interface CreateRefusal {
-  /** Absent when it is not about one vendor. */
-  vendor?: string;
-  reason: string;
-}
-
-export type CreatePlan =
-  | {
-      patch: IRPatch;
-      /** Vendors that get a file of their own. */
-      vendors: string[];
-      /** Vendors that get none, and why. */
-      notes: CreateNote[];
-      /** The text is the start given here, not one of the user. */
-      starter: boolean;
-    }
-  | {
-      refused: CreateRefusal[];
-      /** Vendors that would take it. */
-      accepted: string[];
-    };
-
-/** `security-checklist` as a heading: `Security checklist`. */
-function titleOf(name: string): string {
-  const words = (name.split("/").at(-1) ?? name)
-    .replace(/(?:\.instructions)?\.md$/, "")
-    .replace(/[-_]+/g, " ")
-    .trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/** What a file starts with when no text is given. */
-export function starterText({ kind, name }: Pick<NewComponent, "kind" | "name">): string {
-  switch (kind) {
-    case "skill":
-      return `# ${titleOf(name)}\n\n1. TODO: the first step.\n2. TODO: the next step.\n\n## Done when\n\n- TODO: how to tell that it worked.\n`;
-    case "agent":
-      return "TODO: the role, in one sentence.\n\n## Steps\n\n1. TODO: what to do first.\n\n## Answer\n\n- TODO: what to report back, and in which form.\n";
-    case "command":
-      return "TODO: what to do when this command is called.\n";
-    case "instruction":
-      return /(?:^|\/)(?:CLAUDE|AGENTS|copilot-instructions)[^/]*\.md$/.test(name)
-        ? "# About this project\n\nTODO: what it is, in one sentence.\n\n## Rules\n\n- Run the tests before you finish a change.\n"
-        : `# ${titleOf(name)}\n\n- TODO: a rule.\n`;
-  }
-}
 
 /** Vendors that can be written at all: the products, not the sources of the config. */
 const writable = (): string[] =>
@@ -91,6 +31,15 @@ const finds = (harness: Harness, vendor: string, { kind, name }: NewComponent) =
       n.name === name &&
       (n.layer === "project" || n.layer === "local"),
   );
+
+const ownFilesOf = (harness: Harness): string[] =>
+  harness.parts.filter((part) => !part.borrowed).map((part) => part.adapter.id);
+
+/** Vendors a component can be created for, and whether they have files of their own here. */
+export function createsOf(harness: Harness): Creates[] {
+  const own = ownFilesOf(harness);
+  return writable().map((vendor) => ({ vendor, here: own.includes(vendor) }));
+}
 
 /** Works out for whom a component is created. Reads files, writes none. */
 export async function createPlan(
@@ -118,9 +67,7 @@ export async function createPlan(
   const unknown = named.find((vendor) => !known.includes(vendor));
   if (unknown !== undefined)
     return refuse(`nothing can be created for ${unknown}; vendors are ${known.join(", ")}`);
-  const present = harness.parts
-    .filter((part) => !part.borrowed && known.includes(part.adapter.id))
-    .map((part) => part.adapter.id);
+  const present = ownFilesOf(harness).filter((vendor) => known.includes(vendor));
 
   if (kind === "instruction") {
     const there = harness.ir.nodes.find((n) => n.kind === kind && n.name === name);

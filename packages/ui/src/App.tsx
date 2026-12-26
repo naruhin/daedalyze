@@ -6,6 +6,7 @@ import { HelpDialog } from "./shell/Help.tsx";
 import { useHostMessages } from "./shell/host.ts";
 import { useShellKeys, useStartRoute } from "./shell/keys.ts";
 import { SubNav } from "./shell/Nav.tsx";
+import { NewDialog } from "./shell/NewDialog.tsx";
 import { useNotices } from "./shell/notices.ts";
 import { CommandPalette } from "./shell/Palette.tsx";
 import { SCREENS } from "./shell/routes.tsx";
@@ -40,6 +41,7 @@ export function App() {
       </main>
       <CommandPalette />
       <FixDialog />
+      <NewDialog />
       <SessionNameDialog />
       <HelpDialog />
     </div>
