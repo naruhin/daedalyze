@@ -17,6 +17,8 @@ import type {
   DriftReport,
   FindingFix,
   LintLevel,
+  TrendComparison,
+  TrendWeekValues,
 } from "@daedalyze/engine";
 import type {
   HarnessIR,
@@ -612,6 +614,82 @@ export interface ComponentResult {
   loadedBy: string[];
 }
 
+// ---------- trends ----------
+
+/** The weeks shown when none are asked for, and the most of them. */
+export const DEFAULT_WEEKS = 12;
+export const MAX_WEEKS = 52;
+
+export interface TrendsParams {
+  vendor?: string;
+  /** Calendar weeks up to now. Default `DEFAULT_WEEKS`. */
+  weeks?: number;
+}
+
+/** A commit that changed files of a vendor's harness. */
+export interface HarnessCommit {
+  sha: string;
+  /** When it was committed, ISO 8601: a merge counts as one commit, at the time of the merge. */
+  at: string;
+  /** First line of its message; of a merge the first line below, where there is one. */
+  title: string;
+  /** Changed harness files relative to the repository, at most `MAX_COMMIT_FILES`. */
+  files: { file: string; change: "added" | "changed" | "removed" }[];
+  fileCount: number;
+}
+export const MAX_COMMIT_FILES = 50;
+
+/** Sessions that can be compared on each side of a commit, up to the limit of a comparison. */
+export interface TrendCommit extends HarnessCommit {
+  before: number;
+  after: number;
+}
+
+export interface VendorTrends {
+  vendor: string;
+  /** Imported sessions that called the model, in the weeks shown. */
+  sessions: number;
+  /** One for each of `TrendsResult.weeks`. */
+  weeks: TrendWeekValues[];
+  /** Newest first. */
+  commits: TrendCommit[];
+}
+
+/**
+ * `read`: the history of git; `cut`: a shallow clone, older commits are not
+ * here; `none`: no git repository or no commit; `failed`: git reported an error.
+ */
+export type HistoryState = "read" | "cut" | "none" | "failed";
+
+export interface TrendsResult {
+  /** Weeks from Monday in local time, oldest first, ISO 8601; the last one is not over. */
+  weeks: { from: string; to: string }[];
+  /** A week or a side with fewer sessions is marked `few`. */
+  fewSessions: number;
+  /** Vendors with imported sessions of this repository, most sessions first. */
+  vendors: VendorTrends[];
+  /** Vendors of the harness whose sessions are not read. */
+  withoutLogs: string[];
+  history: HistoryState;
+}
+
+export interface TrendsCompareParams {
+  vendor: string;
+  /** Full or short id of a commit. */
+  commit: string;
+}
+
+export interface TrendsCompareResult extends TrendComparison {
+  vendor: string;
+  commit: HarnessCommit;
+  /** Sessions taken from each side, at most. */
+  limit: number;
+  /** Sessions that ran while the commit was made: they are on neither side. */
+  across: number;
+  /** Other harness commits between the first and the last session compared, newest first. */
+  others: Pick<HarnessCommit, "sha" | "at" | "title">[];
+}
+
 // ---------- usage map ----------
 
 export interface UsageMapParams {
@@ -1082,6 +1160,8 @@ export interface Methods {
   "component/get": [ComponentParams, ComponentResult];
   "usage/map": [UsageMapParams | undefined, UsageMapResult];
   "structure/get": [StructureParams | undefined, StructureResult];
+  "trends/get": [TrendsParams | undefined, TrendsResult];
+  "trends/compare": [TrendsCompareParams, TrendsCompareResult];
   "trace/import": [ImportParams | undefined, ImportResultMessage];
   "live/list": [LiveListParams | undefined, LiveListResult];
   "live/limits": [LiveLimitsParams, LiveLimitsResult];

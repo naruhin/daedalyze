@@ -10,6 +10,7 @@ import { RulesScreen } from "../screens/rules/index.tsx";
 import { SessionScreen } from "../screens/session/index.tsx";
 import { SessionsScreen } from "../screens/sessions/index.tsx";
 import { TestsScreen } from "../screens/tests/index.tsx";
+import { TrendsScreen } from "../screens/trends/index.tsx";
 import { VendorsScreen } from "../screens/vendors/index.tsx";
 import type { Route } from "../store.ts";
 
@@ -25,6 +26,7 @@ export const SCREENS: Record<Route, ComponentType> = {
   tests: TestsScreen,
   rules: RulesScreen,
   live: LiveScreen,
+  trends: TrendsScreen,
   firstrun: FirstRunScreen,
   notfound: NotFoundScreen,
 };

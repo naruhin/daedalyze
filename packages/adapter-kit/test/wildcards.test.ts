@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { wildcard, wildcardsMeet } from "../src/index.ts";
+import { pathMatcher, wildcard, wildcardsMeet } from "../src/index.ts";
 
 describe("wildcard", () => {
   it("takes * for any text and all else as it is", () => {
@@ -28,5 +28,14 @@ describe("wildcardsMeet", () => {
     expect(wildcardsMeet("a*b", "ab")).toBe(true);
     expect(wildcardsMeet("a*b", "a")).toBe(false);
     expect(wildcardsMeet("*", "")).toBe(true);
+  });
+});
+
+describe("pathMatcher", () => {
+  it("takes in hidden files, at the top too, and nothing without globs", () => {
+    const matches = pathMatcher(["**/CLAUDE.md", ".claude/skills/**"]);
+    expect(["CLAUDE.md", "a/b/CLAUDE.md", ".claude/skills/x/SKILL.md"].every(matches)).toBe(true);
+    expect(["CLAUDE.md.bak", "a/.claude/skills/x/SKILL.md"].some(matches)).toBe(false);
+    expect(pathMatcher([])("CLAUDE.md")).toBe(false);
   });
 });

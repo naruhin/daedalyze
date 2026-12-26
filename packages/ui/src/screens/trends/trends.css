@@ -1,0 +1,274 @@
+/*
+ * Trends: small charts with one time axis, and the sessions around a commit.
+ * Colours come from the theme tokens only.
+ */
+.tr-stage {
+  max-width: 1280px;
+}
+.tr-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.tr-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.tr-note {
+  margin: 8px 0;
+  font-size: 12.5px;
+  color: var(--dz-muted);
+}
+
+/* ---------- charts ---------- */
+
+.tr-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 26px 32px;
+}
+.tr-chart {
+  min-width: 0;
+  margin: 0;
+}
+.tr-chart figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+.tr-name {
+  font-size: 12.5px;
+  color: var(--dz-fg-2);
+}
+.tr-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--dz-fg);
+}
+.tr-value small {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--dz-muted);
+}
+.tr-plot {
+  position: relative;
+  padding-left: 40px;
+}
+.tr-plot svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  touch-action: pan-y;
+}
+.tr-axis span {
+  position: absolute;
+  left: 0;
+  width: 34px;
+  font-size: 10.5px;
+  line-height: 1;
+  text-align: right;
+  color: var(--dz-muted);
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-50%);
+}
+.tr-dates {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--dz-muted);
+}
+.tr-grid {
+  stroke: var(--dz-border);
+  stroke-width: 1;
+}
+.tr-cross {
+  stroke: var(--dz-border-strong);
+  stroke-width: 1;
+}
+.tr-mark {
+  stroke: var(--dz-muted);
+  stroke-width: 1.5;
+}
+.tr-chosen {
+  stroke: var(--dz-fg-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+.tr-line {
+  stroke: var(--dz-chart-1);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.tr-dot {
+  fill: var(--dz-chart-1);
+  stroke: var(--dz-bg);
+  stroke-width: 2;
+}
+.tr-dot[data-few] {
+  fill: var(--dz-bg);
+  stroke: var(--dz-chart-1);
+}
+.tr-dot[data-active] {
+  r: 5.5px;
+}
+.tr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 16px;
+  font-size: 11.5px;
+  color: var(--dz-muted);
+}
+.tr-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tr-legend i {
+  flex: none;
+}
+.tr-key-few {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--dz-chart-1);
+  border-radius: 50%;
+}
+.tr-key-mark {
+  width: 0;
+  height: 8px;
+  border-left: 1.5px solid var(--dz-muted);
+}
+.tr-key-chosen {
+  width: 0;
+  height: 14px;
+  border-left: 1.5px dashed var(--dz-fg-2);
+}
+
+/* ---------- tables ---------- */
+
+.tr-scroll {
+  overflow-x: auto;
+}
+.tr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.tr-table :is(th, td) {
+  padding: 7px 0 7px 16px;
+  border-bottom: 1px solid var(--dz-border);
+  font-weight: 400;
+  text-align: right;
+}
+.tr-table :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.tr-table thead :is(th, td) {
+  font-size: 11.5px;
+  color: var(--dz-muted);
+}
+.tr-table small {
+  color: var(--dz-muted);
+}
+.tr-table tr[data-few] td {
+  color: var(--dz-muted);
+}
+.tr-change {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- commits ---------- */
+
+.tr-commits {
+  margin-top: 36px;
+}
+.tr-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 32px;
+  align-items: start;
+}
+.tr-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tr-commit {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--dz-fg);
+}
+.tr-commit:hover {
+  background: var(--dz-hover);
+}
+.tr-commit[aria-pressed="true"] {
+  background: var(--dz-selected);
+  color: var(--dz-selected-fg);
+}
+.tr-title {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tr-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--dz-muted);
+}
+.tr-commit[aria-pressed="true"] .tr-meta {
+  color: inherit;
+}
+.tr-compared h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tr-why {
+  margin: 14px 0 6px;
+  font-size: 12.5px;
+  color: var(--dz-fg);
+}
+.tr-caveats {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 12.5px;
+  color: var(--dz-fg-2);
+}
+.tr-caveats li {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.tr-files {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--dz-muted);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .tr-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tr-count {
+    margin-left: 0;
+  }
+}

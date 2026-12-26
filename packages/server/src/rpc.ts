@@ -4,7 +4,13 @@ import { z } from "zod";
 import { BLUEPRINT_NAMES } from "./blueprints.ts";
 import { UsageError } from "./host.ts";
 import { MAX_WAIT_MS } from "./live.ts";
-import { ErrorCodes, type Method, NEW_FILE_KINDS, type Notifications } from "./protocol.ts";
+import {
+  ErrorCodes,
+  MAX_WEEKS,
+  type Method,
+  NEW_FILE_KINDS,
+  type Notifications,
+} from "./protocol.ts";
 import { type HarnessService, MAX_MARKS, RpcError } from "./service.ts";
 
 export interface CallContext {
@@ -200,6 +206,14 @@ const PARAMS: Record<Method, z.ZodType> = {
   "component/get": z.object({ nodeId: z.string().min(1).max(1000) }).strict(),
   "usage/map": z.object({ vendor: vendor.optional() }).strict().optional(),
   "structure/get": z.object({ vendor: vendor.optional() }).strict().optional(),
+  "trends/get": z
+    .strictObject({
+      vendor: vendor.optional(),
+      weeks: z.number().int().min(1).max(MAX_WEEKS).optional(),
+    })
+    .optional(),
+  // An id only: a name could be read by git as an option or a range.
+  "trends/compare": z.strictObject({ vendor, commit: z.string().regex(/^[0-9a-f]{7,64}$/) }),
   "trace/import": z.object({ vendor: vendor.optional() }).strict().optional(),
   "live/list": z
     .strictObject({
@@ -302,6 +316,8 @@ const HANDLERS: Record<Method, Handler> = {
   "component/get": (s, p) => s.component(p),
   "usage/map": (s, p) => s.usageMap(p),
   "structure/get": (s, p) => s.structure(p),
+  "trends/get": (s, p) => s.trends(p),
+  "trends/compare": (s, p) => s.trendsCompare(p),
   "live/list": (s, p, c) => s.liveList(p, c.signal),
   "live/limits": (s, p) => s.liveLimits(p),
   "live/events": (s, p, c) => s.liveEvents(p, c.signal),

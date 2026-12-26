@@ -14,7 +14,7 @@ export type NoticeKind = (typeof NOTICE_KINDS)[number];
 /**
  * The screens of the UI. `context` is home: the loadout of one agent. `item`
  * is the page of one component, `session` the page of one session, `live` a
- * session that runs now. The other
+ * session that runs now, `trends` the past sessions by week. The other
  * routes are lists or overviews. `firstrun` opens at start when nothing is
  * imported yet; `notfound` stands in for an item, session or link that does
  * not exist in the current data.
@@ -30,6 +30,7 @@ export const ROUTES = [
   "tests",
   "rules",
   "live",
+  "trends",
   "firstrun",
   "notfound",
 ] as const;
@@ -38,7 +39,7 @@ export type Route = (typeof ROUTES)[number];
 export const isRoute = (value: unknown): value is Route =>
   (ROUTES as readonly unknown[]).includes(value);
 
-/** The screens of the navigation, in the order of Alt+1…8 (older than the groups, and kept). */
+/** The screens of the navigation, in the order of Alt+1…9 (older than the groups, and kept). */
 export const NAV_ROUTES = [
   "context",
   "structure",
@@ -48,6 +49,7 @@ export const NAV_ROUTES = [
   "tests",
   "rules",
   "live",
+  "trends",
 ] as const satisfies Route[];
 export type NavRoute = (typeof NAV_ROUTES)[number];
 
@@ -62,6 +64,7 @@ export const ROUTE_TITLES: Record<Route, string> = {
   tests: "Tests",
   rules: "Rules",
   live: "Live",
+  trends: "Trends",
   firstrun: "First run",
   notfound: "Not found",
 };
@@ -71,7 +74,7 @@ export const NAV_GROUPS: readonly { title: string; routes: readonly [NavRoute, .
   [
     { title: "Context", routes: ["context"] },
     { title: "Structure", routes: ["structure", "map", "vendors"] },
-    { title: "Sessions", routes: ["sessions", "live"] },
+    { title: "Sessions", routes: ["sessions", "live", "trends"] },
     { title: "Tests", routes: ["tests", "rules"] },
   ];
 
@@ -87,6 +90,7 @@ export const NAV_TITLES: Record<NavRoute, string> = {
   vendors: "Vendors",
   sessions: "History",
   live: "Live",
+  trends: "Trends",
   tests: "Scenarios",
   rules: "Rules",
 };
@@ -103,6 +107,7 @@ export const NAV_OF: Record<Route, NavRoute | undefined> = {
   tests: "tests",
   rules: "rules",
   live: "live",
+  trends: "trends",
   firstrun: undefined,
   notfound: undefined,
 };

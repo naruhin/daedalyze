@@ -169,7 +169,11 @@ function useEntries(open: boolean): PaletteEntry[] {
         sub: subOf(route),
         right: "screen",
         icon:
-          route === "map" || route === "structure" || route === "live" || route === "vendors"
+          route === "map" ||
+          route === "structure" ||
+          route === "live" ||
+          route === "vendors" ||
+          route === "trends"
             ? route
             : "screen",
         color: "var(--dz-fg-2)",

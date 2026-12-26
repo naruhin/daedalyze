@@ -49,6 +49,8 @@ dz trace import [path]       # import Claude Code, Codex and Copilot CLI session
 dz trace list [path]         # imported sessions by name; pinned first, then newest first
 dz trace show <id> [path]    # timeline of one session, then what in it is worth a second look
 dz coverage [path]           # which components the sessions used; unknown components
+dz trends [path]             # sessions week by week, and the commits that changed the harness
+dz trends --commit <ref>     # the sessions before and after a commit
 dz usage export [path] --out ann.json   # these counts as a file for your team; shows them first
 dz usage merge <files or directories...> --out .daedalyze/usage.json   # add the exports of everyone up
 dz optimize [path] --usage .daedalyze/usage.json   # judge by the whole team; also in coverage and report
@@ -388,6 +390,19 @@ hints:
   refilled: 15
 ```
 
+## Trends
+
+`dz trends` shows your imported sessions week by week: tokens at start, failed and denied tool calls, compactions and used components, for each
+vendor on its own. Below are the commits that changed its harness. `--weeks` takes up to 52 weeks, 12 without it.
+
+`dz trends --commit <ref>` puts up to 20 sessions before the commit next to up to 20 after it.
+
+- It says what differs after a commit, not why. It also names what else changed between these sessions: the model, the version of the tool,
+  other commits to the harness. To know whether a change of the harness helps, run the same tasks on both: `dz run --base <ref>`.
+- Under five sessions a week or a side is marked **few**: one long session can move its values.
+- A merge counts as one commit, at the time of the merge. Changes you did not commit and your personal files leave no mark.
+- Import new sessions first with `dz trace import`. Sessions of Cursor are not read, so it has no trends.
+
 ## Doctor
 
 `dz doctor` checks what the other commands need: Node.js, `.daedalyze/config.yaml`, the harness, the stores, the session
@@ -447,7 +462,7 @@ The same UI opens with `dz ui`, in the VS Code extension and in the JetBrains pl
 for a repository every time, so that the browser keeps your settings; if the port is taken, it picks a free one.
 
 The screens are in four groups: **Context**, **Structure** (Graph, Usage map, Vendors), **Sessions** (History,
-Live) and **Tests** (Scenarios, Rules). `?` opens the help: first steps, a glossary and the keys. Words with a
+Live, Trends) and **Tests** (Scenarios, Rules). `?` opens the help: first steps, a glossary and the keys. Words with a
 dotted underline explain themselves on a click.
 
 `dz ui` and `dz serve` watch the files the harness is made of, imports and scenarios included. After a change the
@@ -468,6 +483,8 @@ Reload reads the files at any time.
 - **Usage map**: agents, components in the same groups, sessions. Wires and rows are coloured from
   blue to red by the tokens they put into contexts, or by uses. Dashed wires are dead weight.
 - **Sessions**: the imported sessions, and a page for each one.
+- **Trends**: a chart for each value of the sessions by week, or a table, with a mark for each commit that changed the harness. Choose a
+  commit to compare the sessions before and after it: [what the numbers mean](#trends).
 - **Vendors**: what differs between the vendors configured in the repository. Shown only if there are two.
 - **Tests** and **Rules**: scenarios, runs and the status of each rule, with the commands to copy. **Run** starts the chosen scenarios
   once you confirm the plan and the cost limit: [how it works](TESTING.md).

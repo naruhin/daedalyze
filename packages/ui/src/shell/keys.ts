@@ -10,7 +10,7 @@ import { useNaming } from "./SessionName.tsx";
 /**
  * Keys of the whole app:
  * - Ctrl+K (⌘K): the command palette; `/` too while single-key shortcuts are on.
- * - Alt+1…8: Context, Graph, History, Vendors, Usage map, Scenarios, Rules, Live (digits alone are taken in VS Code);
+ * - Alt+1…9: Context, Graph, History, Vendors, Usage map, Scenarios, Rules, Live, Trends (digits alone are taken in VS Code);
  *   Context keeps its agent, Live its session.
  * - `?`: the list of keys, while single-key shortcuts are on.
  * - Alt+←: back. In the browser, with an empty in-app history, history.ts handles it.
@@ -35,7 +35,7 @@ export function useShellKeys(): void {
         return;
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-        const digit = /^Digit([1-8])$/.exec(e.code);
+        const digit = /^Digit([1-9])$/.exec(e.code);
         const route = digit ? NAV_ROUTES[Number(digit[1]) - 1] : undefined;
         if (route) {
           ui.navigate(navPlace(route, ui));

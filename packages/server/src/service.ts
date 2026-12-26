@@ -142,6 +142,10 @@ import {
   type TestsResult,
   type TransferParams,
   type TransferPlan,
+  type TrendsCompareParams,
+  type TrendsCompareResult,
+  type TrendsParams,
+  type TrendsResult,
   type TwinStatus,
   type UsageMapEdge,
   type UsageMapItem,
@@ -155,6 +159,7 @@ import { agentKey, sessionHints } from "./session-hints.ts";
 import { type NameContext, nameFacts, sessionName } from "./session-name.ts";
 import { rulesResult, testsResult } from "./tests.ts";
 import { transferPlan } from "./transfer.ts";
+import { compareCommit, type TrendCache, trendsOf } from "./trends.ts";
 import { HarnessWatcher, type WatchOptions } from "./watch.ts";
 
 export const SERVER_VERSION = "0.0.0";
@@ -313,6 +318,8 @@ export class HarnessService {
   private readonly stats = new Lru<SessionStats>(STATS_CACHE);
   private readonly compactions = new Lru<CompactionPoint[]>(STATS_CACHE);
   private usageIndex?: Promise<UsageIndex>;
+  /** Sessions as the trends count them, per loaded harness. */
+  private readonly trending = new WeakMap<Harness, TrendCache>();
   private readonly listeners = new Set<Listener>();
   /** What was read for a harness. */
   private readonly logs = new WeakMap<Harness, ReadLog>();
@@ -1229,6 +1236,28 @@ export class HarnessService {
       });
     }
     return this.usageIndex;
+  }
+
+  /** Weeks of the imported sessions, and the commits that changed the harness. */
+  async trends(params: TrendsParams = {}): Promise<TrendsResult> {
+    const harness = await this.load();
+    return trendsOf(harness, await this.openStore(), params, { cache: this.trendCache(harness) });
+  }
+
+  /** The sessions before and after a commit. */
+  async trendsCompare(params: TrendsCompareParams): Promise<TrendsCompareResult> {
+    const harness = await this.load();
+    const cache = this.trendCache(harness);
+    return compareCommit(harness, await this.openStore(), params, { cache });
+  }
+
+  private trendCache(harness: Harness): TrendCache {
+    let cache = this.trending.get(harness);
+    if (!cache) {
+      cache = new Map();
+      this.trending.set(harness, cache);
+    }
+    return cache;
   }
 
   async usageMap(params: UsageMapParams = {}): Promise<UsageMapResult> {

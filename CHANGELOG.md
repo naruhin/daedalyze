@@ -44,6 +44,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - The **Tests** screen runs scenarios: choose them, see the runs, the estimate and the cost limit, and start. It shows the score and the cost
   by scenario while they run, and **Stop** ends them. The runs go on when the page is reloaded or closed. Keys come from the environment of
   `dz ui` or the IDE; the page never asks for one, and names the variable that is missing.
+- `dz trends` and the new **Trends** screen (`Alt+9`) show your past sessions week by week: tokens at start, failed and denied tool calls, compactions
+  and used components. Commits that changed the harness are marked, and `dz trends --commit <ref>` or a click compares the sessions before and
+  after one. It says what differs, not why, and names what else changed: the model, the version, other commits.
 - `dz usage export` and `dz usage merge` count use for a whole team, so that "never used" no longer means "never used by me". `dz coverage`,
   `dz optimize` and `dz report` judge by the merged counts with `--usage <file>`, and the GitHub Action has the input `usage`: the comment on a pull
   request says how often a removed or edited component was used. The files hold counts only, no prompts, commands, session ids or names, and

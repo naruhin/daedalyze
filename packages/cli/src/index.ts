@@ -63,6 +63,7 @@ import { registerSnapshotCommand } from "./snapshot.ts";
 import { printSummary } from "./summary.ts";
 import { registerTraceCommands } from "./trace.ts";
 import { registerTransferCommand } from "./transfer.ts";
+import { registerTrendsCommand } from "./trends.ts";
 import { registerUsageCommands } from "./usage.ts";
 import {
   acceptedLines,
@@ -433,6 +434,7 @@ export function program(
   registerDoctorCommand(root, io, onExit, hooks.sandbox);
   registerSnapshotCommand(root, io, onExit);
   registerTraceCommands(root, io, onExit);
+  registerTrendsCommand(root, io, onExit);
   registerUsageCommands(root, io, onExit);
   registerPolicyCommands(root, io, onExit);
   registerServeCommand(root, io, onExit, { counter: counterFor, saveCounter, ...serve });

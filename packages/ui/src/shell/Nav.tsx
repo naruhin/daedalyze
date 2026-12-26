@@ -1,7 +1,7 @@
 /**
  * The way to the screens: four groups in the top bar, the screens of the
  * current group in a row under it, and all of them in one menu for narrow
- * windows. Alt+1…8 open a screen from anywhere.
+ * windows. Alt+1…9 open a screen from anywhere.
  */
 import { useQuery } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";

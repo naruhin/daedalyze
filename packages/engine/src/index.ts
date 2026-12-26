@@ -18,4 +18,5 @@ export * from "./sarif.ts";
 export * from "./snapshot.ts";
 export * from "./tokens.ts";
 export * from "./trace.ts";
+export * from "./trends.ts";
 export * from "./usage.ts";
