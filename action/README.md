@@ -105,15 +105,16 @@ A shallow checkout is enough: the action fetches the base commit of the pull req
 
 ## Inputs
 
-| Input        | Default               | Meaning                                                                |
-| ------------ | --------------------- | ---------------------------------------------------------------------- |
-| `path`       | `.`                   | Directory of the repository to analyse                                 |
-| `base`       | base of the PR        | Git ref or commit to compare with; on other events nothing is compared |
-| `fail-on`    | `error`               | Lowest finding level that fails: `error`, `warn`, `info`, `never`      |
-| `fail-scope` | `new`                 | `new`: only findings the PR adds fail; `all`: every finding does       |
-| `comment`    | `true`                | Post and update the pull request comment                               |
-| `sarif`      | `true`                | Upload findings to code scanning                                       |
-| `token`      | `${{ github.token }}` | Token for the comment                                                  |
+| Input        | Default               | Meaning                                                                                                                                                                        |
+| ------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `path`       | `.`                   | Directory of the repository to analyse                                                                                                                                         |
+| `base`       | base of the PR        | Git ref or commit to compare with; on other events nothing is compared                                                                                                         |
+| `fail-on`    | `error`               | Lowest finding level that fails: `error`, `warn`, `info`, `never`                                                                                                              |
+| `fail-scope` | `new`                 | `new`: only findings the PR adds fail; `all`: every finding does                                                                                                               |
+| `comment`    | `true`                | Post and update the pull request comment                                                                                                                                       |
+| `sarif`      | `true`                | Upload findings to code scanning                                                                                                                                               |
+| `usage`      | none                  | Counts of use of your team, a file of [`dz usage merge`](../docs/CLI.md#usage-of-a-team) relative to `path`: the comment says how often a removed or edited component was used |
+| `token`      | `${{ github.token }}` | Token for the comment                                                                                                                                                          |
 
 The inputs for scenarios are [below](#scenarios-on-a-label).
 

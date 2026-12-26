@@ -44,6 +44,10 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - The **Tests** screen runs scenarios: choose them, see the runs, the estimate and the cost limit, and start. It shows the score and the cost
   by scenario while they run, and **Stop** ends them. The runs go on when the page is reloaded or closed. Keys come from the environment of
   `dz ui` or the IDE; the page never asks for one, and names the variable that is missing.
+- `dz usage export` and `dz usage merge` count use for a whole team, so that "never used" no longer means "never used by me". `dz coverage`,
+  `dz optimize` and `dz report` judge by the merged counts with `--usage <file>`, and the GitHub Action has the input `usage`: the comment on a pull
+  request says how often a removed or edited component was used. The files hold counts only, no prompts, commands, session ids or names, and
+  nothing is sent.
 - The GitHub Action can run the scenarios before and after a change on a pull request: name a label in `run-label`, and setting it runs the scenarios and puts the scores into
   the comment (`dz report --scenarios`). Off by default, and never for pull requests from forks.
 - `dz run` stores every run as it ends, so an interrupted program no longer loses runs that were paid for.

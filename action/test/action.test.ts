@@ -217,6 +217,13 @@ describe("action.yml", () => {
       expect(action.inputs[name]?.default).toBe("");
   });
 
+  it("asks for the usage file only when it is there", () => {
+    expect(action.inputs.usage?.default).toBe("");
+    const report = steps.find((s) => s.id === "report");
+    expect(report?.run).toContain('[ -f "$INPUT_PATH/$INPUT_USAGE" ]');
+    expect(report?.run).toContain("::warning::Daedalyze: there is no usage file");
+  });
+
   it("defaults to failing on new errors only", () => {
     expect(action.inputs["fail-on"]?.default).toBe("error");
     expect(action.inputs["fail-scope"]?.default).toBe("new");

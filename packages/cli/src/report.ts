@@ -8,6 +8,9 @@ import {
   lintConfig,
   type TokenCounter,
   toSarif,
+  type UsageBasis,
+  type UsageFile,
+  usageBasis,
 } from "@daedalyze/engine";
 import {
   type BudgetDelta,
@@ -34,6 +37,20 @@ import { readScenarioReport, type ScenarioReport } from "./compare-base.ts";
 import { baseTree } from "./git.ts";
 import { type Harness, loadHarness } from "./harness.ts";
 import { reportMarkdown } from "./report-markdown.ts";
+import { usageOption } from "./usage.ts";
+
+/** How often a component the change touches was used, by a usage file. */
+export interface ChangeUsage {
+  nodeId: string;
+  sessions: number;
+  uses: number;
+  /** Sessions whose logs would have shown a use. */
+  searched: number;
+  /** The counts are lower bounds. */
+  partial: boolean;
+  /** False: the logs never show a use of it. */
+  observable: boolean;
+}
 
 /** A threshold of `budgets` that an agent's context at session start is over. */
 export interface CrossedLimit {
@@ -60,6 +77,8 @@ export interface Report {
   };
   /** Scores of the scenarios before and after the change, from `run --base`; `null` without them. */
   scenarios: ScenarioReport | null;
+  /** Of the removed and edited components that the usage file counts; `null` without a file. */
+  usage: { basis: UsageBasis; components: ChangeUsage[] } | null;
   /** Why the exit code is 1, empty when it is 0. */
   failures: string[];
 }
@@ -115,6 +134,30 @@ export interface ReportOptions {
   failScope: "new" | "all";
   /** A result of `run --base` to show; it was asked for, so one that failed is a failure. */
   scenarios?: ScenarioReport;
+  /** Counts of use of a team, to say who misses what the change takes away. */
+  usage?: UsageFile;
+}
+
+function changeUsage(file: UsageFile, changes: readonly ComponentChange[]): Report["usage"] {
+  const counts = new Map(file.components.map((c) => [c.id, c]));
+  return {
+    basis: usageBasis(file),
+    components: changes.flatMap(({ nodeId, change }) => {
+      const c = change === "added" ? undefined : counts.get(nodeId);
+      if (!c) return [];
+      const { sessions, uses, searched } = c;
+      return [
+        {
+          nodeId,
+          sessions,
+          uses,
+          searched,
+          partial: c.partial === true,
+          observable: c.observable !== false,
+        },
+      ];
+    }),
+  };
 }
 
 /** Lint, drift and budget of the harness, against `options.base` when given. */
@@ -178,6 +221,7 @@ export async function buildReport(
       findings: driftChange,
     },
     scenarios: options.scenarios ?? null,
+    usage: options.usage ? changeUsage(options.usage, changes ?? []) : null,
     failures,
   };
 }
@@ -208,6 +252,10 @@ export function registerReportCommand(
       "show the scores in this result of `run --base <ref> --format json`; runs nothing",
     )
     .option(
+      "--usage <file>",
+      "say of removed and edited components how often they were used, by the counts of a team (`usage merge`)",
+    )
+    .option(
       "--link-base <url>",
       "prefix of links to files, e.g. https://github.com/o/r/blob/<sha>/",
     )
@@ -230,6 +278,7 @@ export function registerReportCommand(
           json?: string;
           linkBase?: string;
           scenarios?: string;
+          usage?: string;
           failOn: LintLevel | "never";
           failScope: "new" | "all";
         },
@@ -242,6 +291,7 @@ export function registerReportCommand(
           {
             ...(options.base ? { base: options.base } : {}),
             ...(options.scenarios ? { scenarios: readScenarioReport(options.scenarios) } : {}),
+            ...(options.usage ? { usage: usageOption(options.usage) } : {}),
             failOn: options.failOn,
             failScope: options.failScope,
           },

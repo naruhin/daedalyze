@@ -170,6 +170,9 @@ Nothing here calls a model, and by default nothing leaves your machine.
 turns that into a plan, with the saving, the evidence and the risk of each step. `--apply` writes it once you confirm. The web UI and the IDEs can
 import new sessions by themselves when they open a repository, if you switch that on.
 
+Your colleagues may need what you never use. `dz usage export` and `dz usage merge` add up the counts of [the whole team](docs/CLI.md#usage-of-a-team),
+and `--usage` judges by them.
+
 <img src="docs/assets/screens/cli-optimize.svg" alt="dz optimize: three skills and an agent that none of 24 sessions used, and the tokens that removing each of them saves" width="876">
 
 ### What is wrong or risky

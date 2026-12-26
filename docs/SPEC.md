@@ -28,7 +28,7 @@ Daedalyze is an open-source tool that shows, measures, tests and edits a team's 
 Eight rules that govern all the decisions below.
 
 1. **Files are the source of truth.** The only things the tool stores about a harness are a cache and run results. Everything else lives in the repository.
-2. **Local-first.** Configs, traces and keys never leave the machine. There is no telemetry.
+2. **Local-first.** Configs, traces and keys never leave the machine. There is no telemetry. One thing may be passed on: counts of use, in a file the user writes and hands over ([Usage of a team](#usage-of-a-team)). The tool itself sends nothing.
 3. **Entities in the core, semantics in the adapter.** The core does not know when a vendor loads an instruction or whose layer takes precedence. It asks the adapter.
 4. **Honesty about the source.** Every fact is marked as `observed` (seen in a trace), `computed` (derived from the vendor's rules) or `unknown`.
 5. **Headless first.** Every feature is available from the CLI and API first, then from the UI.
@@ -95,7 +95,7 @@ The IDE shells reach the engine through the local server, the CLI calls it direc
   so they are not kept in the cache. A database in the cache directory (before 2026-12-22) is moved
   on first access; if the file is held by another process, the old path stays in use.
   `labels.sqlite` holds the own names and pins of sessions, by vendor and session id: they survive
-  deleting the cache and importing again.
+  deleting the cache and importing again. `usage-ids.json` holds a random id for each repository whose counts were exported.
 
 ## Data model: Harness IR
 
@@ -607,6 +607,28 @@ Lint requirements:
 - The results of one tool take up a disproportionate part of the context.
 - One file is re-read many times in a session.
 - Context compaction happens more often than the threshold.
+
+### Usage of a team
+
+"Never used" in the logs of one machine means never used by one person. `usage export` writes the counts of a machine, `usage merge` adds the
+exports of several people up, and `--usage <file>` of `coverage`, `optimize` and `report` judges by them instead of the sessions of this machine.
+Implementation: `packages/engine/src/usage.ts`, pure functions over the report of `coverage`; `packages/cli/src/usage.ts`.
+
+- **What is in an export.** For each vendor the sessions and the first and last day; for each component of the repository its id, the sessions and
+  uses, and `searched`: the sessions whose logs would have shown a use. Besides, a random id and the time of the export.
+- **What is not.** No prompts, commands, paths of the machine, session ids or names of people. Components of the user, the managed and the local
+  layer, and of plugins outside the repository are left out; the output says how many, not which. So are names the sessions used that the config
+  does not have, and vendors the repository is not set up for.
+- **The id** is random, made for the repository on that machine and kept there. Of several exports with one id the newest counts, so nobody counts twice.
+  The merged file has no ids and only the number of exports. That is why it cannot be merged again: nobody could tell whose sessions it has.
+- **Unknown stays unknown.** `observable: false` holds only when no export could see the component. Where some could, the counts are lower
+  bounds (`partial`), and only the sessions of those are `searched`.
+- **The basis is named** wherever the counts are shown: exports, sessions, period. With fewer than three exports a note says that they tell little about a
+  team and that one can guess whose they are. Components that no export knows are not judged; ids the harness no longer has are listed apart.
+- A hook is known by its event, matcher and place, so exports should be of about the same version of the repository.
+- With `--usage`, `optimize` leaves the local sessions out, also for its optional proposals, so that everybody and CI get the same plan.
+- The format has a version of its own. A newer one is refused. The merged file is meant for `.daedalyze/usage.json`, committed by hand; no command
+  reads it without `--usage`.
 
 ### Visualizations
 
@@ -1365,6 +1387,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 | `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                                                            | no                 |
 | `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works                                    | no                 |
 | `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs                                           | no                 |
+| `daedalyze usage export`, `merge`                          | Counts of use of a team, passed on as files                                                               | no                 |
 | `daedalyze dataset mine`, `generate`, `import`, `validate` | Work with datasets                                                                                        | only `generate`    |
 | `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run                                | no                 |
 | `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                                                          | no                 |
@@ -1465,6 +1488,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 - **Cheap loop, on every pull request.** `daedalyze report --base <ref>`: `lint`, `budget --base` and `drift` in one go. No model calls, takes seconds. The output is Markdown for a comment, or JSON; `--sarif` also writes the findings of the head. Findings are compared with the base: by default only new findings at the `--fail-on` level fail the check (with `--fail-scope all`, all findings at that level do), and so does a crossed budget threshold.
 - **Expensive loop, by label.** `daedalyze run --base <ref>` runs the scenarios on the version after the change and on the one before it, one arm per vendor (`base:<vendor>`), each run right after its counterpart. It starts only with `--max-cost` and a pinned model, so that a model change does not look like a harness regression; a model name without a version is refused, and with `--yes` so is a vendor that reports no cost. The earlier version is the present working copy with every change since the ref undone, code included: files are compared by their git hashes, read with `ls-tree` and `cat-file`, so no filter or hook of the repository runs, and what is the same stays identical (links, large and ignored files). Its runs are bound and graded against its own harness. Scenarios, fixtures and mocks are the present ones on both sides.
 - `daedalyze report --scenarios <file>` puts the JSON of such a run into the report: both scores of each scenario, what got worse first, whether the difference is more than chance, cost and model. Lower scores are a warning, not a failure: a few runs do not prove a regression. Scenarios that were asked for and did not start fail the check. Error texts of runs are not shown, only their number.
+- `daedalyze report --usage <file>` says of each removed or edited component in how many sessions of the team it was used. It is a column of the comment, not a finding: a component that is used may still go.
 - The Action runs them when the label named in `run-label` is set, on the event `pull_request` only, never on `pull_request_target` and never for a fork. A push starts nothing; the comment keeps the earlier scores and says that they are from an earlier run.
 - **GitHub Action** (`action/`). A thin wrapper over `daedalyze report`: it fetches the base commit into a shallow checkout, publishes SARIF to code scanning and posts one pull request comment that is updated on every push: the budget delta by agent, the components that were added, removed or edited (also those that no session loads at start), new and fixed findings with their recommendations, exceeded budgets, vendor drift. Names of fields that changed are shown, never their values. What was there before the change is folded. The report is also written to the job summary. When code scanning does not take the findings, the action marks their lines with annotations. When the analysis fails, the comment says so instead of keeping the report of an earlier push. For a pull request from a fork the token is read-only: the comment is skipped with a warning. Coverage is not shown in CI: session logs exist only on developers' machines.
 - All commands support `--format json`. The output schema is versioned; new fields are added without renaming old ones.
