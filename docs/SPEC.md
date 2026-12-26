@@ -874,6 +874,8 @@ For every agent (including the root one) `resolveContext` returns the compositio
 
 Every row carries the number of tokens, the counting method and an `observed` or `computed` mark.
 
+A row of known size also has `share`, its part of all known tokens of this context, and `rank`, its place by size; rows of one size have the same rank. `dz budget`, Context and the page of a component show these two and work out none of their own (`shareText` gives the words). The share is never of the window of the model, whose size the files do not tell. Rows of unknown size are in no share, and the output says so. Switching items off in the what-if does not change the shares: they are of what the harness loads.
+
 ### Token counting
 
 - Exact counting goes through the provider's count-tokens API, if the user has supplied a key.

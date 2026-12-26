@@ -24,6 +24,8 @@ import {
   lintHarness,
   noBudgetReason,
   type SandboxHooks,
+  SHARE_OF,
+  shareText,
 } from "@daedalyze/server";
 import { cacheDir } from "@daedalyze/store";
 import { Command, CommanderError, Option } from "commander";
@@ -184,8 +186,12 @@ function budgetText(reports: { vendor: string; report: BudgetReport }[], nothing
     out.push(`${vendor}, ${who}, session start: ${report.total} tokens`);
     for (const line of report.lines) {
       const tokens = line.tokens === null ? "?" : String(line.tokens);
+      const share = line.share === undefined ? "" : shareText(line.share);
+      const rank = line.rank === undefined ? "" : `#${line.rank}`;
       const flags = `${line.part}${line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}${line.reason.startsWith("printed by") ? `, ${line.reason}` : ""}`;
-      out.push(`  ${padStart(tokens, 6)}  ${pad(line.kind, 11)} ${pad(line.name, 40)} ${flags}`);
+      out.push(
+        `  ${padStart(tokens, 6)} ${padStart(share, 4)} ${padStart(rank, 4)}  ${pad(line.kind, 11)} ${pad(line.name, 40)} ${flags}`,
+      );
     }
     const kinds = Object.entries(report.byKind)
       .map(([kind, n]) => `${kind} ${n}`)
@@ -207,6 +213,7 @@ function budgetText(reports: { vendor: string; report: BudgetReport }[], nothing
     if (more) out.push(`  ${more}`);
     out.push("");
   }
+  if (reports.length > 0) out.push(`shares are ${SHARE_OF}`);
   const method = reports[0]?.report.counter;
   if (method?.method === "local") {
     out.push(

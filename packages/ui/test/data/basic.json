@@ -1372,7 +1372,8 @@
           "error": 0,
           "warn": 2,
           "info": 7
-        }
+        },
+        "accepted": []
       }
     },
     {
@@ -1475,6 +1476,8 @@
               "reason": "description shown to choose a subagent",
               "origin": "computed",
               "tokens": 18,
+              "share": 0.0923,
+              "rank": 3,
               "usage": {
                 "uses": 2,
                 "sessions": 1,
@@ -1491,6 +1494,8 @@
               "reason": "loaded at launch",
               "origin": "computed",
               "tokens": 152,
+              "share": 0.7795,
+              "rank": 1,
               "usage": {
                 "uses": null,
                 "sessions": 0,
@@ -1526,6 +1531,8 @@
               "reason": "listed for selection; description cut at 1,536 characters",
               "origin": "computed",
               "tokens": 25,
+              "share": 0.1282,
+              "rank": 2,
               "usage": {
                 "uses": 1,
                 "sessions": 1,
@@ -1574,6 +1581,8 @@
               "reason": "subagent system prompt",
               "origin": "computed",
               "tokens": 22,
+              "share": 0.1058,
+              "rank": 3,
               "usage": {
                 "uses": 2,
                 "sessions": 1,
@@ -1590,6 +1599,8 @@
               "reason": "loaded at launch",
               "origin": "computed",
               "tokens": 152,
+              "share": 0.7308,
+              "rank": 1,
               "usage": {
                 "uses": null,
                 "sessions": 0,
@@ -1621,6 +1632,8 @@
               "reason": "preloaded by the agent's skills list",
               "origin": "computed",
               "tokens": 34,
+              "share": 0.1635,
+              "rank": 2,
               "usage": {
                 "uses": 1,
                 "sessions": 1,
@@ -1668,6 +1681,8 @@
               "reason": "description shown when choosing an agent to spawn",
               "origin": "computed",
               "tokens": 17,
+              "share": 0.0966,
+              "rank": 2,
               "usage": {
                 "uses": 2,
                 "sessions": 1,
@@ -1684,6 +1699,8 @@
               "reason": "AGENTS.md chain from the project root to the launch directory",
               "origin": "computed",
               "tokens": 144,
+              "share": 0.8182,
+              "rank": 1,
               "usage": {
                 "uses": null,
                 "sessions": 1,
@@ -1716,6 +1733,8 @@
               "reason": "skill listing has names and locations only (Codex 0.176+)",
               "origin": "computed",
               "tokens": 15,
+              "share": 0.0852,
+              "rank": 3,
               "usage": {
                 "uses": 2,
                 "sessions": 1,
@@ -1764,6 +1783,8 @@
               "reason": "custom agent instructions",
               "origin": "computed",
               "tokens": 21,
+              "share": 0.1167,
+              "rank": 2,
               "usage": {
                 "uses": 2,
                 "sessions": 1,
@@ -1780,6 +1801,8 @@
               "reason": "AGENTS.md chain from the project root to the launch directory",
               "origin": "computed",
               "tokens": 144,
+              "share": 0.8,
+              "rank": 1,
               "usage": {
                 "uses": null,
                 "sessions": 1,
@@ -1812,6 +1835,8 @@
               "reason": "skill listing has names and locations only (Codex 0.176+)",
               "origin": "computed",
               "tokens": 15,
+              "share": 0.0833,
+              "rank": 3,
               "usage": {
                 "uses": 2,
                 "sessions": 1,
@@ -1854,6 +1879,7 @@
             },
             "sessions": 1,
             "uses": 2,
+            "searched": 2,
             "lastUsed": "2026-12-01T10:00:13Z",
             "observable": true
           },
@@ -1870,6 +1896,7 @@
             },
             "sessions": 2,
             "uses": 2,
+            "searched": 2,
             "lastUsed": "2026-12-01T10:00:21Z",
             "observable": true
           },
@@ -1886,6 +1913,7 @@
             },
             "sessions": 1,
             "uses": 1,
+            "searched": 0,
             "lastUsed": "2026-12-01T10:00:17Z",
             "observable": true,
             "partial": true
@@ -1903,6 +1931,7 @@
             },
             "sessions": 1,
             "uses": 1,
+            "searched": 0,
             "lastUsed": "2026-12-01T10:00:10Z",
             "observable": true,
             "partial": true
@@ -1920,6 +1949,7 @@
             },
             "sessions": 0,
             "uses": 0,
+            "searched": 3,
             "observable": false
           },
           {
@@ -1935,6 +1965,7 @@
             },
             "sessions": 0,
             "uses": 0,
+            "searched": 3,
             "observable": false
           },
           {
@@ -1950,6 +1981,7 @@
             },
             "sessions": 1,
             "uses": 1,
+            "searched": 2,
             "lastUsed": "2026-12-01T10:00:14Z",
             "observable": true
           },
@@ -1966,6 +1998,7 @@
             },
             "sessions": 1,
             "uses": 1,
+            "searched": 2,
             "lastUsed": "2026-12-01T10:00:06Z",
             "observable": true
           },
@@ -1982,6 +2015,7 @@
             },
             "sessions": 1,
             "uses": 2,
+            "searched": 1,
             "lastUsed": "2026-12-02T10:00:23.700Z",
             "observable": true
           },
@@ -1998,6 +2032,7 @@
             },
             "sessions": 0,
             "uses": 0,
+            "searched": 0,
             "observable": false
           },
           {
@@ -2013,6 +2048,7 @@
             },
             "sessions": 1,
             "uses": 1,
+            "searched": 3,
             "lastUsed": "2026-12-02T10:00:23.400Z",
             "observable": false
           },
@@ -2029,6 +2065,7 @@
             },
             "sessions": 0,
             "uses": 0,
+            "searched": 3,
             "observable": false
           },
           {
@@ -2044,6 +2081,7 @@
             },
             "sessions": 1,
             "uses": 1,
+            "searched": 1,
             "lastUsed": "2026-12-02T10:00:16.000Z",
             "observable": true
           },
@@ -2060,6 +2098,7 @@
             },
             "sessions": 1,
             "uses": 2,
+            "searched": 1,
             "lastUsed": "2026-12-02T10:00:12.000Z",
             "observable": true
           }
@@ -2558,18 +2597,18 @@
             "startedAt": "2026-12-02T10:00:00.000Z",
             "endedAt": "2026-12-02T10:00:32.000Z",
             "events": 32,
-            "importedAt": "2026-12-26T11:58:23.358Z",
+            "importedAt": "2026-12-26T17:29:38.792Z",
             "importer": "4",
             "sources": [
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
                 "size": 8438,
-                "mtimeMs": 1798286302430
+                "mtimeMs": 1798306177806
               },
               {
                 "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
                 "size": 2476,
-                "mtimeMs": 1798286302430
+                "mtimeMs": 1798306177806
               }
             ],
             "summary": {
@@ -2600,18 +2639,18 @@
             "startedAt": "2026-12-01T10:00:01Z",
             "endedAt": "2026-12-01T10:00:34Z",
             "events": 41,
-            "importedAt": "2026-12-26T11:58:23.348Z",
+            "importedAt": "2026-12-26T17:29:38.782Z",
             "importer": "6",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
                 "size": 15726,
-                "mtimeMs": 1798286302428
+                "mtimeMs": 1798306177804
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
                 "size": 2010,
-                "mtimeMs": 1798286302427
+                "mtimeMs": 1798306177803
               }
             ],
             "summary": {
@@ -2642,18 +2681,18 @@
             "startedAt": "2026-11-01T09:00:00Z",
             "endedAt": "2026-11-01T09:00:07Z",
             "events": 16,
-            "importedAt": "2026-12-26T11:58:23.351Z",
+            "importedAt": "2026-12-26T17:29:38.785Z",
             "importer": "6",
             "sources": [
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
                 "size": 4011,
-                "mtimeMs": 1798286302429
+                "mtimeMs": 1798306177805
               },
               {
                 "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
                 "size": 513,
-                "mtimeMs": 1798286302426
+                "mtimeMs": 1798306177802
               }
             ],
             "summary": {
@@ -2693,18 +2732,18 @@
           "startedAt": "2026-12-02T10:00:00.000Z",
           "endedAt": "2026-12-02T10:00:32.000Z",
           "events": 32,
-          "importedAt": "2026-12-26T11:58:23.358Z",
+          "importedAt": "2026-12-26T17:29:38.792Z",
           "importer": "4",
           "sources": [
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-00-019a0000-0000-7000-8000-000000000001.jsonl",
               "size": 8438,
-              "mtimeMs": 1798286302430
+              "mtimeMs": 1798306177806
             },
             {
               "path": "/home/user\\.codex\\sessions\\2026\\12\\02\\rollout-2026-12-02T10-00-23-019a0000-0000-7000-8000-000000000002.jsonl",
               "size": 2476,
-              "mtimeMs": 1798286302430
+              "mtimeMs": 1798306177806
             }
           ]
         },
@@ -2934,7 +2973,7 @@
             "type": "tool.call",
             "callId": "call_2",
             "tool": "shell",
-            "inputDigest": "sha256:b9355b8527ca77490be208525afabb93fc131557247d98115b7288623b39d4e7",
+            "inputDigest": "sha256:716b0c5b9f2a8d7a8f5b32b0acb9764cc8564063ca065cf80dee38e23757b409",
             "paths": ["/w/basic/.agents/skills/security-checklist/SKILL.md"],
             "index": 5
           },
@@ -3658,18 +3697,18 @@
           "startedAt": "2026-12-01T10:00:01Z",
           "endedAt": "2026-12-01T10:00:34Z",
           "events": 41,
-          "importedAt": "2026-12-26T11:58:23.348Z",
+          "importedAt": "2026-12-26T17:29:38.782Z",
           "importer": "6",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1.jsonl",
               "size": 15726,
-              "mtimeMs": 1798286302428
+              "mtimeMs": 1798306177804
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S1\\subagents\\agent-a1b2c3.jsonl",
               "size": 2010,
-              "mtimeMs": 1798286302427
+              "mtimeMs": 1798306177803
             }
           ]
         },
@@ -3934,7 +3973,7 @@
             "type": "tool.call",
             "callId": "tu_read",
             "tool": "Read",
-            "inputDigest": "sha256:1f753ee31c4432eec09b46c2c7516881ca35f77014ff03ba33dd10dc84f37ccd",
+            "inputDigest": "sha256:9a1d0deff40667938ab6035e9fde721556eeeab161d8cc3b48cd1986de135573",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 4
           },
@@ -4316,7 +4355,7 @@
             "type": "tool.call",
             "callId": "tu_edit",
             "tool": "Edit",
-            "inputDigest": "sha256:86afeef25b756273ee0a24644f252e9b8991f5651609e7e252da12868187e6da",
+            "inputDigest": "sha256:e691294aaae9f56421828cbaf93835a6847b2af191a0806ebe048d1d28d5d99a",
             "paths": ["/w/basic/src/api/users.ts"],
             "index": 24
           },
@@ -4556,7 +4595,7 @@
             "type": "tool.call",
             "callId": "tu_grep",
             "tool": "Grep",
-            "inputDigest": "sha256:bd7b97767f1315a924e1e7d54fe3f4a7146ed37f10a8eb03e2319b10df79d601",
+            "inputDigest": "sha256:332af57706d4ca9f821e8309be8a79c43309e168cacaed7a85cb66620c15d188",
             "index": 37
           },
           {
@@ -4924,18 +4963,18 @@
           "startedAt": "2026-11-01T09:00:00Z",
           "endedAt": "2026-11-01T09:00:07Z",
           "events": 16,
-          "importedAt": "2026-12-26T11:58:23.351Z",
+          "importedAt": "2026-12-26T17:29:38.785Z",
           "importer": "6",
           "sources": [
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\S2.jsonl",
               "size": 4011,
-              "mtimeMs": 1798286302429
+              "mtimeMs": 1798306177805
             },
             {
               "path": "/home/user\\.claude\\projects\\-w-basic\\agent-old1.jsonl",
               "size": 513,
-              "mtimeMs": 1798286302426
+              "mtimeMs": 1798306177802
             }
           ]
         },
@@ -5192,7 +5231,7 @@
             "type": "tool.call",
             "callId": "tu_ls",
             "tool": "LS",
-            "inputDigest": "sha256:5985d8f977eadeb782b4f15ca5588c77dc7cf5d06961e54f316c458f5dbdd76a",
+            "inputDigest": "sha256:3b9e6dee7b5b11795ea864026242f443f0585242c4382d6d2859dfbe6eaee4d3",
             "index": 6
           },
           {
@@ -5523,6 +5562,9 @@
             "vendor": "claude-code",
             "agent": null,
             "tokens": 18,
+            "share": 0.0923,
+            "rank": 3,
+            "ranked": 3,
             "part": "metadata",
             "reason": "description shown to choose a subagent"
           },
@@ -5530,6 +5572,9 @@
             "vendor": "claude-code",
             "agent": "code-reviewer",
             "tokens": 22,
+            "share": 0.1058,
+            "rank": 3,
+            "ranked": 3,
             "part": "full",
             "reason": "subagent system prompt"
           }
@@ -5859,6 +5904,9 @@
             "vendor": "claude-code",
             "agent": null,
             "tokens": 152,
+            "share": 0.7795,
+            "rank": 1,
+            "ranked": 3,
             "part": "full",
             "reason": "loaded at launch"
           },
@@ -5866,6 +5914,9 @@
             "vendor": "claude-code",
             "agent": "code-reviewer",
             "tokens": 152,
+            "share": 0.7308,
+            "rank": 1,
+            "ranked": 3,
             "part": "full",
             "reason": "loaded at launch"
           }
@@ -5934,6 +5985,7 @@
             "vendor": "claude-code",
             "agent": null,
             "tokens": null,
+            "ranked": 3,
             "part": "name",
             "reason": "tool search defers schemas; only tool names and server instructions at start"
           },
@@ -5941,6 +5993,7 @@
             "vendor": "claude-code",
             "agent": "code-reviewer",
             "tokens": null,
+            "ranked": 3,
             "part": "name",
             "reason": "tool search defers schemas; only tool names and server instructions at start"
           }
@@ -6010,6 +6063,9 @@
             "vendor": "claude-code",
             "agent": null,
             "tokens": 25,
+            "share": 0.1282,
+            "rank": 2,
+            "ranked": 3,
             "part": "metadata",
             "reason": "listed for selection; description cut at 1,536 characters"
           },
@@ -6017,6 +6073,9 @@
             "vendor": "claude-code",
             "agent": "code-reviewer",
             "tokens": 34,
+            "share": 0.1635,
+            "rank": 2,
+            "ranked": 3,
             "part": "full",
             "reason": "preloaded by the agent's skills list"
           }
@@ -6090,6 +6149,9 @@
             "vendor": "codex",
             "agent": null,
             "tokens": 17,
+            "share": 0.0966,
+            "rank": 2,
+            "ranked": 3,
             "part": "metadata",
             "reason": "description shown when choosing an agent to spawn"
           },
@@ -6097,6 +6159,9 @@
             "vendor": "codex",
             "agent": "reviewer",
             "tokens": 21,
+            "share": 0.1167,
+            "rank": 2,
+            "ranked": 3,
             "part": "full",
             "reason": "custom agent instructions"
           }
@@ -6212,6 +6277,9 @@
             "vendor": "codex",
             "agent": null,
             "tokens": 144,
+            "share": 0.8182,
+            "rank": 1,
+            "ranked": 3,
             "part": "full",
             "reason": "AGENTS.md chain from the project root to the launch directory"
           },
@@ -6219,6 +6287,9 @@
             "vendor": "codex",
             "agent": "reviewer",
             "tokens": 144,
+            "share": 0.8,
+            "rank": 1,
+            "ranked": 3,
             "part": "full",
             "reason": "AGENTS.md chain from the project root to the launch directory"
           }
@@ -6349,6 +6420,7 @@
             "vendor": "codex",
             "agent": null,
             "tokens": null,
+            "ranked": 3,
             "part": "name",
             "reason": "MCP tools are deferred to tool search on models that support it"
           },
@@ -6356,6 +6428,7 @@
             "vendor": "codex",
             "agent": "reviewer",
             "tokens": null,
+            "ranked": 3,
             "part": "name",
             "reason": "MCP tools are deferred to tool search on models that support it"
           }
@@ -6425,6 +6498,9 @@
             "vendor": "codex",
             "agent": null,
             "tokens": 15,
+            "share": 0.0852,
+            "rank": 3,
+            "ranked": 3,
             "part": "name",
             "reason": "skill listing has names and locations only (Codex 0.176+)"
           },
@@ -6432,6 +6508,9 @@
             "vendor": "codex",
             "agent": "reviewer",
             "tokens": 15,
+            "share": 0.0833,
+            "rank": 3,
+            "ranked": 3,
             "part": "name",
             "reason": "skill listing has names and locations only (Codex 0.176+)"
           }
@@ -8788,11 +8867,18 @@
     "workspace/reload",
     "workspace/layers",
     "sessions/label",
+    "trends/get",
+    "trends/compare",
     "live/list",
     "live/limits",
     "live/events",
+    "runs/plan",
+    "runs/start",
+    "runs/state",
+    "runs/cancel",
     "create/plan",
     "transfer/plan",
+    "handoff/plan",
     "init/plan",
     "edit/apply",
     "trace/import"

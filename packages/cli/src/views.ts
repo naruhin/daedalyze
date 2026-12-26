@@ -14,7 +14,13 @@ import {
   relativeToRepo,
 } from "@daedalyze/engine";
 import type { HarnessIR, IRNode } from "@daedalyze/ir";
-import { ADAPTERS, type BudgetDelta, type SessionListItem } from "@daedalyze/server";
+import {
+  ADAPTERS,
+  type BudgetDelta,
+  type SessionListItem,
+  SHARE_OF,
+  shareText,
+} from "@daedalyze/server";
 import { hookLabel, type Terminal } from "./common.ts";
 import { itemsBetween } from "./drift.ts";
 import type { Harness } from "./harness.ts";
@@ -162,7 +168,9 @@ export function budgetView(
       [...report.lines]
         .sort((a, b) => (b.tokens ?? -1) - (a.tokens ?? -1))
         .map((line) => [
+          { ...dim(line.rank === undefined ? "" : String(line.rank)), right: true },
           tokens(line.tokens),
+          { text: line.share === undefined ? "" : shareText(line.share), right: true },
           { text: kindName(line.kind), tone: line.kind },
           { text: line.name, flex: true },
           dim(
@@ -195,8 +203,11 @@ export function budgetView(
   }
   const counter = reports[0]?.report.counter;
   const notes: string[] = [];
+  if (reports.length > 0) notes.push(`%: ${SHARE_OF}.`);
   if (reports.some((r) => r.report.unknown.length > 0))
-    notes.push("?: the size of MCP tool schemas is known only to the running server.");
+    notes.push(
+      "?: the size of MCP tool schemas is known only to the running server, so no share counts them.",
+    );
   if (counter) notes.push(counter.method === "local" ? ESTIMATE : `Counts from ${counter.id}.`);
   page.note(...(notes.length > 0 ? notes : [nothing]));
   return page.text();

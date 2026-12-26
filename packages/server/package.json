@@ -18,6 +18,7 @@
     "./highlights": "./src/highlights.ts",
     "./live-model": "./src/live-model.ts",
     "./starter": "./src/starter.ts",
+    "./share-text": "./src/share-text.ts",
     "./trend-text": "./src/trend-text.ts",
     "./visible": "./src/visible.ts",
     "./words": "./src/words.ts"
@@ -47,6 +48,10 @@
       "./live-model": {
         "types": "./dist/live-model.d.ts",
         "default": "./dist/live-model.js"
+      },
+      "./share-text": {
+        "types": "./dist/share-text.d.ts",
+        "default": "./dist/share-text.js"
       },
       "./starter": {
         "types": "./dist/starter.d.ts",

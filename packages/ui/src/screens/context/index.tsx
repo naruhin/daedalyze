@@ -527,7 +527,7 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
           id="ld-items"
           title="Loaded at session start"
           flavor="equipped"
-          aside="largest first · click for its page"
+          aside="largest first · % of these tokens · click for its page"
           actions={
             <Segmented<ItemsView>
               label="Show the items as"

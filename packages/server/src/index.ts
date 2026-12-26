@@ -27,6 +27,7 @@ export * from "./scenario-runs.ts";
 export * from "./service.ts";
 export { HintReader, inOrder, sessionHints } from "./session-hints.ts";
 export * from "./session-name.ts";
+export * from "./share-text.ts";
 export * from "./starter.ts";
 export * from "./stdio.ts";
 export { transferPlan } from "./transfer.ts";

@@ -22,6 +22,7 @@ import {
   ErrorCodes,
   HarnessService,
   sessionStats,
+  shareText,
 } from "../src/index.ts";
 
 // Views of the redesigned UI: dead weight, usage per line, impact of findings, session
@@ -79,6 +80,13 @@ beforeAll(async () => {
   expect(result).toMatchObject({ imported: 6, failed: [] });
 });
 afterAll(() => svc.close());
+
+describe("shareText", () => {
+  it("does not round a part to nothing or to all", () => {
+    const texts = [0, 0.0004, 0.01, 0.256, 0.99, 0.996, 1].map(shareText);
+    expect(texts).toEqual(["0%", "<1%", "1%", "26%", "99%", ">99%", "100%"]);
+  });
+});
 
 describe("context", () => {
   it("weighs the lines at start that no session used", async () => {
@@ -280,6 +288,18 @@ describe("component/get", () => {
     });
     expect(page.twin).toMatchObject({ nodeId: "codex:agent:project:reviewer", vendor: "codex" });
     expect(page.findings.every((f) => f.nodeId === REVIEWER)).toBe(true);
+  });
+
+  it("gives a component the share and the place that the context has for it", async () => {
+    const { atStart } = await svc.component({ nodeId: REVIEWER });
+    expect(atStart.length).toBeGreaterThan(1);
+    for (const { vendor, agent, share, rank, ranked } of atStart) {
+      const { report } = await svc.context({ vendor, agent });
+      const line = report.lines.find((l) => l.nodeId === REVIEWER);
+      expect({ share, rank }).toEqual({ share: line?.share, rank: line?.rank });
+      expect(share).toBeCloseTo((line?.tokens ?? 0) / report.total, 3);
+      expect(ranked).toBe(report.lines.filter((l) => l.tokens !== null).length);
+    }
   });
 
   it("lists the findings of a never-used skill and the instruction that holds a rule", async () => {

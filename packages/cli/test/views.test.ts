@@ -85,9 +85,10 @@ describe("commands in a terminal", () => {
     expect(budget).toMatch(/Codex, agent reviewer · 180 tokens at session start/);
     // The largest first, unknown sizes last.
     expect(budget).toMatch(
-      /152 {2}instruction .*\n.* 25 {2}skill .*\n.* 18 {2}agent .*\n.* \? {2}MCP/,
+      /1 {2}152 {2}78% {2}instruction .*\n.*2 {3}25 {2}13% {2}skill .*\n.*3 {3}18 {3}9% {2}agent .*\n.* \? {7}MCP/,
     );
     expect(budget).toContain("cut at 1556 chars");
+    expect(budget).toContain("not of the window of the model");
 
     const drift = (await dz(WIDE, "drift", repo)).out;
     expect(drift).toMatch(/Claude Code ↔ Codex ─/);

@@ -61,11 +61,11 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N1  | Trends over time                      | Nice to have | M    | Specified            | —          | Done        |
 | N2  | Automatic import of new logs          | Nice to have | S    | New                  | —          | Done        |
 | N3  | Explanations of terms in place        | Nice to have | S    | Specified            | —          | Done        |
-| N4  | Token counts with a sense of scale    | Nice to have | S    | New                  | —          | Not started |
+| N4  | Token counts with a sense of scale    | Nice to have | S    | Specified            | —          | Done        |
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | Specified            | —          | Done        |
 
-**Suggested order** (since 2026-12-26): N4. I7 and I11 wait for keys, the check of I12 for an account; they can be done whenever there are some.
+**Suggested order** (since 2026-12-26): nothing that can start at once is left. I7 and I11 wait for keys, the check of I12 for an account; they can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -1051,6 +1051,12 @@ writing would mean two previews.
 - **Scope:** next to a component's tokens, its share of the context at start and its rank.
 - **Requirements:** no share of the model's window while the window size is unknown.
 - **Done when:** Context, the component page and `dz budget` show the same shares.
+
+**Decided** (2026-12-26). The rules are in `SPEC.md`, "Context and budgets".
+
+- Share and rank are part of the budget report, so every view and the JSON take the same numbers instead of working them out.
+- An item of unknown size has neither. Items of one size have the same rank.
+- The shares stay when items are switched off in the what-if: they are of what the harness loads now.
 
 ### N5. OpenCode adapter
 

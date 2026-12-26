@@ -154,6 +154,29 @@ describe("computeBudget", () => {
     expect(report.findings).toEqual([]);
   });
 
+  it("gives a share and a place to what has a size", async () => {
+    const at = { phase: "session-start" } as const;
+    const report = async (sizes: number[]) => {
+      const counter = { ...wordCounter(), count: async () => sizes };
+      return computeBudget(golden, defaultResolveContext, at, { repo: basic, counter });
+    };
+    const scale = ({ lines }: Awaited<ReturnType<typeof report>>) =>
+      lines.map((l) => [l.tokens, l.share, l.rank]);
+    const known = (await report([])).lines.filter((l) => l.tokens !== null).length;
+    expect(known).toBe(4);
+    const rows = scale(await report([10, 20, 10, 0]));
+    // Two of one size have one place, and the next has the fourth.
+    expect(rows).toContainEqual([20, 0.5, 1]);
+    expect(rows.filter(([tokens]) => tokens === 10)).toEqual([
+      [10, 0.25, 2],
+      [10, 0.25, 2],
+    ]);
+    expect(rows).toContainEqual([0, 0, 4]);
+    expect(rows).toContainEqual([null, undefined, undefined]);
+    // Of nothing there are no shares.
+    expect(scale(await report([0, 0, 0, 0])).every(([, share]) => share === undefined)).toBe(true);
+  });
+
   it("reports warn and fail thresholds from the config", async () => {
     const run = (budgets: unknown) =>
       computeBudget(

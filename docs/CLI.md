@@ -404,6 +404,15 @@ vendor on its own. Below are the commits that changed its harness. `--weeks` tak
 - A merge counts as one commit, at the time of the merge. Changes you did not commit and your personal files leave no mark.
 - Import new sessions first with `dz trace import`. Sessions of Cursor are not read, so it has no trends.
 
+## Budget
+
+`dz budget` lists what each agent has in its context at session start, the largest first: its place, tokens and share.
+
+- A share is of the tokens your harness puts there, not of the window of the model: the files do not say how large that is. The prompt of the
+  tool itself is not counted either.
+- The size of the tool schemas of MCP servers is known only to a running server. They get `?` and are in no share.
+- Context and the page of a component show the same shares, and `--format json` has them as `share` (0 to 1) and `rank`.
+
 ## Several repositories
 
 `dz overview ~/work/shop ~/work/billing` shows a line for each repository: the tools it is set up for, tokens at start and findings by level. Below it are crossed
