@@ -1,0 +1,4 @@
+budgets:
+  always_loaded_tokens:
+    warn: 20
+    fail: 30

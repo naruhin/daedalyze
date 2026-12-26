@@ -172,6 +172,8 @@ import new sessions by themselves when they open a repository, if you switch tha
 
 `dz trends` shows [how your sessions change](docs/CLI.md#trends) from week to week, and before and after a commit that changed the harness.
 
+`dz overview ~/work/*/` puts [several repositories](docs/CLI.md#several-repositories) in one table, and names skills, agents and servers whose copies differ between them.
+
 Your colleagues may need what you never use. `dz usage export` and `dz usage merge` add up the counts of [the whole team](docs/CLI.md#usage-of-a-team),
 and `--usage` judges by them.
 

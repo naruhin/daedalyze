@@ -63,9 +63,9 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N3  | Explanations of terms in place        | Nice to have | S    | Specified            | —          | Done        |
 | N4  | Token counts with a sense of scale    | Nice to have | S    | New                  | —          | Not started |
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
-| N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
+| N6  | Several repositories in one table     | Nice to have | M    | Specified            | —          | Done        |
 
-**Suggested order** (since 2026-12-26): N6, N4. I7 and I11 wait for keys, the check of I12 for an account; they can be done whenever there are some.
+**Suggested order** (since 2026-12-26): N4. I7 and I11 wait for keys, the check of I12 for an account; they can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -78,14 +78,14 @@ Not planned: rankings of developers and costs by person. A tool that watches peo
 
 The README promises six things. Every one needs a command that does it.
 
-| Word    | What it means here                                                                 | Done                                                                        | Open           |
-| ------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------- |
-| Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure                                | Rest of canvas |
-| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `policy`, `coverage`, `usage`, `trends`, `report` | N6             |
-| Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model`, Tests             | —              |
-| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`, also against another machine                 | Export to OTLP |
-| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                               | —              |
-| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action                             | —              |
+| Word    | What it means here                                                                 | Done                                                                                    | Open           |
+| ------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | -------------- |
+| Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure                                            | Rest of canvas |
+| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `policy`, `coverage`, `usage`, `trends`, `report`, `overview` | —              |
+| Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model`, Tests                         | —              |
+| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`, also against another machine                             | Export to OTLP |
+| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                                           | —              |
+| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action                                         | —              |
 
 Launch is not hosting or deployment of agents: that stays a non-goal of `SPEC.md`.
 
@@ -1069,6 +1069,13 @@ writing would mean two previews.
   is not proof of the same origin, so the output says "differs", not "outdated". One unreadable repository does not stop the
   others. `--format json` for a dashboard of one's own.
 - **Done when:** three fixtures, two of them with different copies of one skill, give a table and name that skill.
+
+**Decided** (2026-12-26). The rules are in `SPEC.md`, "Several repositories".
+
+- Only the command line and JSON: a server of the UI is for one repository.
+- `CLAUDE.md` and `AGENTS.md` are not compared. Every repository has its own, so they would always be in the list.
+- Files next to a `SKILL.md` count: a copy with another script is another skill.
+- Findings do not change the exit code. An overview is for looking; `dz lint` and `dz report` are the gates.
 
 ---
 

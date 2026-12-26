@@ -47,6 +47,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - `dz trends` and the new **Trends** screen (`Alt+9`) show your past sessions week by week: tokens at start, failed and denied tool calls, compactions
   and used components. Commits that changed the harness are marked, and `dz trends --commit <ref>` or a click compares the sessions before and
   after one. It says what differs, not why, and names what else changed: the model, the version, other commits.
+- `dz overview <paths...>` shows several repositories in one table: tools, tokens at start, findings and crossed budgets. Below it are skills, agents,
+  commands, rule files, MCP servers and plugins of the same name whose content differs. It reads local directories only; `--format json` feeds a dashboard.
 - `dz usage export` and `dz usage merge` count use for a whole team, so that "never used" no longer means "never used by me". `dz coverage`,
   `dz optimize` and `dz report` judge by the merged counts with `--usage <file>`, and the GitHub Action has the input `usage`: the comment on a pull
   request says how often a removed or edited component was used. The files hold counts only, no prompts, commands, session ids or names, and
