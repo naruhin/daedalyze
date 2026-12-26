@@ -43,6 +43,33 @@ const setModel = (value: string): IRPatchOp => ({
   value,
 });
 
+describe("create/plan", () => {
+  it("gives a patch for the vendors of the repository, which the preview takes", async () => {
+    expect((await service.initialize()).creates).toEqual([
+      { vendor: "claude-code", here: true },
+      { vendor: "codex", here: true },
+      { vendor: "copilot-cli", here: false },
+    ]);
+    const fields = { description: "Deploys the service. Use when asked to release it." };
+    const plan = await call("create/plan", { kind: "skill", name: "deploy", fields });
+    expect(plan).toMatchObject({ vendors: ["claude-code", "codex"], notes: [], starter: true });
+    const { patch } = plan as { patch: { ops: IRPatchOp[] } };
+    const p = await preview(...patch.ops);
+    expect(p.components.added.map((c) => c.id)).toEqual([
+      "claude-code:skill:project:deploy",
+      "codex:skill:project:deploy",
+    ]);
+  });
+
+  it("refuses what cannot be created", async () => {
+    await expect(call("create/plan", { kind: "hook", name: "x" })).rejects.toThrow();
+    expect(await call("create/plan", { kind: "skill", name: "x" })).toMatchObject({
+      refused: [{ vendor: "claude-code" }, { vendor: "codex" }],
+      accepted: [],
+    });
+  });
+});
+
 describe("edit/preview", () => {
   it("foresees findings, tokens and components, which come true", async () => {
     const op: IRPatchOp = { op: "setField", id: agent, field: "description", value: "Reviews" };

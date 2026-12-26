@@ -31,6 +31,7 @@ import { useInspectRow } from "./FixQueue.tsx";
 import { openQueue } from "./Frame.tsx";
 import { currentSubject } from "./focus.ts";
 import { useStartGuide } from "./Help.tsx";
+import { useNew } from "./newState.ts";
 
 export type PaletteGroup =
   "Go to" | "Agents" | "Components" | "Sessions" | "Findings" | "Files" | "Actions";
@@ -254,6 +255,14 @@ function useEntries(open: boolean): PaletteEntry[] {
     }
     const traces = init.data?.vendors.some((v) => v.traces) ?? false;
     const actions: Omit<PaletteEntry, "group" | "icon">[] = [
+      {
+        id: "action:new",
+        title: "New component",
+        sub: "create a skill, an agent, a command or an instruction",
+        right: "dz new",
+        run: () => useNew.getState().open(),
+        focuses: true,
+      },
       ...(traces
         ? [
             {

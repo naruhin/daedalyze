@@ -106,6 +106,7 @@ const WRITES = new Set([
   "trace/import",
   "workspace/reload",
   "workspace/layers",
+  "create/plan",
   "edit/apply",
   "sessions/label",
 ]);

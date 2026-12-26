@@ -3,6 +3,15 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
+## Unreleased
+
+- `dz new <skill|agent|command|instruction> <name>` creates a component for every vendor of the repository, or for those named
+  with `--vendor`. It shows the files, the findings and the tokens at session start, and writes them once you confirm. A vendor
+  that reads the file of another one gets no copy, and what a vendor cannot express is refused, not left out silently.
+- **+** in the top bar of the web UI and the IDE panels is the same as a form. In a repository without a harness it creates the
+  first file.
+- `dz` in a repository without a harness names the command that makes a first file.
+
 ## 0.3.0 (2026-12-26)
 
 - `dz prove <component>`: does a skill, agent or rule help? It runs your scenarios with the component and without it, in the

@@ -32,6 +32,7 @@ import {
   type SessionSummary,
   TraceStore,
 } from "@daedalyze/store";
+import { createPlan, createsOf } from "./create.ts";
 import { applyEdit, type FixesOf, fixesFor, previewEdit, StalePreviewError } from "./edit.ts";
 import { matchesSearch, searchWords } from "./event-search.ts";
 import { hintConfig } from "./hint-config.ts";
@@ -70,6 +71,7 @@ import {
   type ContextSummary,
   type CoverageParams,
   type CoverageResult,
+  type CreatePlan,
   type DriftPair,
   type DriftResult,
   type EditApplied,
@@ -98,6 +100,7 @@ import {
   type LiveListResult,
   type MarksParams,
   type MarksResult,
+  type NewComponent,
   type Overview,
   PROTOCOL_VERSION,
   type RulesParams,
@@ -594,6 +597,7 @@ export class HarnessService {
         traces: Boolean(part.adapter.traceSources && part.adapter.importTrace),
       })),
       tokens: { method: this.counter.method === "api" ? "api" : "local", id: this.counter.id },
+      creates: createsOf(harness),
       watch: this.watching,
     };
   }
@@ -739,6 +743,11 @@ export class HarnessService {
     } finally {
       store.close();
     }
+  }
+
+  /** For whom a new component is, as a patch for `edit/preview`. Writes nothing. */
+  createPlan(params: NewComponent): Promise<CreatePlan> {
+    return createPlan(this.options, params);
   }
 
   editPreview(params: EditParams): Promise<EditResult> {

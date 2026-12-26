@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **New component**, the **+** at the top of the panel: a form that creates a skill, an agent, a command or an instruction for the
+  vendors of the repository. It shows the files and writes them once you confirm.
+
 ## 0.3.0 (2026-12-26)
 
 - The Tests screen says for a component that was taken out whether the difference is more than chance, how often it was used, and

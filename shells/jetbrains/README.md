@@ -20,6 +20,7 @@ session logs of Claude Code, Codex and GitHub Copilot CLI on your machine.
   was used. With **Import New Sessions on Opening** in the same menu the plugin does it by itself from then on, in
   the background, whenever this project opens. It is off until you turn it on, and the choice is not shared with
   the project.
+- **+** at the top creates a skill, an agent, a command or an instruction, and shows the files before writing them.
 - **Fix** in the Fix queue (key `F`) shows the change of the files and writes it once you confirm.
 - **Live** follows a running session of Claude Code, Codex or Copilot CLI on the graph of its harness, and replays past ones. **Notify me** tells when a session waits for you, ended, may be stuck or is close to a compaction.
 - `Ctrl+K` (`⌘K`) in the tool window opens its command palette, `?` a glossary and the keys.
@@ -32,7 +33,7 @@ returning to the IDE window for edits made elsewhere. **Reload Harness** reads t
 ## Privacy
 
 Everything runs locally, in a Node.js process the plugin starts; there is no telemetry. Files of
-the harness change only through **Fix**, exactly as you saw and confirmed. The hooks, plugins and MCP servers
+the harness change only through **Fix** and **New component**, exactly as you saw and confirmed. The hooks, plugins and MCP servers
 of the project are never run. Of session logs it stores
 sizes, digests, names and paths, not the text of prompts or results. The only download is Node.js,
 after you agree to it.

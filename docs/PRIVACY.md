@@ -1,6 +1,6 @@
 # Privacy and safety
 
-- Only `dz edit`, `dz lint --fix` and **Fix** in the web UI and the IDEs (`edit/apply` of the local
+- Only `dz new`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix** and **New component** in the web UI and the IDEs (`edit/apply` of the local
   server) change the harness. They write exactly the change you saw and confirmed, only inside the repository, never in
   `.git`. `dataset` and `rules` commands write to
   `.daedalyze/` as described in their help.

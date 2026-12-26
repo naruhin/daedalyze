@@ -137,7 +137,7 @@ export function summaryText(facts: Facts, terminal: Terminal): string {
     page.beside(
       paint("bold", "Next  "),
       6,
-      `add a CLAUDE.md or an AGENTS.md, or run ${dz} in another directory`,
+      `${dz} new instruction CLAUDE.md (or AGENTS.md) makes a first file; or run ${dz} in another directory`,
     );
   } else {
     const names = vendors.map(vendorName);

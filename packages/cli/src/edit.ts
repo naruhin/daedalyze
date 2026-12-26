@@ -16,7 +16,7 @@ import { type CommonOptions, EXIT, harnessOptions, type IO, json, withCommon } f
 import { UsageError } from "./harness.ts";
 import { confirm } from "./model.ts";
 
-const FIELDS = ["description", "tools", "model", "paths"] as const;
+export const FIELDS = ["description", "tools", "model", "paths"] as const;
 const LISTS: readonly string[] = ["tools", "paths"];
 
 interface EditOptions extends CommonOptions {
@@ -66,7 +66,7 @@ function previewText(preview: EditPreview): string {
   return `${visible(out.join("\n"))}\n`;
 }
 
-const readInput = async (name: string): Promise<string> => {
+export const readInput = async (name: string): Promise<string> => {
   if (name !== "-") {
     return readFile(name, "utf8").catch((error: Error) => {
       throw new UsageError(`cannot read ${name}: ${error.message}`);
@@ -77,30 +77,38 @@ const readInput = async (name: string): Promise<string> => {
   return Buffer.concat(chunks).toString("utf8");
 };
 
+function knownField(name: string): EditField {
+  if ((FIELDS as readonly string[]).includes(name)) return name as EditField;
+  throw new UsageError(`no field "${name}"; fields are ${FIELDS.join(", ")}`);
+}
+
 /** `--set field=value`; a list takes one item per `--set`, because globs and rules contain commas. */
-function fieldOps(id: string, options: EditOptions): IRPatchOp[] {
+export function fieldValues(set: readonly string[]): Map<EditField, string | string[]> {
   const values = new Map<EditField, string[]>();
-  const known = (name: string): EditField => {
-    if ((FIELDS as readonly string[]).includes(name)) return name as EditField;
-    throw new UsageError(`no field "${name}"; fields are ${FIELDS.join(", ")}`);
-  };
-  for (const text of options.set) {
+  for (const text of set) {
     const at = text.indexOf("=");
     if (at < 0) throw new UsageError(`--set takes field=value, not "${text}"`);
-    const field = known(text.slice(0, at).trim());
+    const field = knownField(text.slice(0, at).trim());
     const list = values.get(field) ?? [];
     if (list.length > 0 && !LISTS.includes(field))
       throw new UsageError(`${field} is set twice; it takes one value`);
     values.set(field, [...list, text.slice(at + 1)]);
   }
-  const ops: IRPatchOp[] = [...values].map(([field, list]) => ({
+  return new Map(
+    [...values].map(([field, list]) => [field, LISTS.includes(field) ? list : (list[0] ?? "")]),
+  );
+}
+
+function fieldOps(id: string, options: EditOptions): IRPatchOp[] {
+  const values = fieldValues(options.set);
+  const ops: IRPatchOp[] = [...values].map(([field, value]) => ({
     op: "setField",
     id,
     field,
-    value: LISTS.includes(field) ? list : (list[0] ?? ""),
+    value,
   }));
   for (const name of options.unset) {
-    const field = known(name);
+    const field = knownField(name);
     if (values.has(field)) throw new UsageError(`${field} is both set and unset`);
     ops.push({ op: "setField", id, field, value: null });
   }
@@ -204,7 +212,7 @@ export async function previewAndWrite(
   onExit(EXIT.ok);
 }
 
-const collect = (value: string, all: string[]): string[] => [...all, value];
+export const collect = (value: string, all: string[]): string[] => [...all, value];
 
 export function registerEditCommand(root: Command, io: IO, onExit: (code: number) => void): void {
   withCommon(

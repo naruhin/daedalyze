@@ -321,7 +321,7 @@ be compared.
 ## Privacy
 
 - **Local, no telemetry.** The few commands that use the network are opt-in and say what they send.
-- **Nothing is written unasked.** Only `dz edit`, `dz lint --fix`, `dz optimize --apply` and **Fix** in the web UI change
+- **Nothing is written unasked.** Only `dz new`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, **Fix** and **New component** in the web UI change
   the harness, and only as you confirmed.
 - **Nothing is executed.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
   `dz run`, `dz prove` and `dz optimize --verify`; its MCP servers never run.
@@ -342,7 +342,7 @@ before 1.0.
 - [x] Scenarios and rule checks on Claude Code
 - [x] JetBrains plugin, Open VSX
 - [x] Live: running sessions of Claude Code, Codex and Copilot CLI, replay of past ones
-- [x] Changing the harness: fixes of findings, `dz edit`, `dz optimize`
+- [x] Changing the harness: fixes of findings, `dz new`, `dz edit`, `dz optimize`
 - [x] GitHub Copilot CLI, custom harnesses in any layout
 - [x] One command that proves a component: `dz prove`
 - [ ] Scenario runs verified on Codex and Copilot CLI

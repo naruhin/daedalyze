@@ -1,5 +1,6 @@
 export * from "./changes.ts";
 export * from "./compare.ts";
+export * from "./create.ts";
 export * from "./delta.ts";
 export * from "./edit.ts";
 export * from "./git.ts";
@@ -21,6 +22,7 @@ export {
 export * from "./service.ts";
 export { HintReader, inOrder, sessionHints } from "./session-hints.ts";
 export * from "./session-name.ts";
+export * from "./starter.ts";
 export * from "./stdio.ts";
 export * from "./visible.ts";
 export { HarnessWatcher, type WatchOptions } from "./watch.ts";

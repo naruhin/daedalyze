@@ -7,7 +7,7 @@
  * Versioning: new methods and new optional fields keep `PROTOCOL_VERSION`;
  * renames and removals bump it.
  */
-import type { IRPatchOp } from "@daedalyze/adapter-kit";
+import type { EditField, EditValue, IRPatchOp } from "@daedalyze/adapter-kit";
 import type {
   BudgetFinding,
   BudgetLine,
@@ -77,6 +77,8 @@ export interface InitializeResult {
   vendors: VendorInfo[];
   /** How tokens are counted: a local estimate or the provider API. */
   tokens: { method: "local" | "api"; id: string };
+  /** Vendors `create/plan` can create something for. */
+  creates: Creates[];
   watch: WatchState;
 }
 
@@ -962,6 +964,7 @@ export interface Methods {
   "live/events": [LiveEventsParams, LiveEventsResult];
   "tests/get": [TestsParams | undefined, TestsResult];
   "rules/get": [RulesParams | undefined, RulesResult];
+  "create/plan": [NewComponent, CreatePlan];
   "edit/preview": [EditParams, EditResult];
   "edit/apply": [EditApplyParams, EditApplied];
 }
@@ -1039,6 +1042,57 @@ export interface EditApplied {
   /** Repo-relative files that were written or deleted. */
   files: string[];
 }
+
+/** Kinds that can be created. Hooks and MCP servers run code and need a preview of their own. */
+export const NEW_KINDS = ["skill", "agent", "command", "instruction"] as const;
+export type NewKind = (typeof NEW_KINDS)[number];
+
+export interface NewComponent {
+  kind: NewKind;
+  /** Of an instruction: its path in the repository. */
+  name: string;
+  fields?: Partial<Record<EditField, EditValue>>;
+  /** Default: a start with lines to fill in. */
+  text?: string;
+  /** Default: the vendors that have files of their own here. */
+  vendors?: readonly string[];
+  /** The layer that is not shared with others. */
+  local?: boolean;
+}
+
+/** A vendor something can be created for. */
+export interface Creates {
+  vendor: string;
+  /** It has files of its own here, so it gets new components unless others are named. */
+  here: boolean;
+}
+
+export interface CreateNote {
+  vendor: string;
+  text: string;
+}
+
+export interface CreateRefusal {
+  /** Absent when it is not about one vendor. */
+  vendor?: string;
+  reason: string;
+}
+
+export type CreatePlan =
+  | {
+      patch: { ops: IRPatchOp[] };
+      /** Vendors that get a file of their own. */
+      vendors: string[];
+      /** Vendors that get none, and why. */
+      notes: CreateNote[];
+      /** The text is the start given here, not one of the user. */
+      starter: boolean;
+    }
+  | {
+      refused: CreateRefusal[];
+      /** Vendors that would take it. */
+      accepted: string[];
+    };
 
 /** Server → client notifications. */
 export interface Notifications {

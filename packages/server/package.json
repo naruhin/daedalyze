@@ -17,6 +17,7 @@
     "./event-search": "./src/event-search.ts",
     "./highlights": "./src/highlights.ts",
     "./live-model": "./src/live-model.ts",
+    "./starter": "./src/starter.ts",
     "./visible": "./src/visible.ts",
     "./words": "./src/words.ts"
   },
@@ -45,6 +46,10 @@
       "./live-model": {
         "types": "./dist/live-model.d.ts",
         "default": "./dist/live-model.js"
+      },
+      "./starter": {
+        "types": "./dist/starter.d.ts",
+        "default": "./dist/starter.js"
       },
       "./visible": {
         "types": "./dist/visible.d.ts",
