@@ -1,4 +1,4 @@
-import type { IRPatchOp } from "@daedalyze/adapter-kit";
+import { type IRPatchOp, readOnce } from "@daedalyze/adapter-kit";
 import { handOffsIn, nodeText, SourceReader, withHandOff, withoutHandOff } from "@daedalyze/engine";
 import type { AgentNode, IRNode } from "@daedalyze/ir";
 import { realFilesOf, refusalsOf, withPatch } from "./edit.ts";
@@ -99,10 +99,10 @@ function comesBack(asked: readonly AskedHandOff[], from: AgentNode, to: AgentNod
 }
 
 /** Works out how a hand-off is added, changed or taken away. Reads files, writes none. */
-export async function handOffPlan(
-  options: HarnessOptions,
-  params: HandOffParams,
-): Promise<HandOffPlan> {
+export const handOffPlan = (options: HarnessOptions, params: HandOffParams): Promise<HandOffPlan> =>
+  readOnce(() => plan(options, params));
+
+async function plan(options: HarnessOptions, params: HandOffParams): Promise<HandOffPlan> {
   const harness = await loadHarness(options);
   const { nodes } = harness.ir;
   const { to: name, remove, task, before } = params;

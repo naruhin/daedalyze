@@ -1,8 +1,17 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { listDir, ReadLog, readText, recordReads } from "../src/index.ts";
+import {
+  leavesRepo,
+  linkTarget,
+  listDir,
+  ReadLog,
+  readOnce,
+  readText,
+  recordReads,
+  withChanges,
+} from "../src/index.ts";
 
 let root: string;
 beforeEach(() => {
@@ -48,4 +57,50 @@ it("keeps the digest of a file of which another reader uses only a part", async 
     await readText(root, "a.md", { part: true });
   });
   expect(log.files.get(join(root, "a.md"))?.digest).toEqual(expect.any(String));
+});
+
+it("reads a file once for all the changes that one plan tries", async () => {
+  writeFileSync(join(root, "a.md"), "old");
+  const tried = (after: string) =>
+    withChanges(root, [{ target: "b.md", after }], async () => [
+      await readText(root, "a.md"),
+      await readText(root, "b.md"),
+      await names(),
+    ]);
+  await readOnce(async () => {
+    expect(await readText(root, "b.md")).toBeNull();
+    expect(await tried("one")).toEqual(["old", "one", ["a.md", "b.md"]]);
+    writeFileSync(join(root, "a.md"), "new");
+    expect(await tried("two")).toEqual(["old", "two", ["a.md", "b.md"]]);
+    expect(await names()).toEqual(["a.md"]);
+  });
+  expect(await readText(root, "a.md")).toBe("new");
+});
+
+it("follows the links of one state of the disk within a reading", async () => {
+  mkdirSync(join(root, "real"));
+  mkdirSync(join(root, "other"));
+  const link = (to: string) => symlinkSync(join(root, to), join(root, "link"), "junction");
+  const target = () => linkTarget(root, "link");
+  link("real");
+  await readOnce(async () => {
+    expect(await target()).toEqual({ file: "real", isDirectory: true });
+    rmSync(join(root, "link"), { recursive: true });
+    link("other");
+    expect(await target()).toEqual({ file: "real", isDirectory: true });
+    expect(await leavesRepo(root, "link")).toBe(false);
+  });
+  expect(await target()).toEqual({ file: "other", isDirectory: true });
+});
+
+it("is a part of the reading around it", async () => {
+  writeFileSync(join(root, "a.md"), "old");
+  const log = new ReadLog();
+  await recordReads(log, async () => {
+    await readText(root, "a.md");
+    writeFileSync(join(root, "a.md"), "new");
+    expect(await readOnce(() => readText(root, "a.md"))).toBe("old");
+    await readOnce(() => readText(root, "b.md"));
+  });
+  expect([...log.files.keys()]).toEqual([join(root, "a.md"), join(root, "b.md")]);
 });

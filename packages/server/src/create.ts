@@ -1,4 +1,4 @@
-import { type IRPatchOp, normalizeHookEvent } from "@daedalyze/adapter-kit";
+import { type IRPatchOp, normalizeHookEvent, readOnce } from "@daedalyze/adapter-kit";
 import { refusalsOf, withPatch } from "./edit.ts";
 import { ADAPTERS, type Harness, type HarnessOptions, loadHarness } from "./host.ts";
 import type {
@@ -66,10 +66,10 @@ function contentsOf(component: NewComponent) {
 }
 
 /** Works out for whom a component is created. Reads files, writes none. */
-export async function createPlan(
-  options: HarnessOptions,
-  component: NewComponent,
-): Promise<CreatePlan> {
+export const createPlan = (options: HarnessOptions, component: NewComponent): Promise<CreatePlan> =>
+  readOnce(() => plan(options, component));
+
+async function plan(options: HarnessOptions, component: NewComponent): Promise<CreatePlan> {
   const harness = await loadHarness(options);
   const { kind } = component;
   const starter =

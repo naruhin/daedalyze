@@ -4,6 +4,7 @@ import {
   type IRPatchOp,
   isBinary,
   isSkillName,
+  readOnce,
   readText,
   walk,
 } from "@daedalyze/adapter-kit";
@@ -101,7 +102,7 @@ export async function transferPlan(
   params: TransferParams,
 ): Promise<TransferPlan> {
   try {
-    return await plan(options, params);
+    return await readOnce(() => plan(options, params));
   } catch (error) {
     if (error instanceof Refusal)
       return { refused: error.message, ...(error.needs ? { needs: error.needs } : {}) };

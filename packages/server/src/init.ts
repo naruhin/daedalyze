@@ -1,4 +1,4 @@
-import { type HarnessAdapter, type IRPatchOp, readText } from "@daedalyze/adapter-kit";
+import { type HarnessAdapter, type IRPatchOp, readOnce, readText } from "@daedalyze/adapter-kit";
 import { nodeText, SourceReader } from "@daedalyze/engine";
 import type { IRNode } from "@daedalyze/ir";
 import { scenarioPath, scenarioYaml } from "@daedalyze/runner";
@@ -126,7 +126,10 @@ async function opsFor(
 }
 
 /** Works out what `dz init` creates. Reads files, writes none. */
-export async function initPlan(options: HarnessOptions, init: InitOptions): Promise<InitPlan> {
+export const initPlan = (options: HarnessOptions, init: InitOptions): Promise<InitPlan> =>
+  readOnce(() => plan(options, init));
+
+async function plan(options: HarnessOptions, init: InitOptions): Promise<InitPlan> {
   const harness = await loadHarness(options);
   const known = able();
   const named = [...new Set(init.vendors ?? [])];
