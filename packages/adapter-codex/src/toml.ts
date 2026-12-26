@@ -1,5 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
-import { type MetadataChange, type TextEdit, withoutOuterBlankLines } from "@daedalyze/adapter-kit";
+import {
+  lineEnding,
+  type MetadataChange,
+  type TextEdit,
+  withoutOuterBlankLines,
+} from "@daedalyze/adapter-kit";
 import { parse } from "smol-toml";
 
 /**
@@ -204,6 +209,53 @@ export function editTomlText(text: string, change: MetadataChange): TextEdit {
       ? [/^(?:[ \t]*\n)*/.exec(old)?.[0] ?? "", /\s*$/.exec(old)?.[0] ?? ""]
       : ["", "\n"];
   return editToml(text, { ...change, value: lead + content + trail });
+}
+
+/** A table to add: `[path]`, or an element of the list of tables `[[path]]`. */
+export interface NewTable {
+  path: readonly string[];
+  list?: true;
+  values: Readonly<Record<string, string | readonly string[]>>;
+}
+
+/** Adds tables at the end of a document; nothing that is there changes. */
+export function addTable(text: string, tables: readonly NewTable[]): TextEdit {
+  const data = readToml(text);
+  if (!data) return { cannot: "it is not valid TOML" };
+  const key = (name: string) => (/^[A-Za-z0-9_-]+$/.test(name) ? name : tomlString(name, ""));
+  const value = (v: string | readonly string[]) =>
+    typeof v === "string"
+      ? tomlString(v, "")
+      : `[${v.map((item) => tomlString(item, "")).join(", ")}]`;
+  const blocks = tables.map(({ path, list, values }) => {
+    const name = path.map(key).join(".");
+    const lines = Object.entries(values).map(([k, v]) => `${key(k)} = ${value(v)}`);
+    return [list ? `[[${name}]]` : `[${name}]`, ...lines, ""].join("\n");
+  });
+  const ending = lineEnding(text);
+  const block = blocks.join("\n").replace(/\n/g, ending);
+  const head = text.trim() === "" ? text : text.replace(/(?:[ \t]*\r?\n)*$/, ending + ending);
+  const after = head + block;
+
+  const expected = copyOf(data) as Record<string, unknown>;
+  for (const { path, list, values } of tables) {
+    let parent = expected;
+    for (const name of path.slice(0, -1)) {
+      parent[name] ??= {};
+      const next = parent[name];
+      const inner = Array.isArray(next) ? next.at(-1) : next;
+      if (!isTable(inner)) return { cannot: `${name} is no table there` };
+      parent = inner;
+    }
+    const last = path.at(-1) as string;
+    const old = parent[last];
+    if (list) parent[last] = [...(Array.isArray(old) ? old : []), copyOf(values)];
+    else if (old !== undefined) return { cannot: `${path.join(".")} is there already` };
+    else parent[last] = copyOf(values);
+  }
+  return isDeepStrictEqual(copyOf(readToml(after)), expected)
+    ? after
+    : { cannot: "it cannot be added there: the same settings are written inline" };
 }
 
 type Path = readonly (string | number)[];

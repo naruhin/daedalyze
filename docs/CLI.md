@@ -22,6 +22,8 @@ dz init [path] --blueprint chain                    # agents that plan, build an
 dz new skill <name> [path] -d "When to use it"      # for every vendor of the repository; also agent, command
 dz new skill <name> [path] -d "..." --text text.md  # with a text; - reads standard input
 dz new instruction CLAUDE.md [path]                 # the path says for which vendor it is
+dz new hook <event> [path] --command "node scripts/check.mjs" --matcher Bash   # what runs comes before the files
+dz new mcp <name> [path] --command "npx -y docs-mcp@1.2.3" --env DOCS_TOKEN    # or --url; secrets by name only
 dz transfer <component> [path] --to codex           # carry it over to another vendor; says what is lost on the way
 
 # Work
@@ -100,7 +102,7 @@ scenarios to test it. Both show the files first and write once you confirm. File
 
 ## Creating
 
-`dz new <kind> <name>` creates a skill, an agent, a command or an instruction. It shows the files, the findings and the tokens
+`dz new <kind> <name>` creates a skill, an agent, a command, an instruction, a hook or an MCP server. It shows the files, the findings and the tokens
 at session start, and writes once you confirm, as [`dz edit`](#editing) does.
 
 - It creates the component for every vendor that has files of its own in the repository; `--vendor`, which can be repeated, picks.
@@ -112,6 +114,25 @@ at session start, and writes once you confirm, as [`dz edit`](#editing) does.
 - An instruction is named by its path: `CLAUDE.md`, `AGENTS.md`, `.claude/rules/api.md`. This works in a repository without
   a harness too; there the other kinds need `--vendor`. `--local` is for `CLAUDE.local.md`.
 - In the web UI and the IDEs the same is a form: **+** in the top bar, or "New component" in the palette (`Ctrl+K`).
+
+### Hooks and MCP servers
+
+They run code, so the output starts with what will run, when and with which rights, for every vendor that reads the file. Nothing
+is started to try it.
+
+- `dz new hook <event>`: `session-start`, `session-end`, `prompt-submit`, `pre-tool-use`, `post-tool-use`, `subagent-start`,
+  `subagent-stop`, `stop`, `pre-compact`, or the vendor's own name such as `PermissionRequest`. `--matcher` limits it to some
+  tools; names are never translated, and the output warns when a matcher fits no tool the vendor is known to have.
+- `dz new mcp <name>` takes `--command`, a line that is started without a shell, or `--url`.
+- **A package needs an exact version** (`name@1.2.3`, for Python `name==1.2.3`). This is checked for `npx`, `uvx` and similar
+  launchers, not for container images.
+- **No secret is written.** What looks like one is refused. `--env NAME` hands a variable of your environment on by its name,
+  `--env NAME=value` sets a harmless one, `--bearer NAME` names the variable with the token of a server at a `--url`.
+- **A security rule of `dz lint` with the level `error` stops the change**, such as a hook that downloads a script and runs it. The
+  exit code is `1`; `--insist` writes it all the same.
+- `--local` puts a hook of Claude Code into `.claude/settings.local.json`. Its local servers are kept in your home directory: use
+  `claude mcp add` for them.
+- `dz edit --patch` with a hook or a server is held to the same rules.
 
 ## Transferring
 

@@ -23,6 +23,8 @@ writeConformanceSuite(adapter, {
     "hook:remove",
     "mcpServer:remove",
     "rule:create",
+    "hook:create",
+    "mcpServer:create",
   ],
 });
 // Files of Claude Code, which Copilot reads as well.
@@ -137,5 +139,39 @@ describe("Copilot write", () => {
   it("does not delete code that instructions import", async () => {
     const root = repo({ "AGENTS.md": "- See @src/a.ts\n", "src/a.ts": "export {};\n" });
     expect(await write(root, { op: "remove", id: await idOf(root, "src/a.ts") })).toMatch(/import/);
+  });
+
+  it("adds hooks under both kinds of event names, and servers to the file that counts", async () => {
+    const make = { op: "create", vendor: "copilot-cli", layer: "project" } as const;
+    const hook = { ...make, kind: "hook", command: "node a.mjs" } as const;
+    const server = { ...make, kind: "mcpServer", server: { command: "node" } } as const;
+    const root = repo({ ".github/x": "" });
+    expect(
+      await write(
+        root,
+        { ...hook, event: "pre-tool-use", matcher: "Bash" },
+        { ...hook, event: "agentStop" },
+        { ...server, name: "a" },
+      ),
+    ).toBe("written");
+    const command = { type: "command", command: "node a.mjs" };
+    expect(JSON.parse(read(root, ".github/hooks/hooks.json"))).toEqual({
+      version: 1,
+      hooks: { PreToolUse: [{ matcher: "Bash", hooks: [command] }], agentStop: [command] },
+    });
+    expect(JSON.parse(read(root, ".github/mcp.json"))).toEqual({
+      mcpServers: { a: { command: "node" } },
+    });
+    expect((await nodes(root)).map((n) => n.kind).sort()).toEqual(["hook", "hook", "mcpServer"]);
+
+    // `.github/mcp.json` does not count next to this one, whose servers stand directly in it.
+    const flat = repo({ ".mcp.json": '{ "b": { "command": "x" } }', ".github/mcp.json": "{}" });
+    expect(await write(flat, { ...server, name: "a" })).toBe("written");
+    expect(JSON.parse(read(flat, ".mcp.json"))).toEqual({
+      b: { command: "x" },
+      a: { command: "node" },
+    });
+    expect(await write(root, { ...hook, event: "stop", matcher: "Bash" })).toMatch(/ignores/);
+    expect(await write(root, { ...hook, event: "nope" })).toMatch(/no event/);
   });
 });

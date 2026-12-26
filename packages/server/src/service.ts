@@ -41,6 +41,7 @@ import {
   fixesFor,
   previewEdit,
   StalePreviewError,
+  StoppedError,
 } from "./edit.ts";
 import { matchesSearch, searchWords } from "./event-search.ts";
 import { hintConfig } from "./hint-config.ts";
@@ -800,11 +801,13 @@ export class HarnessService {
         const change = await this.changeOf(params);
         if ("refused" in change)
           throw new StalePreviewError(change.refused.map((r) => r.reason).join("; "));
-        const files = await applyEdit(this.options, change, params.id);
+        const files = await applyEdit(this.options, change, params.id, params);
         if (files.length > 0) await this.reload();
         return { files };
       } catch (error) {
         if (error instanceof StalePreviewError) throw new RpcError(ErrorCodes.Stale, error.message);
+        if (error instanceof StoppedError)
+          throw new UsageError(`${error.message}. Nothing was written; it takes your insistence`);
         throw error;
       }
     });

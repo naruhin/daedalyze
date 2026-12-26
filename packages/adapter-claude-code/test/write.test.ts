@@ -105,7 +105,7 @@ for (const [name, writes] of [
       "command:model",
       "hook:remove",
       "mcpServer:remove",
-      ...["skill", "agent", "command", "rule"].map((k) => `${k}:create`),
+      ...["skill", "agent", "command", "rule", "hook", "mcpServer"].map((k) => `${k}:create`),
     ],
   ],
   ["managed", [...AGENT, "skill:setText", "command:setText"]],

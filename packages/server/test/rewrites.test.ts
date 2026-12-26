@@ -218,7 +218,7 @@ describe("move-to-skill", () => {
       `# Магазин\n\nМагазин.\n\n## Выпуск\n\n${STEPS("x")}\n## Перенос\n\n${STEPS("y")}\n## Стиль\n\nКратко.\n`,
     );
     const names = optional(await plan()).flatMap((p) =>
-      p.patch.ops.flatMap((op) => (op.op === "create" && op.kind !== "rule" ? [op.name] : [])),
+      p.patch.ops.flatMap((op) => (op.op === "create" && op.kind === "skill" ? [op.name] : [])),
     );
     expect(names.sort()).toEqual(["claude-notes", "claude-notes-2"]);
   });

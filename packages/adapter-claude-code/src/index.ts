@@ -58,6 +58,7 @@ import { model } from "./model.ts";
 import { overrideEdges } from "./overrides.ts";
 import { unrestrictedShell } from "./permissions.ts";
 import { addPluginContents } from "./plugins.ts";
+import { runs } from "./runs.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
 import { instructionFile, ownParts, write } from "./write.ts";
 
@@ -240,6 +241,7 @@ export const adapter: HarnessAdapter = {
   write,
   instructionFile,
   ownParts,
+  runs,
   // Not Bash, which can change files too.
   readTools: ["Read", "Grep", "Glob"],
   // Bump when a fix changes the events of unchanged logs.

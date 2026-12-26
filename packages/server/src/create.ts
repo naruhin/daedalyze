@@ -1,4 +1,4 @@
-import type { IRPatchOp } from "@daedalyze/adapter-kit";
+import { type IRPatchOp, normalizeHookEvent } from "@daedalyze/adapter-kit";
 import { refusalsOf, withPatch } from "./edit.ts";
 import { ADAPTERS, type Harness, type HarnessOptions, loadHarness } from "./host.ts";
 import type {
@@ -9,6 +9,7 @@ import type {
   NewComponent,
   NewKind,
 } from "./protocol.ts";
+import { refusedRun, serverSpecOf } from "./runs.ts";
 import { starterText } from "./starter.ts";
 
 /**
@@ -23,14 +24,21 @@ const writable = (): string[] =>
 const hasKind = (vendor: string, kind: NewKind): boolean =>
   ADAPTERS.find((a) => a.id === vendor)?.kinds?.includes(kind) === true;
 
-const finds = (harness: Harness, vendor: string, { kind, name }: NewComponent) =>
-  harness.ir.nodes.find(
-    (n) =>
-      n.vendor === vendor &&
-      n.kind === kind &&
-      n.name === name &&
-      (n.layer === "project" || n.layer === "local"),
-  );
+/** The component a vendor has already, or got with the file of another one. */
+const finds = (harness: Harness, vendor: string, component: NewComponent) =>
+  harness.ir.nodes.find((n) => {
+    if (n.vendor !== vendor || (n.layer !== "project" && n.layer !== "local")) return false;
+    if (component.kind !== "hook") return n.kind === component.kind && n.name === component.name;
+    return (
+      n.kind === "hook" &&
+      n.handler.type === "command" &&
+      n.handler.command === component.command &&
+      (n.matcher ?? "") === (component.matcher ?? "") &&
+      [n.event, n.rawEvent].some(
+        (event) => event === component.event || event === normalizeHookEvent(component.event),
+      )
+    );
+  });
 
 /** Vendors with files of their own, not only those of another vendor. */
 export const ownFilesOf = (harness: Harness): string[] =>
@@ -42,23 +50,37 @@ export function createsOf(harness: Harness): Creates[] {
   return writable().map((vendor) => ({ vendor, here: own.includes(vendor) }));
 }
 
+/** What is the same for every vendor, or why it cannot be read. */
+function contentsOf(component: NewComponent) {
+  if (component.kind === "hook") {
+    const { kind, event, matcher, command } = component;
+    return { kind, event, ...(matcher === undefined ? {} : { matcher }), command };
+  }
+  if (component.kind === "mcpServer") {
+    const { kind, name } = component;
+    const server = serverSpecOf(component.server);
+    return "refused" in server ? server : { kind, name, server };
+  }
+  const { kind, name, fields = {}, text = starterText(component) } = component;
+  return { kind, name, fields, text };
+}
+
 /** Works out for whom a component is created. Reads files, writes none. */
 export async function createPlan(
   options: HarnessOptions,
   component: NewComponent,
 ): Promise<CreatePlan> {
   const harness = await loadHarness(options);
-  const { kind, name, fields = {} } = component;
-  const starter = component.text === undefined;
-  const opFor = (vendor: string): IRPatchOp => ({
-    op: "create",
-    vendor,
-    kind,
-    layer: component.local ? "local" : "project",
-    name,
-    fields,
-    text: component.text ?? starterText(component),
-  });
+  const { kind } = component;
+  const starter =
+    component.kind !== "hook" && component.kind !== "mcpServer" && component.text === undefined;
+  const contents = contentsOf(component);
+  if ("refused" in contents) return { refused: [{ reason: contents.refused }], accepted: [] };
+  const layer = component.local ? ("local" as const) : ("project" as const);
+  const opFor = (vendor: string): IRPatchOp => ({ op: "create", vendor, layer, ...contents });
+  // The same for every vendor, so it is said once.
+  const never = refusedRun(opFor(""));
+  if (never !== undefined) return { refused: [{ reason: never }], accepted: [] };
   const reasonsOf = async (vendor: string): Promise<CreateRefusal[]> =>
     (await refusalsOf(harness, { ops: [opFor(vendor)] })).map(({ reason }) => ({ vendor, reason }));
   const refuse = (reason: string): CreatePlan => ({ refused: [{ reason }], accepted: [] });
@@ -71,6 +93,7 @@ export async function createPlan(
   const present = ownFilesOf(harness).filter((vendor) => known.includes(vendor));
 
   if (kind === "instruction") {
+    const { name } = component;
     const there = harness.ir.nodes.find((n) => n.kind === kind && n.name === name);
     if (there) return refuse(`${name} is there already; change it with an edit`);
     // One file, whoever reads it: the path says for whom it is.
@@ -117,7 +140,7 @@ export async function createPlan(
     }
   }
   if (refused.length > 0) return { refused, accepted: vendors };
-  if (vendors.length > 1 && fields.model !== undefined)
+  if (vendors.length > 1 && "fields" in contents && contents.fields?.model !== undefined)
     return {
       refused: [{ reason: `a model belongs to one vendor, and this is for ${vendors.join(", ")}` }],
       accepted: vendors,

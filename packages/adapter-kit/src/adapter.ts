@@ -547,6 +547,8 @@ export type EditValue = string | readonly string[];
  * - `create` adds a component. A rule goes into an existing instruction, `in`.
  *   `copies` are files that go next to a skill, taken from another skill of the
  *   repository: `path` in the directory of the new one, `from` in the repository.
+ *   A hook or an MCP server goes into a file of settings and runs code: what it
+ *   holds is checked before the adapter is asked, and shown apart from the diff.
  */
 export type IRPatchOp =
   | { op: "remove"; id: string }
@@ -563,7 +565,56 @@ export type IRPatchOp =
       fields?: Partial<Record<EditField, EditValue>>;
       text: string;
       copies?: readonly { path: string; from: string }[];
+    }
+  | {
+      op: "create";
+      vendor: string;
+      kind: "hook";
+      layer: "project" | "local";
+      /** A `HookEvent`, or the vendor's own name of one. */
+      event: string;
+      matcher?: string;
+      /** One line, for the shell the vendor uses. */
+      command: string;
+    }
+  | {
+      op: "create";
+      vendor: string;
+      kind: "mcpServer";
+      layer: "project" | "local";
+      name: string;
+      server: NewServerSpec;
     };
+
+/** An MCP server to create: a program that is started, or an address. Secrets only by the name of a variable. */
+export type NewServerSpec =
+  | {
+      command: string;
+      args?: readonly string[];
+      /** Values that go into the file. */
+      env?: Readonly<Record<string, string>>;
+      /** Variables handed on from the environment of the user. */
+      envVars?: readonly string[];
+    }
+  | {
+      url: string;
+      /** Variable with the token of the `Authorization` header. */
+      bearerVar?: string;
+    };
+
+/** What a person has to know of a vendor before a hook or an MCP server is added. */
+export interface RunFacts {
+  /** Names a matcher of this event, as the config calls it, can use for the vendor's own tools. */
+  hookTools(rawEvent: string): readonly string[];
+  /** With which rights it runs and who is asked before, in sentences. */
+  rights: {
+    hook: string;
+    /** A server that is started here. */
+    program: string;
+    /** A server that is reached at an address. */
+    address: string;
+  };
+}
 
 export interface IRPatch {
   ops: IRPatchOp[];
@@ -719,6 +770,8 @@ export interface HarnessAdapter {
    * in the list of an agent. Absent when one agent cannot be limited.
    */
   readTools?: readonly string[];
+  /** For the preview of a new hook or MCP server. */
+  runs?: RunFacts;
   /** JSON Schemas the editor builds its forms from. */
   entitySchemas?(): Partial<Record<NodeKind, unknown>>;
 }

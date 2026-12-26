@@ -2573,6 +2573,55 @@ input[type="radio"]:checked::before {
   font-size: 12.5px;
   overflow-wrap: anywhere;
 }
+.dz-runs {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--dz-warn);
+  border-radius: 8px;
+}
+.dz-runs > :is(h3, p) {
+  margin: 0;
+}
+.dz-runs h3 {
+  font-size: 14px;
+}
+.dz-runs dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--dz-border);
+  font-size: 13px;
+}
+.dz-runs dl > div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 10px;
+}
+.dz-runs dl > div[data-wide] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.dz-runs dt {
+  color: var(--dz-fg-2);
+}
+.dz-runs dd {
+  margin: 0;
+}
+.dz-runs code {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--dz-bg);
+  overflow-wrap: anywhere;
+}
+.dz-insist {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .dz-diff {
   margin: 12px 0 0;
   border: 1px solid var(--dz-border);

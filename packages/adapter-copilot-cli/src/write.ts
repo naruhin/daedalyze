@@ -19,6 +19,7 @@ import {
 import type { HookNode, IRNode, McpServerNode } from "@daedalyze/ir";
 import { isRecord, jsonOf, VENDOR } from "./common.ts";
 import { MODULAR_FILE, ownerOf, WHOLE_FILE } from "./instructions.ts";
+import { add } from "./runs.ts";
 import { MAX_DESCRIPTION } from "./skills.ts";
 
 type Cannot = { cannot: string };
@@ -197,4 +198,5 @@ export const write: NonNullable<HarnessAdapter["write"]> = (ir, patch, repo) =>
     text,
     field,
     create,
+    add: (op) => add(op, repo),
   });

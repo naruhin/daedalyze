@@ -19,6 +19,13 @@ export function normalizeHookEvent(rawEvent: string): HookEvent {
   return EVENTS[rawEvent] ?? "other";
 }
 
+/**
+ * The name Claude Code gave an event, which Codex shares: `PreToolUse` for
+ * `pre-tool-use`. A name that is no common one stays as it is.
+ */
+export const hookEventName = (event: string): string =>
+  Object.entries(EVENTS).find(([, common]) => common === event)?.[0] ?? event;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

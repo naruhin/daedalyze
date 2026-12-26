@@ -308,6 +308,7 @@ interface HarnessAdapter {
   cli?: { command: string }; // the CLI a person works in, for `dz launch`
   instructionFile?(about: { dir: string; name: string; paths?: string[] }): string | Cannot; // for `dz transfer`
   ownParts?(node: IRNode, text: string): { fields: string[]; syntax: string[] }; // what only this vendor understands
+  runs?: RunFacts; // rights of a hook or a server, and tool names for matchers, for the preview of a new one
   readTools?: string[]; // tools that cannot change files, for an agent of `dz init`; absent where one agent cannot be limited
   write?(ir: HarnessIR, patch: IRPatch, repo: RepoRef): Promise<WriteResult>; // file edits, or why the patch is refused
   entitySchemas?(): Record<NodeKind, JSONSchema>; // editor forms
@@ -1206,7 +1207,7 @@ All four features write to the harness in one way: IR patch → `adapter.write` 
 - Writing preserves formatting and comments. To do this, the parsers work with a concrete syntax tree instead of rebuilding the file.
 - Undo is done with git. The tool warns if an affected file has uncommitted changes or is not in git at all, as `settings.local.json` often is.
 
-The first version writes with four operations: `remove`, `setText`, `setField` (`description`, `tools`, `model`, `paths`; the adapter maps them to the vendor's own fields) and `create` (instruction, rule, skill, agent, command). Hooks and MCP servers can be removed but not created: they run code and need a preview of their own. Rename, move between layers and switches come later as further operations.
+The first version writes with four operations: `remove`, `setText`, `setField` (`description`, `tools`, `model`, `paths`; the adapter maps them to the vendor's own fields) and `create` (instruction, rule, skill, agent, command). Hooks and MCP servers are created too, under the stricter rules below. Rename, move between layers and switches come later as further operations.
 
 A custom source takes one operation only, `relink`: a name in a list of references that leads nowhere is replaced, in the frontmatter of a Markdown file. The adapter lists such names in `ext.unresolved` and the kinds they may mean in `ext.unresolvedKinds`. What else the files mean is known only to those who made the layout.
 
@@ -1231,6 +1232,17 @@ Only files of the project and local layers inside the repository are written; th
 - **The text** comes from a file or standard input. Without one the file gets a start with lines marked `TODO`, and a note says so.
 - **In the UI** the same is a form, opened with **+** in the top bar, from the palette and from the screen of an empty repository. It asks `create/plan`, then shows and writes the files like the fix of a finding. Changing the form after that takes **Write** away until the new files were shown.
 
+#### Creating hooks and MCP servers
+
+They run code, so more is asked of them than of a text (`packages/server/src/runs.ts`). This holds for every patch with such a `create`, not only for `dz new`.
+
+- **Where.** They are added to a file of settings, and the rest of the file stays as it is: `addToJson` in `adapter-kit`, `addTable` for TOML. The adapter names the file and knows the events: `.claude/settings.json` and `.mcp.json`; `.codex/hooks.json`, or `config.toml` when that has the hooks of the directory, and `config.toml` for servers; `.github/hooks/hooks.json` and the one of `.mcp.json` and `.github/mcp.json` that counts.
+- **What will run** comes before the files (`EditPreview.runs`): the command or the address, when, with which rights, which variables it is given. It is taken from the harness as it would be, so a vendor that reads the file of another one is listed as well. The rights are sentences of the adapter (`HarnessAdapter.runs`), after the vendor's documentation; where that says nothing about a sandbox, the sentence says so.
+- **It may not run as meant:** the settings switch hooks off, or a matcher fits none of the known tools. Both are warnings there.
+- **Refused:** a secret, a package without an exact version, a line break or an invisible character in a command. The reason never repeats the value. There is no switch against this; whoever wants it edits the file.
+- **Stopped:** a finding of level `error` about what would run (`EditPreview.stopped`). It is written only with `insist`: `--insist` in the CLI, a checkbox in the UI. `edit/apply` checks this again. The level is the one the repository gives the rule.
+- **Nothing is started** to try it.
+
 #### Transfer between vendors
 
 `dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule or agent of the repository over to another vendor (`transferPlan` in `packages/server`). It makes a patch of the operations above, so preview, confirmation and writing are the same.
@@ -1242,7 +1254,7 @@ Only files of the project and local layers inside the repository are written; th
 - **Another kind.** A command becomes a skill where a repository has no commands, and the output says that the model may start it by itself. A rule goes into the counterpart of its file. An instruction for path patterns is refused where the vendor can limit it only to a directory.
 - **Files of a skill** are copied when they are text. In a counterpart they are not changed: those that differ are named.
 - **The result is tried** on the harness as it would be: the plan says whether `drift` calls the two the same afterwards (`same`), and whether the target loads the file in a session started here.
-- **Not yet:** hooks and MCP servers, which run code.
+- **Not yet:** hooks and MCP servers.
 - **In the UI** the Vendors screen has the button in the empty slot of a pair, and one for each direction between two that differ.
 
 ### Fixes of findings

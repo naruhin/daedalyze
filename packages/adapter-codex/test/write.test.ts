@@ -54,10 +54,10 @@ for (const [name, writes] of [
       "agent:model",
       "hook:remove",
       "mcpServer:remove",
-      ...["skill", "agent", "rule"].map((k) => `${k}:create`),
+      ...["skill", "agent", "rule", "hook", "mcpServer"].map((k) => `${k}:create`),
     ],
   ],
-  ["codex-plugins", ["mcpServer:remove"]],
+  ["codex-plugins", ["mcpServer:remove", "mcpServer:create"]],
 ] as const)
   writeConformanceSuite(adapter, { fixture: join(fixtures, name), writes });
 
@@ -129,5 +129,67 @@ describe("codex write: config.toml and new files", () => {
     expect(await write(root, [{ ...make, kind: "agent", name: "b", fields: tools }])).toMatch(
       /no tools/,
     );
+  });
+
+  const hook = {
+    op: "create",
+    vendor: "codex",
+    layer: "project",
+    kind: "hook",
+    event: "pre-tool-use",
+    matcher: "Bash",
+    command: 'node "a b.mjs"',
+  } as const;
+  const server = {
+    op: "create",
+    vendor: "codex",
+    layer: "project",
+    kind: "mcpServer",
+    name: "docs",
+  } as const;
+
+  it("puts a hook where the directory has its hooks", async () => {
+    const root = repo({
+      ".codex/config.toml":
+        '[[hooks.PreToolUse]]\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "one" # ours\n',
+    });
+    expect(await write(root, [hook, { ...hook, event: "Stop", matcher: undefined }])).toBe(
+      "written",
+    );
+    const text = readFileSync(join(root, ".codex/config.toml"), "utf8");
+    expect(text).toContain('command = "one" # ours\n\n[[hooks.PreToolUse]]\nmatcher = "Bash"\n');
+    const { nodes } = await adapter.parse({ root }, ["project"]);
+    expect(nodes.map((n) => n.name)).toEqual([
+      "PreToolUse:*:0.0@config.toml",
+      "PreToolUse:Bash:1.0@config.toml",
+      "Stop:*:0.0@config.toml",
+    ]);
+    // Only a switch for hooks that stand elsewhere.
+    const other = repo({ ".codex/config.toml": '[hooks.state."x:stop:0:0"]\nenabled = false\n' });
+    expect(await write(other, [hook])).toBe("written");
+    expect(JSON.parse(readFileSync(join(other, ".codex/hooks.json"), "utf8"))).toEqual({
+      hooks: {
+        PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: 'node "a b.mjs"' }] }],
+      },
+    });
+  });
+
+  it("writes a server by names of variables, and refuses what Codex would take literally", async () => {
+    const root = repo({ "app/x": "" });
+    const url = "https://x.example/mcp";
+    expect(
+      await write(root, [{ ...server, server: { url, bearerVar: "DOCS_TOKEN" } }], "app"),
+    ).toBe("written");
+    expect(readFileSync(join(root, "app/.codex/config.toml"), "utf8")).toBe(
+      `[mcp_servers.docs]\nurl = "${url}"\nbearer_token_env_var = "DOCS_TOKEN"\n`,
+    );
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: variable syntax of other vendors
+    const variable = { command: "node", args: ["${HOME}/x.mjs"] };
+    expect(await write(root, [{ ...server, server: variable }])).toMatch(/does not say/);
+    const inline = repo({ ".codex/config.toml": "mcp_servers = { a = { command = 'x' } }\n" });
+    expect(await write(inline, [{ ...server, server: { command: "node" } }])).toMatch(/inline/);
+    expect(await write(root, [{ ...hook, event: "Notification" }])).toMatch(/no event/);
+    expect(await write(root, [{ ...hook, event: "stop" }])).toMatch(/ignores a matcher/);
+    expect(await write(root, [{ ...hook, layer: "local" }])).toMatch(/no local layer/);
   });
 });

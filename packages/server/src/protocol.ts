@@ -991,6 +991,8 @@ export type EditParams = { ops: IRPatchOp[] } | { init: InitParams };
 export type EditApplyParams = EditParams & {
   /** `EditPreview.id` of the preview the user confirmed. */
   id: string;
+  /** The user has read `EditPreview.stopped` and wants the change all the same. */
+  insist?: boolean;
 };
 
 /** The preview, or why the patch cannot be written; `op` is an index in `ops`. */
@@ -1024,9 +1026,31 @@ interface EditComponent {
   name: string;
 }
 
+/** A hook or an MCP server that would run after the change. To be shown before the files. */
+export interface EditRun {
+  nodeId: string;
+  vendor: string;
+  kind: "hook" | "mcpServer";
+  /** The command line, or the address. */
+  what: string;
+  /** It is reached at an address, and nothing is started here. */
+  remote?: true;
+  when: string;
+  /** With which rights, and who is asked before; sentences. */
+  rights: string;
+  /** Variables it is given from the environment of the user. */
+  variables: string[];
+  /** Why it may not run as meant. */
+  warnings: string[];
+}
+
 export interface EditPreview {
   /** Names exactly this change; `edit/apply` takes it. */
   id: string;
+  /** Absent when nothing is added that runs code. */
+  runs?: EditRun[];
+  /** Findings about `runs` that stop the change: it is written only with `insist`. */
+  stopped?: EditFinding[];
   /** Empty when the patch changes nothing. */
   files: EditFile[];
   /** A rule whose text changes is removed under its old id and added under a new one. */
@@ -1051,21 +1075,52 @@ export interface EditApplied {
   files: string[];
 }
 
-/** Kinds that can be created. Hooks and MCP servers run code and need a preview of their own. */
-export const NEW_KINDS = ["skill", "agent", "command", "instruction"] as const;
+/** Kinds that can be created as a file of their own. */
+export const NEW_FILE_KINDS = ["skill", "agent", "command", "instruction"] as const;
+export type NewFileKind = (typeof NEW_FILE_KINDS)[number];
+/** Kinds that can be created. Hooks and MCP servers run code: their preview has `runs`. */
+export const NEW_KINDS = [...NEW_FILE_KINDS, "hook", "mcpServer"] as const;
 export type NewKind = (typeof NEW_KINDS)[number];
 
-export interface NewComponent {
-  kind: NewKind;
+export type NewComponent = NewFile | NewHook | NewServer;
+
+interface NewFor {
+  /** Default: the vendors that have files of their own here. */
+  vendors?: readonly string[];
+  /** The layer that is not shared with others. */
+  local?: boolean;
+}
+
+export interface NewHook extends NewFor {
+  kind: "hook";
+  /** A common name such as `pre-tool-use`, or the vendor's own such as `PreToolUse`. */
+  event: string;
+  matcher?: string;
+  command: string;
+}
+
+export interface NewServer extends NewFor {
+  kind: "mcpServer";
+  name: string;
+  /** Started with `command`, or reached at `url`. */
+  server: {
+    /** A command line; it is started without a shell. */
+    command?: string;
+    /** `NAME` hands a variable on from the environment, `NAME=value` sets it. */
+    variables?: readonly string[];
+    url?: string;
+    /** Name of the variable with the bearer token. */
+    bearer?: string;
+  };
+}
+
+export interface NewFile extends NewFor {
+  kind: NewFileKind;
   /** Of an instruction: its path in the repository. */
   name: string;
   fields?: Partial<Record<EditField, EditValue>>;
   /** Default: a start with lines to fill in. */
   text?: string;
-  /** Default: the vendors that have files of their own here. */
-  vendors?: readonly string[];
-  /** The layer that is not shared with others. */
-  local?: boolean;
 }
 
 /** Kinds that can be carried over to another vendor. */
