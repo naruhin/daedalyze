@@ -182,6 +182,7 @@ downloaded script, secrets in the config, MCP servers without a pinned version. 
 ### Where your tools live by different rules
 
 `dz drift` compares the harnesses of one repository: what is the same, what has diverged, and what one tool lacks.
+`dz transfer <component> --to codex` carries over what is missing, and says first what gets lost on the way.
 
 <img src="docs/assets/screens/cli-drift.svg" alt="dz drift: seven components are the same in Claude Code and Codex, three have diverged, nine are in one of them only" width="876">
 
@@ -246,7 +247,7 @@ times, and can be renamed and pinned.
 
 **Vendors**: what is the same, what has diverged and what is missing between the vendors of a repository, here Claude Code
 and Codex.
-In the terminal: `dz drift`.
+A click carries a component over. In the terminal: `dz drift` and `dz transfer`.
 
 <img src="docs/assets/screens/vendors.png" alt="The Vendors screen: components of Claude Code and Codex side by side" width="900">
 
@@ -328,8 +329,8 @@ be compared.
 ## Privacy
 
 - **Local, no telemetry.** The few commands that use the network are opt-in and say what they send.
-- **Nothing is written unasked.** Only `dz new`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, **Fix** and **New component** in the web UI change
-  the harness, and only as you confirmed.
+- **Nothing is written unasked.** Only `dz new`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix**, **New component** and
+  **Copy to** in the web UI change the harness, and only as you confirmed.
 - **Nothing is executed.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
   `dz run`, `dz prove` and `dz optimize --verify`; its MCP servers never run. The one exception is `dz launch`, which starts
   the CLI of the vendor for you, and asks first.
@@ -351,6 +352,7 @@ before 1.0.
 - [x] JetBrains plugin, Open VSX
 - [x] Live: running sessions of Claude Code, Codex and Copilot CLI, replay of past ones
 - [x] Changing the harness: fixes of findings, `dz new`, `dz edit`, `dz optimize`
+- [x] Carrying a component over to another vendor: `dz transfer`
 - [x] Starting a session on a checked harness: `dz launch`
 - [x] GitHub Copilot CLI, custom harnesses in any layout
 - [x] One command that proves a component: `dz prove`

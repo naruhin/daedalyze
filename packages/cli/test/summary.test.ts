@@ -49,7 +49,7 @@ describe("dz without arguments", () => {
     expect(out).toMatch(/Claude Code {3}\d+ components · 195 tokens at start/);
     expect(out).toMatch(/Codex {9}\d+ components · 176 tokens at start/);
     expect(out).toMatch(/• info {3}No session is imported yet/);
-    expect(out).toMatch(/▲ warn {3}2 components differ between the vendors/);
+    expect(out).toMatch(/▲ warn {3}1 component differs between the vendors/);
     expect(out.match(/Next /g)).toHaveLength(1);
     expect(out).toContain("dz trace import");
     expect(out).not.toContain(ESC);

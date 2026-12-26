@@ -4,6 +4,9 @@
 
 - **New component**, the **+** at the top of the panel: a form that creates a skill, an agent, a command or an instruction for the
   vendors of the repository. It shows the files and writes them once you confirm.
+- The Vendors screen carries a component over to another vendor: **Copy to Codex** where it is missing, an arrow each way where two
+  differ. It names what is lost on the way before anything is written.
+- Fixed: an agent with the same instructions in Claude Code and Codex always counted as diverged.
 
 ## 0.3.0 (2026-12-26)
 

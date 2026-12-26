@@ -242,6 +242,13 @@ export async function readText(
   return text;
 }
 
+/** Whether a file is a script its owner may start. Windows has no such mark. */
+export async function isExecutable(root: string, rel: string): Promise<boolean> {
+  if (process.platform === "win32") return false;
+  const entry = await stat(join(root, rel)).catch(() => null);
+  return entry !== null && entry.isFile() && (entry.mode & 0o100) !== 0;
+}
+
 async function textOf(root: string, rel: string, part: boolean): Promise<string | null> {
   const overlay = overlayOf(root);
   if (overlay) {

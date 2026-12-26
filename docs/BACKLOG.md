@@ -34,7 +34,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | M6  | Summary from `dz` without arguments   | Must have    | S    | Specified            | M4         | Done        |
 | M7  | `dz prove <component>`                | Must have    | L    | Specified            | —          | Done        |
 | M8  | Result card                           | Must have    | S    | Specified            | M7         | Done        |
-| I1  | Transfer between vendors              | Important    | L    | Partly (phase 3)     | M1         | Not started |
+| I1  | Transfer between vendors              | Important    | L    | Partly (phase 3)     | M1         | Done        |
 | I2  | Compaction forecast                   | Important    | M    | Specified            | —          | Done        |
 | I3  | Session notifications                 | Important    | M    | Specified            | I2 in part | Done        |
 | I4  | Hints outside the Live screen         | Important    | M    | Specified            | —          | Done        |
@@ -64,8 +64,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): I1 → D2 → I15 → D3 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I1
-comes before D2, because a blueprint has to compile to two vendors. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order** (since 2026-12-26): D2 → I15 → D3 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -84,7 +83,7 @@ The README promises six things. Every one needs a command that does it.
 | Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `report`   | N1, I16, N6    |
 | Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`        | I8, I14        |
 | Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                    | Export to OTLP |
-| Adapt   | The same harness for another vendor                                                | `drift`, adapters, custom sources                | I1, I12        |
+| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources    | I12            |
 | Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`; `report` and the Action check a change | L2, I15        |
 
 Launch is not hosting or deployment of agents: that stays a non-goal of `SPEC.md`.
@@ -340,6 +339,9 @@ Tests screen. Step 3 is done: the command ([SPEC](SPEC.md#dz-prove)). Real runs 
 ### I1. Transfer between vendors
 
 **Problem.** `dz drift` finds what differs between vendors, but the user has to carry it over by hand.
+
+**State.** Done for skills, commands, instructions, rules and agents: `dz transfer` and the buttons of the Vendors screen. MCP servers and
+hooks wait for D3, which writes the first of them.
 
 **Scope**
 

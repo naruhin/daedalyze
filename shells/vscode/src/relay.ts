@@ -35,6 +35,7 @@ export const METHODS = [
   "tests/get",
   "rules/get",
   "create/plan",
+  "transfer/plan",
   "edit/preview",
   "edit/apply",
 ] as const satisfies readonly Method[];

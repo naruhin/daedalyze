@@ -1,4 +1,12 @@
-import type { HarnessIR, Layer, NodeKind, Origin, SourceRef, TraceEvent } from "@daedalyze/ir";
+import type {
+  HarnessIR,
+  IRNode,
+  Layer,
+  NodeKind,
+  Origin,
+  SourceRef,
+  TraceEvent,
+} from "@daedalyze/ir";
 
 /**
  * A repository on disk. All paths an adapter reports are relative to `root`,
@@ -537,6 +545,8 @@ export type EditValue = string | readonly string[];
  *   references `field` of a component. The adapter lists such entries in
  *   `ext.unresolved` by field, and the kinds they may name in `ext.unresolvedKinds`.
  * - `create` adds a component. A rule goes into an existing instruction, `in`.
+ *   `copies` are files that go next to a skill, taken from another skill of the
+ *   repository: `path` in the directory of the new one, `from` in the repository.
  */
 export type IRPatchOp =
   | { op: "remove"; id: string }
@@ -552,6 +562,7 @@ export type IRPatchOp =
       name: string;
       fields?: Partial<Record<EditField, EditValue>>;
       text: string;
+      copies?: readonly { path: string; from: string }[];
     };
 
 export interface IRPatch {
@@ -560,13 +571,14 @@ export interface IRPatch {
 
 /**
  * A change to one repo-relative file: lines `range` (1-based, inclusive)
- * replaced by `newText` (`""` removes them), a new file, or a file deleted.
+ * replaced by `newText` (`""` removes them), a new file (`executable`: a script
+ * that is started by its name), or a file deleted.
  * A range that ends before it starts, `[n, n - 1]`, is empty: `newText` is
  * inserted before line `n`.
  */
 export type FileEdit =
   | { file: string; range: [start: number, end: number]; newText: string }
-  | { file: string; create: string }
+  | { file: string; create: string; executable?: true }
   | { file: string; delete: true };
 
 /** Why an operation of a patch cannot be done; `op` is its index in the patch. */
@@ -580,6 +592,14 @@ export interface WriteRefusal {
  * be written. A patch is never done in part: one refused operation refuses it.
  */
 export type WriteResult = { edits: FileEdit[] } | { refused: WriteRefusal[] };
+
+/** See `HarnessAdapter.ownParts`. */
+export interface OwnParts {
+  /** Names of metadata fields. */
+  fields: string[];
+  /** Pieces of the text, as written there. */
+  syntax: string[];
+}
 
 /**
  * One vendor = one adapter. The engine holds the entities; everything about
@@ -679,6 +699,21 @@ export interface HarnessAdapter {
    * Throws when the adapter cannot express an operation.
    */
   write?(ir: HarnessIR, patch: IRPatch, repo: RepoRef): Promise<WriteResult>;
+  /**
+   * Where this vendor keeps an instruction for a directory (`""`: the root), or
+   * for the files `paths` match; `name` is a word for the file where it needs one.
+   * For carrying over an instruction of another vendor.
+   */
+  instructionFile?(about: {
+    dir: string;
+    name: string;
+    paths?: readonly string[];
+  }): string | { cannot: string };
+  /**
+   * What of a component means something to this vendor only: metadata the IR has
+   * no field for, and syntax in its text. Named when it is carried over.
+   */
+  ownParts?(node: IRNode, text: string): OwnParts;
   /** JSON Schemas the editor builds its forms from. */
   entitySchemas?(): Partial<Record<NodeKind, unknown>>;
 }

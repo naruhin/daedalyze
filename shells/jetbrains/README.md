@@ -33,7 +33,7 @@ returning to the IDE window for edits made elsewhere. **Reload Harness** reads t
 ## Privacy
 
 Everything runs locally, in a Node.js process the plugin starts; there is no telemetry. Files of
-the harness change only through **Fix** and **New component**, exactly as you saw and confirmed. The hooks, plugins and MCP servers
+the harness change only through **Fix**, **New component** and **Copy to**, exactly as you saw and confirmed. The hooks, plugins and MCP servers
 of the project are never run. Of session logs it stores
 sizes, digests, names and paths, not the text of prompts or results. The only download is Node.js,
 after you agree to it.

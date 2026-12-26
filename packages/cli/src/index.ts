@@ -52,6 +52,7 @@ import { registerRunsCommands } from "./runs.ts";
 import { registerServeCommand, type ServeHooks, signals } from "./serve.ts";
 import { printSummary } from "./summary.ts";
 import { registerTraceCommands } from "./trace.ts";
+import { registerTransferCommand } from "./transfer.ts";
 import { budgetDeltaView, budgetView, linkedTokens, lintView, scanView } from "./views.ts";
 
 export { loadHarness, UsageError } from "./harness.ts";
@@ -417,6 +418,7 @@ export function program(
   registerDriftCommand(root, io, onExit);
   registerNewCommand(root, io, onExit);
   registerEditCommand(root, io, onExit);
+  registerTransferCommand(root, io, onExit);
   registerOptimizeCommand(root, io, onExit, hooks);
   registerDatasetCommands(root, io, onExit, hooks.model);
   registerRunCommand(root, io, onExit, hooks);

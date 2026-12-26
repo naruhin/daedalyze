@@ -5,11 +5,12 @@
  * lacks it (missing, meant for one vendor, a kind the other cannot express).
  * Both sides lead to their file and line and to their component page.
  */
-import type { ContextSummary, ResultOf } from "@daedalyze/server/protocol";
+import { type ContextSummary, type ResultOf, TRANSFER_KINDS } from "@daedalyze/server/protocol";
 import { type CSSProperties, useMemo, useState } from "react";
 import { useReload, useRpc } from "../../api.ts";
 import { formatNumber, plural } from "../../format.ts";
 import { kindLabel, type NamedNode, nodeDisplayName, vendorLabel } from "../../labels.ts";
+import { useTransfer } from "../../shell/transferState.ts";
 import { useUi } from "../../store.ts";
 import {
   Button,
@@ -310,6 +311,39 @@ function statusText(row: PairRow): { label: string; title: string; spoken: strin
   }
 }
 
+/** Opens the copy of a component to another vendor; undefined when it cannot be carried over. */
+function useCopy() {
+  const creates = useRpc("initialize").data?.creates ?? [];
+  const open = useTransfer((s) => s.open);
+  return (side: DriftSide, to: string, name: string) =>
+    (TRANSFER_KINDS as readonly string[]).includes(side.kind) &&
+    creates.some((c) => c.vendor === to)
+      ? () => open({ id: side.nodeId, name, from: side.vendor, to })
+      : undefined;
+}
+
+/** For a pair out of sync: which of the two the other one follows. */
+function CopyArrow({
+  from,
+  to,
+  name,
+  arrow,
+}: {
+  from: DriftSide;
+  to: string;
+  name: string;
+  arrow: string;
+}) {
+  const copy = useCopy()(from, to, name);
+  if (!copy) return null;
+  const label = `Copy ${name} to ${vendorLabel(to)}`;
+  return (
+    <button type="button" className="dz-vcopy" title={label} aria-label={label} onClick={copy}>
+      {arrow}
+    </button>
+  );
+}
+
 function Row({
   row,
   a,
@@ -336,15 +370,21 @@ function Row({
       {row.a ? (
         <SideCard side={row.a} tokens={tokens.get(row.a.nodeId)} name={name(row.a)} />
       ) : (
-        <EmptySlot row={row} vendor={a} />
+        <EmptySlot row={row} vendor={a} name={name} />
       )}
       <div className="dz-vconn" data-miss={row.a && row.b ? undefined : ""} title={s.title}>
         <span>{s.label}</span>
+        {row.status === "diverged" && row.a && row.b && (
+          <div className="dz-vcopies">
+            <CopyArrow from={row.b} to={a} name={name(row.b)} arrow="←" />
+            <CopyArrow from={row.a} to={b} name={name(row.a)} arrow="→" />
+          </div>
+        )}
       </div>
       {row.b ? (
         <SideCard side={row.b} tokens={tokens.get(row.b.nodeId)} name={name(row.b)} />
       ) : (
-        <EmptySlot row={row} vendor={b} />
+        <EmptySlot row={row} vendor={b} name={name} />
       )}
     </li>
   );
@@ -388,9 +428,19 @@ function SideCard({
   );
 }
 
-function EmptySlot({ row, vendor }: { row: PairRow; vendor: string }) {
+function EmptySlot({
+  row,
+  vendor,
+  name: nameOf,
+}: {
+  row: PairRow;
+  vendor: string;
+  name: (side: DriftSide) => string;
+}) {
   const name = vendorLabel(vendor);
   const other = row.a ?? row.b;
+  const copyOf = useCopy();
+  const copy = row.status === "only" && other && copyOf(other, vendor, nameOf(other));
   const open = row.status !== "intended" && row.status !== "noCounterpart";
   return (
     <div
@@ -414,7 +464,19 @@ function EmptySlot({ row, vendor }: { row: PairRow; vendor: string }) {
           port.
         </span>
       ) : (
-        <span>No counterpart in {name}.</span>
+        <span>
+          No counterpart in {name}.{" "}
+          {copy && other && (
+            <Button
+              kind="secondary"
+              size="sm"
+              aria-label={`Copy ${nameOf(other)} to ${name}`}
+              onClick={copy}
+            >
+              Copy to {name}
+            </Button>
+          )}
+        </span>
       )}
     </div>
   );

@@ -57,7 +57,7 @@ describe("App shell", () => {
     expect(screen.queryByRole("navigation", { name: /: screens$/ })).toBeNull();
     const describedBy = (el: HTMLElement) =>
       document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent;
-    await waitFor(() => expect(describedBy(nav("Context"))).toBe("Fix queue: 3 warnings"));
+    await waitFor(() => expect(describedBy(nav("Context"))).toBe("Fix queue: 2 warnings"));
     await waitFor(() => expect(describedBy(nav("Sessions"))).toBe("3 sessions imported"));
     expect(nav("Structure").getAttribute("aria-describedby")).toBeNull();
     expect(nav("Context").getAttribute("aria-current")).toBe("page");
@@ -426,7 +426,7 @@ describe("fix queue", () => {
     const rows = buildQueue(findings());
     const main = { vendor: "claude-code", agent: null };
     const reviewer = { vendor: "codex", agent: "reviewer" };
-    const drift = rows.find((r) => r.nodeId === "claude-code:agent:project:code-reviewer");
+    const drift = rows.find((r) => r.nodeId === "claude-code:instruction:project:CLAUDE.md");
     if (!drift) throw new Error("no drift row");
     expect(rowConcerns(drift, main)).toBe(true);
     expect(rowConcerns(drift, reviewer)).toBe(false);
@@ -501,8 +501,8 @@ describe("fix queue", () => {
     renderWith(<FixQueue agent={{ vendor: "codex", agent: "reviewer" }} />);
     const reviewer = await screen.findByRole("button", { name: /^reviewer \d+$/ });
     await waitFor(() => expect(reviewer.textContent).toBe("reviewer 0"));
-    expect(screen.getByRole("button", { name: "Whole harness 3" })).toBeTruthy();
-    expect(screen.getByText(/^3 to fix · \d+ notes$/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Whole harness 2" })).toBeTruthy();
+    expect(screen.getByText(/^2 to fix · \d+ notes$/)).toBeTruthy();
     fireEvent.click(reviewer);
     expect(await screen.findByText("Nothing in this filter")).toBeTruthy();
   });
@@ -518,8 +518,8 @@ describe("focus and counts", () => {
     );
     const describedBy = (el: HTMLElement) =>
       document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent;
-    await waitFor(() => expect(describedBy(nav("Context"))).toBe("Fix queue: 3 warnings"));
-    const whole = await screen.findAllByRole("button", { name: "Whole harness 3" });
+    await waitFor(() => expect(describedBy(nav("Context"))).toBe("Fix queue: 2 warnings"));
+    const whole = await screen.findAllByRole("button", { name: "Whole harness 2" });
     expect(whole.length).toBeGreaterThan(0);
     act(() =>
       useQueueState
@@ -528,7 +528,7 @@ describe("focus and counts", () => {
           buildQueue(recorded<{ findings: Finding[] }>("findings/list").findings)[0]?.id ?? "",
         ),
     );
-    await waitFor(() => expect(describedBy(nav("Context"))).toBe("Fix queue: 2 warnings"));
+    await waitFor(() => expect(describedBy(nav("Context"))).toBe("Fix queue: 1 warning"));
   });
 
   it("moves the focus to the heading of the new screen, not on the first render", async () => {
@@ -605,7 +605,7 @@ describe("narrow panel", () => {
     renderWith(<App />);
     const trigger = await screen.findByRole("button", { name: /^Screens: Context/ });
     await waitFor(() =>
-      expect(trigger.getAttribute("aria-label")).toBe("Screens: Context, Fix queue: 3 warnings"),
+      expect(trigger.getAttribute("aria-label")).toBe("Screens: Context, Fix queue: 2 warnings"),
     );
     fireEvent.keyDown(trigger, { key: "Enter" });
     const items = await screen.findAllByRole("menuitemradio");

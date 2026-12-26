@@ -121,6 +121,8 @@ import {
   type StructureResult,
   type TestsParams,
   type TestsResult,
+  type TransferParams,
+  type TransferPlan,
   type TwinStatus,
   type UsageMapEdge,
   type UsageMapItem,
@@ -131,6 +133,7 @@ import {
 import { agentKey, sessionHints } from "./session-hints.ts";
 import { type NameContext, nameFacts, sessionName } from "./session-name.ts";
 import { rulesResult, testsResult } from "./tests.ts";
+import { transferPlan } from "./transfer.ts";
 import { HarnessWatcher, type WatchOptions } from "./watch.ts";
 
 export const SERVER_VERSION = "0.0.0";
@@ -748,6 +751,11 @@ export class HarnessService {
   /** For whom a new component is, as a patch for `edit/preview`. Writes nothing. */
   createPlan(params: NewComponent): Promise<CreatePlan> {
     return createPlan(this.options, params);
+  }
+
+  /** How a component is carried over to another vendor, as a patch for `edit/preview`. Writes nothing. */
+  transferPlan(params: TransferParams): Promise<TransferPlan> {
+    return transferPlan(this.options, params);
   }
 
   editPreview(params: EditParams): Promise<EditResult> {

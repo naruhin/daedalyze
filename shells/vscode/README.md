@@ -28,7 +28,8 @@ Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS
   session waits for you, ended, may be stuck or is close to a compaction; you choose which. Past sessions can be replayed on the same graph.
 - **New component.** **+** at the top creates a skill, an agent, a command or an instruction for the vendors of the
   repository, and shows the files before anything is written.
-- **Vendors.** What differs between the vendors, such as Claude Code and Codex, in the same repository.
+- **Vendors.** What differs between the vendors, such as Claude Code and Codex, in the same repository. A component one of them
+  lacks can be copied to it; what is lost on the way is named first.
 - **Components view** in the activity bar: components by vendor and kind with token counts
   (`≈` marks a local estimate). Click to open the file.
 - **Problems panel.** Lint, budget, log and drift findings next to your other diagnostics.
@@ -44,7 +45,7 @@ choice is yours alone: it is not a setting that a repository could bring along.
 ## Privacy
 
 - Everything runs locally, in a Node.js process the extension starts. No telemetry.
-- Files of the harness change only through **Fix** and **New component**, exactly as you saw and confirmed. The hooks, plugins and
+- Files of the harness change only through **Fix**, **New component** and **Copy to**, exactly as you saw and confirmed. The hooks, plugins and
   MCP servers of the repository are never run.
 - Session logs are reduced to sizes, digests, tool and skill names and file paths. The text of
   your prompts and of tool results is not stored.

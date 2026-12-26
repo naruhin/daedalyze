@@ -59,7 +59,7 @@ import { overrideEdges } from "./overrides.ts";
 import { unrestrictedShell } from "./permissions.ts";
 import { addPluginContents } from "./plugins.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
-import { write } from "./write.ts";
+import { instructionFile, ownParts, write } from "./write.ts";
 
 export { CLAUDE_CODE_LIMITS, resolveContext } from "./context.ts";
 export { CLAUDE_CODE_VERSION, headless } from "./headless.ts";
@@ -238,6 +238,8 @@ export const adapter: HarnessAdapter = {
   headless,
   model,
   write,
+  instructionFile,
+  ownParts,
   // Bump when a fix changes the events of unchanged logs.
   traceVersion: 6,
   // Checked against the bundled code of the npm releases (see SPEC, "Claude Code session logs").

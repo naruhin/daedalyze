@@ -76,7 +76,11 @@ describe("edit/preview", () => {
     const before = await service.findings();
     const contexts = (await service.contextList()).contexts;
     const p = await preview(op);
-    expect(p.findings.added.map((f) => f.code)).toEqual(["triggers/short-description"]);
+    // Its counterpart in Codex keeps the old description.
+    expect(p.findings.added.map((f) => f.code).sort()).toEqual([
+      "drift/diverged",
+      "triggers/short-description",
+    ]);
     expect(p.budget.contexts).toMatchObject([{ vendor: "claude-code", agent: null }]);
     expect(p.budget.contexts[0]?.delta).toBeLessThan(0);
     expect(await service.findings()).toEqual(before);

@@ -82,7 +82,7 @@ describe("commands in a terminal", () => {
 
     const budget = (await dz(WIDE, "budget", repo)).out;
     expect(budget).toMatch(/Claude Code, main agent · 195 tokens at session start/);
-    expect(budget).toMatch(/Codex, agent reviewer · 209 tokens at session start/);
+    expect(budget).toMatch(/Codex, agent reviewer · 180 tokens at session start/);
     // The largest first, unknown sizes last.
     expect(budget).toMatch(
       /152 {2}instruction .*\n.* 25 {2}skill .*\n.* 18 {2}agent .*\n.* \? {2}MCP/,
@@ -91,10 +91,12 @@ describe("commands in a terminal", () => {
 
     const drift = (await dz(WIDE, "drift", repo)).out;
     expect(drift).toMatch(/Claude Code ↔ Codex ─/);
-    expect(drift).toContain("8 same   2 diverged   3 in one only");
-    expect(drift).toMatch(/↔ reviewer .*reviewer\.toml:1 {2}92% alike, by similar/);
+    expect(drift).toContain("9 same   1 diverged   3 in one only");
+    expect(drift).toMatch(/↔ AGENTS\.md .* {2}96% alike/);
+    // The same instructions, though one is Markdown and the other TOML.
+    expect(drift).not.toContain("reviewer");
     expect(drift).toContain("Only in Claude Code (missing in Codex)");
-    expect(drift).toContain("8 same; --all lists them.");
+    expect(drift).toContain("9 same; --all lists them.");
 
     const coverage = (await dz(WIDE, ...(COMMANDS.coverage as () => string[])())).out;
     expect(coverage).toMatch(/Coverage · 2 sessions, 20\d\d-/);
