@@ -3,7 +3,7 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
-## Unreleased
+## 0.4.0 (2026-12-26)
 
 - `dz new <skill|agent|command|instruction> <name>` creates a component for every vendor of the repository, or for those named
   with `--vendor`. It shows the files, the findings and the tokens at session start, and writes them once you confirm. A vendor

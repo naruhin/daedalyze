@@ -2,7 +2,7 @@
 
 See, measure, lint and test the agent harness of a repository — instructions, rules, skills, agents,
 hooks and MCP servers of Claude Code, Codex and GitHub Copilot CLI — and connect it with what past
-sessions actually used.
+sessions actually used. The files of Cursor are read too.
 
 ```sh
 npm install -g @daedalyze/cli     # Node 22.15 or later; commands: daedalyze, or dz for short
@@ -22,18 +22,20 @@ dz transfer <component> --to codex   # carry it over to another vendor: names wh
 dz edit <component>     # change or remove a component: shows the change, writes it once you confirm
 dz trace import         # import local session logs (sizes and digests only, never prompt text)
 dz coverage             # which components the sessions used, and which never
+dz trends               # past sessions week by week, and before and after a commit that changed the harness
+dz overview ~/work/*/   # several repositories in one table
 dz launch --live        # check the harness, start claude, codex or copilot in this terminal, open Live next to it
 dz live                 # follow a running session: calls, agents and tokens as they come
 dz report --base main   # lint, budget change and drift for a pull request (Markdown, JSON, SARIF)
 dz ui                   # the web UI in your browser, on 127.0.0.1
 dz dataset validate     # check the scenarios in .daedalyze/scenarios
 dz run --dry-run        # plan and cost estimate of running the scenarios
-dz run                  # run them with the real vendor CLI in Docker and grade them
+dz run                  # run them with the real vendor CLI in Docker and grade them; --model twice compares models
 dz prove my-skill       # does it help? The same cases with it and without it, and a verdict
 ```
 
-Only `dz run`, `dz prove`, `dz optimize --verify`, `dz dataset generate` and `dz rules suggest` call a model. Each first
-shows what it will do and send, and asks for confirmation. The first three start the vendor CLI in a Docker sandbox on a
+Only `dz run`, `dz prove`, `dz optimize --verify`, `dz dataset generate`, `dz rules suggest` and **Run** on the Tests screen of the web UI call a model. Each first
+shows what it will do and send, and asks for confirmation. The first three and the Tests screen start the vendor CLI in a Docker sandbox on a
 copy of the repository. Token counts
 are a local estimate unless you ask for `--tokens api`, which sends the counted files to the
 Anthropic count-tokens endpoint.

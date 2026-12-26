@@ -158,6 +158,19 @@ without running anything, and build scenarios from your own prompts: see [Testin
 
 Nothing here calls a model, and by default nothing leaves your machine.
 
+### Start a harness, or add to it
+
+`dz init` makes the first files for the tools you name; `dz init --blueprint chain` adds agents that plan, build and review a
+change, with scenarios to test them. `dz new` creates one skill, agent, command, instruction, hook or MCP server for every tool of the
+repository. Both show the files first and write them once you confirm:
+
+```sh
+dz init --vendor claude-code --blueprint chain
+dz new skill release-notes -d "Use when writing the notes of a release"
+```
+
+In the web UI and the IDEs the same is behind **+**.
+
 ### What a session costs before the first prompt
 
 `dz budget` lists what each agent loads at session start. `--base main` shows what a branch changes.
@@ -233,6 +246,7 @@ With a label of your choice it can also run your scenarios before and after the 
 **Context** shows what each agent loads and marks the _dead weight_: items loaded every time that no session ever used.
 **Fix** next to a finding shows the change of the files and writes it once you confirm. The screens refresh by themselves
 when a file of the harness changes.
+**Tests** runs your scenarios, with the plan and a cost limit before the start, and **Trends** shows your sessions week by week.
 
 <img src="docs/assets/screens/context.png" alt="The Context screen: what matters now, a bar of the items the main agent loads with a skill marked as dead weight, budget limits and the fix queue" width="900">
 
@@ -341,7 +355,7 @@ be compared.
 - **Nothing is written unasked.** Only `dz init`, `dz new`, `dz handoff`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix**, **New component**,
   **Hand work to** and **Copy to** in the web UI change the harness, and only as you confirmed.
 - **Nothing is executed.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
-  `dz run`, `dz prove` and `dz optimize --verify`; its MCP servers never run. The one exception is `dz launch`, which starts
+  `dz run`, `dz prove`, `dz optimize --verify` and the Tests screen; its MCP servers never run. The one exception is `dz launch`, which starts
   the CLI of the vendor for you, and asks first.
 - **Your personal files only when you ask.** `~/.claude`, `~/.codex`, `~/.copilot`, `~/.cursor` and `~/.agents` count with `--user` or the
   setting of the UI. Files with credentials are never opened.
@@ -352,7 +366,7 @@ sends the counted files to Anthropic. Details: [Privacy and safety](docs/PRIVACY
 
 ## Status
 
-0.3.x is a public preview: the library APIs of `@daedalyze/*` may change between minor versions
+0.4.x is a public preview: the library APIs of `@daedalyze/*` may change between minor versions
 before 1.0.
 
 - [x] Inventory, budget, lint and drift
@@ -367,8 +381,9 @@ before 1.0.
 - [x] GitHub Copilot CLI, custom harnesses in any layout
 - [x] Cursor: what it loads
 - [x] One command that proves a component: `dz prove`
+- [x] Comparing models on one harness, and a harness before and after a change: `dz run`
+- [x] Trends, several repositories in one table, usage and policy of a team
 - [ ] Scenario runs verified on Codex and Copilot CLI
-- [ ] Comparing models on one harness
 
 Changes are in the [changelog](CHANGELOG.md), proposed features in the [backlog](docs/BACKLOG.md).
 
