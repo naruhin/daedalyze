@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import { describe, expect, it } from "vitest";
-import { applyFileEdits, describeEdit, patchEdits, replaceLines } from "../src/index.ts";
+import { addToJson, applyFileEdits, describeEdit, patchEdits, replaceLines } from "../src/index.ts";
 
 describe("file edits", () => {
   it("replace or cut lines and keep line endings", () => {
@@ -84,5 +84,29 @@ describe("a refused patch", () => {
     expect(await write([{ op: "remove", id: "ok" }])).toEqual({
       edits: [{ file: "a.md", range: [1, 1], newText: "" }],
     });
+  });
+});
+
+describe("a value added to JSON", () => {
+  it("keeps the comments, the indent and the line ends of the file", () => {
+    const text = '{\r\n\t// ours\r\n\t"hooks": {\r\n\t\t"Stop": [1]\r\n\t}\r\n}\r\n';
+    const after = addToJson(text, ["hooks", "Stop"], 2, { append: true });
+    expect(after).toMatch(/^\{\r\n\t\/\/ ours\r\n\t"hooks": \{\r\n\t\t"Stop": \[/);
+    expect(String(after).match(/(?<!\r)\n/)).toBeNull();
+    expect(addToJson("\uFEFF{}", ["a", "b"], 1)).toMatch(/^\uFEFF\{\s+"a": \{\s+"b": 1\s+\}\s+\}$/);
+    expect(addToJson("", ["a"], 1, { append: true, start: { version: 1 } })).toBe(
+      '{\n  "version": 1,\n  "a": [\n    1\n  ]\n}\n',
+    );
+  });
+
+  it("is refused where it would replace or guess something", () => {
+    const refused = (text: string, options = {}) =>
+      expect(addToJson(text, ["a", "b"], 1, options), text).toHaveProperty("cannot");
+    refused('{"a": {"b": 2}}');
+    refused('{"a": {"b": 2}}', { append: true });
+    refused('{"a": 1}');
+    refused("[]");
+    refused('{"a": ');
+    refused("{} // ours", { strict: true });
   });
 });

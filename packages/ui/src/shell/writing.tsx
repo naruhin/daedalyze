@@ -7,11 +7,11 @@ import {
 import { visible } from "@daedalyze/server/visible";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
-import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTransport } from "../api.ts";
 import { Button } from "../components.tsx";
 import { formatNumber } from "../format.ts";
-import { agentLabel, vendorLabel } from "../labels.ts";
+import { agentLabel, kindLabel, vendorLabel } from "../labels.ts";
 import { KeyHint, LevelTag } from "../ui/primitives.tsx";
 import { rescueFocus } from "./focus.ts";
 
@@ -81,8 +81,15 @@ export function useChange({
   onWritten: (files: string[], preview: EditPreview | undefined) => void;
 }) {
   const transport = useTransport();
+  /** The preview the user wants although something stops it. Another preview has to be read anew. */
+  const [insisted, setInsisted] = useState<string>();
   const write = useMutation({
-    mutationFn: (id: string) => transport.request("edit/apply", { ...change, id }),
+    mutationFn: (id: string) =>
+      transport.request("edit/apply", {
+        ...change,
+        id,
+        ...(insisted === id ? { insist: true } : {}),
+      }),
     onError: (error) => {
       if ("code" in error && error.code === ErrorCodes.Stale) void preview.refetch();
     },
@@ -100,6 +107,9 @@ export function useChange({
   const result = preview.data;
   const shown = result && "preview" in result ? result.preview : undefined;
 
+  const stopped = (shown?.stopped ?? []).length > 0;
+  const insists = stopped && insisted === shown?.id;
+
   // A preview made again, because a file changed meanwhile, has to be read again.
   const subject = JSON.stringify(change);
   const first = useRef<{ subject: string; id: string } | undefined>(undefined);
@@ -116,9 +126,15 @@ export function useChange({
     refused: result && "refused" in result ? result.refused : undefined,
     changed: changed && !preview.isFetching,
     write,
+    insists,
+    insist: (yes: boolean) => setInsisted(yes ? shown?.id : undefined),
     /** Whether what is on screen can be written. */
     writable:
-      shown !== undefined && shown.files.length > 0 && !preview.isFetching && !write.isPending,
+      shown !== undefined &&
+      shown.files.length > 0 &&
+      (!stopped || insists) &&
+      !preview.isFetching &&
+      !write.isPending,
   };
 }
 
@@ -145,6 +161,7 @@ export function ChangeView({ change }: { change: ChangeState }) {
         )}
         {shown?.files.length === 0 && <p className="dz-fixnote">Nothing would change.</p>}
       </div>
+      {shown && <Runs preview={shown} insists={change.insists} onInsist={change.insist} />}
       {shown && shown.files.length > 0 && <Change preview={shown} />}
     </>
   );
@@ -201,6 +218,76 @@ export function Problem({
     <p className="dz-fixnote" data-level={level}>
       <LevelTag level={level} /> {children}
     </p>
+  );
+}
+
+/** What will run, before the files: a hook or a server is more than its lines in one. */
+function Runs({
+  preview: { runs = [], stopped = [] },
+  insists,
+  onInsist,
+}: {
+  preview: EditPreview;
+  insists: boolean;
+  onInsist: (yes: boolean) => void;
+}) {
+  if (runs.length === 0) return null;
+  const remote = runs.every((run) => run.remote);
+  const reasons = [...new Set(stopped.map((f) => f.message))];
+  return (
+    <section className="dz-runs" aria-labelledby="dz-runs">
+      <h3 id="dz-runs">
+        {remote ? "This will send data to another machine" : "This will run code on your machine"}
+      </h3>
+      <p className="dz-fixnote">Nothing was {remote ? "connected" : "started"} to try it.</p>
+      {runs.map((run) => (
+        <dl key={run.nodeId}>
+          <div data-wide="">
+            <dt>
+              {vendorLabel(run.vendor)} · {kindLabel(run.kind)}
+            </dt>
+            <dd>
+              <code>{visible(run.what)}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>When</dt>
+            <dd>{visible(run.when)}</dd>
+          </div>
+          <div>
+            <dt>Rights</dt>
+            <dd>{run.rights}</dd>
+          </div>
+          {run.variables.length > 0 && (
+            <div>
+              <dt>Is given</dt>
+              <dd>{visible(run.variables.join(", "))} from your environment</dd>
+            </div>
+          )}
+          {run.warnings.map((text) => (
+            <div key={text}>
+              <dt>
+                <LevelTag level="warn" />
+              </dt>
+              <dd>{visible(text)}</dd>
+            </div>
+          ))}
+        </dl>
+      ))}
+      {reasons.length > 0 && (
+        <>
+          <div role="alert">
+            {reasons.map((text) => (
+              <Problem key={text}>{visible(text)}</Problem>
+            ))}
+          </div>
+          <label className="dz-insist">
+            <input type="checkbox" checked={insists} onChange={(e) => onInsist(e.target.checked)} />
+            I know what it does and want it all the same
+          </label>
+        </>
+      )}
+    </section>
   );
 }
 

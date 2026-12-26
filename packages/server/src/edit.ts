@@ -35,6 +35,7 @@ import {
   loadHarness,
 } from "./host.ts";
 import type { EditFile, EditFinding, EditPreview, EditResult } from "./protocol.ts";
+import { addsRuns, newRuns, refusedRun, stoppedBy } from "./runs.ts";
 
 /**
  * The one way a change reaches the harness: a patch becomes a preview, and a
@@ -46,6 +47,9 @@ import type { EditFile, EditFinding, EditPreview, EditResult } from "./protocol.
 export interface Change extends IRPatch {
   scenarios?: readonly { file: string; text: string }[];
 }
+
+/** A security rule found something in what the change would run, and nobody insisted. */
+export class StoppedError extends Error {}
 
 /** The files are not what they were when the preview was made. */
 export class StalePreviewError extends Error {}
@@ -67,6 +71,11 @@ async function editsIn(
   const refused: WriteRefusal[] = [];
   const byVendor = new Map<string, { op: IRPatchOp; index: number }[]>();
   for (const [index, op] of patch.ops.entries()) {
+    const reason = refusedRun(op);
+    if (reason !== undefined) {
+      refused.push({ op: index, reason });
+      continue;
+    }
     const vendor =
       op.op === "create" ? op.vendor : harness.ir.nodes.find((n) => n.id === op.id)?.vendor;
     if (vendor === undefined) {
@@ -217,6 +226,7 @@ export async function previewEdit(
   const { root } = harness.repo;
 
   const analyse = async (h: Harness) => ({
+    harness: h,
     nodes: h.ir.nodes,
     findings: await findingsOf(h),
     budget: await budgetReports(h, {}, counter, true),
@@ -249,9 +259,14 @@ export async function previewEdit(
   const [had, has] = [ids(before.nodes), ids(after.nodes)];
   const brief = (n: Harness["ir"]["nodes"][number]) => ({ id: n.id, kind: n.kind, name: n.name });
   const findings: FindingChange<EditFinding> = compareFindings(before.findings, after.findings);
+  const runs = addsRuns(patch.ops) ? newRuns(before.harness, after.harness, patch.ops) : [];
+  // Not only those that are new: a hook may take the place, and with it the id, of another.
+  const stopped = stoppedBy(runs, after.findings);
   const { entries } = budgetDelta(before.budget, after.budget);
   const preview: EditPreview = {
     id: changesDigest(changes),
+    ...(runs.length > 0 ? { runs } : {}),
+    ...(stopped.length > 0 ? { stopped } : {}),
     files,
     components: {
       added: after.nodes.filter((n) => !had.has(n.id)).map(brief),
@@ -272,17 +287,27 @@ export async function previewEdit(
 
 /**
  * Writes the patch if it still makes the change with this id; returns the
- * files written. Throws `StalePreviewError` when it does not.
+ * files written. Throws `StalePreviewError` when it does not, and
+ * `StoppedError` when the preview has `stopped` and the user did not `insist`.
  */
 export async function applyEdit(
   options: HarnessOptions,
   patch: Change,
   id: string,
+  { insist = false }: { insist?: boolean } = {},
 ): Promise<string[]> {
   const stale = () =>
     new StalePreviewError("the files changed since the preview was made; look at a new preview");
   const planned = await plan(options, patch);
   if ("refused" in planned || changesDigest(planned.changes) !== id) throw stale();
+  if (!insist && addsRuns(patch.ops)) {
+    const { harness, changes } = planned;
+    const stopped = await withChanges(harness.repo.root, changes, async () => {
+      const after = await loadHarness(options);
+      return stoppedBy(newRuns(harness, after, patch.ops), await findingsOf(after));
+    });
+    if (stopped.length > 0) throw new StoppedError(stopped.map((f) => f.message).join("; "));
+  }
   try {
     await writeChanges(planned.harness.repo.root, planned.changes);
   } catch (error) {

@@ -10,6 +10,7 @@ import {
   parsePatch,
   previewEdit,
   StalePreviewError,
+  StoppedError,
   visible,
 } from "@daedalyze/server";
 import type { Command } from "commander";
@@ -18,6 +19,7 @@ import { UsageError } from "./harness.ts";
 import { confirm } from "./model.ts";
 
 export const FIELDS = ["description", "tools", "model", "paths"] as const;
+export const INSIST = "write it although a security rule stops what it would run";
 const LISTS: readonly string[] = ["tools", "paths"];
 
 interface EditOptions extends CommonOptions {
@@ -28,12 +30,37 @@ interface EditOptions extends CommonOptions {
   patch?: string;
   vendor?: string;
   confirm?: string;
+  insist?: boolean;
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
+/** What will run, before anything else: a hook or a server is more than its lines in a file. */
+function runsText({ runs = [] }: EditPreview): string[] {
+  if (runs.length === 0) return [];
+  const out = [
+    runs.every((run) => run.remote)
+      ? "This will send data to another machine. Nothing was connected to try it."
+      : "This will run code on your machine. Nothing was started to try it.",
+    "",
+  ];
+  for (const run of runs) {
+    out.push(
+      `${run.vendor} ${run.kind === "hook" ? "hook" : "MCP server"}`,
+      `  runs:      ${run.what}`,
+      `  when:      ${run.when}`,
+      `  rights:    ${run.rights}`,
+    );
+    if (run.variables.length > 0)
+      out.push(`  is given:  ${run.variables.join(", ")} from your environment`);
+    for (const text of run.warnings) out.push(`  warning:   ${text}`);
+    out.push("");
+  }
+  return out;
+}
+
 function previewText(preview: EditPreview): string {
-  const out: string[] = [];
+  const out = runsText(preview);
   for (const f of preview.files) {
     if (f.target) out.push(`${f.file} is a link to ${f.target}, which is edited`);
     if (f.link !== undefined) out.push(`delete link ${f.file} -> ${f.link}; its target stays`);
@@ -160,7 +187,7 @@ async function patchOf(
 export async function previewAndWrite(
   patch: Change,
   path: string,
-  options: CommonOptions & { confirm?: string },
+  options: CommonOptions & { confirm?: string; insist?: boolean },
   io: IO,
   onExit: (code: number) => void,
   /** Fields the JSON output has besides. */
@@ -180,8 +207,12 @@ export async function previewAndWrite(
   }
   const { preview } = result;
   const write = async () => {
-    const files = await applyEdit(target, patch, preview.id).catch((error: unknown) => {
-      if (error instanceof StalePreviewError || error instanceof WriteError)
+    const files = await applyEdit(target, patch, preview.id, options).catch((error: unknown) => {
+      if (
+        error instanceof StalePreviewError ||
+        error instanceof StoppedError ||
+        error instanceof WriteError
+      )
         throw new UsageError(error.message);
       throw error;
     });
@@ -195,22 +226,35 @@ export async function previewAndWrite(
     onExit(EXIT.ok);
     return false;
   }
-  if (options.confirm !== undefined && options.confirm === preview.id) {
+  const stopped = options.insist ? [] : (preview.stopped ?? []);
+  if (stopped.length === 0 && options.confirm !== undefined && options.confirm === preview.id) {
     await write();
     return true;
   }
   io.stdout(asJson ? json({ ...more, preview }) : previewText(preview));
-  if (options.confirm !== undefined) {
+  if (options.confirm !== undefined && options.confirm !== preview.id) {
     throw new UsageError(
       `this is not the change you confirmed: the files or the patch differ. Nothing was written. The id of this one is ${preview.id}`,
     );
+  }
+  if (stopped.length > 0) {
+    if (!asJson)
+      io.stdout(
+        visible(
+          `nothing was written: ${[...new Set(stopped.map((f) => f.message))].join("; ")}. If you want it all the same, add --insist\n`,
+        ),
+      );
+    onExit(EXIT.findings);
+    return false;
   }
   if (!asJson && (await confirm("write this change? [y/N] "))) {
     await write();
     return true;
   }
   if (!asJson)
-    io.stdout(`nothing was written. To write exactly this, add --confirm ${preview.id}\n`);
+    io.stdout(
+      `nothing was written. To write exactly this, add --confirm ${preview.id}${preview.stopped ? " --insist" : ""}\n`,
+    );
   onExit(EXIT.ok);
   return false;
 }
@@ -237,6 +281,7 @@ export function registerEditCommand(root: Command, io: IO, onExit: (code: number
     .option("--patch <file>", "several operations as JSON, also to create components; - for stdin")
     .option("--vendor <id>", "the vendor, when the name is there for several")
     .option("--confirm <id>", "write the change with this preview id, without asking")
+    .option("--insist", INSIST)
     .action(async (component: string | undefined, given: string, options: EditOptions) => {
       // With --patch the only argument is the path.
       const path = options.patch !== undefined && component && given === "." ? component : given;

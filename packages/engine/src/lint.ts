@@ -102,6 +102,11 @@ const SECRET_PATTERNS: [string, RegExp][] = [
 ];
 const SECRET_NAME =
   /(?:^|[._[\]-])(?:api[_-]?key|token|secret|password|passwd|auth)(?:$|[._[\]-])/i;
+/** What kind of key a text holds, when it has the shape of one. */
+export const secretShape = (text: string): string | undefined =>
+  SECRET_PATTERNS.find(([, re]) => re.test(text))?.[0];
+/** Whether a key or an option is called like something secret: `GITHUB_TOKEN`, `api-key`. */
+export const isSecretName = (name: string): boolean => SECRET_NAME.test(name);
 const VARIABLE = /^\s*(?:\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_]+%)\s*$/;
 
 /** `curl ... | sh`, `wget -O- ... | bash`, `iwr ... | iex`, `bash <(curl ...)`. */
@@ -219,10 +224,10 @@ export const LINT_RULES: readonly LintRule[] = [
         if (node.kind !== "mcpServer" && node.kind !== "hook") return [];
         const hits = strings(node.raw).flatMap(([path, value]) => {
           if (VARIABLE.test(value)) return [];
-          const shape = SECRET_PATTERNS.find(([, re]) => re.test(value));
-          if (shape) return [`${path} (${shape[0]})`];
+          const shape = secretShape(value);
+          if (shape) return [`${path} (${shape})`];
           // A secret-looking key with a long literal value.
-          if (SECRET_NAME.test(path) && value.length >= 16 && !/\s/.test(value)) return [path];
+          if (isSecretName(path) && value.length >= 16 && !/\s/.test(value)) return [path];
           return [];
         });
         return hits.length === 0

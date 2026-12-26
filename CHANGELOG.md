@@ -10,6 +10,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   that reads the file of another one gets no copy, and what a vendor cannot express is refused, not left out silently.
 - **+** in the top bar of the web UI and the IDE panels is the same as a form. In a repository without a harness it creates the
   first file.
+- `dz new hook <event>` and `dz new mcp <name>` create a hook or an MCP server for Claude Code, Codex and Copilot CLI, also in the form
+  behind **+**. First comes what will run, when and with which rights, then the files; nothing is started to try it. A secret or a package
+  without an exact version is refused, and what a security rule reports as an error is written only when you insist (`--insist`).
 - `dz init` starts a harness for the vendors you name, with as few files as they need. `dz init --blueprint chain` adds agents that
   plan, build and review a change, `--blueprint evaluator` one agent that does a task and one that checks it. Each comes with scenarios for
   `dz run`. The output says what a vendor has no place for, and what only the texts ask for.

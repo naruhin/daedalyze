@@ -329,6 +329,28 @@ export function writeConformanceSuite(
               },
               { ...make, kind: "command", name: "probe-command", fields },
               { ...make, kind: "rule", in: instruction?.id ?? "", text: "Never skip the probe" },
+              {
+                op: "create",
+                vendor: adapter.id,
+                layer: "project",
+                kind: "hook",
+                event: "pre-tool-use",
+                matcher: "Bash",
+                command: 'node "probe dir/check.mjs" --all',
+              },
+              {
+                op: "create",
+                vendor: adapter.id,
+                layer: "project",
+                kind: "mcpServer",
+                name: "probe-server",
+                server: {
+                  command: "npx",
+                  args: ["-y", "probe@1.2.3", 'a "b" \\c'],
+                  env: { LEVEL: "all" },
+                  envVars: ["PROBE_TOKEN"],
+                },
+              },
             ];
             for (const op of creations) {
               const result = await adapter.write?.(before, { ops: [op] }, repo);
@@ -345,11 +367,7 @@ export function writeConformanceSuite(
                 added.map((n) => n.kind),
                 label,
               ).toEqual([op.op === "create" ? op.kind : ""]);
-              expect(added[0], label).toMatchObject(
-                "name" in op
-                  ? { name: op.name, description }
-                  : { text: op.op === "create" ? op.text : "" },
-              );
+              expect(added[0], label).toMatchObject(createdAs(op, description));
               const old = after.nodes.filter((n) => known.has(n.id)).map(withoutPlace);
               expect(old, label).toEqual(before.nodes.map(withoutPlace));
               written.add(`${added[0]?.kind}:create`);
@@ -368,6 +386,29 @@ export function writeConformanceSuite(
       );
     }
   });
+}
+
+/** What a `create` operation has to look like in the IR. */
+function createdAs(op: IRPatchOp, description: string): object {
+  if (op.op !== "create") return {};
+  switch (op.kind) {
+    case "rule":
+      return { text: op.text };
+    case "hook":
+      return {
+        event: op.event,
+        matcher: op.matcher,
+        handler: { type: "command", command: op.command },
+      };
+    case "mcpServer":
+      return {
+        name: op.name,
+        transport: "stdio",
+        ...("command" in op.server ? { command: op.server.command, args: op.server.args } : {}),
+      };
+    default:
+      return { name: op.name, description };
+  }
 }
 
 /** A rule that came with the text of a new file. */

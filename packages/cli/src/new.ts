@@ -1,27 +1,78 @@
 import type { EditField } from "@daedalyze/adapter-kit";
-import { createPlan, NEW_KINDS, type NewKind, visible } from "@daedalyze/server";
+import {
+  createPlan,
+  NEW_FILE_KINDS,
+  type NewComponent,
+  type NewFileKind,
+  visible,
+} from "@daedalyze/server";
 import { Argument, type Command } from "commander";
 import { type CommonOptions, EXIT, harnessOptions, type IO, json, withCommon } from "./common.ts";
-import { collect, FIELDS, fieldValues, previewAndWrite, readInput } from "./edit.ts";
+import { collect, FIELDS, fieldValues, INSIST, previewAndWrite, readInput } from "./edit.ts";
 import { UsageError } from "./harness.ts";
+
+/** Kinds as typed; `mcp` is short for the `mcpServer` of the other commands. */
+const KINDS = [...NEW_FILE_KINDS, "hook", "mcp"] as const;
+type Kind = (typeof KINDS)[number];
 
 interface NewOptions extends CommonOptions {
   description?: string;
   set: string[];
   text?: string;
+  matcher?: string;
+  command?: string;
+  url?: string;
+  env: string[];
+  bearer?: string;
   vendor: string[];
   local?: boolean;
   confirm?: string;
+  insist?: boolean;
 }
 
-async function create(
-  kind: NewKind,
-  name: string,
-  path: string,
-  options: NewOptions,
-  io: IO,
-  onExit: (code: number) => void,
-): Promise<void> {
+/** Options that mean something for some kinds only; another one is a mistake, not a detail. */
+const ONLY_FOR: [option: keyof NewOptions, flag: string, kinds: readonly Kind[]][] = [
+  ["description", "--description", NEW_FILE_KINDS],
+  ["set", "--set", NEW_FILE_KINDS],
+  ["text", "--text", NEW_FILE_KINDS],
+  ["matcher", "--matcher", ["hook"]],
+  ["command", "--command", ["hook", "mcp"]],
+  ["url", "--url", ["mcp"]],
+  ["env", "--env", ["mcp"]],
+  ["bearer", "--bearer", ["mcp"]],
+];
+
+async function componentOf(kind: Kind, name: string, options: NewOptions): Promise<NewComponent> {
+  for (const [option, flag, kinds] of ONLY_FOR) {
+    const value = options[option];
+    const given = Array.isArray(value) ? value.length > 0 : value !== undefined;
+    if (given && !kinds.includes(kind))
+      throw new UsageError(`${flag} is for ${kinds.join(", ")}, not for ${kind}`);
+  }
+  const common = { vendors: options.vendor, ...(options.local ? { local: true } : {}) };
+  if (kind === "hook") {
+    if (options.command === undefined)
+      throw new UsageError("say what the hook runs, with --command");
+    return {
+      kind,
+      event: name,
+      ...(options.matcher !== undefined ? { matcher: options.matcher } : {}),
+      command: options.command,
+      ...common,
+    };
+  }
+  if (kind === "mcp")
+    return {
+      kind: "mcpServer",
+      name,
+      server: {
+        ...(options.command !== undefined ? { command: options.command } : {}),
+        ...(options.env.length > 0 ? { variables: options.env } : {}),
+        ...(options.url !== undefined ? { url: options.url } : {}),
+        ...(options.bearer !== undefined ? { bearer: options.bearer } : {}),
+      },
+      ...common,
+    };
   const fields: Partial<Record<EditField, string | string[]>> = Object.fromEntries(
     fieldValues(options.set),
   );
@@ -30,14 +81,25 @@ async function create(
       throw new UsageError("the description is given twice, with --description and --set");
     fields.description = options.description;
   }
-  const plan = await createPlan(harnessOptions(path, options), {
-    kind,
+  return {
+    kind: kind satisfies NewFileKind,
     name,
     fields,
     ...(options.text !== undefined ? { text: await readInput(options.text) } : {}),
-    vendors: options.vendor,
-    ...(options.local ? { local: true } : {}),
-  });
+    ...common,
+  };
+}
+
+async function create(
+  kind: Kind,
+  name: string,
+  path: string,
+  options: NewOptions,
+  io: IO,
+  onExit: (code: number) => void,
+): Promise<void> {
+  const component = await componentOf(kind, name, options);
+  const plan = await createPlan(harnessOptions(path, options), component);
 
   if ("refused" in plan) {
     if (options.format === "json") {
@@ -72,8 +134,11 @@ export function registerNewCommand(root: Command, io: IO, onExit: (code: number)
     root
       .command("new")
       .description("create a component: shows its files and writes them once you confirm")
-      .addArgument(new Argument("<kind>", "what to create").choices(NEW_KINDS))
-      .argument("<name>", "its name; of an instruction the path, such as .claude/rules/api.md"),
+      .addArgument(new Argument("<kind>", "what to create").choices(KINDS))
+      .argument(
+        "<name>",
+        "its name; of an instruction the path, such as .claude/rules/api.md; of a hook the event, such as pre-tool-use",
+      ),
     ["text", "json"],
   )
     .option("-d, --description <text>", "when to use it; skills and agents are chosen by it")
@@ -84,6 +149,16 @@ export function registerNewCommand(root: Command, io: IO, onExit: (code: number)
       [] as string[],
     )
     .option("--text <file>", "its text; - reads standard input (default: a start to fill in)")
+    .option("--command <line>", "what a hook runs, or what starts an MCP server, in one line")
+    .option("--matcher <pattern>", "hook: only for tools of this name, such as Bash")
+    .option("--url <address>", "MCP server: its address, instead of --command")
+    .option(
+      "--env <NAME[=value]>",
+      "MCP server: hand on a variable of your environment by its name, or set one; can be repeated",
+      collect,
+      [] as string[],
+    )
+    .option("--bearer <NAME>", "MCP server with --url: the variable that holds its token")
     .option(
       "--vendor <id>",
       "only for this vendor, can be repeated (default: every vendor of the repository)",
@@ -92,7 +167,8 @@ export function registerNewCommand(root: Command, io: IO, onExit: (code: number)
     )
     .option("--local", "in the layer that is not shared, such as CLAUDE.local.md")
     .option("--confirm <id>", "write the change with this preview id, without asking")
-    .action((kind: NewKind, name: string, path: string, options: NewOptions) =>
+    .option("--insist", INSIST)
+    .action((kind: Kind, name: string, path: string, options: NewOptions) =>
       create(kind, name, path, options, io, onExit),
     );
 }

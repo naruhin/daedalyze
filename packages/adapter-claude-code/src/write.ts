@@ -17,6 +17,7 @@ import {
   type TextEdit,
 } from "@daedalyze/adapter-kit";
 import type { IRNode } from "@daedalyze/ir";
+import { add } from "./runs.ts";
 
 /** What taking a component out of a Claude Code harness means in its files. */
 function removal(node: IRNode): Removal | { cannot: string } {
@@ -169,4 +170,11 @@ export const ownParts: NonNullable<HarnessAdapter["ownParts"]> = (node, text) =>
 });
 
 export const write: NonNullable<HarnessAdapter["write"]> = (ir, patch, repo) =>
-  patchEdits(ir, patch, repo, { vendor: "claude-code", remove: removal, text, field, create });
+  patchEdits(ir, patch, repo, {
+    vendor: "claude-code",
+    remove: removal,
+    text,
+    field,
+    create,
+    add: (op) => add(op, repo),
+  });

@@ -54,7 +54,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I18 | Comparing two machines                | Important    | M    | New                  | I9         | Not started |
 | D1  | `dz new`: creating components         | Important    | M    | Specified            | M1         | Done        |
 | D2  | `dz init` and blueprints              | Important    | L    | Partly (Blueprints)  | D1, I1     | Done        |
-| D3  | Creating hooks and MCP servers        | Important    | M    | Partly (Editing)     | D1         | Not started |
+| D3  | Creating hooks and MCP servers        | Important    | M    | Specified            | D1         | Done        |
 | D4  | Workflows on the Structure screen     | Important    | L    | Partly (Builder)     | D3         | Not started |
 | L1  | `dz launch`                           | Important    | M    | Specified            | I9         | Done        |
 | L2  | A trial session                       | Important    | M    | New                  | L1         | Not started |
@@ -65,7 +65,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): D3 → D4 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order** (since 2026-12-26): D4 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -80,7 +80,7 @@ The README promises six things. Every one needs a command that does it.
 
 | Word    | What it means here                                                                 | Done                                             | Open           |
 | ------- | ---------------------------------------------------------------------------------- | ------------------------------------------------ | -------------- |
-| Design  | Make a harness, or a part of it, that does not exist yet                           | What-if, `dz new`, `dz init` and their form      | D3, D4         |
+| Design  | Make a harness, or a part of it, that does not exist yet                           | What-if, `dz new`, `dz init` and their form      | D4             |
 | Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `report`   | N1, I16, N6    |
 | Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`        | I8, I14        |
 | Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                    | Export to OTLP |
@@ -342,7 +342,7 @@ Tests screen. Step 3 is done: the command ([SPEC](SPEC.md#dz-prove)). Real runs 
 **Problem.** `dz drift` finds what differs between vendors, but the user has to carry it over by hand.
 
 **State.** Done for skills, commands, instructions, rules and agents: `dz transfer` and the buttons of the Vendors screen. MCP servers and
-hooks wait for D3, which writes the first of them.
+hooks are not carried over yet; D3 can write them now.
 
 **Scope**
 
@@ -923,6 +923,9 @@ blueprints of `SPEC.md` are not built.
 ### D3. Creating hooks and MCP servers
 
 **Problem.** Hooks and MCP servers can be removed but not created: they run code.
+
+**State.** Done for Claude Code, Codex and Copilot CLI: `dz new hook`, `dz new mcp`, and both in the form of D1. The version is checked for
+`npx`, `uvx` and similar launchers, not for container images.
 
 **Scope.** `dz new hook` and `dz new mcp`, in the CLI and the form of D1.
 

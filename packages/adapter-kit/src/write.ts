@@ -1,21 +1,36 @@
 import { dirname, posix } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { HarnessIR, HookNode, IRNode } from "@daedalyze/ir";
-import { applyEdits, type JSONPath, modify } from "jsonc-parser";
+import {
+  applyEdits,
+  type JSONPath,
+  modify,
+  type ParseError,
+  parse as parseJsonc,
+} from "jsonc-parser";
 import type {
   EditField,
   EditValue,
   FileEdit,
   IRPatch,
   IRPatchOp,
+  NewServerSpec,
   RepoRef,
   WriteRefusal,
   WriteResult,
 } from "./adapter.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 import { countLines, isExecutable, linkTarget, readText, walk } from "./fs.ts";
+import { normalizeHookEvent } from "./hooks.ts";
 import { changedLines } from "./lines.ts";
-import { addRule, editBody, editRule, type MetadataChange, type TextEdit } from "./metadata.ts";
+import {
+  addRule,
+  editBody,
+  editRule,
+  isPlainName,
+  type MetadataChange,
+  type TextEdit,
+} from "./metadata.ts";
 
 /**
  * Mechanics of `HarnessAdapter.write` shared by the adapters: where a
@@ -64,7 +79,16 @@ export interface FieldPlace extends Omit<MetadataChange, "value"> {
 type Cannot = { cannot: string };
 
 /** A `create` operation other than that of a rule, which goes into an existing file. */
-export type CreateFile = Extract<IRPatchOp, { op: "create"; name: string }>;
+export type CreateFile = Extract<IRPatchOp, { op: "create"; text: string; name: string }>;
+
+/** A `create` operation of what runs code and stands in a file of settings. */
+export type CreateRun = Extract<IRPatchOp, { op: "create"; kind: "hook" | "mcpServer" }>;
+
+/** An addition to a file of settings; `edit` gets `""` when there is no such file. */
+export interface Addition {
+  file: string;
+  edit: (text: string) => TextEdit;
+}
 
 /** Metadata of a component that the IR has a field for, by the usual names. */
 const IN_THE_IR: Partial<Record<IRNode["kind"], readonly string[]>> = {
@@ -98,6 +122,8 @@ export interface PatchRules {
   field?(node: IRNode, field: EditField, value: EditValue | null): FieldPlace | Cannot;
   /** The file of a new component; the kit refuses it when it exists already. */
   create?(op: CreateFile): { file: string; text: TextEdit } | Cannot;
+  /** Where a new hook or MCP server goes, and how it is written there. */
+  add?(op: CreateRun): Addition | Cannot | Promise<Addition | Cannot>;
 }
 
 /** Why a value cannot be written into a field, whatever the vendor; null when it can. */
@@ -154,6 +180,8 @@ export async function patchEdits(
   const executable = new Set<string>();
   /** Values deleted at a path, by file. */
   const values = new Map<string, { ops: number[]; paths: JSONPath[]; edit: ValueRemover }>();
+  /** Hooks and MCP servers added, by file. */
+  const added = new Map<string, { op: number; edit: Addition["edit"] }[]>();
   const claims: Claim[] = [];
   /** Files whose metadata changes: the text before, and with the changes so far. */
   const metadata = new Map<string, { op: number; before: string; after: string }>();
@@ -201,10 +229,25 @@ export async function patchEdits(
     if (op.op === "create") {
       const cannot = (reason: string) =>
         refuse(
-          `cannot create ${op.kind === "rule" ? "a rule" : `${op.kind} ${op.name}`}: ${reason}`,
+          `cannot create ${op.kind === "rule" ? "a rule" : `${op.kind} ${op.kind === "hook" ? op.event : op.name}`}: ${reason}`,
         );
       if (op.vendor !== rules.vendor) {
         cannot(`it is for ${op.vendor}, not for ${rules.vendor}`);
+        continue;
+      }
+      if (op.kind === "hook" || op.kind === "mcpServer") {
+        const place = notRunnable(op) ??
+          (await rules.add?.(op)) ?? { cannot: "it is not supported yet" };
+        if ("cannot" in place) cannot(place.cannot);
+        else if (!isPlainPath(place.file))
+          cannot(`${place.file} is not a plain path in the repository`);
+        else if (ir.nodes.some((n) => isThere(op, n)))
+          cannot(op.kind === "hook" ? "it is there already" : "there is one of this name already");
+        else
+          added.set(place.file, [
+            ...(added.get(place.file) ?? []),
+            { op: index, edit: place.edit },
+          ]);
         continue;
       }
       if (op.text.trim() === "") {
@@ -229,17 +272,17 @@ export async function patchEdits(
           continue;
         }
         const others = ir.nodes.filter((n) => n.kind === "rule" && n.source.file === file);
-        const added = addRule(
+        const rule = addRule(
           text,
           toLf(op.text),
           Math.max(0, ...others.map((n) => n.source.range[1])),
         );
-        if ("cannot" in added) {
-          cannot(added.cannot);
+        if ("cannot" in rule) {
+          cannot(rule.cannot);
           continue;
         }
-        const lines: [number, number] = [added.line, added.line - 1];
-        claims.push({ op: index, file, lines, edit: { file, range: lines, newText: added.text } });
+        const lines: [number, number] = [rule.line, rule.line - 1];
+        claims.push({ op: index, file, lines, edit: { file, range: lines, newText: rule.text } });
         continue;
       }
       const fields = Object.entries(op.fields ?? {}) as [EditField, EditValue][];
@@ -396,17 +439,39 @@ export async function patchEdits(
     const edit = changedLines(file, before, after);
     if (edit && "range" in edit) claims.push({ op, file, lines: edit.range, edit });
   }
-  const removedValues: FileEdit[] = [];
-  for (const [file, { ops, paths, edit }] of values) {
-    if (deleted.has(file)) continue;
-    const before = await readText(repo.root, file);
-    const after = before === null ? { cannot: "it does not exist" } : edit(before, paths);
-    if (typeof after !== "string") {
-      for (const op of ops) refused.push({ op, reason: `cannot edit ${file}: ${after.cannot}` });
+  const editedValues: FileEdit[] = [];
+  for (const file of new Set([...values.keys(), ...added.keys()])) {
+    const additions = added.get(file) ?? [];
+    if (deleted.has(file)) {
+      for (const { op } of additions)
+        refused.push({ op, reason: `${file} is deleted by the same patch` });
       continue;
     }
-    const change = changedLines(file, before ?? "", after);
-    if (change) removedValues.push(change);
+    const before = await readText(repo.root, file);
+    const removed = values.get(file);
+    let after: TextEdit = before ?? "";
+    if (removed) {
+      const { ops, paths, edit } = removed;
+      after = before === null ? { cannot: "it does not exist" } : edit(before, paths);
+      if (typeof after !== "string") {
+        for (const op of ops) refused.push({ op, reason: `cannot edit ${file}: ${after.cannot}` });
+        continue;
+      }
+    }
+    for (const { op, edit } of additions) {
+      const next = edit(after);
+      if (typeof next === "string") after = next;
+      else refused.push({ op, reason: `cannot edit ${file}: ${next.cannot}` });
+    }
+    if (before === null) {
+      if (created.has(file))
+        for (const { op } of additions)
+          refused.push({ op, reason: `${file} is created by the same patch` });
+      else created.set(file, after);
+      continue;
+    }
+    const change = changedLines(file, before, after);
+    if (change) editedValues.push(change);
   }
   const accepted: Claim[] = [];
   for (const claim of claims.sort((a, b) => a.op - b.op)) {
@@ -440,7 +505,7 @@ export async function patchEdits(
       b.op - a.op,
   );
   for (const { edit } of accepted) if (edit) edits.push(edit);
-  edits.push(...removedValues);
+  edits.push(...editedValues);
   for (const [file, text] of [...created].sort(([a], [b]) => (a < b ? -1 : 1)))
     edits.push({
       file,
@@ -458,6 +523,151 @@ function withoutJson(before: string, paths: readonly JSONPath[]): string {
   for (const path of ordered)
     text = applyEdits(text, modify(text, path, undefined, { formattingOptions: FORMAT }));
   return text;
+}
+
+/**
+ * Adds a value to JSON or JSONC: at the key `path` ends in, or at the end of
+ * the list `path` leads to with `append`. Everything else stays, comments too.
+ * `start` is what a new file begins with; `strict` is for a file whose reader
+ * takes no comments.
+ */
+export function addToJson(
+  text: string,
+  path: readonly string[],
+  value: unknown,
+  options: { append?: true; strict?: true; start?: object } = {},
+): TextEdit {
+  const { append, strict, start = {} } = options;
+  const mark = text.startsWith("\uFEFF") ? "\uFEFF" : "";
+  const plain = text.slice(mark.length);
+  const before = plain.trim() === "" ? `${JSON.stringify(start, null, 2)}\n` : plain;
+  const data = readJson(before, strict);
+  if (data === undefined)
+    return { cannot: strict ? "it is not plain JSON" : "it is not valid JSON" };
+
+  // The same change in the data, to compare the result with.
+  const expected = structuredClone(data) as Record<string, unknown>;
+  let parent = expected;
+  for (const key of path.slice(0, -1)) {
+    parent[key] ??= {};
+    if (!isObject(parent[key])) return { cannot: `${key} is not an object there` };
+    parent = parent[key];
+  }
+  const last = path.at(-1) as string;
+  const old = parent[last];
+  if (append) {
+    if (old !== undefined && !Array.isArray(old)) return { cannot: `${last} is not a list there` };
+    parent[last] = [...(old ?? []), value];
+  } else {
+    if (old !== undefined) return { cannot: `${last} is there already` };
+    parent[last] = value;
+  }
+
+  const indent = /^(?:\t| +)(?=")/m.exec(before)?.[0] ?? "  ";
+  const formattingOptions = { insertSpaces: indent !== "\t", tabSize: indent.length };
+  const after = applyEdits(
+    before,
+    append && Array.isArray(old)
+      ? modify(before, [...path, old.length], value, { formattingOptions, isArrayInsertion: true })
+      : modify(before, [...path], append ? [value] : value, { formattingOptions }),
+  );
+  return isDeepStrictEqual(readJson(after, strict), expected)
+    ? mark + after
+    : { cannot: "it cannot be added without touching the rest of the file" };
+}
+
+/**
+ * A new server as an entry of `mcpServers` in JSON, the shape several vendors
+ * share. They fill in `${NAME}` from the environment.
+ */
+export function mcpServersEntry(server: NewServerSpec): object {
+  const variable = (name: string) => `\${${name}}`;
+  if ("url" in server) {
+    const { url, bearerVar } = server;
+    const headers = bearerVar && { Authorization: `Bearer ${variable(bearerVar)}` };
+    return { type: "http", url, ...(headers ? { headers } : {}) };
+  }
+  const { command, args = [], envVars = [] } = server;
+  const env = {
+    ...Object.fromEntries(envVars.map((name) => [name, variable(name)])),
+    ...server.env,
+  };
+  return {
+    command,
+    ...(args.length > 0 ? { args } : {}),
+    ...(Object.keys(env).length > 0 ? { env } : {}),
+  };
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The object a file holds; undefined when it holds none or cannot be read. */
+function readJson(text: string, strict?: true): Record<string, unknown> | undefined {
+  const errors: ParseError[] = [];
+  const data = parseJsonc(text, errors, {
+    disallowComments: strict === true,
+    allowTrailingComma: !strict,
+  });
+  return errors.length === 0 && isObject(data) ? data : undefined;
+}
+
+/** Whether a component of the repository is what an operation would add. */
+function isThere(op: CreateRun, node: IRNode): boolean {
+  if (node.vendor !== op.vendor || (node.layer !== "project" && node.layer !== "local"))
+    return false;
+  if (op.kind === "mcpServer") return node.kind === op.kind && node.name === op.name;
+  const common = normalizeHookEvent(op.event);
+  return (
+    node.kind === "hook" &&
+    (node.rawEvent === op.event ||
+      node.event === op.event ||
+      (common !== "other" && node.event === common)) &&
+    (node.matcher ?? "") === (op.matcher ?? "") &&
+    node.handler.type === "command" &&
+    node.handler.command === op.command
+  );
+}
+
+const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/** What a terminal or a diff would not show as it is. */
+const UNSEEN = /\p{Cc}|\p{Cf}|\p{Zl}|\p{Zp}/u;
+
+/** What no vendor can take, or a person could not check before it runs. */
+function notRunnable(op: CreateRun): Cannot | null {
+  const cannot = (reason: string): Cannot => ({ cannot: reason });
+  const plain = (what: string, text: string): Cannot | null =>
+    text.trim() === ""
+      ? cannot(`${what} is empty`)
+      : UNSEEN.test(text)
+        ? cannot(
+            `${what} has a line break or an invisible character; put longer code into a script`,
+          )
+        : null;
+  if (op.kind === "hook")
+    return (
+      plain("the event", op.event) ??
+      plain("the command", op.command) ??
+      (op.matcher === undefined ? null : plain("the matcher", op.matcher))
+    );
+  if (!isPlainName(op.name))
+    return cannot("the name must be a word of letters, digits, hyphens and underscores");
+  const { server } = op;
+  if ("url" in server) {
+    if (!/^https?:\/\/[^\s/]/i.test(server.url) || UNSEEN.test(server.url))
+      return cannot("the address must start with https:// or http://");
+    return server.bearerVar === undefined || VARIABLE_NAME.test(server.bearerVar)
+      ? null
+      : cannot(`${server.bearerVar} is no name of a variable`);
+  }
+  const { command, args = [], env = {}, envVars = [] } = server;
+  const name = [...Object.keys(env), ...envVars].find((n) => !VARIABLE_NAME.test(n));
+  if (name !== undefined) return cannot(`${name} is no name of a variable`);
+  const twice = envVars.find((n) => Object.hasOwn(env, n));
+  if (twice !== undefined) return cannot(`${twice} is given with a value and without one`);
+  if ([...args, ...Object.values(env)].some((text) => UNSEEN.test(text)))
+    return cannot("an argument or a value has a line break or an invisible character");
+  return plain("the command", command);
 }
 
 /** Why a component is not in the files of the repository; null when it is. */

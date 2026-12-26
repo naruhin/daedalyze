@@ -18,6 +18,7 @@ import {
   type TextPlace,
 } from "@daedalyze/adapter-kit";
 import type { IRNode } from "@daedalyze/ir";
+import { add } from "./runs.ts";
 import { editToml, editTomlText, removeFromConfig } from "./toml.ts";
 
 /** What taking a component out of a Codex harness means in its files. */
@@ -154,4 +155,5 @@ export const write: NonNullable<HarnessAdapter["write"]> = (ir, patch, repo) =>
     text,
     field,
     create: (op) => create(op, launchDirOf(repo)),
+    add: (op) => add(op, repo),
   });

@@ -85,7 +85,7 @@ const isRewrite = (p: Proposal): boolean =>
 /** The description a new skill would get. */
 const described = (p: Proposal): string | undefined =>
   p.patch.ops.flatMap((op) =>
-    op.op === "create" && op.kind !== "rule" && typeof op.fields?.description === "string"
+    op.op === "create" && op.kind === "skill" && typeof op.fields?.description === "string"
       ? [op.fields.description]
       : [],
   )[0];
@@ -284,7 +284,7 @@ function describe(plan: OptimizePlan, texts: readonly string[]): OptimizePlan {
     const description = given.get(p.id);
     if (description === undefined) return p;
     const ops = p.patch.ops.map((op) =>
-      op.op === "create" && op.kind !== "rule"
+      op.op === "create" && op.kind === "skill"
         ? { ...op, fields: { ...op.fields, description } }
         : op,
     );

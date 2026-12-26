@@ -4,7 +4,7 @@ import { z } from "zod";
 import { BLUEPRINT_NAMES } from "./blueprints.ts";
 import { UsageError } from "./host.ts";
 import { MAX_WAIT_MS } from "./live.ts";
-import { ErrorCodes, type Method, NEW_KINDS, type Notifications } from "./protocol.ts";
+import { ErrorCodes, type Method, NEW_FILE_KINDS, type Notifications } from "./protocol.ts";
 import { type HarnessService, MAX_MARKS, RpcError } from "./service.ts";
 
 export interface CallContext {
@@ -47,6 +47,8 @@ const referenceName = z
   .string()
   .max(1000)
   .regex(/^\S(?:[^\r\n]*\S)?$/);
+/** What the settings of a hook or a server hold; the kit checks what it may be. */
+const runText = z.string().min(1).max(10_000);
 const editOps = z
   .array(
     z.discriminatedUnion("op", [
@@ -91,12 +93,41 @@ const editOps = z
             .max(1000)
             .optional(),
         }),
+        z.strictObject({
+          op: z.literal("create"),
+          vendor,
+          kind: z.literal("hook"),
+          layer: z.enum(["project", "local"]),
+          event: runText,
+          matcher: runText.optional(),
+          command: runText,
+        }),
+        z.strictObject({
+          op: z.literal("create"),
+          vendor,
+          kind: z.literal("mcpServer"),
+          layer: z.enum(["project", "local"]),
+          name: runText,
+          server: z.union([
+            z.strictObject({
+              command: runText,
+              args: z.array(z.string().max(10_000)).max(1000).optional(),
+              env: z.record(z.string().max(1000), z.string().max(10_000)).optional(),
+              envVars: z.array(z.string().max(1000)).max(1000).optional(),
+            }),
+            z.strictObject({ url: runText, bearerVar: z.string().max(1000).optional() }),
+          ]),
+        }),
       ]),
     ]),
   )
   .min(1)
   .max(100);
 
+const newFor = {
+  vendors: z.array(vendor).max(100).optional(),
+  local: z.boolean().optional(),
+};
 const initParams = z.strictObject({
   blueprint: z.enum(BLUEPRINT_NAMES),
   vendors: z.array(vendor).max(100).optional(),
@@ -191,14 +222,33 @@ const PARAMS: Record<Method, z.ZodType> = {
     })
     .strict()
     .optional(),
-  "create/plan": z.strictObject({
-    kind: z.enum(NEW_KINDS),
-    name: z.string().min(1).max(1000),
-    fields: z.partialRecord(editField, editValue).optional(),
-    text: editText.optional(),
-    vendors: z.array(vendor).max(100).optional(),
-    local: z.boolean().optional(),
-  }),
+  "create/plan": z.discriminatedUnion("kind", [
+    z.strictObject({
+      kind: z.enum(NEW_FILE_KINDS),
+      name: z.string().min(1).max(1000),
+      fields: z.partialRecord(editField, editValue).optional(),
+      text: editText.optional(),
+      ...newFor,
+    }),
+    z.strictObject({
+      kind: z.literal("hook"),
+      event: runText,
+      matcher: runText.optional(),
+      command: runText,
+      ...newFor,
+    }),
+    z.strictObject({
+      kind: z.literal("mcpServer"),
+      name: runText,
+      server: z.strictObject({
+        command: runText.optional(),
+        variables: z.array(z.string().max(10_000)).max(1000).optional(),
+        url: runText.optional(),
+        bearer: z.string().max(1000).optional(),
+      }),
+      ...newFor,
+    }),
+  ]),
   "transfer/plan": z.strictObject({
     id: nodeId,
     to: vendor,
@@ -207,8 +257,8 @@ const PARAMS: Record<Method, z.ZodType> = {
   "init/plan": initParams,
   "edit/preview": z.union([z.strictObject({ ops: editOps }), z.strictObject({ init: initParams })]),
   "edit/apply": z.union([
-    z.strictObject({ ops: editOps, id: previewId }),
-    z.strictObject({ init: initParams, id: previewId }),
+    z.strictObject({ ops: editOps, id: previewId, insist: z.boolean().optional() }),
+    z.strictObject({ init: initParams, id: previewId, insist: z.boolean().optional() }),
   ]),
 };
 

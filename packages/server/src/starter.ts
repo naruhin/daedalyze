@@ -1,4 +1,4 @@
-import type { NewComponent } from "./protocol.ts";
+import type { NewFile } from "./protocol.ts";
 
 /** `security-checklist` as a heading: `Security checklist`. */
 function titleOf(name: string): string {
@@ -10,7 +10,7 @@ function titleOf(name: string): string {
 }
 
 /** What a file starts with when no text is given. */
-export function starterText({ kind, name }: Pick<NewComponent, "kind" | "name">): string {
+export function starterText({ kind, name }: Pick<NewFile, "kind" | "name">): string {
   switch (kind) {
     case "skill":
       return `# ${titleOf(name)}\n\n1. TODO: the first step.\n2. TODO: the next step.\n\n## Done when\n\n- TODO: how to tell that it worked.\n`;

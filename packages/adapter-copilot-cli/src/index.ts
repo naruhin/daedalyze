@@ -33,6 +33,7 @@ import {
 } from "./places.ts";
 import { type Plugin, pluginsOf } from "./plugins.ts";
 import { managedDir, POLICIES, policyOf } from "./policy.ts";
+import { runs } from "./runs.ts";
 import { serversOf } from "./servers.ts";
 import { insideRepo, readSettings } from "./settings.ts";
 import { COMMAND_DIR, SKILL_DIRS, type SkillPlace, skillFiles, skillsOf } from "./skills.ts";
@@ -91,6 +92,7 @@ export const adapter: HarnessAdapter = {
   write,
   instructionFile,
   ownParts,
+  runs,
   readTools: ["read", "search"],
   // What 1.0.129 offers the model, and what the documentation of December 2026 lists.
   builtins: {
