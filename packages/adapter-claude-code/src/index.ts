@@ -240,6 +240,8 @@ export const adapter: HarnessAdapter = {
   write,
   instructionFile,
   ownParts,
+  // Not Bash, which can change files too.
+  readTools: ["Read", "Grep", "Glob"],
   // Bump when a fix changes the events of unchanged logs.
   traceVersion: 6,
   // Checked against the bundled code of the npm releases (see SPEC, "Claude Code session logs").

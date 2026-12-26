@@ -53,7 +53,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I17 | Team policy                           | Important    | L    | Partly (Static lint) | —          | Not started |
 | I18 | Comparing two machines                | Important    | M    | New                  | I9         | Not started |
 | D1  | `dz new`: creating components         | Important    | M    | Specified            | M1         | Done        |
-| D2  | `dz init` and blueprints              | Important    | L    | Partly (Blueprints)  | D1, I1     | Not started |
+| D2  | `dz init` and blueprints              | Important    | L    | Partly (Blueprints)  | D1, I1     | Done        |
 | D3  | Creating hooks and MCP servers        | Important    | M    | Partly (Editing)     | D1         | Not started |
 | L1  | `dz launch`                           | Important    | M    | Specified            | I9         | Done        |
 | L2  | A trial session                       | Important    | M    | New                  | L1         | Not started |
@@ -64,7 +64,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): D2 → I15 → D3 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order** (since 2026-12-26): I15 → D3 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -79,7 +79,7 @@ The README promises six things. Every one needs a command that does it.
 
 | Word    | What it means here                                                                 | Done                                             | Open           |
 | ------- | ---------------------------------------------------------------------------------- | ------------------------------------------------ | -------------- |
-| Design  | Make a harness, or a part of it, that does not exist yet                           | What-if, `dz new` and its form                   | D2, D3         |
+| Design  | Make a harness, or a part of it, that does not exist yet                           | What-if, `dz new` and its form, `dz init`        | D3             |
 | Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `report`   | N1, I16, N6    |
 | Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`        | I8, I14        |
 | Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                    | Export to OTLP |
@@ -897,6 +897,9 @@ same, and Copilot CLI got no copy of its own.
 ### D2. `dz init` and blueprints
 
 **Problem.** Who starts from nothing gets one example file. How to divide work between agents has to be learnt elsewhere.
+
+**State.** Done: `dz init` and the blueprints `chain` and `evaluator`. No finding for Claude Code and Codex; all four scenarios passed in a
+real run on Claude Code. The other blueprints of `SPEC.md` and a form in the web UI are not built.
 
 **Scope**
 

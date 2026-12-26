@@ -329,7 +329,7 @@ be compared.
 ## Privacy
 
 - **Local, no telemetry.** The few commands that use the network are opt-in and say what they send.
-- **Nothing is written unasked.** Only `dz new`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix**, **New component** and
+- **Nothing is written unasked.** Only `dz init`, `dz new`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix**, **New component** and
   **Copy to** in the web UI change the harness, and only as you confirmed.
 - **Nothing is executed.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
   `dz run`, `dz prove` and `dz optimize --verify`; its MCP servers never run. The one exception is `dz launch`, which starts
@@ -353,6 +353,7 @@ before 1.0.
 - [x] Live: running sessions of Claude Code, Codex and Copilot CLI, replay of past ones
 - [x] Changing the harness: fixes of findings, `dz new`, `dz edit`, `dz optimize`
 - [x] Carrying a component over to another vendor: `dz transfer`
+- [x] Starting a harness, also from a blueprint of agents: `dz init`
 - [x] Starting a session on a checked harness: `dz launch`
 - [x] GitHub Copilot CLI, custom harnesses in any layout
 - [x] One command that proves a component: `dz prove`

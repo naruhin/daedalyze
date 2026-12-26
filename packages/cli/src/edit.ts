@@ -4,6 +4,7 @@ import { localCounter } from "@daedalyze/engine";
 import { resolveComponents } from "@daedalyze/runner";
 import {
   applyEdit,
+  type Change,
   type EditPreview,
   loadHarness,
   parsePatch,
@@ -154,16 +155,17 @@ async function patchOf(
 /**
  * Shows what a patch would do and writes it when the user says yes, or when
  * `--confirm` names exactly this preview. The one way of the CLI to change the harness.
+ * Answers whether it was written.
  */
 export async function previewAndWrite(
-  patch: IRPatch,
+  patch: Change,
   path: string,
   options: CommonOptions & { confirm?: string },
   io: IO,
   onExit: (code: number) => void,
   /** Fields the JSON output has besides. */
   more: object = {},
-): Promise<void> {
+): Promise<boolean> {
   const target = harnessOptions(path, options);
   const asJson = options.format === "json";
 
@@ -172,7 +174,7 @@ export async function previewAndWrite(
     if (asJson) {
       io.stdout(json({ ...more, ...result }));
       onExit(EXIT.config);
-      return;
+      return false;
     }
     throw new UsageError(visible(result.refused.map((r) => r.reason).join("\n")));
   }
@@ -191,11 +193,11 @@ export async function previewAndWrite(
   if (preview.files.length === 0) {
     io.stdout(asJson ? json({ ...more, preview }) : "nothing to change\n");
     onExit(EXIT.ok);
-    return;
+    return false;
   }
   if (options.confirm !== undefined && options.confirm === preview.id) {
     await write();
-    return;
+    return true;
   }
   io.stdout(asJson ? json({ ...more, preview }) : previewText(preview));
   if (options.confirm !== undefined) {
@@ -205,11 +207,12 @@ export async function previewAndWrite(
   }
   if (!asJson && (await confirm("write this change? [y/N] "))) {
     await write();
-    return;
+    return true;
   }
   if (!asJson)
     io.stdout(`nothing was written. To write exactly this, add --confirm ${preview.id}\n`);
   onExit(EXIT.ok);
+  return false;
 }
 
 export const collect = (value: string, all: string[]): string[] => [...all, value];

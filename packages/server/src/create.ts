@@ -32,7 +32,8 @@ const finds = (harness: Harness, vendor: string, { kind, name }: NewComponent) =
       (n.layer === "project" || n.layer === "local"),
   );
 
-const ownFilesOf = (harness: Harness): string[] =>
+/** Vendors with files of their own, not only those of another vendor. */
+export const ownFilesOf = (harness: Harness): string[] =>
   harness.parts.filter((part) => !part.borrowed).map((part) => part.adapter.id);
 
 /** Vendors a component can be created for, and whether they have files of their own here. */
