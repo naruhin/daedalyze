@@ -59,6 +59,7 @@ import { registerReportCommand } from "./report.ts";
 import { registerRulesCommands } from "./rules.ts";
 import { registerRunsCommands } from "./runs.ts";
 import { registerServeCommand, type ServeHooks, signals } from "./serve.ts";
+import { registerSnapshotCommand } from "./snapshot.ts";
 import { printSummary } from "./summary.ts";
 import { registerTraceCommands } from "./trace.ts";
 import { registerTransferCommand } from "./transfer.ts";
@@ -426,6 +427,7 @@ export function program(
     });
 
   registerDoctorCommand(root, io, onExit, hooks.sandbox);
+  registerSnapshotCommand(root, io, onExit);
   registerTraceCommands(root, io, onExit);
   registerUsageCommands(root, io, onExit);
   registerPolicyCommands(root, io, onExit);

@@ -62,7 +62,7 @@ dz                                # the start screen again, now with what was us
 ```
 
 Without imported sessions you see the configuration; with them, also what was used. `dz doctor` tells what is
-missing on your machine and what to do about it.
+missing on your machine and what to do about it, and with `--against` [how it differs](docs/CLI.md#compare-two-machines) from the machine of a colleague.
 
 ## Prove that a component helps
 

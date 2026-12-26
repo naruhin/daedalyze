@@ -40,6 +40,7 @@ import {
 import { ADAPTERS, type HarnessOptions, loadHarness, UsageError } from "./harness.ts";
 import { NODE_ADVICE, NODE_NEEDED, nodeIsOld } from "./node-version.ts";
 import { type Level, Page, plural, program, vendorName } from "./page.ts";
+import { compareWithFile } from "./snapshot.ts";
 import { plainText } from "./style.ts";
 
 export type CheckId =
@@ -541,8 +542,25 @@ export function registerDoctorCommand(
   )
     .option("--store <file>", "session store to check (default: in the user cache)")
     .option("--run-store <file>", "run results to check (default: in the user data directory)")
+    .option(
+      "--against <file>",
+      "instead compare what this machine loads with a file of `dz snapshot` from another one",
+    )
     .action(
-      async (path: string, options: CommonOptions & { store?: string; runStore?: string }) => {
+      async (
+        path: string,
+        options: CommonOptions & { store?: string; runStore?: string; against?: string },
+      ) => {
+        if (options.against !== undefined) {
+          const compared = await compareWithFile(options.against, harnessOptions(path, options), {
+            io,
+            tool: root.version() ?? "unknown",
+            asJson: options.format === "json",
+            ...(options.store ? { store: options.store } : {}),
+          });
+          onExit(compared);
+          return;
+        }
         const { root: repository, checks } = await doctor(
           {
             ...harnessOptions(path, options),

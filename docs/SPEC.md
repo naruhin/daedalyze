@@ -28,7 +28,7 @@ Daedalyze is an open-source tool that shows, measures, tests and edits a team's 
 Eight rules that govern all the decisions below.
 
 1. **Files are the source of truth.** The only things the tool stores about a harness are a cache and run results. Everything else lives in the repository.
-2. **Local-first.** Configs, traces and keys never leave the machine. There is no telemetry. One thing may be passed on: counts of use, in a file the user writes and hands over ([Usage of a team](#usage-of-a-team)). The tool itself sends nothing.
+2. **Local-first.** Configs, traces and keys never leave the machine. There is no telemetry. Two things may be passed on, in a file the user writes and hands over: counts of use ([Usage of a team](#usage-of-a-team)) and what a machine loads, without its texts and values ([Two machines](#two-machines)). The tool itself sends nothing.
 3. **Entities in the core, semantics in the adapter.** The core does not know when a vendor loads an instruction or whose layer takes precedence. It asks the adapter.
 4. **Honesty about the source.** Every fact is marked as `observed` (seen in a trace), `computed` (derived from the vendor's rules) or `unknown`.
 5. **Headless first.** Every feature is available from the CLI and API first, then from the UI.
@@ -1425,6 +1425,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 | `daedalyze prove`                                          | Whether a component helps: cases with it and without it, and a verdict                                    | yes                |
 | `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                                                      | no                 |
 | `daedalyze doctor`                                         | Whether the machine and the repository are ready, with advice                                             | no                 |
+| `daedalyze snapshot`, `doctor --against`                   | What this machine loads, as a file; this machine compared with such a file                                | no                 |
 | `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                                                           | no                 |
 
 ### Without arguments
@@ -1457,6 +1458,21 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 - A broken config hides nothing but what it describes: the other checks are still made.
 - `--format json` gives `repository`, `problems`, `warnings` and `checks` with `id`, `status`, `text`, `advice` and, where there is one, `vendor`.
 - On a Node.js that is too old no command starts, `doctor` included: each prints what is needed and exits with 3.
+
+### Two machines
+
+"The agent follows the rule for me, but not for you." `dz snapshot` writes what a machine loads in a repository, `dz doctor --against <file>` compares another machine with it (`packages/engine/src/snapshot.ts`, `packages/cli/src/snapshot.ts`).
+
+- **The file.** Format `daedalyze-snapshot`, version 1. For each component: id, load mode, size, digests, why it is not loaded, what overrides it. Also the versions of Daedalyze and the vendor CLIs, the operating system, the launch directory, the commit and the harness files that are not as committed. A rule inside an instruction is part of the instruction. A file of a newer version is refused.
+- **What is not in it.** No texts, no values of settings or environment variables, no absolute paths. The names of personal components are in it, since they are what one looks for. The command shows them before it writes; `--hide-personal` puts numbers there. A digest does not give a text back, but whoever has the same text can recognize it.
+- **Two digests.** One of the text, one of the settings with the frontmatter, so that the output can say which differs. Line endings and the order of keys do not count, and the repository and the home directory are written as `.` and `~`. Of environment variables and headers only the names count; what looks like a secret is left out of the digest.
+- **Vendor versions.** That of the newest imported session, with its day, else "unknown". No vendor CLI is started. An unknown version is a note, not a difference.
+- **Order.** Another commit; harness files not as committed; components overridden on one side only; versions; components that one side lacks; components that differ. A personal component that overrides another is named there and not a second time. What is on one side only and not loaded there is counted in a note.
+- **Matching.** By id. Hooks are matched by what they do first, since their id is their place in the file; components with a hidden name by their digests.
+- **The user layer** is read only with `--user`. When one side was made without it, only the layers of the repository are compared, and a note says so.
+- **The launch directory** is that of the file. With another `--launch` the command stops: what loads would differ for that reason alone.
+- A difference is stated as a fact, not as the cause of what an agent did. Permissions and the model are not compared: they are not components of the IR.
+- The exit code is 1 with differences and 0 without. `--format json` gives `repository`, `against`, `differences` with a `text` each, and `notes`.
 
 ### Launch
 
