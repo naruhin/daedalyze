@@ -1,6 +1,6 @@
 {
   "name": "@daedalyze/server",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Daedalyze local server: JSON-RPC over stdio, HTTP and WebSocket on loopback",
   "license": "Apache-2.0",
   "repository": {

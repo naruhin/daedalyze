@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 (2026-12-26)
+
+- Nothing new in the extension: this version changes the GitHub Action and the command line.
+
 ## 0.4.0 (2026-12-26)
 
 - **New component**, the **+** at the top of the panel: a form that creates a skill, an agent, a command or an instruction for the
