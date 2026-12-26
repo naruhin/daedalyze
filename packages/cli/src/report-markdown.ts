@@ -15,6 +15,7 @@ import {
   changeVerdict,
   isHigher,
   isLower,
+  lostText,
   scoreText,
 } from "./compare-base.ts";
 import { usd } from "./model.ts";
@@ -28,6 +29,9 @@ export const REPORT_MARKER = "<!-- daedalyze-report -->";
 /** Around the scores: the comment keeps them when a later report has none. */
 export const SCENARIOS_START = "<!-- daedalyze-scenarios -->";
 export const SCENARIOS_END = "<!-- /daedalyze-scenarios -->";
+
+/** Ends the row of a scenario that got worse; the action counts these rows after a later push. */
+export const LOWER = "🔻 lower";
 
 type Finding = LintFinding | DriftFinding;
 
@@ -106,7 +110,7 @@ function scenarioLines(r: BeforeAfter): string[] {
   const tools = vendors.length > 1;
   const word = (s: BeforeAfter["scenarios"][number]) =>
     isLower(s)
-      ? "🔻 lower"
+      ? LOWER
       : isHigher(s)
         ? "🟢 higher"
         : s.before === null || s.after === null
@@ -115,6 +119,9 @@ function scenarioLines(r: BeforeAfter): string[] {
   // What got worse comes first.
   const rank = (s: BeforeAfter["scenarios"][number]) => (isLower(s) ? 0 : isHigher(s) ? 1 : 2);
   const rows = [...r.scenarios].sort((a, b) => rank(a) - rank(b));
+  const nameOf = (s: BeforeAfter["scenarios"][number]) =>
+    code(datasets.size > 1 ? `${s.dataset}/${s.scenario}` : s.scenario);
+  const lost = rows.flatMap((s) => (s.lost ?? []).map((e) => ({ s, e })));
   return [
     "#### Scenarios before and after this change",
     "",
@@ -124,7 +131,7 @@ function scenarioLines(r: BeforeAfter): string[] {
       rows
         .slice(0, MAX_LISTED)
         .map((s) => [
-          code(datasets.size > 1 ? `${s.dataset}/${s.scenario}` : s.scenario),
+          nameOf(s),
           ...(tools ? [text(vendorName(s.vendor))] : []),
           scoreText(s.before),
           scoreText(s.after),
@@ -133,6 +140,22 @@ function scenarioLines(r: BeforeAfter): string[] {
     ),
     ...(rows.length > MAX_LISTED ? ["", `_…and ${rows.length - MAX_LISTED} more._`] : []),
     "",
+    ...(lost.length > 0
+      ? [
+          "Met in fewer runs than before:",
+          "",
+          ...lost
+            .slice(0, MAX_LISTED)
+            .map(
+              ({ s, e }) =>
+                `- ${nameOf(s)}${tools ? ` in ${text(vendorName(s.vendor))}` : ""}: ${code(e.label)}, ${lostText(e).replace("->", "→")}`,
+            ),
+          ...(lost.length > MAX_LISTED ? [`- _…and ${lost.length - MAX_LISTED} more_`] : []),
+          "",
+          "Over all scenarios:",
+          "",
+        ]
+      : []),
     ...r.vendors.map(
       (v) =>
         `- ${tools ? `${text(vendorName(v.vendor))}: ` : ""}${text(changeVerdict(v.verdict))}.`,

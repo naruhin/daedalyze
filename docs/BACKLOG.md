@@ -746,7 +746,7 @@ expensive loop, but no task covers it.
 - The model is pinned, so that a new one does not look like a regression of the harness.
 
 **State.** Built on 2026-12-26: `dz run --base <ref>`, `dz report --scenarios <file>` and `run-label` of the Action ([SPEC](SPEC.md#ci),
-[how to set it up](../action/README.md#scenarios-on-a-label)). Open: the test in a real repository, below.
+[how to set it up](../action/README.md#scenarios-on-a-label)). Tried on 2026-12-26 in a test repository: a skill without its rules went from 1.00 to between 0.25 and 0.33 in three scenarios (40 runs, $0.79), and a later push started nothing. Open: a pull request from a fork.
 
 **Done when.** In a test repository a pull request that breaks a skill gets a comment with the lower score, and one from a
 fork starts no scenario.

@@ -9,6 +9,7 @@ import {
   type BatchResult,
   compareArms,
   type Plan,
+  summarize,
 } from "@daedalyze/runner";
 import { ADAPTERS } from "@daedalyze/server";
 import { type BaseCopy, baseCopy } from "./base-copy.ts";
@@ -17,6 +18,13 @@ import { usd } from "./model.ts";
 import { plural } from "./page.ts";
 import { chanceText, missingText } from "./verdict-text.ts";
 
+/** One expectation of a scenario, over the runs in which it had an answer. */
+export interface ExpectationChange {
+  label: string;
+  before: { met: number; of: number };
+  after: { met: number; of: number };
+}
+
 /** Mean scores of one scenario on one vendor; `null` when it has none. */
 export interface ScenarioChange {
   vendor: string;
@@ -24,6 +32,8 @@ export interface ScenarioChange {
   scenario: string;
   before: number | null;
   after: number | null;
+  /** Expectations met less often after the change; a result of 0.4.0 has none of this. */
+  lost?: ExpectationChange[];
 }
 
 export interface BeforeAfter {
@@ -143,6 +153,38 @@ export function startRefusals(
 
 // ---------- after the runs ----------
 
+/** What each scenario expects and gets less often after the change, worst first. */
+function lostExpectations(
+  records: BatchResult["records"],
+): (s: Pick<ScenarioChange, "vendor" | "dataset" | "scenario">) => ExpectationChange[] {
+  // A run without a score says nothing about the change, as in the means.
+  const sides = summarize(records.filter((r) => r.score !== null));
+  return ({ vendor, dataset, scenario }) => {
+    const own = sides.filter(
+      (s) => s.vendor === vendor && s.dataset === dataset && s.scenario === scenario,
+    );
+    const before = own.find((s) => s.ablated)?.graders ?? [];
+    const after = own.find((s) => !s.ablated)?.graders ?? [];
+    const share = (c: { met: number; of: number }) => c.met / c.of;
+    const drop = (e: ExpectationChange) => share(e.before) - share(e.after);
+    return after
+      .flatMap((now) => {
+        const then = before.find((g) => g.label === now.label);
+        if (!then) return [];
+        const e: ExpectationChange = {
+          label: now.label,
+          before: { met: then.pass, of: then.pass + then.fail },
+          after: { met: now.pass, of: now.pass + now.fail },
+        };
+        return e.before.of > 0 && e.after.of > 0 && drop(e) > EPSILON ? [e] : [];
+      })
+      .sort((a, b) => drop(b) - drop(a));
+  };
+}
+
+export const lostText = ({ before, after }: ExpectationChange): string =>
+  `${before.met} of ${before.of} -> ${after.met} of ${after.of}`;
+
 export function beforeAfter(
   batch: BatchResult,
   copy: Pick<BaseCopy, "ref" | "commit" | "changed">,
@@ -150,6 +192,7 @@ export function beforeAfter(
 ): BeforeAfter {
   const ran = batch.records.filter((r) => r.status !== "skipped");
   const compared = compareArms(batch.records);
+  const lostOf = lostExpectations(batch.records);
   return {
     base: { ref: copy.ref, commit: copy.commit },
     changed: copy.changed,
@@ -174,6 +217,7 @@ export function beforeAfter(
         scenario,
         before,
         after,
+        lost: lostOf({ vendor: arm.vendor, dataset, scenario }),
       })),
     ),
     vendors: compared.map((arm) => ({
@@ -226,6 +270,7 @@ export function beforeAfterText(r: BeforeAfter): string {
   for (const s of r.scenarios)
     out.push(
       `  ${isLower(s) ? "LOWER " : isHigher(s) ? "higher" : s.before === null || s.after === null ? "?     " : "same  "}  ${s.dataset}/${s.scenario} (${s.vendor}): ${scoreText(s.before)} -> ${scoreText(s.after)}`,
+      ...(s.lost ?? []).map((e) => `            ${e.label}: met in ${lostText(e)} runs`),
     );
   out.push("");
   for (const v of r.vendors) out.push(`${v.vendor}: ${changeVerdict(v.verdict)}`);

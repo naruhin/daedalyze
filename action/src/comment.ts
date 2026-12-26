@@ -41,6 +41,29 @@ export function fitBody(body: string): string {
   return body.slice(0, MAX_BODY - note.length) + note;
 }
 
+/** A row of the table of scores that ends in this word, as the CLI writes it. */
+export const LOWER = "🔻 lower";
+
+/**
+ * The report of a push knows nothing of the scores further down, and its title
+ * would read as if all were well: so the warning stays at the top.
+ */
+function warnOfLower(body: string, block: string): string {
+  const lower = block.split("\n").filter((line) => line.endsWith(`| ${LOWER} |`)).length;
+  if (lower === 0) return body;
+  const lines = body.split("\n");
+  const title = lines.findIndex((line) => line.startsWith("### "));
+  const what = lower === 1 ? "1 scenario" : `${lower} scenarios`;
+  lines.splice(
+    title + 1,
+    0,
+    "",
+    "> [!WARNING]",
+    `> - ${what} scored lower in an earlier run on this pull request. The scores are below; a later push is not in them.`,
+  );
+  return lines.join("\n");
+}
+
 function scenariosOf(body: string): string | undefined {
   const start = body.indexOf(SCENARIOS[0]);
   const end = body.indexOf(SCENARIOS[1], start);
@@ -57,7 +80,7 @@ export function keepScenarios(body: string, earlier: string): string {
   const block = old.includes(OUTDATED)
     ? old
     : old.replace(SCENARIOS[0], () => `${SCENARIOS[0]}\n${OUTDATED}\n`);
-  return `${body.trimEnd()}\n\n${block}\n`;
+  return `${warnOfLower(body, block).trimEnd()}\n\n${block}\n`;
 }
 
 /** The pull request number of a `pull_request` or `pull_request_target` event payload. */

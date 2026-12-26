@@ -3,6 +3,12 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
+## Unreleased
+
+- The comment of the GitHub Action, `dz report --scenarios` and `dz run --base` name the expectations that were met in fewer runs after the change,
+  not only the lower score.
+- Fixed: after a later push the comment warned of lower scores only at its end. The warning stays at the top now.
+
 ## 0.4.0 (2026-12-26)
 
 - `dz new <skill|agent|command|instruction> <name>` creates a component for every vendor of the repository, or for those named

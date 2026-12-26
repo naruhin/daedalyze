@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { REPORT_MARKER, SCENARIOS_END, SCENARIOS_START } from "@daedalyze/cli";
+import { LOWER as CLI_LOWER, REPORT_MARKER, SCENARIOS_END, SCENARIOS_START } from "@daedalyze/cli";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import {
   fitBody,
   issueOf,
   keepScenarios,
+  LOWER,
   MARKER,
   MAX_BODY,
   SCENARIOS,
@@ -43,6 +44,7 @@ const target = { api: "https://api.github.test", repository: "o/r", issue: 5, to
 describe("pull request comment", () => {
   it("uses the marker the CLI writes", () => {
     expect(MARKER).toBe(REPORT_MARKER);
+    expect(LOWER).toBe(CLI_LOWER);
   });
 
   it("creates the comment on the first run", async () => {
@@ -83,6 +85,18 @@ describe("pull request comment", () => {
     const fresh = `${MARKER}\n${scores("0.33 → 1.00")}\n`;
     expect(keepScenarios(fresh, body)).toBe(fresh);
     expect(keepScenarios("next", `${MARKER}\n${SCENARIOS_START} cut`)).toBe("next");
+  });
+
+  it("keeps the warning about lower scores at the top after a push", () => {
+    const old = `${MARKER}\n### Daedalyze: 2 of 3 scenarios score lower than before\n\n${SCENARIOS_START}\n| \`a\` | 1.00 | 0.25 | ${LOWER} |\n| \`b\` | 1.00 | 0.50 | ${LOWER} |\n| \`c\` | 1.00 | 1.00 | same |\n${SCENARIOS_END}\n`;
+    const next = `${MARKER}\n### Daedalyze: 1 component changed\n\n#### Components\n`;
+    const once = keepScenarios(next, old);
+    expect(once).toMatch(
+      /^<!-- daedalyze-report -->\n### Daedalyze: 1 component changed\n\n> \[!WARNING\]\n> - 2 scenarios scored lower in an earlier run/,
+    );
+    // Every push starts from a new report, so the warning does not add up.
+    expect(keepScenarios(next, once)).toBe(once);
+    expect(keepScenarios(next, old.replaceAll(LOWER, "same"))).not.toContain("WARNING");
   });
 
   it("skips without failing when the token cannot write", async () => {
