@@ -7,6 +7,9 @@ of truth for behaviour, [`PROGRESS.md`](PROGRESS.md) for what is done. Written o
 anything?" should take one command and give an answer that can be trusted and shown to others. The stage before closed
 the loop "find a problem → fix it → show that nothing got worse".
 
+**Since 2026-12-26 also:** Design and Launch, two of the six words of the README, get features of their own. The table
+under [Six words](#six-words) says what stands behind each word.
+
 ## How to use this list
 
 - **Must have**: without it the loop does not close, or a new user does not see the value.
@@ -49,6 +52,11 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I16 | Usage counted for the whole team      | Important    | M    | New                  | —          | Not started |
 | I17 | Team policy                           | Important    | L    | Partly (Static lint) | —          | Not started |
 | I18 | Comparing two machines                | Important    | M    | New                  | I9         | Not started |
+| D1  | `dz new`: creating components         | Important    | M    | Specified            | M1         | In progress |
+| D2  | `dz init` and blueprints              | Important    | L    | Partly (Blueprints)  | D1, I1     | Not started |
+| D3  | Creating hooks and MCP servers        | Important    | M    | Partly (Editing)     | D1         | Not started |
+| L1  | `dz launch`                           | Important    | M    | Specified            | I9         | Not started |
+| L2  | A trial session                       | Important    | M    | New                  | L1         | Not started |
 | N1  | Trends over time                      | Nice to have | M    | New                  | —          | Not started |
 | N2  | Automatic import of new logs          | Nice to have | S    | New                  | —          | Done        |
 | N3  | Explanations of terms in place        | Nice to have | S    | Specified            | —          | Done        |
@@ -56,15 +64,30 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order:** M7 with M8 → I14 → the real runs of I7 and I11 → I8 → I15 → I16 → I17 → I18 → I1 → I12. I14
-moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order** (since 2026-12-26): D1 → L1 → I1 → D2 → I15 → D3 → L2, then I14 → I8 → I16 → I17 → I18 → I12. I1
+comes before D2, because a blueprint has to compile to two vendors. I14 moves to the front when a new model comes out. I7 and I11 wait for keys and can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
 Not planned: rankings of developers and costs by person. A tool that watches people gets no data from them.
 
-**Not now:** the harness builder, the component library, I13 (Grok), N5 (OpenCode) and new looks of Live. They are much
-work and do not help to prove anything.
+**Not now:** the workflow canvas, the component library, I13 (Grok), N5 (OpenCode) and new looks of Live. They are much
+work, and Design does not need them: D1 to D3 create a harness without them.
+
+### Six words
+
+The README promises six things. Every one needs a command that does it.
+
+| Word    | What it means here                                                                 | Done                                           | Open           |
+| ------- | ---------------------------------------------------------------------------------- | ---------------------------------------------- | -------------- |
+| Design  | Make a harness, or a part of it, that does not exist yet                           | What-if, `create` in `dz edit --patch`         | D1, D2, D3     |
+| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `report` | N1, I16, N6    |
+| Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`      | I8, I14        |
+| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                  | Export to OTLP |
+| Adapt   | The same harness for another vendor                                                | `drift`, adapters, custom sources              | I1, I12        |
+| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `report` and the GitHub Action check a change  | L1, L2, I15    |
+
+Launch is not hosting or deployment of agents: that stays a non-goal of `SPEC.md`.
 
 **Order of vendors:** I7 (Codex) → I10 (custom harnesses) → I11 (Copilot CLI) → I12 (Cursor) → I13 (Grok)
 → N5 (OpenCode). New adapters are deferred since 2026-12-25: the other open tasks come first.
@@ -844,6 +867,104 @@ that by hand.
 **Done when.** Two fixture homes, one with a personal skill that overrides the one of the project, give a comparison that names
 this skill first. The same repository on Windows and on Linux gives no differences.
 
+### D1. `dz new`
+
+**Problem.** A component can be created only with a JSON patch (`dz edit --patch`), which nobody writes by hand. The web UI
+cannot create anything.
+
+**Scope**
+
+- `dz new <skill|agent|command|instruction> <name>`: the files of a new component, for every vendor of the repository.
+- A form in the web UI for the same.
+
+**Requirements**
+
+- The way of M1: preview with diff, findings and tokens, then a confirmation of exactly that preview.
+- A vendor that would read the file made for another one gets no second copy, and the output says so.
+- What a vendor cannot express is refused with the reason, never left out silently. A model belongs to one vendor.
+- Without a text the file gets a start to fill in, and the output says so.
+- In a repository without a harness it works too, once the vendor is named; the path of an instruction names it already.
+
+**Steps.** 1. The command. 2. The form.
+
+**Done when.** A new skill in a repository with Claude Code, Codex and Copilot CLI is found by all three, `dz drift` calls it the
+same, and Copilot CLI got no copy of its own.
+
+**Out of scope.** Hooks and MCP servers (D3), single rules, renaming and moving.
+
+### D2. `dz init` and blueprints
+
+**Problem.** Who starts from nothing gets one example file. How to divide work between agents has to be learnt elsewhere.
+
+**Scope**
+
+- `dz init`: the smallest harness for the vendors the user names.
+- `dz init --blueprint <name>`: at first a chain, and an executor with an evaluator. The rest of the table in `SPEC.md` later.
+- Every blueprint brings scenarios, so that `dz run` can test it at once.
+
+**Requirements**
+
+- Written through the preview of M1; existing files are never replaced.
+- Every blueprint compiles to at least two vendors; what one of them has no place for is named.
+- The output says which steps only the text of the instructions asks for, and which a hook enforces.
+
+**Done when.** Every blueprint gives no `error` finding for two vendors, and its scenarios pass in a real run on one of them.
+
+### D3. Creating hooks and MCP servers
+
+**Problem.** Hooks and MCP servers can be removed but not created: they run code.
+
+**Scope.** `dz new hook` and `dz new mcp`, in the CLI and the form of D1.
+
+**Requirements**
+
+- The preview shows first, apart from the diff, what will run, when, and with which permissions.
+- The security rules of `dz lint` count: a finding of level `error` stops the change unless the user insists.
+- No secret is written: a value that looks like one is refused, with the way to name a variable instead.
+- Nothing is started to try it.
+
+**Done when.** A hook and a server can be created for Claude Code and Codex, and a server without a version is refused.
+
+### L1. `dz launch`
+
+**Problem.** The tool checks a harness and watches sessions, but between the two the user leaves it: whether the checks pass is
+not asked when it matters, at the start of a session.
+
+**Scope**
+
+- `dz launch [vendor]`: checks first (errors of `lint`, thresholds of `budget`, what `doctor` says of the CLI), then starts the
+  CLI of the vendor in this terminal, in the launch directory.
+- `--live` opens the Live screen for this session. Arguments after `--` go to the CLI of the vendor.
+- `--check` stops after the checks, for scripts.
+
+**Requirements**
+
+- It is the CLI the user has, with its login and its own questions. Nothing is added to its context, and no permission is
+  widened.
+- An `error` or a crossed threshold stops the start, with the reason; `--force` starts anyway.
+- The user is told that this is no sandbox: hooks and MCP servers of the repository run, as without the tool. Before the first start
+  in a repository the tool asks.
+- The exit code is that of the CLI.
+- `SPEC.md` and `PRIVACY.md` name this exception to "nothing is executed".
+
+**Done when.** With a stand-in for the CLI: a clean harness starts it with the arguments and gives back its exit code, one with an
+`error` does not. By hand: Claude Code on Windows, with Live following the session.
+
+### L2. A trial session
+
+**Problem.** A change of the harness can be tested with scenarios or written. To simply work with it for an hour, one has to
+write it.
+
+**Scope.** `dz launch --patch <file>` and `--without <component>`: a session in a git worktree with the changed harness. At its
+end the tool shows what the session changed and leaves the worktree to the user.
+
+**Requirements**
+
+- The repository itself is not touched. Files not in git are named, since the worktree does not have them.
+- Nothing is deleted without asking.
+
+**To decide.** Whether the change goes into the repository from there, or by `dz edit` as always.
+
 ---
 
 ## Nice to have
@@ -899,8 +1020,8 @@ this skill first. The same repository on Windows and on Linux gives no differenc
 
 Planned in `SPEC.md`, but not before the must-have tier is finished and users ask for them:
 
-- The component library and registries, editor forms for every entity (phase 3).
-- Blueprints and the workflow canvas (phase 4).
+- The component library and registries, editor forms for every field of every entity (phase 3).
+- The workflow canvas (phase 4).
 - Antigravity CLI, the successor of Gemini CLI. Windsurf, Cline and Amazon Q: through a `custom` source or
   a contributed adapter.
 

@@ -85,6 +85,7 @@ describe("dz without arguments", () => {
     const out = await summary(repository("empty", {}));
     expect(out).toContain("No harness found here.");
     expect(out).toMatch(/CLAUDE\.md, .*AGENTS\.md, /);
+    expect(out).toContain("dz new instruction CLAUDE.md");
     expect(out).not.toContain("What matters now");
     expect(out).not.toContain("tokens at start");
   });

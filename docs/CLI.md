@@ -16,6 +16,11 @@ dz graph  [path]             # --format json|dot|mermaid, --rules to include rul
 # Check the setup
 dz doctor [path]             # Node.js, config, stores, session logs, Docker, credentials: what is missing, what to do
 
+# Create
+dz new skill <name> [path] -d "When to use it"      # for every vendor of the repository; also agent, command
+dz new skill <name> [path] -d "..." --text text.md  # with a text; - reads standard input
+dz new instruction CLAUDE.md [path]                 # the path says for which vendor it is
+
 # Change
 dz optimize [path]                  # what to change so that sessions start with fewer tokens; --all, --only, --skip
 dz optimize [path] --verify         # runs the scenarios with and without it, after a question; a lower score exits with 1
@@ -61,6 +66,20 @@ dz serve [path]              # local server: HTTP and WebSocket on 127.0.0.1, or
 dz ui [path]                 # the same server, opens the web UI
 dz report [path] --base main # what a change does to the harness, for a pull request; markdown|json, --sarif, --json
 ```
+
+## Creating
+
+`dz new <kind> <name>` creates a skill, an agent, a command or an instruction. It shows the files, the findings and the tokens
+at session start, and writes once you confirm, as [`dz edit`](#editing) does.
+
+- It creates the component for every vendor that has files of its own in the repository; `--vendor`, which can be repeated, picks.
+  A vendor without such a kind is left out, and one that reads the file of another vendor gets no copy. Both are said.
+- Skills and agents need `--description`, by which the model chooses them. `--set` sets the other fields, as in `dz edit`.
+- If one vendor cannot express something, such as the tool list of an agent in Codex, nothing is created and the output says
+  which vendor would take it. A model belongs to one vendor, so `--set model=...` needs `--vendor`.
+- Without `--text` the file gets a start with `TODO` lines to fill in.
+- An instruction is named by its path: `CLAUDE.md`, `AGENTS.md`, `.claude/rules/api.md`. This works in a repository without
+  a harness too; there the other kinds need `--vendor`. `--local` is for `CLAUDE.local.md`.
 
 ## Editing
 
