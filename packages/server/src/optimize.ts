@@ -3,8 +3,6 @@ import {
   type FindingFix,
   type FixableFinding,
   fixer,
-  lint,
-  lintConfig,
   normalize,
   REMOVAL_SESSIONS,
   type RemovalObstacle,
@@ -23,6 +21,7 @@ import {
   coverageReport,
   type Harness,
   type HarnessOptions,
+  lintHarness,
   loadHarness,
   UsageError,
   type VendorReport,
@@ -317,7 +316,7 @@ export async function optimizePlan(
     else undecide(node, "few-sessions", searched);
   }
 
-  for (const finding of lint(ir, lintConfig(harness.config), harness.diagnostics)) {
+  for (const finding of (await lintHarness(harness)).findings) {
     const node = finding.nodeId ? byId.get(finding.nodeId) : undefined;
     if (finding.code !== "context/duplicate-rule" || !node) continue;
     const [fix] = await fixesOf(finding);

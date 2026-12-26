@@ -50,7 +50,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I14 | Comparing models                      | Important    | M    | Specified            | —          | Done        |
 | I15 | Scenarios in CI by a label            | Important    | M    | Specified            | —          | In progress |
 | I16 | Usage counted for the whole team      | Important    | M    | Specified            | —          | Done        |
-| I17 | Team policy                           | Important    | L    | Partly (Static lint) | —          | Not started |
+| I17 | Team policy                           | Important    | L    | Specified            | —          | Done        |
 | I18 | Comparing two machines                | Important    | M    | New                  | I9         | Not started |
 | D1  | `dz new`: creating components         | Important    | M    | Specified            | M1         | Done        |
 | D2  | `dz init` and blueprints              | Important    | L    | Partly (Blueprints)  | D1, I1     | Done        |
@@ -65,7 +65,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
 | N6  | Several repositories in one table     | Nice to have | M    | New                  | —          | Not started |
 
-**Suggested order** (since 2026-12-26): I17 → I18 → I12. I7 and I11 wait for keys and can be done whenever there are some.
+**Suggested order** (since 2026-12-26): I18 → I12. I7 and I11 wait for keys and can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -78,14 +78,14 @@ Not planned: rankings of developers and costs by person. A tool that watches peo
 
 The README promises six things. Every one needs a command that does it.
 
-| Word    | What it means here                                                                 | Done                                                            | Open           |
-| ------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------- |
-| Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure                    | Rest of canvas |
-| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `coverage`, `usage`, `report`         | N1, N6         |
-| Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model`, Tests | —              |
-| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                                   | Export to OTLP |
-| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                   | I12            |
-| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action                 | —              |
+| Word    | What it means here                                                                 | Done                                                              | Open           |
+| ------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------- |
+| Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure                      | Rest of canvas |
+| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `policy`, `coverage`, `usage`, `report` | N1, N6         |
+| Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model`, Tests   | —              |
+| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`                                     | Export to OTLP |
+| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                     | I12            |
+| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action                   | —              |
 
 Launch is not hosting or deployment of agents: that stays a non-goal of `SPEC.md`.
 
@@ -813,7 +813,7 @@ rule.
 - **Shared config.** `extends` takes over the config of another repository at a fixed commit.
 
 ```yaml
-# .daedalyze/config.yaml, a proposal
+# .daedalyze/config.yaml
 extends: https://github.com/acme/harness-policy#<commit>
 policy:
   mcp_servers: { allow: ["npm:@acme/*", "https://mcp.acme.example/*"] }
@@ -849,10 +849,13 @@ lint:
 3. `dz report` judges by the base.
 4. `extends` with `dz policy update`.
 
-**To decide before step 4:** one shared config or a list of them. Proposal: one, until somebody needs more.
+**Decided** on 2026-12-26: one shared config, not a list, until somebody needs more.
 
 **Done when.** In a fixture with a forbidden MCP server under an allowed name the check fails. A pull request that adds the
 server and an exception for it fails too, and passes once the exception is in the base.
+
+**State.** Done on 2026-12-26: "Team policy" in `SPEC.md`, all four steps. Permissions are read for Claude Code only; for Codex and Copilot CLI
+they are reported as not checked. Not tried yet with a policy repository on GitHub or in a real pull request.
 
 ### I18. Comparing two machines
 

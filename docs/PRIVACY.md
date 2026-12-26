@@ -28,8 +28,8 @@
   e-mail addresses, and writes proposals to `.daedalyze/proposals/` with a `.gitignore` next to
   them. Nothing enters a dataset until you accept it.
 - No telemetry. Network use is opt-in: `--tokens api` (sends the counted files to the Anthropic
-  count-tokens endpoint), the agent runs and judge votes of `daedalyze run`,
-  `dataset generate` and `rules suggest`. Each says what it sends and asks first.
+  count-tokens endpoint), `dz policy update` (your git fetches the commit that `extends` names), the agent runs and judge votes of `daedalyze run`,
+  `dataset generate` and `rules suggest`. What sends something says so and asks first.
 - The GitHub Action calls no model unless you set `run-label` and the label is on a pull request from your own repository. It
   then runs the scenarios in the Docker sandbox with the key you gave it. The comment has scores, cost and names of
   scenarios, no replies and no error texts of runs.

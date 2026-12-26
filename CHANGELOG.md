@@ -48,6 +48,15 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   `dz optimize` and `dz report` judge by the merged counts with `--usage <file>`, and the GitHub Action has the input `usage`: the comment on a pull
   request says how often a removed or edited component was used. The files hold counts only, no prompts, commands, session ids or names, and
   nothing is sent.
+- `policy` in `.daedalyze/config.yaml` says which MCP servers a repository may have, which permissions are forbidden and which components it
+  needs. A breach is a finding of `dz lint`, also in the web UI, in SARIF and in pull requests. A server counts by its package, address or
+  command line, not by its name. Permissions are checked for Claude Code; for other tools the output says that they are not. It checks and
+  does not enforce.
+- `lint.exceptions` accepts one finding with a reason and, if you want, a day on which it comes back. The rule stays on for everything else.
+- `extends` takes the policy and the rules from another repository at a fixed commit. `dz policy update` shows the change and writes a
+  copy next to the config, so CI needs no network.
+- **Changed:** `dz report --base` and the GitHub Action go by the lint rules, exceptions and policy of the base, not by those of the change. So a pull request
+  cannot excuse itself; the report lists what it changes of them, which counts once it is merged.
 - The GitHub Action can run the scenarios before and after a change on a pull request: name a label in `run-label`, and setting it runs the scenarios and puts the scores into
   the comment (`dz report --scenarios`). Off by default, and never for pull requests from forks.
 - `dz run` stores every run as it ends, so an interrupted program no longer loses runs that were paid for.

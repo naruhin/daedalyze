@@ -209,7 +209,8 @@ export function reportMarkdown(report: Report, options: { linkBase?: string } = 
   const lower = scores?.scenarios.filter(isLower).length ?? 0;
   const quiet =
     report.base !== null &&
-    entries.length + changes.length + added.length + fixed.length === 0 &&
+    entries.length + changes.length + added.length + fixed.length + report.policyChanges.length ===
+      0 &&
     crossed.length === 0;
 
   const title = (): string => {
@@ -240,14 +241,18 @@ export function reportMarkdown(report: Report, options: { linkBase?: string } = 
     );
   if (added.length > 0) verdict.push(`${plural(added.length, "new finding")}: ${levels(added)}.`);
   for (const c of crossed) verdict.push(`Context budget: ${limitText(c)}.`);
+  if (report.policyChanges.length > 0)
+    verdict.push(
+      "It changes the rules this report goes by. They count once it is merged; here the ones from before were used.",
+    );
   if (fixed.length > 0) verdict.push(`${plural(fixed.length, "finding")} fixed: ${levels(fixed)}.`);
   const alert = failed
     ? "CAUTION"
     : added.some((f) => f.level !== "info") || crossed.length > 0 || lower > 0
       ? "WARNING"
-      : fixed.length > 0 && added.length === 0
+      : fixed.length > 0 && added.length + report.policyChanges.length === 0
         ? "TIP"
-        : added.length > 0
+        : added.length + report.policyChanges.length > 0
           ? "NOTE"
           : undefined;
   if (alert) {
@@ -414,6 +419,18 @@ export function reportMarkdown(report: Report, options: { linkBase?: string } = 
       "",
     );
   }
+  if (report.policyChanges.length > 0)
+    out.push(
+      "#### Changes of rules, exceptions and policy",
+      "",
+      ...report.policyChanges.slice(0, MAX_LISTED).map((line) => `- ${text(line)}`),
+      ...(report.policyChanges.length > MAX_LISTED
+        ? [`- …and ${report.policyChanges.length - MAX_LISTED} more`]
+        : []),
+      "",
+      "They count once this change is merged.",
+      "",
+    );
   if (fixed.length > 0) {
     out.push(
       ...folded(
@@ -445,6 +462,19 @@ export function reportMarkdown(report: Report, options: { linkBase?: string } = 
         : [`#### ${plural(old.length, "finding")}: ${levels(old)}`, "", ...findingTable(old), ""]),
     );
   }
+
+  if (report.accepted.length > 0)
+    out.push(
+      ...folded(
+        `${plural(report.accepted.length, "finding")} accepted by an exception`,
+        report.accepted
+          .slice(0, MAX_LISTED)
+          .map(
+            (f) =>
+              `- ${text(f.message)} ${code(f.code)}: ${text(f.reason)}${f.until ? ` (until ${f.until})` : ""}`,
+          ),
+      ),
+    );
 
   if (report.drift.vendors.length >= 2) {
     const c = report.drift.counts;

@@ -34,7 +34,7 @@ import { parse as parseJsonc } from "jsonc-parser";
 const VENDOR = "claude-code";
 const SHELLS = ["Bash", "PowerShell"] as const;
 
-interface Settings {
+export interface Settings {
   file: string;
   layer: Layer;
   text: string;
@@ -47,7 +47,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Files that are read, the weakest first. */
-async function settingsFiles(repo: RepoRef, layers: LayerSet): Promise<Settings[]> {
+export async function settingsFiles(repo: RepoRef, layers: LayerSet): Promise<Settings[]> {
   const found: Settings[] = [];
   const add = (file: string, layer: Layer, text: string | null) => {
     const root: unknown = text === null ? undefined : parseJsonc(text);

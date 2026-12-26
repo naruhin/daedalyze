@@ -292,6 +292,12 @@ interface HarnessAdapter {
   detect(repo: RepoRef, layers?: LayerSet): Promise<Detection | null>; // layers as in parse
   parse(repo: RepoRef, layers: LayerSet): Promise<HarnessIR>;
   diagnose?(repo: RepoRef): Promise<SourceDiagnostic[]>; // what was skipped or could not be read
+  forbiddenGrants?(
+    ir: HarnessIR,
+    repo: RepoRef,
+    layers: LayerSet,
+    denied: string[],
+  ): Promise<ForbiddenGrants>; // for the policy
   resolveContext(ir: HarnessIR, at: ContextPoint): LoadedItem[];
   builtins?: {
     agents?: BuiltinName[];
@@ -321,6 +327,7 @@ interface HarnessAdapter {
 - `detect` finds the vendor's files and the version of the installed CLI. `borrowed` says that the vendor only reads files written for another one. `apart`, next to it, says that such files are too common to show that the vendor is used: the host keeps its part out of the merged IR, the findings and the edits, and gives its budget on request. A vendor that a custom source names under `usedBy` is not kept apart.
 - `parse` builds the IR from the files of all layers. Harness code is not executed.
 - `diagnose` reports what left no node behind: a glob without files, metadata that cannot be parsed, a link that is not followed, a directory nothing describes. It is called also when `detect` finds nothing. `lint` turns each of these codes into a rule `sources/<code>`. The `custom` adapter reports all four, and a source in the home directory that is not read (`sources/home-not-read`); Claude Code and Codex the links and imports that are not read. All three also report hooks of the repository whose script is not there (`security/missing-hook-script`): only the first command of a line counts, and only with a path that can be told without running anything. The adapter says what its variables mean and where a relative path starts. Claude Code and Codex report settings that leave the shell without limits (`security/unrestricted-shell`), also of the user and managed layers when those are read. A diagnostic may have a `level` of its own; the config still decides. Permission rules are not nodes of the IR: there may be hundreds, and their commands may hold tokens.
+- `forbiddenGrants` takes the permissions a policy forbids, in the rule syntax of the vendor, and says which of them the agent has without being asked: by an allow rule, by the permission mode, or because the vendor never asks. A pattern that is no permission of this vendor comes back as `unread`. The text of a rule stays in the adapter, since it may hold a token; the engine gets a digest and the place. Absent where the permissions of a vendor are not read; the policy is then reported as not checked. Only Claude Code has it.
 - `resolveContext` answers what reaches the context of a given agent at a given point: session start, work with a file by path, a skill invocation. All the semantics of loading and precedence live here.
 - `traceSources` finds the vendor's sessions that ran in the repository or below it. It reads directory listings and the working directory recorded in the log, and does not open logs of other projects. With `from` it takes the sessions from the given file or directory as is.
 - `importTrace` reads the logs of one session (`TraceSource`: the main file and the subagent logs) and yields events. Prompts, tool inputs and tool results are reduced to sizes and digests inside the method.
@@ -594,8 +601,30 @@ Lint requirements:
 
 - Every rule has a stable code, a level (`error`, `warn`, `info`), a link to the file and range, an explanation and a recommendation.
 - Rules are enabled, disabled and reconfigured in `.daedalyze/config.yaml`.
+- One finding can be accepted there with a reason and an optional last day (`lint.exceptions`). Accepted findings are listed, not dropped in silence; an exception that has ended or matches nothing is a finding itself.
 - Output: text, JSON, SARIF.
 - Semantic rules (overlapping descriptions, contradictions) need a model and are kept in a separate `--deep` set. The base lint works offline.
+
+### Team policy
+
+The `policy` section of the config names the MCP servers that are allowed, the permissions that are forbidden and the components that have to be
+there. Breaches are lint findings. Implementation: `packages/engine/src/policy.ts` and `mcp.ts`; `lintHarness` in `packages/server/src/host.ts` is the one
+entry for all callers, since it asks the adapters for permissions.
+
+- **It checks, it does not enforce.** An agent on a developer's machine is not stopped by it; that is what the managed settings of the vendors are for.
+- **A server is what it starts, not what it is called.** `serverSubjects` gives `npm:`, `pypi:`, an address, or the whole command line. It says
+  `npm:` only when it is sure that nothing else is run; in doubt the server is not allowed.
+- **Not checked is not passed.** What an adapter cannot tell, and a kind of component a vendor does not have, is `policy/not-checked`. For permissions
+  two patterns that may meet do meet, and a deny rule settles one only when it covers all of it.
+- **A pull request cannot excuse itself.** With `--base` the rules, exceptions and policy of the base judge both sides. `Report.policyChanges` names what the
+  change does to them. The config of the head must be valid all the same, and its exceptions that are of no use are told.
+- **The same name is not the same finding.** `LintFinding.subject` is what a finding of the policy is about. When another server takes the place of a
+  forbidden one, that is a new finding. Exceptions from `policy/mcp-server` name the subject for the same reason.
+- **Shared config.** `extends` names one git repository and a full commit. Only `daedalyze policy update` loads it, with the user's git, into
+  `.daedalyze/shared.yaml`; the copy has its source and a digest, and one that does not fit `extends` or was edited is a config error. The digest finds
+  mistakes; what guards the copy is the review of the pull request. Only `policy` and `lint` are taken, as data. Lists of the two
+  configs add up, a server has to be in both, and where the repository sets a rule lower, `policy/looser-rule` says so. An `extends` in
+  the shared config is not followed.
 
 ### Findings from trace binding
 
@@ -1388,6 +1417,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 | `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works                                    | no                 |
 | `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs                                           | no                 |
 | `daedalyze usage export`, `merge`                          | Counts of use of a team, passed on as files                                                               | no                 |
+| `daedalyze policy update`                                  | Copies the config that `extends` names, after a preview                                                   | no                 |
 | `daedalyze dataset mine`, `generate`, `import`, `validate` | Work with datasets                                                                                        | only `generate`    |
 | `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run                                | no                 |
 | `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                                                          | no                 |
@@ -1485,7 +1515,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 
 ### CI
 
-- **Cheap loop, on every pull request.** `daedalyze report --base <ref>`: `lint`, `budget --base` and `drift` in one go. No model calls, takes seconds. The output is Markdown for a comment, or JSON; `--sarif` also writes the findings of the head. Findings are compared with the base: by default only new findings at the `--fail-on` level fail the check (with `--fail-scope all`, all findings at that level do), and so does a crossed budget threshold.
+- **Cheap loop, on every pull request.** `daedalyze report --base <ref>`: `lint`, `budget --base` and `drift` in one go. No model calls, takes seconds. The output is Markdown for a comment, or JSON; `--sarif` also writes the findings of the head. Findings are compared with the base: by default only new findings at the `--fail-on` level fail the check (with `--fail-scope all`, all findings at that level do), and so does a crossed budget threshold. The rules, exceptions and policy of the base count ([Team policy](#team-policy)).
 - **Expensive loop, by label.** `daedalyze run --base <ref>` runs the scenarios on the version after the change and on the one before it, one arm per vendor (`base:<vendor>`), each run right after its counterpart. It starts only with `--max-cost` and a pinned model, so that a model change does not look like a harness regression; a model name without a version is refused, and with `--yes` so is a vendor that reports no cost. The earlier version is the present working copy with every change since the ref undone, code included: files are compared by their git hashes, read with `ls-tree` and `cat-file`, so no filter or hook of the repository runs, and what is the same stays identical (links, large and ignored files). Its runs are bound and graded against its own harness. Scenarios, fixtures and mocks are the present ones on both sides.
 - `daedalyze report --scenarios <file>` puts the JSON of such a run into the report: both scores of each scenario, what got worse first, whether the difference is more than chance, cost and model. Lower scores are a warning, not a failure: a few runs do not prove a regression. Scenarios that were asked for and did not start fail the check. Error texts of runs are not shown, only their number.
 - `daedalyze report --usage <file>` says of each removed or edited component in how many sessions of the team it was used. It is a column of the comment, not a finding: a component that is used may still go.
@@ -1687,6 +1717,7 @@ The tool reads other people's configs and logs that contain code and secrets, an
 | Action         | Risk                                              | Measure                                                                                                                                                                |
 | -------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Config parsing | Execution of code from the repository             | `parse` only reads files. Hooks, plugins and MCP servers are not started                                                                                               |
+| Shared config  | It comes from another repository                  | Only a full commit, loaded by an explicit command over https, ssh or file, without hooks or a checkout; read as data, shown as a diff before it is written             |
 | Trace import   | Logs contain code, prompts, secrets               | Sizes and digests are stored, not the content. When prompts are extracted into a dataset, secrets are redacted by patterns and a person confirms the list              |
 | Watching live  | The same logs, and the vendor's list of processes | The same reductions, nothing is stored. Only `<pid>.json` is read from `~/.claude/sessions`, not the keys next to it. Of the locks of Codex only whether they are held |
 | Launch         | The harness runs on the user's machine            | It is started only by the user, with the vendor's own permissions and questions, after the checks; the tool asks before the first start in a repository                |
@@ -1696,7 +1727,7 @@ The tool reads other people's configs and logs that contain code and secrets, an
 
 - **Keys.** Runs take the vendor key from an environment variable and pass it to the container through the environment. The tool does not store keys and does not read the authorization files of the CLIs; the key for exact token counting is also read from an environment variable.
 - **Run environment.** Only an allowlist of variables gets into the sandbox.
-- **Network.** The engine uses the network in three cases: token counting through an API, requests to library registries, model calls in runs. Each one can be turned off with a flag.
+- **Network.** The engine uses the network in four cases: token counting through an API, requests to library registries, model calls in runs, and `policy update`, which fetches one commit with the user's git. Each one can be turned off with a flag.
 - **Telemetry.** None.
 - **Local server.** Listens on loopback only, requires a one-time session token, checks the Origin header. It starts no program of the repository on this machine: `runs/start` runs scenarios in the sandbox, and only as a plan the user confirmed; the judge, when there is one, is the CLI of the vendor without tools. There is no method that opens a file in an editor. On Windows the editor launchers are `.cmd` files that need a shell, where a file name from a foreign repository could become a command, and the system's own handler could execute the file. In the browser the page follows a link of the editor the user chose (`vscode://file/…`), only for files inside the repository, and the browser asks first.
 - **Installation from the library.** The version is pinned, and executable scripts are shown in full before installation.

@@ -4,11 +4,28 @@ import {
   type DaedalyzeConfig,
   hookOutput,
   isOutsideRepo,
+  SHARED_FILE,
   type SourceDiagnostic,
+  sharedConfig,
 } from "@daedalyze/adapter-kit";
 import type { HarnessIR, IRNode, SourceRef } from "@daedalyze/ir";
 import { z } from "zod";
 import { insecureHost, unpinnedPackages } from "./mcp.ts";
+import {
+  accepts,
+  type LintException,
+  type LintVendor,
+  type LooserRule,
+  lintExceptions,
+  NO_POLICY,
+  POLICY_RULES,
+  type Policy,
+  policyConfig,
+  sourceIn,
+} from "./policy.ts";
+import { isSecretName, secretShape } from "./secrets.ts";
+
+export { isSecretName, secretShape };
 
 export type LintLevel = "error" | "warn" | "info";
 
@@ -27,17 +44,48 @@ export interface LintFinding {
   related?: string[];
   /** For `references/unresolved`: the field with the names. */
   field?: string;
+  /**
+   * What a finding of the policy is about, whatever the component is called: a
+   * package, an address, a permission. An exception names it, and a change of
+   * it makes another finding.
+   */
+  subject?: string;
+}
+
+/** A finding that an exception of the config accepts. */
+export interface AcceptedFinding extends LintFinding {
+  reason: string;
+  /** The day it comes back. */
+  until?: string;
+}
+
+/** What the rules of the policy need besides the harness. */
+export interface LintContext {
+  policy: Policy;
+  /** Tools the repository is set up for. */
+  vendors: readonly LintVendor[];
+  /** Rules that the repository sets lower than the config it extends. */
+  looser: readonly LooserRule[];
 }
 
 export interface LintRule {
   code: string;
-  category: "context" | "triggers" | "dead" | "references" | "security" | "sources";
+  category:
+    | "context"
+    | "triggers"
+    | "dead"
+    | "references"
+    | "security"
+    | "sources"
+    | "policy"
+    | "exceptions";
   defaultLevel: LintLevel;
   description: string;
   check(
     ir: HarnessIR,
     options: Record<string, unknown>,
     diagnostics: readonly SourceDiagnostic[],
+    context: LintContext,
     /** With a `level` where a case is graver or milder than the rule; the config still decides. */
   ): (Omit<LintFinding, "code" | "level"> & { level?: LintLevel })[];
 }
@@ -89,24 +137,6 @@ function strings(value: unknown, path = ""): [string, string][] {
   return [];
 }
 
-/** Token shapes of common providers; values that reference a variable are fine. */
-const SECRET_PATTERNS: [string, RegExp][] = [
-  ["Anthropic API key", /\bsk-ant-[A-Za-z0-9_-]{20,}/],
-  ["OpenAI API key", /\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}/],
-  ["GitHub token", /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{40,}/],
-  ["AWS access key", /\bAKIA[0-9A-Z]{16}\b/],
-  ["Slack token", /\bxox[abposr]-[A-Za-z0-9-]{10,}/],
-  ["Google API key", /\bAIza[0-9A-Za-z_-]{35}\b/],
-  ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
-  ["bearer token", /\bBearer\s+[A-Za-z0-9._~+/=-]{20,}/],
-];
-const SECRET_NAME =
-  /(?:^|[._[\]-])(?:api[_-]?key|token|secret|password|passwd|auth)(?:$|[._[\]-])/i;
-/** What kind of key a text holds, when it has the shape of one. */
-export const secretShape = (text: string): string | undefined =>
-  SECRET_PATTERNS.find(([, re]) => re.test(text))?.[0];
-/** Whether a key or an option is called like something secret: `GITHUB_TOKEN`, `api-key`. */
-export const isSecretName = (name: string): boolean => SECRET_NAME.test(name);
 const VARIABLE = /^\s*(?:\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_]+%)\s*$/;
 
 /** `curl ... | sh`, `wget -O- ... | bash`, `iwr ... | iex`, `bash <(curl ...)`. */
@@ -549,6 +579,7 @@ export const LINT_RULES: readonly LintRule[] = [
     "A source is in the home directory, which is read only when asked.",
   ),
   sourceRule("shared-files", "info", "A source describes files that a vendor reads itself."),
+  ...POLICY_RULES,
 ];
 
 const RuleSetting = z.union([
@@ -559,17 +590,33 @@ const RuleSetting = z.union([
   }),
 ]);
 
-/** `lint` section of `.daedalyze/config.yaml`. */
+type RuleSetting = z.infer<typeof RuleSetting>;
+
+/** `lint` section of `.daedalyze/config.yaml`, without its exceptions. */
 export const LintConfig = z
   .looseObject({ rules: z.record(z.string(), RuleSetting).default({}) })
   .prefault({});
-export type LintConfig = z.infer<typeof LintConfig>;
+/** The section with what `extends` adds, and the policy. */
+export interface LintConfig {
+  rules: Record<string, RuleSetting>;
+  exceptions?: LintException[];
+  policy?: Policy;
+  looser?: LooserRule[];
+  /** The config that `extends` names. */
+  from?: string;
+}
 
-export function lintConfig(config: DaedalyzeConfig): LintConfig {
-  const result = LintConfig.safeParse((config as Record<string, unknown>).lint ?? {});
+const RANK = { off: 3, info: 2, warn: 1, error: 0 } as const;
+const levelOf = (setting: RuleSetting | undefined) =>
+  typeof setting === "string" ? setting : setting?.level;
+const optionsOf = (setting: RuleSetting | undefined) =>
+  typeof setting === "object" ? setting.options : undefined;
+
+function rulesOf(file: string, section: unknown): Record<string, RuleSetting> {
+  const result = LintConfig.safeParse(section ?? {});
   if (!result.success) {
     throw new ConfigError(
-      CONFIG_FILE,
+      file,
       result.error.issues.map((i) => `lint.${i.path.join(".")}: ${i.message}`).join("; "),
     );
   }
@@ -577,34 +624,68 @@ export function lintConfig(config: DaedalyzeConfig): LintConfig {
     (code) => !LINT_RULES.some((rule) => rule.code === code),
   );
   if (unknown.length > 0) {
-    throw new ConfigError(CONFIG_FILE, `lint.rules: unknown rule ${unknown.join(", ")}`);
+    throw new ConfigError(file, `lint.rules: unknown rule ${unknown.join(", ")}`);
   }
-  return result.data;
+  return result.data.rules;
+}
+
+/**
+ * The `lint` and `policy` sections, together with those of `extends`. Of a
+ * rule the own setting counts; where it is lower than the shared one, `looser`
+ * has it.
+ */
+export function lintConfig(config: DaedalyzeConfig): LintConfig {
+  const own = rulesOf(CONFIG_FILE, config.lint);
+  const shared = sharedConfig(config);
+  const others = shared ? rulesOf(SHARED_FILE, shared.lint) : {};
+  if (own["policy/looser-rule"] !== undefined)
+    throw new ConfigError(
+      CONFIG_FILE,
+      "lint.rules: policy/looser-rule can be set only in the config that others extend",
+    );
+
+  const looser: LooserRule[] = [];
+  const rules = { ...others };
+  for (const [code, setting] of Object.entries(own)) {
+    const other = others[code];
+    const options = { ...optionsOf(other), ...optionsOf(setting) };
+    const level = levelOf(setting) ?? levelOf(other);
+    rules[code] = {
+      ...(level ? { level } : {}),
+      ...(Object.keys(options).length > 0 ? { options } : {}),
+    };
+    // What the shared config says nothing of is up to the repository, but for its policy.
+    if (!shared || (other === undefined && !code.startsWith("policy/"))) continue;
+    const byDefault = LINT_RULES.find((rule) => rule.code === code)?.defaultLevel ?? "warn";
+    const [from, to] = [levelOf(other) ?? byDefault, level ?? byDefault];
+    const changed = JSON.stringify(options) !== JSON.stringify(optionsOf(other) ?? {});
+    if (RANK[to] > RANK[from] || changed)
+      looser.push({
+        code,
+        what: RANK[to] > RANK[from] ? `${to} instead of ${from}` : "with other options",
+        source: sourceIn(config, ["lint", "rules", code]),
+      });
+  }
+  const exceptions = lintExceptions(config);
+  const strange = exceptions.find((e) => !LINT_RULES.some((rule) => rule.code === e.rule));
+  if (strange)
+    throw new ConfigError(
+      strange.shared ? SHARED_FILE : CONFIG_FILE,
+      `lint.exceptions: unknown rule ${strange.rule}`,
+    );
+  return {
+    rules,
+    exceptions,
+    policy: policyConfig(config),
+    looser,
+    ...(shared ? { from: shared.source } : {}),
+  };
 }
 
 const ORDER: Record<LintLevel, number> = { error: 0, warn: 1, info: 2 };
 
-/**
- * Runs every enabled rule. `diagnostics` is what the adapters could not read.
- * Findings are sorted by level, file, line and code.
- */
-export function lint(
-  ir: HarnessIR,
-  config: LintConfig = LintConfig.parse({}),
-  diagnostics: readonly SourceDiagnostic[] = [],
-): LintFinding[] {
-  const findings: LintFinding[] = [];
-  for (const rule of LINT_RULES) {
-    const setting = config.rules[rule.code];
-    const chosen = typeof setting === "string" ? setting : setting?.level;
-    if (chosen === "off") continue;
-    const options = typeof setting === "object" ? (setting.options ?? {}) : {};
-    for (const finding of rule.check(ir, options, diagnostics)) {
-      const level = chosen ?? finding.level ?? rule.defaultLevel;
-      findings.push({ ...finding, code: rule.code, level });
-    }
-  }
-  return findings.sort(
+const inOrder = <F extends LintFinding>(findings: F[]): F[] =>
+  findings.sort(
     (a, b) =>
       ORDER[a.level] - ORDER[b.level] ||
       a.source.file.localeCompare(b.source.file, "en") ||
@@ -612,4 +693,94 @@ export function lint(
       a.code.localeCompare(b.code, "en") ||
       (a.nodeId ?? "").localeCompare(b.nodeId ?? "", "en"),
   );
+
+export interface JudgeOptions {
+  vendors?: readonly LintVendor[];
+  /**
+   * The config of the repository itself, when it is judged by another one: its
+   * exceptions accept nothing yet, but those of no use are told.
+   */
+  own?: LintConfig;
+  /** `2026-12-26`; default: today. */
+  today?: string;
 }
+
+/**
+ * Runs every enabled rule and sets the findings aside that an exception
+ * accepts. `diagnostics` is what the adapters could not read. Findings are
+ * sorted by level, file, line and code.
+ */
+export function judge(
+  ir: HarnessIR,
+  config: LintConfig,
+  diagnostics: readonly SourceDiagnostic[] = [],
+  options: JudgeOptions = {},
+): { findings: LintFinding[]; accepted: AcceptedFinding[] } {
+  const { vendors = [], own = config, today = new Date().toISOString().slice(0, 10) } = options;
+  const context = { policy: config.policy ?? NO_POLICY, vendors, looser: own.looser ?? [] };
+  const all: LintFinding[] = [];
+  const levelFor = (rule: LintRule, level?: LintLevel) =>
+    levelOf(config.rules[rule.code]) ?? level ?? rule.defaultLevel;
+  for (const rule of LINT_RULES) {
+    if (levelFor(rule) === "off") continue;
+    const settings = optionsOf(config.rules[rule.code]) ?? {};
+    for (const finding of rule.check(ir, settings, diagnostics, context))
+      all.push({
+        ...finding,
+        code: rule.code,
+        level: levelFor(rule, finding.level) as LintLevel,
+      });
+  }
+
+  const vendorOf = new Map(ir.nodes.map((node) => [node.id, node.vendor]));
+  const holdsFor = (exception: LintException, finding: LintFinding) =>
+    accepts(exception, finding, vendorOf.get(finding.nodeId ?? "") ?? finding.vendor);
+  const inForce = (exception: LintException) =>
+    exception.until === undefined || today < exception.until;
+
+  const findings: LintFinding[] = [];
+  const accepted: AcceptedFinding[] = [];
+  const active = (config.exceptions ?? []).filter(inForce);
+  for (const finding of all) {
+    const by = active.find((exception) => holdsFor(exception, finding));
+    if (by)
+      accepted.push({ ...finding, reason: by.reason, ...(by.until ? { until: by.until } : {}) });
+    else findings.push(finding);
+  }
+
+  for (const exception of own.exceptions ?? []) {
+    if (exception.shared) continue;
+    const about = `${exception.rule} for ${exception.component ?? exception.file}`;
+    const note = (code: string, message: string, recommendation: string) => {
+      const rule = LINT_RULES.find((r) => r.code === code) as LintRule;
+      const level = levelFor(rule);
+      if (level !== "off")
+        findings.push({ code, level, message, recommendation, source: exception.source });
+    };
+    if (!inForce(exception))
+      note(
+        "exceptions/expired",
+        `the exception from ${about} ended on ${exception.until}`,
+        "Fix what it was about, or decide again and set a later date.",
+      );
+    // What lies outside the repository is not there for everyone.
+    else if (
+      !(exception.file && isOutsideRepo(exception.file)) &&
+      !all.some((finding) => holdsFor(exception, finding))
+    )
+      note(
+        "exceptions/unused",
+        `the exception from ${about} matches no finding`,
+        "Remove it, so that it does not excuse something new; or correct its component or file.",
+      );
+  }
+  return { findings: inOrder(findings), accepted: inOrder(accepted) };
+}
+
+/** The findings that no exception accepts; see `judge`. */
+export const lint = (
+  ir: HarnessIR,
+  config: LintConfig = { rules: {} },
+  diagnostics: readonly SourceDiagnostic[] = [],
+  options: JudgeOptions = {},
+): LintFinding[] => judge(ir, config, diagnostics, options).findings;

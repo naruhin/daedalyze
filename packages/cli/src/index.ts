@@ -2,13 +2,12 @@ import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { ConfigError } from "@daedalyze/adapter-kit";
 import {
+  type AcceptedFinding,
   anthropicCounter,
   type BudgetReport,
   CachedCounter,
   graphView,
   type LintFinding,
-  lint,
-  lintConfig,
   localCounter,
   type TokenCounter,
   toDot,
@@ -22,6 +21,7 @@ import {
   type BudgetDelta,
   budgetDelta,
   budgetReports,
+  lintHarness,
   noBudgetReason,
   type SandboxHooks,
 } from "@daedalyze/server";
@@ -53,6 +53,7 @@ import { mechanicalFixes } from "./lint-fix.ts";
 import { registerLiveCommand } from "./live.ts";
 import { registerNewCommand } from "./new.ts";
 import { registerOptimizeCommand } from "./optimize.ts";
+import { registerPolicyCommands } from "./policy.ts";
 import { registerProveCommand } from "./prove.ts";
 import { registerReportCommand } from "./report.ts";
 import { registerRulesCommands } from "./rules.ts";
@@ -62,7 +63,14 @@ import { printSummary } from "./summary.ts";
 import { registerTraceCommands } from "./trace.ts";
 import { registerTransferCommand } from "./transfer.ts";
 import { registerUsageCommands } from "./usage.ts";
-import { budgetDeltaView, budgetView, linkedTokens, lintView, scanView } from "./views.ts";
+import {
+  acceptedLines,
+  budgetDeltaView,
+  budgetView,
+  linkedTokens,
+  lintView,
+  scanView,
+} from "./views.ts";
 
 export { loadHarness, UsageError } from "./harness.ts";
 export { REPORT_MARKER, SCENARIOS_END, SCENARIOS_START } from "./report-markdown.ts";
@@ -146,7 +154,7 @@ function scanText(harness: Harness, ir: HarnessIR): string {
 
 // ---------- lint ----------
 
-function lintText(findings: LintFinding[]): string {
+function lintText(findings: LintFinding[], accepted: readonly AcceptedFinding[]): string {
   const out = findings.map(
     (f) =>
       `${pad(f.level, 5)} ${f.source.file}:${f.source.range[0]}  ${f.message}  [${f.code}]\n      ${f.recommendation}`,
@@ -155,6 +163,7 @@ function lintText(findings: LintFinding[]): string {
   out.push(
     `${findings.length === 0 ? "no findings" : `${findings.length} findings`}: ${count("error")} errors, ${count("warn")} warnings, ${count("info")} info`,
   );
+  out.push(...acceptedLines(accepted));
   return `${out.join("\n")}\n`;
 }
 
@@ -314,7 +323,7 @@ export function program(
       if (options.fix && options.format === "sarif")
         throw new UsageError("--fix prints text or json, not sarif");
       const harness = await loadHarness(harnessOptions(path, options));
-      const findings = lint(harness.ir, lintConfig(harness.config), harness.diagnostics);
+      const { findings, accepted } = await lintHarness(harness);
       if (options.fix) {
         const { patch, undecided } = await mechanicalFixes(harness, findings);
         if (options.format !== "json" && undecided > 0)
@@ -324,10 +333,13 @@ export function program(
         await previewAndWrite(patch, path, options, io, onExit);
         return;
       }
-      if (options.format === "json") io.stdout(json({ findings }));
+      if (options.format === "json") io.stdout(json({ findings, accepted }));
       else if (options.format === "sarif")
         io.stdout(`${JSON.stringify(toSarif(findings, VERSION), null, 2)}\n`);
-      else io.stdout(io.terminal ? lintView(findings, io.terminal) : lintText(findings));
+      else
+        io.stdout(
+          io.terminal ? lintView(findings, io.terminal, accepted) : lintText(findings, accepted),
+        );
       const failing = LEVELS.slice(
         0,
         LEVELS.indexOf(options.failOn as (typeof LEVELS)[number]) + 1,
@@ -416,6 +428,7 @@ export function program(
   registerDoctorCommand(root, io, onExit, hooks.sandbox);
   registerTraceCommands(root, io, onExit);
   registerUsageCommands(root, io, onExit);
+  registerPolicyCommands(root, io, onExit);
   registerServeCommand(root, io, onExit, { counter: counterFor, saveCounter, ...serve });
   registerLiveCommand(root, io, onExit, { stopped: serve.stopped ?? signals });
   registerLaunchCommand(

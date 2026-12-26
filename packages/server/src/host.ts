@@ -31,6 +31,7 @@ import {
   type VendorBuiltins,
 } from "@daedalyze/adapter-kit";
 import {
+  type AcceptedFinding,
   type BudgetReport,
   bindEvents,
   budgetConfig,
@@ -40,6 +41,10 @@ import {
   type DriftReport,
   drift,
   driftConfig,
+  judge,
+  type LintFinding,
+  type LintVendor,
+  lintConfig,
   SourceReader,
   type TokenCounter,
   type TraceSession,
@@ -160,6 +165,37 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
     diagnostics,
     ir: await linkReferences(ir, repo),
   };
+}
+
+/**
+ * The lint findings of the harness, and those that an exception accepts. With
+ * `judgedBy` the rules, exceptions and policy of that config count: a pull
+ * request is judged by its base, so that it cannot excuse itself.
+ */
+export async function lintHarness(
+  harness: Harness,
+  judgedBy?: DaedalyzeConfig,
+): Promise<{ findings: LintFinding[]; accepted: AcceptedFinding[] }> {
+  // Read in any case, so that a mistake in it is not found only after the merge.
+  const own = lintConfig(harness.config);
+  const config = judgedBy ? lintConfig(judgedBy) : own;
+  const denied = config.policy?.denied.map((d) => d.pattern) ?? [];
+  const vendors = await Promise.all(
+    harness.parts
+      .filter((part) => !part.borrowed && part.adapter.id !== custom.id)
+      .map(async ({ adapter, ir }): Promise<LintVendor> => {
+        const permissions =
+          denied.length > 0
+            ? await adapter.forbiddenGrants?.(ir, harness.repo, harness.layers, denied)
+            : undefined;
+        return {
+          id: adapter.id,
+          ...(adapter.kinds ? { kinds: adapter.kinds } : {}),
+          ...(permissions ? { permissions } : {}),
+        };
+      }),
+  );
+  return judge(harness.ir, config, harness.diagnostics, { vendors, own });
 }
 
 /** Vendors that are sources of the config, not products with files of their own. */

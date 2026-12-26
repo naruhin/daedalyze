@@ -78,6 +78,9 @@ dz coverage [path] --source runs     # scenario × component over stored runs; v
 dz runs [path]                       # stored batches of runs
 dz runs compare [path]               # did a repeat run give the same scores? --tolerance 0.25
 
+# Policy of a team
+dz policy update [path]      # copy the config that `extends` names into .daedalyze/shared.yaml, once you confirm
+
 # Serve and report
 dz serve [path]              # local server: HTTP and WebSocket on 127.0.0.1, or --stdio
 dz ui [path]                 # the same server, opens the web UI
@@ -273,6 +276,75 @@ lint:
   rules:
     security/unpinned-mcp-package: info # error, warn, info or off
 ```
+
+To accept one finding and keep the rule:
+
+```yaml
+lint:
+  exceptions:
+    - rule: security/unpinned-mcp-package
+      component: mcpServer:playwright # kind:name, vendor:kind:name or the id; or file: .mcp.json
+      reason: Pinned by the image of the dev container
+      until: 2027-03-01 # optional: from this day on it is a finding again
+```
+
+A reason is required. `dz lint` lists what is accepted, and warns of an exception that has ended (`exceptions/expired`) or matches nothing
+(`exceptions/unused`).
+
+## Policy of a team
+
+A policy says what the harness of a repository may have. A breach is a finding of `dz lint`, so it is also in the web UI, in SARIF and in pull requests.
+
+```yaml
+# .daedalyze/config.yaml
+policy:
+  mcp_servers:
+    allow: ["npm:@acme/*", "pypi:mcp-server-git", "https://mcp.acme.example/*"]
+  permissions:
+    deny: ["Bash(curl *)", "Read(.env)"]
+  require:
+    - { kind: hook, name: secret-scan }
+```
+
+**It checks and does not enforce.** It stops no agent on anybody's machine. For that, use the managed settings of the tool, such as
+[those of Claude Code](https://code.claude.com/docs/en/settings).
+
+| Rule                       | Level | Finds                                                                                             |
+| -------------------------- | ----- | ------------------------------------------------------------------------------------------------- |
+| `policy/mcp-server`        | error | An MCP server that is not in `allow`                                                              |
+| `policy/permission`        | error | A forbidden permission that the agent has without being asked                                     |
+| `policy/missing-component` | error | A required component that a tool of the repository lacks                                          |
+| `policy/not-checked`       | info  | A part of the policy that cannot be checked for a tool                                            |
+| `policy/looser-rule`       | info  | A rule that the repository sets lower than the [shared config](#one-policy-for-many-repositories) |
+
+- **MCP servers** count by what they are, since a name is free to choose: `npm:<package>` and `pypi:<package>`, both also with `@<version>`,
+  an address, or `command:<command line>` for all else. `*` stands for any text. An `npx` that also names another registry, runs a
+  shell or gets `NODE_OPTIONS` is no longer just its package, and only `command:` can allow it. An empty list allows no server.
+- **Permissions** are written as in the settings of Claude Code, the only tool whose permissions are read so far; for the others the finding is
+  `policy/not-checked`. A shared `deny` or `ask` rule for the same settles it, one in local settings does not. What
+  Claude Code never asks for, such as reading a file, needs a `deny` rule. A finding names the place, not the rule, since rules may hold tokens.
+- **Required components** are `instruction`, `skill`, `agent`, `command`, `hook`, `mcpServer` or `plugin`, for every tool of the repository or those
+  under `vendors: [claude-code]`. A hook is named by the script or program it starts. Local settings do not count.
+
+An exception from `policy/mcp-server` names the package or address as `component`, one from `policy/permission` the allow rule of the settings, such as
+`"Bash(curl https://docs.example/*)"`, or `"defaultMode: acceptEdits"`, or the forbidden permission itself where the tool never asks.
+
+**In a pull request** `dz report --base` goes by the rules, exceptions and policy of the base, so a change cannot excuse itself. What it changes
+of them is listed apart and counts once it is merged. To let something new in, merge the exception first.
+
+### One policy for many repositories
+
+Keep the policy in the `.daedalyze/config.yaml` of a repository of its own, and name it with a full commit:
+
+```yaml
+extends: https://github.com/acme/harness-policy#7b787cd87a64076de0c893737e6bacd34e7d9b60
+```
+
+`dz policy update` loads that file with your git, shows the change and writes a copy to `.daedalyze/shared.yaml`. Commit both files: nothing else
+uses the network, CI included. A branch or a tag is refused, since it can change. For a newer policy, change the commit and run the command again.
+
+Only the sections `policy` and `lint` are taken over. The repository can add to them: a server must be in both lists, and forbidden
+permissions and required components add up. A rule it sets lower is reported.
 
 ## Optimize
 

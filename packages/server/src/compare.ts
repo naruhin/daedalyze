@@ -6,6 +6,8 @@ interface Finding {
   message: string;
   nodeId?: string;
   related?: readonly string[];
+  /** See `LintFinding.subject`. */
+  subject?: string;
   source?: SourceRef | string;
   location?: SourceRef;
 }
@@ -28,15 +30,18 @@ const nodeOf = (f: Finding) => f.nodeId ?? where(f);
 /**
  * Splits findings into added, fixed and kept. A finding is the same on both
  * sides when its code, node and message match; failing that, when its code,
- * node and related nodes match (the message may carry a size that changed).
+ * node and related nodes match (the message may carry a size that changed). What
+ * a policy finding is about must match too: under the same name another server is
+ * another finding.
  */
 export function compareFindings<F extends Finding>(
   base: readonly F[] | null,
   head: readonly F[],
 ): FindingChange<F> {
   if (base === null) return { added: [], fixed: [], kept: [...head] };
-  const exact = (f: F) => `${f.code}\u0000${nodeOf(f)}\u0000${f.message}`;
-  const loose = (f: F) => `${f.code}\u0000${nodeOf(f)}\u0000${[...(f.related ?? [])].sort()}`;
+  const exact = (f: F) => `${f.code}\u0000${nodeOf(f)}\u0000${f.message}\u0000${f.subject ?? ""}`;
+  const loose = (f: F) =>
+    `${f.code}\u0000${nodeOf(f)}\u0000${[...(f.related ?? [])].sort()}\u0000${f.subject ?? ""}`;
   const left = [...base];
   const kept: F[] = [];
   const unmatched: F[] = [];

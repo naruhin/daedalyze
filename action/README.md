@@ -116,6 +116,9 @@ A shallow checkout is enough: the action fetches the base commit of the pull req
 | `usage`      | none                  | Counts of use of your team, a file of [`dz usage merge`](../docs/CLI.md#usage-of-a-team) relative to `path`: the comment says how often a removed or edited component was used |
 | `token`      | `${{ github.token }}` | Token for the comment                                                                                                                                                          |
 
+A [policy of your team](../docs/CLI.md#policy-of-a-team) needs no input. A pull request is judged by the rules, exceptions and policy of its base, and
+the comment lists what it changes of them.
+
 The inputs for scenarios are [below](#scenarios-on-a-label).
 
 Outputs: `exit-code` (0 passed, 1 findings or budget, 3 configuration error) and `report` (path
