@@ -3,7 +3,7 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
-## Unreleased
+## 0.4.1 (2026-12-26)
 
 - The comment of the GitHub Action, `dz report --scenarios` and `dz run --base` name the expectations that were met in fewer runs after the change,
   not only the lower score.

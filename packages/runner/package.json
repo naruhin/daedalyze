@@ -1,6 +1,6 @@
 {
   "name": "@daedalyze/runner",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Daedalyze scenarios, datasets and graders for testing an agentic harness",
   "license": "Apache-2.0",
   "repository": {
