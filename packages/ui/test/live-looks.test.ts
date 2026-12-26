@@ -4,7 +4,7 @@
  * looks draw on a canvas that writes down what it is told, and two moments are compared.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sayCalls, sayEnd } from "../src/screens/live/LiveCanvas.tsx";
+import { dressed, sayCalls, sayEnd } from "../src/screens/live/LiveCanvas.tsx";
 import { LOOKS, makeLook, storedLook, storeLook } from "../src/screens/live/looks/index.ts";
 import {
   type Body,
@@ -168,6 +168,36 @@ describe("Words on a link", () => {
   const at = Date.parse("2026-01-01T10:00:00Z");
   const call = (change: Partial<Call>): Call => ({
     id: "1",
+describe("The colours of a look with a ground of its own", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** How bright a failure is, on a page of a light or a dark theme. */
+  function failure(look: "space" | "metro", page: { dark: boolean; error: string }): number {
+    const state = { fillStyle: "" };
+    const digits = () => state.fillStyle.match(/[0-9a-f]{2}/gi) ?? [];
+    const data = () => [...digits().map((v) => Number.parseInt(v, 16)), 255];
+    const ctx = Object.assign(state, {
+      fillRect: () => {},
+      getImageData: () => ({ data: data() }),
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
+    const kind = () => "#8944ab";
+    const base = { ...page, warn: "#8f5200", ok: "#1d7a35", info: "#0066cc", kind, of: kind };
+    const { error } = dressed(base as never, makeLook(look));
+    return [1, 3, 5].reduce((sum, at) => sum + Number.parseInt(error.slice(at, at + 2), 16), 0);
+  }
+
+  it("are brighter on a dark look when the page is light", () => {
+    const [light, dark] = [
+      { dark: false, error: "#c9001a" },
+      { dark: true, error: "#ff6961" },
+    ];
+    expect(failure("space", light)).toBeGreaterThan(0xc9 + 0x1a + 150);
+    expect(failure("space", dark)).toBe(0xff + 0x69 + 0x61);
+    expect(failure("metro", dark)).toBeLessThan(0xff + 0x69 + 0x61);
+  });
+});
+
     run: "r",
     agent: "a:main",
     target: "t:tool",

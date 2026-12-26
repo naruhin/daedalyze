@@ -16,6 +16,7 @@ import type { LiveSessionInfo } from "@daedalyze/server/protocol";
 import { useEffect, useRef } from "react";
 import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { kindLabel } from "../../labels.ts";
+import { colorIn, themeReader } from "../../themeColor.ts";
 import {
   aspectOf,
   type Colors,
@@ -118,8 +119,13 @@ export function liveColors(el: HTMLElement, ctx: CanvasRenderingContext2D | null
     ...plain,
     kind: (kind: string) => (kind === "tool" ? plain.fg2 : plain.kind(kind)),
   };
-  const style = getComputedStyle(el);
-  const v = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+  const v = themeReader(el);
+  const tints = new Map<number, string>();
+  const tint = (n: number) => {
+    const known = tints.get(n) ?? colorIn(el, tintOf(n));
+    tints.set(n, known);
+    return known;
+  };
   let dark = false;
   if (ctx) {
     ctx.fillStyle = base.bg;
@@ -138,10 +144,7 @@ export function liveColors(el: HTMLElement, ctx: CanvasRenderingContext2D | null
     parts: Object.fromEntries(
       Object.entries(PART_TOKEN).map(([key, name]) => [key, v(name, base.muted)]),
     ),
-    of: (node) =>
-      node.tint === undefined
-        ? base.kind(node.kind)
-        : tintOf(node.tint, (name) => v(name, base.fg)),
+    of: (node) => (node.tint === undefined ? base.kind(node.kind) : tint(node.tint)),
     dark,
   };
 }
@@ -150,9 +153,11 @@ export function liveColors(el: HTMLElement, ctx: CanvasRenderingContext2D | null
 export function dressed(base: LiveColors, look: Look | undefined): LiveColors {
   const { own } = look ?? {};
   if (!own) return base;
-  const kind = (name: string) => (name === "tool" ? own.fg2 : base.kind(name));
-  // The colours of the page may be made for a dark ground.
-  const strong = (color: string) => (own.dark ? color : mix(color, own.fg, 0.45));
+  // The colours of the page may be made for the other ground: dark ones on a dark look.
+  const dim = own.dark && !base.dark;
+  const seen = (color: string) => (dim ? mix(color, own.fg, 0.3) : color);
+  const kind = (name: string) => (name === "tool" ? own.fg2 : seen(base.kind(name)));
+  const strong = (color: string) => (own.dark && base.dark ? color : mix(color, own.fg, 0.45));
   return {
     ...base,
     ...own,
@@ -161,7 +166,7 @@ export function dressed(base: LiveColors, look: Look | undefined): LiveColors {
     ok: strong(base.ok),
     info: strong(base.info),
     kind,
-    of: (node) => (node.tint === undefined ? kind(node.kind) : base.of(node)),
+    of: (node) => (node.tint === undefined ? kind(node.kind) : seen(base.of(node))),
   };
 }
 

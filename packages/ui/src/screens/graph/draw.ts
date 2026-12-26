@@ -1,5 +1,6 @@
 /** What the canvases of the graph and of Live draw with: colours of the theme, icons, labels. */
 import { KIND_COLOR } from "../../components.tsx";
+import { themeReader } from "../../themeColor.ts";
 import { iconPaths } from "../../ui/icons.tsx";
 import { RELATION_TOKEN, type Relation } from "./links.ts";
 
@@ -22,7 +23,7 @@ export interface Colors {
 
 export function readColors(el: HTMLElement): Colors {
   const style = getComputedStyle(el);
-  const v = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+  const v = themeReader(el);
   const muted = v("--dz-muted", "#888");
   const kinds = new Map<string, string>();
   return {
