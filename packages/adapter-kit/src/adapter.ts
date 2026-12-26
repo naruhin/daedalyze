@@ -714,6 +714,11 @@ export interface HarnessAdapter {
    * no field for, and syntax in its text. Named when it is carried over.
    */
   ownParts?(node: IRNode, text: string): OwnParts;
+  /**
+   * The tools that read files and cannot change them, as the vendor names them
+   * in the list of an agent. Absent when one agent cannot be limited.
+   */
+  readTools?: readonly string[];
   /** JSON Schemas the editor builds its forms from. */
   entitySchemas?(): Partial<Record<NodeKind, unknown>>;
 }

@@ -17,6 +17,8 @@ dz graph  [path]             # --format json|dot|mermaid, --rules to include rul
 dz doctor [path]             # Node.js, config, stores, session logs, Docker, credentials: what is missing, what to do
 
 # Create
+dz init [path] --vendor claude-code --vendor codex  # the smallest harness; as few files as they need
+dz init [path] --blueprint chain                    # agents that plan, build and review; or evaluator: do, check, refine
 dz new skill <name> [path] -d "When to use it"      # for every vendor of the repository; also agent, command
 dz new skill <name> [path] -d "..." --text text.md  # with a text; - reads standard input
 dz new instruction CLAUDE.md [path]                 # the path says for which vendor it is
@@ -72,6 +74,26 @@ dz serve [path]              # local server: HTTP and WebSocket on 127.0.0.1, or
 dz ui [path]                 # the same server, opens the web UI
 dz report [path] --base main # what a change does to the harness, for a pull request; markdown|json, --sarif, --json
 ```
+
+## Starting
+
+`dz init` makes the first file of a harness. `dz init --blueprint <name>` adds a skill that divides the work between agents, and
+scenarios to test it. Both show the files first and write once you confirm. Files that are there are never replaced.
+
+| Blueprint   | Skill           | What happens                                                                          |
+| ----------- | --------------- | ------------------------------------------------------------------------------------- |
+| `chain`     | `feature-chain` | One agent plans a change, the next one builds it, a third one reviews it              |
+| `evaluator` | `refine-loop`   | One agent does the task, another checks it against criteria, for at most three rounds |
+
+- `--vendor` says for whom, and can be repeated. Without it the harness is for every vendor of the repository.
+- Vendors share files where they can: `AGENTS.md` alone does for Claude Code, Codex and Copilot CLI.
+- The output says what a vendor has no place for. The agents that only read get no tool to change files; Codex cannot limit one agent,
+  so there only the text says it.
+- It also says what only the texts ask for, such as the three rounds. A model can leave that out: no hook enforces it.
+- Start the skill by its name (`/feature-chain` in Claude Code, `$feature-chain` in Codex), or describe a task it is meant for.
+- `dz run --dataset chain --dry-run` shows what a test of it does and costs; see [Testing a harness](TESTING.md). A run calls several
+  agents, so each case has a limit of its own, 1 to 3 dollars.
+- The texts are a start. Change the names, steps and criteria to what your project needs.
 
 ## Creating
 

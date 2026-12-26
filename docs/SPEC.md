@@ -308,6 +308,7 @@ interface HarnessAdapter {
   cli?: { command: string }; // the CLI a person works in, for `dz launch`
   instructionFile?(about: { dir: string; name: string; paths?: string[] }): string | Cannot; // for `dz transfer`
   ownParts?(node: IRNode, text: string): { fields: string[]; syntax: string[] }; // what only this vendor understands
+  readTools?: string[]; // tools that cannot change files, for an agent of `dz init`; absent where one agent cannot be limited
   write?(ir: HarnessIR, patch: IRPatch, repo: RepoRef): Promise<WriteResult>; // file edits, or why the patch is refused
   entitySchemas?(): Record<NodeKind, JSONSchema>; // editor forms
 }
@@ -1288,7 +1289,7 @@ A blueprint is a template in IR terms that compiles to the files of the chosen v
 
 | Blueprint              | Contents                                                                           |
 | ---------------------- | ---------------------------------------------------------------------------------- |
-| Chain                  | An orchestrator command and sequential steps                                       |
+| Chain                  | An orchestrator skill and sequential steps                                         |
 | Multi-agent processing | An orchestrator, parallel subagents, assembly of the result                        |
 | Routing                | A classifier and a handoff to a specialized agent                                  |
 | Executor and evaluator | A "do → check → refine" loop with a limit on iterations                            |
@@ -1296,6 +1297,16 @@ A blueprint is a template in IR terms that compiles to the files of the chosen v
 | Empty project          | A minimal harness skeleton                                                         |
 
 The self-improving chain only proposes edits: a person applies them through the usual diff.
+
+`dz init` makes the empty project, `dz init --blueprint <name>` the chain (`chain`) or the executor and evaluator (`evaluator`); the others are not built yet. Implementation: `initPlan` and `BLUEPRINTS` in `packages/server`.
+
+- **For whom.** The vendors named with `--vendor`, else those with files of their own here. A repository that has none needs a name.
+- **As few files as the vendors need.** Of several orders the one with the fewest files is taken, so `AGENTS.md` alone does for all three. Who reads the file of another vendor gets no copy, and a note says so.
+- **A blueprint** is a skill that hands the work to agents, each with a context of its own. A skill and not a command, because Codex has no commands in a repository. What it creates are ordinary components: nothing of the tool runs with them.
+- **Agents that must not change files** get only the tools that read (`readTools` of the adapter). Codex cannot limit one agent, so there only the text asks for it, and the output names that before the files.
+- **Text or hook.** The output lists what only the texts ask for, such as the limit of three rounds: a model can leave it out. No blueprint brings a hook yet.
+- **Scenarios** go to `.daedalyze/scenarios/<blueprint>/`, in the same preview: one case that takes the whole way, one question that must start none of the agents. They need nothing of the repository. They name `vendors` only when the repository has others too.
+- **What is there stays.** A component with the same text counts as made, so a vendor can be added later; one with another text stops it. A scenario that was changed is kept.
 
 ### Workflow builder
 
@@ -1317,6 +1328,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 | `daedalyze graph`                                          | Graph export to JSON, DOT or Mermaid                                                              | no                 |
 | `daedalyze drift`                                          | Differences between vendors                                                                       | no                 |
 | `daedalyze edit <component>`                               | Preview of a change; writes it after a confirmation or with `--confirm <id>`                      | no                 |
+| `daedalyze init`                                           | Starts a harness: the smallest one, or with `--blueprint` agents with their scenarios             | no                 |
 | `daedalyze new <kind> <name>`                              | Creates a skill, agent, command or instruction for the vendors here, through the same preview     | no                 |
 | `daedalyze transfer <component> --to <vendor>`             | Carries a component over to another vendor and names what is lost, through the same preview       | no                 |
 | `daedalyze launch [vendor]`                                | Checks the harness, then starts the vendor's CLI in this terminal                                 | yes                |
@@ -1648,7 +1660,6 @@ daedalyze/
 ├── shells/
 │   ├── vscode/
 │   └── jetbrains/             # Kotlin, Gradle
-├── blueprints/                # templates in IR terms
 ├── action/                    # GitHub Action
 ├── fixtures/                  # fixture repositories for conformance
 └── docs/

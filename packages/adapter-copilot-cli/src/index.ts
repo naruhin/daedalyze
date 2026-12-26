@@ -91,6 +91,7 @@ export const adapter: HarnessAdapter = {
   write,
   instructionFile,
   ownParts,
+  readTools: ["read", "search"],
   // What 1.0.129 offers the model, and what the documentation of December 2026 lists.
   builtins: {
     tools: [

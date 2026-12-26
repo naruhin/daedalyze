@@ -42,6 +42,11 @@ import type { EditFile, EditFinding, EditPreview, EditResult } from "./protocol.
  * after, so what is written is exactly what was shown.
  */
 
+/** A patch, and with it new scenarios: files of the tool, which no adapter writes. */
+export interface Change extends IRPatch {
+  scenarios?: readonly { file: string; text: string }[];
+}
+
 /** The files are not what they were when the preview was made. */
 export class StalePreviewError extends Error {}
 
@@ -49,7 +54,7 @@ type Plan =
   { harness: Harness; changes: FileChange[]; edits: FileEdit[] } | { refused: WriteRefusal[] };
 
 /** The patch as file changes, from the files as they are now. */
-async function plan(options: HarnessOptions, patch: IRPatch): Promise<Plan> {
+async function plan(options: HarnessOptions, patch: Change): Promise<Plan> {
   // Read anew: line numbers of an earlier load may not hold any more.
   return planIn(await loadHarness(options), patch);
 }
@@ -103,12 +108,13 @@ async function editsIn(
   return { edits };
 }
 
-async function planIn(harness: Harness, patch: IRPatch): Promise<Plan> {
+async function planIn(harness: Harness, patch: Change): Promise<Plan> {
   const result = await editsIn(harness, patch);
   if ("refused" in result) return result;
   try {
-    const changes = await resolveEdits(harness.repo.root, result.edits);
-    return { harness, changes, edits: result.edits };
+    const scenarios = (patch.scenarios ?? []).map(({ file, text }) => ({ file, create: text }));
+    const edits = [...result.edits, ...scenarios];
+    return { harness, changes: await resolveEdits(harness.repo.root, edits), edits };
   } catch (error) {
     if (!(error instanceof WriteError)) throw error;
     return { refused: [{ op: 0, reason: error.message }] };
@@ -202,7 +208,7 @@ async function findingsOf(harness: Harness): Promise<EditFinding[]> {
 /** What a patch would do. Nothing is written. */
 export async function previewEdit(
   options: HarnessOptions,
-  patch: IRPatch,
+  patch: Change,
   counter: TokenCounter,
 ): Promise<EditResult> {
   const planned = await plan(options, patch);
@@ -270,7 +276,7 @@ export async function previewEdit(
  */
 export async function applyEdit(
   options: HarnessOptions,
-  patch: IRPatch,
+  patch: Change,
   id: string,
 ): Promise<string[]> {
   const stale = () =>

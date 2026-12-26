@@ -1,6 +1,6 @@
 # Privacy and safety
 
-- Only `dz new`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix**, **New component** and **Copy to** in the web UI and
+- Only `dz init`, `dz new`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix**, **New component** and **Copy to** in the web UI and
   the IDEs (`edit/apply` of the local server) change the harness. They write exactly the change you saw and confirmed, only inside the repository, never in
   `.git`. `dataset` and `rules` commands write to
   `.daedalyze/` as described in their help.

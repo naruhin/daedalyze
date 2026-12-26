@@ -40,6 +40,7 @@ import { registerDriftCommand } from "./drift.ts";
 import { previewAndWrite, registerEditCommand } from "./edit.ts";
 import { baseTree } from "./git.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
+import { registerInitCommand } from "./init.ts";
 import { type LaunchHooks, registerLaunchCommand } from "./launch.ts";
 import { mechanicalFixes } from "./lint-fix.ts";
 import { registerLiveCommand } from "./live.ts";
@@ -416,6 +417,7 @@ export function program(
     hooks.launch,
   );
   registerDriftCommand(root, io, onExit);
+  registerInitCommand(root, io, onExit);
   registerNewCommand(root, io, onExit);
   registerEditCommand(root, io, onExit);
   registerTransferCommand(root, io, onExit);
