@@ -17,6 +17,7 @@
   What is set in the app or by a team is not in files, and Context says so. Its sessions are not read.
 - Fixed: the panel did not refresh after a change of the files of Copilot CLI in `.github/`.
 - Fixed: an agent with the same instructions in Claude Code and Codex always counted as diverged.
+- Context and the page of a component show the share of each item in the tokens at start, and its place by size.
 
 ## 0.3.0 (2026-12-26)
 

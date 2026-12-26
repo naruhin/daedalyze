@@ -6,6 +6,7 @@
  * what-if (switch it off → new totals) and the sessions that used it.
  */
 import type { ComponentResult, MarksResult, SessionRef } from "@daedalyze/server/protocol";
+import { SHARE_OF, shareText } from "@daedalyze/server/share-text";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { keyOf, useLogsRead, useOpener, useRpc, useTransport } from "../../api.ts";
@@ -302,6 +303,11 @@ function ItemPage({ data }: { data: ComponentResult }) {
                       >
                         <b className="dz-num">{a.tokens === null ? "?" : formatNumber(a.tokens)}</b>
                         <small>tok</small>
+                        {a.share !== undefined && (
+                          <small title={`${shareText(a.share)} ${SHARE_OF}`}>
+                            {shareText(a.share)}
+                          </small>
+                        )}
                         <span>{agentLabel(a.agent)}</span>
                       </span>
                     ))}
@@ -635,6 +641,12 @@ function ItemPage({ data }: { data: ComponentResult }) {
                       <span className="ld-row-v dz-num">
                         {a.tokens === null ? "?" : formatNumber(a.tokens)}
                         <small>tok at start</small>
+                        {a.share !== undefined && (
+                          <small title={`${shareText(a.share)} ${SHARE_OF}`}>
+                            {" "}
+                            · {shareText(a.share)}, #{a.rank} of {a.ranked}
+                          </small>
+                        )}
                       </span>
                       <span className="ld-row-s">
                         {isSelf(a)

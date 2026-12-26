@@ -54,9 +54,11 @@ describe("Item page", () => {
     await screen.findByRole("heading", { level: 1 });
     const tile = (label: string) => screen.getByText(label).closest(".dz-tile") as HTMLElement;
     const cost = tile("Cost at start");
-    expect(within(cost).getByText("Main agent").parentElement?.textContent).toBe("25tokMain agent");
+    expect(within(cost).getByText("Main agent").parentElement?.textContent).toBe(
+      "25tok13%Main agent",
+    );
     expect(within(cost).getByText("code-reviewer").parentElement?.textContent).toBe(
-      "34tokcode-reviewer",
+      "34tok16%code-reviewer",
     );
     expect(within(tile("Body")).getByText("34")).toBeTruthy();
     expect(within(tile("Body")).getByText(/whole file, loaded on invoke/)).toBeTruthy();
@@ -162,6 +164,7 @@ describe("Item page", () => {
     expect(self.textContent).toContain("its own context: system prompt");
     expect(self.textContent).toContain("itself");
     const main = within(carried).getByRole("button", { name: /Main agent/ });
+    expect(main.textContent).toContain("9%, #3 of 3");
     expect(main.textContent).toContain(
       "name + description · description shown to choose a subagent",
     );

@@ -113,7 +113,9 @@ describe("Context screen", () => {
       "Agent code-reviewer",
       "MCP server tracker",
     ]);
-    expect(cards[0]?.getAttribute("aria-label")).toContain("152 tokens at start, 1 finding");
+    expect(cards[0]?.getAttribute("aria-label")).toContain(
+      "152 tokens at start, 78% of all, place 1, 1 finding",
+    );
     expect(
       within(cards[0] as HTMLElement).getByText("Always on · logs can't show use"),
     ).toBeTruthy();

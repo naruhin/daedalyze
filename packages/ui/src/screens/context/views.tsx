@@ -4,6 +4,7 @@
  * tokens). Every item leads to its page.
  */
 import type { ContextLine, Finding } from "@daedalyze/server/protocol";
+import { SHARE_OF, shareText } from "@daedalyze/server/share-text";
 import type { CSSProperties } from "react";
 import { formatNumber, shortTokens } from "../../format.ts";
 import { kindLabel } from "../../labels.ts";
@@ -73,7 +74,7 @@ export function ItemCards({ model }: { model: ItemsModel }) {
               type="button"
               className="dz-blade ld-card"
               onClick={() => showNode(line.nodeId)}
-              aria-label={`${kindLabel(line.kind)} ${name}, ${line.tokens === null ? "size unknown" : `${formatNumber(line.tokens)} tokens at start`}${dead ? ", dead weight" : ""}${isOff ? ", switched off in the what-if" : ""}${flag ? `, ${flag.count} ${flag.count === 1 ? "finding" : "findings"}` : ""}`}
+              aria-label={`${kindLabel(line.kind)} ${name}, ${line.tokens === null ? "size unknown" : `${formatNumber(line.tokens)} tokens at start`}${line.share === undefined ? "" : `, ${shareText(line.share)} of all, place ${line.rank}`}${dead ? ", dead weight" : ""}${isOff ? ", switched off in the what-if" : ""}${flag ? `, ${flag.count} ${flag.count === 1 ? "finding" : "findings"}` : ""}`}
             >
               <span className="ld-rar" aria-hidden="true" />
               <span className="ld-ctop">
@@ -86,6 +87,11 @@ export function ItemCards({ model }: { model: ItemsModel }) {
                 <span className="ld-price dz-num">
                   {line.tokens === null ? "?" : shortTokens(line.tokens)}
                   <small>{line.tokens === null ? "size ?" : "tok at start"}</small>
+                  {line.share !== undefined && (
+                    <small title={`${shareText(line.share)} ${SHARE_OF}`}>
+                      {shareText(line.share)} · #{line.rank}
+                    </small>
+                  )}
                 </span>
               </span>
               <span className="ld-nm">
@@ -172,7 +178,7 @@ export function RankList({ model }: { model: ItemsModel }) {
   const max = Math.max(1, ...model.lines.map((l) => l.tokens ?? 0));
   return (
     <ol className="ld-ranklist" aria-label="Items by tokens at start">
-      {model.lines.map((line, i) => {
+      {model.lines.map((line) => {
         const node = model.nodes.get(line.nodeId);
         const name = node?.name ?? line.name;
         const dead = isDead(line);
@@ -193,7 +199,7 @@ export function RankList({ model }: { model: ItemsModel }) {
             style={kindStyle(line.kind)}
           >
             <span className="ld-rank-i dz-num" aria-hidden="true">
-              {i + 1}
+              {line.rank ?? "–"}
             </span>
             <span className="min-w-0">
               <button
@@ -216,6 +222,11 @@ export function RankList({ model }: { model: ItemsModel }) {
             <span className="ld-rank-tok dz-num">
               {line.tokens === null ? "?" : formatNumber(line.tokens)}
               <span className="sr-only"> tokens</span>
+              {line.share !== undefined && (
+                <small title={`${shareText(line.share)} ${SHARE_OF}`}>
+                  {shareText(line.share)}
+                </small>
+              )}
             </span>
             <KeepSwitch nodeId={line.nodeId} name={name} disabled={line.tokens === null} />
           </li>
@@ -285,7 +296,7 @@ export function Treemap({ model }: { model: ItemsModel }) {
         const line = r.item.line;
         const node = model.nodes.get(line.nodeId);
         const name = node?.name ?? line.name;
-        const pct = Math.round(((line.tokens ?? 0) / total) * 100);
+        const pct = shareText(line.share ?? 0);
         const dead = isDead(line);
         const isOff = off.has(line.nodeId);
         const small = r.w < 90 || r.h < 52;
@@ -299,8 +310,8 @@ export function Treemap({ model }: { model: ItemsModel }) {
             data-off={isOff ? "" : undefined}
             style={kindStyle(line.kind, box(r))}
             onClick={() => showNode(line.nodeId)}
-            title={`${name}: ${formatNumber(line.tokens ?? 0)} tok, ${pct}%`}
-            aria-label={`${name}, ${formatNumber(line.tokens ?? 0)} tokens, ${pct}%${dead ? ", dead weight" : ""}${isOff ? ", switched off" : ""}`}
+            title={`${name}: ${formatNumber(line.tokens ?? 0)} tok, ${pct} ${SHARE_OF}`}
+            aria-label={`${name}, ${formatNumber(line.tokens ?? 0)} tokens, ${pct}${dead ? ", dead weight" : ""}${isOff ? ", switched off" : ""}`}
           >
             {tiny ? (
               <span className="ld-tm-tiny">
@@ -314,7 +325,7 @@ export function Treemap({ model }: { model: ItemsModel }) {
                 </span>
                 {!small && (
                   <em>
-                    {pct}% · {partLabel(line.part)}
+                    {pct} · {partLabel(line.part)}
                     {dead ? " · dead" : ""}
                     {isOff ? " · off" : ""}
                   </em>

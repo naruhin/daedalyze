@@ -568,6 +568,11 @@ export interface ComponentAtStart {
   /** `null` for the main agent. */
   agent: string | null;
   tokens: number | null;
+  /** As in the report of that context. */
+  share?: number;
+  rank?: number;
+  /** Lines of known size in that context: the rank is one of them. */
+  ranked: number;
   part: BudgetLine["part"];
   reason: string;
 }

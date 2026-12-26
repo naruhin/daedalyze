@@ -1560,12 +1560,15 @@ export class HarnessService {
     ]);
     const atStart: ComponentResult["atStart"] = [];
     for (const r of reports) {
+      const ranked = r.report.lines.filter((line) => line.tokens !== null).length;
       for (const line of r.report.lines) {
         if (line.nodeId !== node.id) continue;
         atStart.push({
           vendor: r.vendor,
           agent: agentOf(r.report),
           tokens: line.tokens,
+          ...(line.share !== undefined ? { share: line.share, rank: line.rank } : {}),
+          ranked,
           part: line.part,
           reason: line.reason,
         });

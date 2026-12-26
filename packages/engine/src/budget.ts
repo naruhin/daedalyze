@@ -57,6 +57,10 @@ export interface BudgetLine {
   origin: Origin;
   /** `null` when the size cannot be known statically (e.g. MCP tool schemas). */
   tokens: number | null;
+  /** Its part of `total`, 0 to 1. Absent for an unknown size and in `linked`. */
+  share?: number;
+  /** Its place by size, 1 for the largest; lines of one size have one place. Absent like `share`. */
+  rank?: number;
 }
 
 export interface BudgetFinding {
@@ -82,6 +86,17 @@ export interface BudgetReport {
   findings: BudgetFinding[];
   /** Files the agent reads only if it follows a link; not part of `total`. Absent when there are none. */
   linked?: BudgetLine[];
+}
+
+/** Gives the lines of known size their share of `total` and their place. */
+function withScale(lines: readonly BudgetLine[], total: number): BudgetLine[] {
+  const sizes = lines.flatMap(({ tokens }) => (tokens === null ? [] : [tokens]));
+  return lines.map((line) => {
+    const { tokens } = line;
+    if (tokens === null || total === 0) return line;
+    const share = Math.round((tokens / total) * 10_000) / 10_000;
+    return { ...line, share, rank: 1 + sizes.filter((size) => size > tokens).length };
+  });
 }
 
 export type ResolveContext = (ir: HarnessIR, at: ContextPoint) => LoadedItem[];
@@ -204,7 +219,7 @@ export async function computeBudget(
   return {
     at,
     counter: { method: options.counter.method, id: options.counter.id },
-    lines,
+    lines: withScale(lines, total),
     total,
     byKind,
     unknown: lines.filter((line) => line.tokens === null).map((line) => line.nodeId),
