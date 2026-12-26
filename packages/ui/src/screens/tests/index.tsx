@@ -547,6 +547,7 @@ function Batches({ data }: { data: Tests }) {
             {b.ablated && (
               <span className="tx-muted">ablation of {plural(b.ablated.length, "component")}</span>
             )}
+            {b.models && <span className="tx-muted">on {b.models.join(", ")}</span>}
           </li>
         ))}
       </ul>

@@ -35,6 +35,7 @@ export function fakeDriver(
   return async (request) => {
     calls += 1;
     const plan = await script(request, calls);
+    const name = request.model ?? "fake";
     const events: TraceEvent[] = [];
     const inputs = new Map<string, unknown>();
     let clock = Date.parse("2026-01-01T00:00:00.000Z") + calls * 3_600_000;
@@ -55,7 +56,7 @@ export function fakeDriver(
     };
     const model = (path: string[]) => {
       context += plan.contextStep ?? 1000;
-      emit(path, { type: "model.call", model: "fake", inputTokens: context, outputTokens: 10 });
+      emit(path, { type: "model.call", model: name, inputTokens: context, outputTokens: 10 });
     };
     const act = async (actions: readonly FakeAction[], path: string[]): Promise<void> => {
       for (const a of actions) {
@@ -106,7 +107,7 @@ export function fakeDriver(
         }
       }
     };
-    emit(["main"], { type: "session.start", from: "run", cwd: request.workdir, model: "fake" });
+    emit(["main"], { type: "session.start", from: "run", cwd: request.workdir, model: name });
     emit(["main"], {
       type: "prompt.submitted",
       bytes: Buffer.byteLength(request.prompt),

@@ -903,6 +903,8 @@ export interface BatchInfo {
   runs: number;
   /** Components it ran without, for ablation. */
   ablated?: string[];
+  /** Models it compared. */
+  models?: string[];
 }
 
 /**

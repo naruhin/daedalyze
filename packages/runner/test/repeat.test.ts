@@ -57,5 +57,6 @@ describe("compareBatches", () => {
     expect(sharesScenarios([run("a", 1)], [run("a", 0)])).toBe(true);
     expect(sharesScenarios([run("a", 1)], [run("a", 0, { vendor: "codex" })])).toBe(false);
     expect(sharesScenarios([run("a", 1)], [run("a", 0, { ablated: "x" })])).toBe(false);
+    expect(sharesScenarios([run("a", 1)], [run("a", 0, { model: "m" })])).toBe(false);
   });
 });

@@ -996,7 +996,7 @@ Generated and mined scenarios enter the dataset only after a human confirms them
 - The reason for a run's error is taken from the CLI's outcome (`result`, `errors`, the subtype), and
   only without an outcome from the last line of stderr: it often holds an unrelated warning.
 - Repeatability: `daedalyze runs compare` compares two batches by scenario, vendor and ablation
-  arm: the mean score, the spread of runs within a batch, the change. A change larger than
+  arm, on the same model: the mean score, the spread of runs within a batch, the change. A change larger than
   `--tolerance` (0.25 by default) gives exit code 1. Without `--a`/`--b` the newest batch is compared
   with the nearest earlier one that has the same scenarios. `daedalyze runs` lists the repository's
   batches.
@@ -1346,32 +1346,32 @@ Who hands work to whom: the first part of the workflow builder. No vendor has a 
 
 The `daedalyze` CLI (alias `dz`) is the first interface of the product: everything the UI can do is available as a command with machine-readable output.
 
-| Command                                                    | Purpose                                                                                           | Model calls        |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------ |
-| `daedalyze scan`                                           | Inventory of components by vendor and layer                                                       | no                 |
-| `daedalyze lint`                                           | Static findings; `--deep` adds semantic rules                                                     | only with `--deep` |
-| `daedalyze budget`                                         | Context composition and threshold checks; `--base <ref>` shows the delta                          | no                 |
-| `daedalyze graph`                                          | Graph export to JSON, DOT or Mermaid                                                              | no                 |
-| `daedalyze drift`                                          | Differences between vendors                                                                       | no                 |
-| `daedalyze edit <component>`                               | Preview of a change; writes it after a confirmation or with `--confirm <id>`                      | no                 |
-| `daedalyze init`                                           | Starts a harness: the smallest one, or with `--blueprint` agents with their scenarios             | no                 |
-| `daedalyze new <kind> <name>`                              | Creates a component for the vendors here, hooks and MCP servers too, through the same preview     | no                 |
-| `daedalyze handoff <component> <agent>`                    | Adds, moves or takes away a step that hands work to an agent, through the same preview            | no                 |
-| `daedalyze transfer <component> --to <vendor>`             | Carries a component over to another vendor and names what is lost, through the same preview       | no                 |
-| `daedalyze launch [vendor]`                                | Checks the harness, then starts the vendor's CLI in this terminal                                 | yes                |
-| `daedalyze optimize`                                       | What to change so that sessions start with fewer tokens; `--apply` writes it after a confirmation | no                 |
-| `daedalyze report`                                         | `lint`, `budget` and `drift` against the base branch: a pull request report                       | no                 |
-| `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                                                    | no                 |
-| `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works                            | no                 |
-| `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs                                   | no                 |
-| `daedalyze dataset mine`, `generate`, `import`, `validate` | Work with datasets                                                                                | only `generate`    |
-| `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run                        | no                 |
-| `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                                                  | no                 |
-| `daedalyze run`                                            | Scenario runs; `--runs`, `--vendor`, `--model`, `--ablate`, `--base`, `--max-cost`                | yes                |
-| `daedalyze prove`                                          | Whether a component helps: cases with it and without it, and a verdict                            | yes                |
-| `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                                              | no                 |
-| `daedalyze doctor`                                         | Whether the machine and the repository are ready, with advice                                     | no                 |
-| `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                                                   | no                 |
+| Command                                                    | Purpose                                                                                                   | Model calls        |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------ |
+| `daedalyze scan`                                           | Inventory of components by vendor and layer                                                               | no                 |
+| `daedalyze lint`                                           | Static findings; `--deep` adds semantic rules                                                             | only with `--deep` |
+| `daedalyze budget`                                         | Context composition and threshold checks; `--base <ref>` shows the delta                                  | no                 |
+| `daedalyze graph`                                          | Graph export to JSON, DOT or Mermaid                                                                      | no                 |
+| `daedalyze drift`                                          | Differences between vendors                                                                               | no                 |
+| `daedalyze edit <component>`                               | Preview of a change; writes it after a confirmation or with `--confirm <id>`                              | no                 |
+| `daedalyze init`                                           | Starts a harness: the smallest one, or with `--blueprint` agents with their scenarios                     | no                 |
+| `daedalyze new <kind> <name>`                              | Creates a component for the vendors here, hooks and MCP servers too, through the same preview             | no                 |
+| `daedalyze handoff <component> <agent>`                    | Adds, moves or takes away a step that hands work to an agent, through the same preview                    | no                 |
+| `daedalyze transfer <component> --to <vendor>`             | Carries a component over to another vendor and names what is lost, through the same preview               | no                 |
+| `daedalyze launch [vendor]`                                | Checks the harness, then starts the vendor's CLI in this terminal                                         | yes                |
+| `daedalyze optimize`                                       | What to change so that sessions start with fewer tokens; `--apply` writes it after a confirmation         | no                 |
+| `daedalyze report`                                         | `lint`, `budget` and `drift` against the base branch: a pull request report                               | no                 |
+| `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                                                            | no                 |
+| `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works                                    | no                 |
+| `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs                                           | no                 |
+| `daedalyze dataset mine`, `generate`, `import`, `validate` | Work with datasets                                                                                        | only `generate`    |
+| `daedalyze dataset grade`                                  | Grades an imported session with a scenario's graders, without an agent run                                | no                 |
+| `daedalyze dataset accept`                                 | Moves accepted `mine` proposals into the dataset                                                          | no                 |
+| `daedalyze run`                                            | Scenario runs; `--runs`, `--vendor`, `--model` (several are compared), `--ablate`, `--base`, `--max-cost` | yes                |
+| `daedalyze prove`                                          | Whether a component helps: cases with it and without it, and a verdict                                    | yes                |
+| `daedalyze runs`, `runs compare`                           | Batches; repeatability of scores between two batches                                                      | no                 |
+| `daedalyze doctor`                                         | Whether the machine and the repository are ready, with advice                                             | no                 |
+| `daedalyze serve`, `daedalyze ui`                          | Local server; UI in the browser                                                                           | no                 |
 
 ### Without arguments
 
@@ -1437,6 +1437,27 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 | 1    | There are `error` findings, a budget is exceeded or a scenario is below its threshold |
 | 2    | Partial result: the cost cap was hit or the run was interrupted                       |
 | 3    | Configuration or environment error                                                    |
+
+### Comparing models
+
+- `daedalyze run --model <id> --model <id>` runs every scenario on every model with one harness, one set of fixtures and one
+  judge. The runs of the models follow each other scenario by scenario, so that a batch interrupted by a limit keeps its pairs.
+  For `max_cost_usd` each model is a separate scenario. `--base` and `--ablate` are other comparisons and take one model.
+- `--model` wins over the `model` of a scenario; the plan and the JSON (`replacedModels`) name those it replaced. A model belongs
+  to one vendor: with several in the plan the command asks for `--vendor`.
+- The plan says how many times the runs of the first model it takes, and how many times the cost. The cost is known when each
+  scenario has past runs on each model. The estimate takes past runs of the scenario on the same model, else on any other, and
+  says for how many runs it did.
+- An agent whose file names a model may be started on it whatever the run asks for. The plan lists such agents.
+- The report (`compareModels` in `packages/runner`, `models` in the JSON) measures every model by the first one. Score, cost, tokens
+  and time are means over the scenarios with a score on every model, each with the same weight; the cost of the judge is not in
+  them, and what the vendor does not report is a dash. It gives the name the vendor used in the runs where that is another one.
+  Runs that ended in an error count for nothing and are counted apart: a model name that does not exist is no bad model.
+- The verdict is the one of ablation, with the first model on the side of the component.
+- A rule is "followed less often" when a smaller share of its checks passed than on the first model, in scenarios that ran on
+  both, in runs where the rule was loaded and the check applied. Rules without such an answer on both sides are only counted.
+- A run in the store has the model it was asked for (`model`, version 5). A run of an older version, or on the vendor's default
+  model, has none. `runs compare` treats two models as two scenarios. `rules` and `coverage --source runs` count the runs on every model.
 
 ### CI
 

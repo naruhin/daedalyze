@@ -39,6 +39,8 @@ export interface PlannedRun {
   index: number;
   /** Ablation arm: id of the component taken out; absent for the harness as it is. */
   ablate?: string;
+  /** The model asked for; absent: the vendor's default. */
+  model?: string;
 }
 
 export interface PlanOptions {
@@ -50,6 +52,8 @@ export interface PlanOptions {
   runs?: number;
   /** Components to take out, one arm each; an arm runs on its component's vendor only. */
   ablate?: readonly { id: string; vendor: string }[];
+  /** Every scenario on each of these models, instead of the one it names. */
+  models?: readonly string[];
 }
 
 export interface Plan {
@@ -74,12 +78,14 @@ export function planRuns(scenarios: readonly LoadedScenario[], options: PlanOpti
         continue;
       }
       const n = options.runs ?? loaded.scenario.runs;
-      for (let index = 1; index <= n; index++) runs.push({ scenario: loaded, vendor, index });
-      // Arms right after their baseline, so a batch cut short by a cost limit keeps pairs.
-      for (const arm of options.ablate ?? []) {
-        if (arm.vendor !== vendor) continue;
-        for (let index = 1; index <= n; index++)
-          runs.push({ scenario: loaded, vendor, index, ablate: arm.id });
+      const arms = (options.ablate ?? []).filter((arm) => arm.vendor === vendor);
+      // What is compared runs one right after the other, so a batch cut short by a cost
+      // limit keeps pairs.
+      for (const model of options.models ?? [loaded.scenario.model]) {
+        const base = { scenario: loaded, vendor, ...(model !== undefined ? { model } : {}) };
+        for (let index = 1; index <= n; index++) runs.push({ ...base, index });
+        for (const arm of arms)
+          for (let index = 1; index <= n; index++) runs.push({ ...base, index, ablate: arm.id });
       }
     }
   }
@@ -88,7 +94,8 @@ export function planRuns(scenarios: readonly LoadedScenario[], options: PlanOpti
 
 /** Average cost of past runs, by vendor and scenario. */
 export interface CostHistory {
-  average(vendor: string, scenario: string): number | undefined;
+  /** With a model only over the runs on it. */
+  average(vendor: string, scenario: string, model?: string): number | undefined;
   /** Over every scenario of the vendor. */
   vendorAverage(vendor: string): number | undefined;
 }
@@ -98,6 +105,8 @@ export interface Estimate {
   expected: number | null;
   /** Runs without history of their scenario, estimated from the vendor's average. */
   fromVendorAverage: number;
+  /** Runs estimated from their scenario's runs on other models; absent when none are. */
+  fromOtherModels?: number;
   /** Runs without any history. */
   unknown: number;
   /** Upper bound from the scenarios' `max_cost_usd`; null when one has none. */
@@ -107,27 +116,40 @@ export interface Estimate {
 export function estimateCost(plan: Plan, history?: CostHistory): Estimate {
   let expected = 0;
   let fromVendorAverage = 0;
+  let fromOtherModels = 0;
   let unknown = 0;
   let ceiling: number | null = 0;
   const perScenario = new Map<string, number>();
   for (const run of plan.runs) {
     const name = run.scenario.scenario.name;
-    const own = history?.average(run.vendor, name);
+    const same = run.model ? history?.average(run.vendor, name, run.model) : undefined;
+    const own = same ?? history?.average(run.vendor, name);
     const vendor = own === undefined ? history?.vendorAverage(run.vendor) : undefined;
-    if (own !== undefined) expected += own;
-    else if (vendor !== undefined) {
+    if (own !== undefined) {
+      expected += own;
+      if (run.model && same === undefined) fromOtherModels += 1;
+    } else if (vendor !== undefined) {
       expected += vendor;
       fromVendorAverage += 1;
     } else unknown += 1;
     const cap = run.scenario.scenario.max_cost_usd;
-    // An ablation arm is a scenario of its own for `max_cost_usd`.
-    const key = `${run.vendor}\0${run.scenario.file}\0${run.ablate ?? ""}`;
+    const key = capKey(run);
     if (cap === undefined) ceiling = null;
     else perScenario.set(key, cap);
   }
   if (ceiling !== null) ceiling = [...perScenario.values()].reduce((a, b) => a + b, 0);
-  return { expected: unknown > 0 ? null : expected, fromVendorAverage, unknown, ceiling };
+  return {
+    expected: unknown > 0 ? null : expected,
+    fromVendorAverage,
+    ...(fromOtherModels > 0 ? { fromOtherModels } : {}),
+    unknown,
+    ceiling,
+  };
 }
+
+/** What `max_cost_usd` of a scenario counts for: each arm and each model on its own. */
+const capKey = (run: PlannedRun) =>
+  [run.vendor, run.scenario.file, run.ablate ?? "", run.model ?? ""].join("\0");
 
 // ---------- execution ----------
 
@@ -140,6 +162,8 @@ export interface RunRecord {
   index: number;
   /** Ablation arm: id of the component taken out. */
   ablated?: string;
+  /** The model asked for; absent: the vendor's default. */
+  model?: string;
   /** `skipped`: not started, because a cost limit was reached or the batch was stopped. */
   status: RunOutcome["status"] | "skipped";
   error?: string;
@@ -242,6 +266,7 @@ function skippedRecord(run: PlannedRun, reason: string): RunRecord {
     vendor: run.vendor,
     index: run.index,
     ...(run.ablate ? { ablated: run.ablate } : {}),
+    ...(run.model ? { model: run.model } : {}),
     status: "skipped",
     error: reason,
     startedAt: new Date().toISOString(),
@@ -315,7 +340,7 @@ async function executeOne(
         prompt: scenario.prompt,
         workdir: ws.dir,
         prepared: () => ws.settle(),
-        ...(scenario.model ? { model: scenario.model } : {}),
+        ...(run.model ? { model: run.model } : {}),
         maxTurns: scenario.max_turns,
         ...(maxCostUsd !== undefined ? { maxCostUsd } : {}),
         timeoutSeconds: scenario.timeout_seconds,
@@ -401,6 +426,7 @@ async function executeOne(
       vendor: run.vendor,
       index: run.index,
       ...(run.ablate ? { ablated: run.ablate } : {}),
+      ...(run.model ? { model: run.model } : {}),
       status: outcome.status,
       ...(outcome.error ? { error: outcome.error } : {}),
       startedAt: startedAt.toISOString(),
@@ -482,8 +508,7 @@ export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<Ba
     while (next < plan.runs.length) {
       const i = next++;
       const run = plan.runs[i] as PlannedRun;
-      // An ablation arm is a scenario of its own for `max_cost_usd`.
-      const key = `${run.vendor}\0${run.scenario.file}\0${run.ablate ?? ""}`;
+      const key = capKey(run);
       const cap = run.scenario.scenario.max_cost_usd;
       /** Runs it within what is left of both limits, and counts its cost. */
       const attempt = async (): Promise<RunRecord> => {
@@ -564,6 +589,7 @@ export interface ScenarioSummary {
   vendor: string;
   /** Ablation arm: id of the component taken out. */
   ablated?: string;
+  model?: string;
   runs: number;
   /** Runs that ran (not skipped). */
   ran: number;
@@ -575,13 +601,13 @@ export interface ScenarioSummary {
 }
 
 /**
- * Per scenario, vendor and ablation arm: mean score against the threshold,
+ * Per scenario, vendor, model and ablation arm: mean score against the threshold,
  * and how each grader fared.
  */
 export function summarize(records: readonly RunRecord[], threshold = 1): ScenarioSummary[] {
   const groups = new Map<string, RunRecord[]>();
   for (const r of records) {
-    const key = `${r.dataset}\0${r.scenario}\0${r.vendor}\0${r.ablated ?? ""}`;
+    const key = [r.dataset, r.scenario, r.vendor, r.ablated ?? "", r.model ?? ""].join("\0");
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
   return [...groups.values()].map((runs) => {
@@ -610,6 +636,7 @@ export function summarize(records: readonly RunRecord[], threshold = 1): Scenari
       file: first.file,
       vendor: first.vendor,
       ...(first.ablated ? { ablated: first.ablated } : {}),
+      ...(first.model ? { model: first.model } : {}),
       runs: runs.length,
       ran: ran.length,
       score,
