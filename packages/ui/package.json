@@ -9,7 +9,8 @@
     "build": "vite build",
     "dev": "vite",
     "snapshot": "tsx scripts/snapshot.ts",
-    "shot": "tsx scripts/shot.ts"
+    "shot": "tsx scripts/shot.ts",
+    "gif": "tsx scripts/gif.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",
@@ -31,6 +32,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "gifenc": "1.0.3",
     "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.4"
