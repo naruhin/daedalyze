@@ -15,6 +15,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   the header of a skill or an agent.
 - `security/unrestricted-shell` also warns about a skill or command of Claude Code whose `allowed-tools` names the whole `Bash` or `PowerShell`.
   Claude Code applies the field in `-p` even in a folder nobody has trusted.
+- Claude Code: `allowedMcpServers`, `deniedMcpServers` and `allowManagedMcpServersOnly` count. A server they keep out is shown as not loaded, with
+  the reason, and its tools are no longer in the budget.
 - The README shows `dz run --base`: whether a change of the harness made the work better or worse.
 
 ## 0.4.1 (2026-12-26)
