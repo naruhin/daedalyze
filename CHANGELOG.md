@@ -6,8 +6,10 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 ## Unreleased
 
 - A file with `<|endoftext|>` or `<|endofprompt|>` in it no longer ends `dz scan` and other commands that count tokens with an error. It counts as text.
-- Experimental: `DAEDALYZE_TOKENS=blood` counts tokens with a module written in the language Blood. It gives the same numbers in less time, above all
-  on a file with a very long word. Off unless you set it. See [the details](docs/CLI.md#experimental-the-token-counter-in-blood).
+- Tokens are counted about 35 times as fast, with the same numbers. A file with a long line of `─`, or with Chinese text without punctuation, no longer
+  holds up `dz` for seconds. See [the measurements](README.md#how-fast-it-counts).
+- Experimental: `DAEDALYZE_TOKENS=blood` counts them with a module written in the language Blood, which is a little faster still. Off unless you set it. See
+  [the details](docs/CLI.md#experimental-the-token-counter-in-blood).
 - The GitHub Action is a smaller download: 4.9 MB in place of 8.2 MB.
 
 ## 0.6.2 (2027-01-01)

@@ -19,6 +19,7 @@
     "daedalyze": "tsx packages/cli/src/bin.ts",
     "dz": "tsx packages/cli/src/bin.ts",
     "site": "tsx scripts/build-site.ts",
+    "bench:tokens": "tsx scripts/bench-tokens.ts",
     "build:packages": "tsx scripts/build-packages.ts",
     "smoke:packages": "tsx scripts/smoke-packages.ts",
     "release:version": "tsx scripts/set-version.ts",

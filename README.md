@@ -262,6 +262,35 @@ In the web UI and the IDEs the same is behind **New**.
 The size of the tools of an MCP server is in no file, only the running server knows it. `dz budget --measure-mcp` shows what it would
 start, and once you agree asks the servers and [remembers the answer](docs/CLI.md#budget).
 
+### How fast it counts
+
+Every number above rests on counting tokens, so that has to be quick. Up to 0.6.2 `dz` counted with
+[js-tiktoken](https://github.com/dqbd/tiktoken). The next release has a counter of its own, in TypeScript: the same numbers, about 35 times sooner. A
+long line of `─`, or Chinese text without punctuation, no longer holds it up for seconds.
+
+<img src="docs/assets/screens/token-bench.svg" alt="Counting 214,198 tokens takes js-tiktoken 2.2 s, the counter in TypeScript 65 ms and the same algorithm in Blood 43 ms. For a word of 20,000 letters it is 17 s, 3.7 ms and 1.5 ms" width="880">
+
+- **Most of the gain is the algorithm.** js-tiktoken looks through all pairs of a word again after each merge; a heap knows the next one.
+- **The same in [Blood](https://github.com/anomalyco/blood)**, a new language, compiled to 10 KB of WebAssembly, merges 2.4 times as fast again. It is an
+  experiment and off by default: [`DAEDALYZE_TOKENS=blood`](docs/CLI.md#experimental-the-token-counter-in-blood) switches it on.
+- **The numbers are the same.** All three agree on over 500,000 random texts, and the tests compare them on every change.
+
+<details>
+<summary>The numbers as a table, and how they were measured</summary>
+<br>
+
+| Counter               | The docs, 0.96 MB | With loading, once | A line of 2,000 `─` | A word of 20,000 letters |
+| --------------------- | ----------------: | -----------------: | ------------------: | -----------------------: |
+| js-tiktoken 1.0.21    |             2.2 s |              2.6 s |               2.1 s |                     17 s |
+| TypeScript            |             65 ms |             141 ms |             0.84 ms |                   3.7 ms |
+| Blood 0.0.30, in Wasm |             43 ms |             122 ms |             0.33 ms |                   1.5 ms |
+
+One desktop computer with Windows and Node.js 22.21, on 2027-01-02. The text is the Markdown in `docs/` of version 0.6.2. TypeScript and Blood are medians of five processes;
+js-tiktoken ran in one, and the long words only once. A whole command does more than count, so it gains less.
+`pnpm bench:tokens` in this repository measures it on your machine and draws the picture again.
+
+</details>
+
 ### What was never used
 
 `dz trace import` reads the logs of your past sessions, `dz coverage` says which components they used, and `dz optimize`

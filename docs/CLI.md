@@ -541,7 +541,7 @@ DAEDALYZE_TOKENS=blood dz scan          # PowerShell: $env:DAEDALYZE_TOKENS = "b
 ```
 
 - The local estimate is then counted by a small WebAssembly module written in [Blood](https://github.com/anomalyco/blood). The numbers are the
-  same; it is faster, above all on a file with a very long word, such as a key or an image in base64, where the usual counter takes seconds.
+  same, and it takes about a third less time than the usual counter ([measured](../README.md#how-fast-it-counts)). On a small harness you will not notice.
 - It works for every command that counts locally. `--tokens api` is not affected.
 - The module comes compiled, so you need nothing else. It cannot reach files or the network: it only gets the text to count.
 - If it fails, `dz` says so once on stderr and goes on with the usual counter.

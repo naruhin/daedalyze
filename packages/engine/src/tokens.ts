@@ -3,9 +3,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import type { TokenCount } from "@daedalyze/ir";
-import { Tiktoken } from "js-tiktoken/lite";
-import o200kBase from "js-tiktoken/ranks/o200k_base";
 import { bloodTokens } from "./tokens-blood.ts";
+import { o200kTokens } from "./tokens-o200k.ts";
 
 /** Counts tokens of texts. `method` goes into every reported number. */
 export interface TokenCounter {
@@ -15,13 +14,13 @@ export interface TokenCounter {
   count(texts: readonly string[]): Promise<number[]>;
 }
 
-/** Loading the tables takes most of a second and blocks the process; they never change, so once is enough. */
-let o200k: Tiktoken | undefined;
+/** The tables never change, so loading them once is enough. */
+let o200k: ((text: string) => number) | undefined;
 let blood: ((text: string) => number) | undefined;
 let bloodFailed = false;
 
 /**
- * Local estimate with the `o200k_base` encoding of js-tiktoken. It is the
+ * Local estimate with the encoding `o200k_base`. It is the
  * tokenizer of current OpenAI models, so it is close for Codex; for Claude it
  * undercounts (roughly 15-20% on prose, more on code and non-English text).
  * Reports carry `method: "local"` and must present it as approximate.
@@ -43,14 +42,12 @@ export function localCounter(): TokenCounter {
           bloodFailed = true;
           const reason = error instanceof Error ? error.message : String(error);
           process.stderr.write(
-            `the experimental token counter failed (${reason}); counting with js-tiktoken\n`,
+            `the experimental token counter failed (${reason}); using the usual one\n`,
           );
         }
       }
-      o200k ??= new Tiktoken(o200kBase);
-      const enc = o200k;
-      // Nothing allowed, nothing forbidden: `<|endoftext|>` in a file is text like any other.
-      return texts.map((text) => (text === "" ? 0 : enc.encode(text, [], []).length));
+      o200k ??= o200kTokens();
+      return texts.map(o200k);
     },
   };
 }
