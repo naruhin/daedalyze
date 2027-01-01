@@ -216,8 +216,7 @@ function place(n: LiveNode, home: Point): Point {
   return { x: home.x + Math.cos(turn) * far * 1.4, y: home.y + Math.sin(turn) * far };
 }
 
-/** The curve between two nodes, from rim to rim. */
-/** From rim to rim, a little bent. */
+/** The curve between two nodes, from rim to rim, a little bent. */
 export function curve(from: Round, to: Round): { a: Point; c: Point; b: Point } {
   const dx = to.x - from.x;
   const dy = to.y - from.y;

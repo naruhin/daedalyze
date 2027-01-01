@@ -1,9 +1,18 @@
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { encodeProjectDir } from "@daedalyze/adapter-claude-code";
-import { afterAll, describe, expect, it } from "vitest";
+import { JsonlTail } from "@daedalyze/adapter-kit";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { ErrorCodes, HarnessService, type LiveEventsResult, serveHttp } from "../src/index.ts";
 import { waitingFirst } from "../src/live.ts";
 import { crewOf } from "../src/live-crew.ts";
@@ -286,6 +295,94 @@ describe("live sessions", () => {
       .toBe(undefined);
     t.end();
     expect(await crew()).toEqual([]);
+    await t.service.close();
+  });
+
+  it("starts over for a correction only when it changes what was called", async () => {
+    const t = setup();
+    const line = (type: string, fields: object) =>
+      appendFileSync(
+        t.log,
+        `${JSON.stringify({ type, sessionId: "s1", cwd: t.repo, ...fields })}\n`,
+      );
+    const ts = (n: number) => new Date(1_800_000_100_000 + n * 1000).toISOString();
+    const reply = (n: number, id: string, content: object, output_tokens: number) =>
+      line("assistant", {
+        timestamp: ts(n),
+        message: { id, model: "x", content: [content], usage: { input_tokens: 1, output_tokens } },
+      });
+    const use = (id: string, name: string, input: object) => ({
+      type: "tool_use",
+      id,
+      name,
+      input,
+    });
+    const fold = vi.spyOn(LiveModel.prototype, "fold");
+    /** What was called, and the types of the events that were folded for it. */
+    const crew = async () => {
+      await new Promise((done) => setTimeout(done, 250));
+      fold.mockClear();
+      const [first] = (await t.service.liveCrews()).crews;
+      const types = fold.mock.calls.flatMap(([events]) => events.map((e) => e.event.type));
+      return { calls: first?.members.map((m) => [m.label, m.uses, m.state]), types };
+    };
+    t.prompt();
+    reply(1, "a", use("a1", "Bash", { command: "ls" }), 1);
+    expect((await crew()).calls).toEqual([["Bash", 1, "open"]]);
+
+    // The rest of the same reply: its tokens were not complete before.
+    reply(2, "a", use("a2", "Read", { file_path: "x.ts" }), 90);
+    const more = await crew();
+    expect(more.calls).toEqual([
+      ["Bash", 1, "open"],
+      ["Read", 1, "open"],
+    ]);
+    expect(more.types).toEqual(["tool.call"]);
+
+    // The id of a subagent comes with its result, and says which run was meant.
+    reply(3, "b", use("b1", "Agent", { subagent_type: "Explore", prompt: "p" }), 5);
+    await crew();
+    line("user", {
+      timestamp: ts(4),
+      message: { content: [{ type: "tool_result", tool_use_id: "b1", content: "fine" }] },
+      toolUseResult: { agentId: "x1", agentType: "Explore" },
+    });
+    const returned = await crew();
+    expect(returned.types).toContain("prompt.submitted");
+    expect(returned.calls).toContainEqual(["Explore", 1, undefined]);
+    fold.mockRestore();
+    await t.service.close();
+  });
+
+  it("tells what the others have called when the log of one cannot be read", async () => {
+    const t = setup();
+    t.prompt();
+    t.call("Bash", { command: "ls" });
+    const other = join(t.log, "..", "s2.jsonl");
+    writeFileSync(other, readFileSync(t.log, "utf8").replaceAll('"s1"', '"s2"'));
+    writeFileSync(
+      join(t.home, ".claude", "sessions", `${process.ppid}.json`),
+      JSON.stringify({ sessionId: "s2", cwd: t.repo, startedAt: Date.now(), status: "busy" }),
+    );
+    const calls = async () =>
+      Object.fromEntries((await t.service.liveCrews()).crews.map((c) => [c.sessionId, c.calls]));
+    expect(await calls()).toEqual({ s1: 1, s2: 1 });
+
+    const real = JsonlTail.prototype.read;
+    const broken = vi.spyOn(JsonlTail.prototype, "read").mockImplementation(function (
+      this: JsonlTail,
+      limit?: number,
+    ) {
+      return this.file.endsWith("s2.jsonl")
+        ? Promise.reject(new Error("EBUSY"))
+        : real.call(this, limit);
+    });
+    t.call("Read", { file_path: "x.ts" });
+    // What is known of it stays.
+    // Once, after the time in which a log is not read again: a second try would not read it.
+    await new Promise((done) => setTimeout(done, 250));
+    expect(await calls()).toEqual({ s1: 2, s2: 1 });
+    broken.mockRestore();
     await t.service.close();
   });
 

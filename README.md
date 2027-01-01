@@ -378,8 +378,8 @@ It only reads the log and stores nothing.
   of a past session too.
 - **As much as you want to see**: everything, what is in use, what is used a lot, or only the few components that do
   most of the work.
-- **A map of running sessions**: an island for each one. You see at a glance who works, who waits for your answer and who
-  was left an hour ago.
+- **A map of running sessions**, each with the tools, skills and subagents it has called. You see at a glance who works,
+  who waits for your answer and who was left an hour ago.
 - **17 looks**, and [a way to make your own](docs/LOOKS.md): `/look-create` in a clone of this repository.
 
 <a href="https://naruhin.github.io/daedalyze/demo/?route=live&amp;vendor=claude-code&amp;session=demo"><img src="docs/assets/screens/live.gif" alt="The Live screen: the main agent, its tools, skills and a subagent on a map, next to a feed with the tokens of each call" width="700"></a>
