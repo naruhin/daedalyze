@@ -57,14 +57,23 @@ interface Followed {
   /** Names one run of revisions; a new one makes every cursor given out before start over. */
   epoch: string;
   rev: number;
-  /** By `seq`, in the order of their last change. */
-  events: Map<number, { rev: number; event: TraceEvent; text?: string; run?: RunName }>;
-  /** The events up to a revision, folded; only for who asks what the session has called. */
-  folded?: { model: LiveModel; epoch: string; rev: number; size: number };
+  /** By `seq`, in the order of their last change; `first`: the revision it came with. */
+  events: Map<
+    number,
+    { rev: number; first: number; event: TraceEvent; text?: string; run?: RunName }
+  >;
+  /**
+   * The events up to a revision, folded; only for who asks what the session has called.
+   * Its tokens may be those from before a correction.
+   */
+  folded?: { model: LiveModel; epoch: string; rev: number };
   readAt: number;
   reading?: Promise<void>;
   askedAt: number;
 }
+
+/** Corrected later, these change tokens, a decision or a version: nothing of what a session has called. */
+const NO_CALLS = new Set<TraceEvent["type"]>(["model.call", "hook.fired", "session.start"]);
 
 /** Longest name of a subagent run or of a group of them. */
 const NAME = 60;
@@ -171,12 +180,20 @@ export class LiveSessions {
     const crews: LiveCrew[] = [];
     // One after the other: the log of a long session is large when it is read for the first time.
     for (const { vendor, sessionId, started } of (await this.running()).sessions) {
-      const entry = started ? await this.entry({ vendor, sessionId }) : undefined;
-      if (!entry) continue;
-      await this.read(entry);
-      crews.push(crewOf(await this.fold(entry), entry.info, Date.now()));
+      const crew = started ? await this.crew({ vendor, sessionId }) : undefined;
+      if (crew) crews.push(crew);
     }
     return { crews };
+  }
+
+  /** Of one session; a log that cannot be read now must not cost the others theirs. */
+  private async crew(ref: SessionRef): Promise<LiveCrew | undefined> {
+    const entry = await this.entry(ref).catch(() => undefined);
+    if (!entry) return undefined;
+    const model = await this.read(entry)
+      .then(() => this.fold(entry))
+      .catch(() => entry.folded?.model);
+    return model && crewOf(model, entry.info, Date.now());
   }
 
   private async fold(entry: Followed): Promise<LiveModel> {
@@ -185,8 +202,9 @@ export class LiveSessions {
     const known = entry.folded?.epoch === epoch ? entry.folded : undefined;
     const since = known?.rev ?? 0;
     const fresh = [...events].filter(([, e]) => e.rev > since);
-    // An event that changed cannot be taken back out of the model: all of them once more.
-    const goesOn = known && known.size + fresh.length === events.size;
+    const corrected = fresh.filter(([, e]) => e.first <= since);
+    // An event cannot be taken back out of the model: all of them once more, if it matters here.
+    const goesOn = known && corrected.every(([, e]) => NO_CALLS.has(e.event.type));
     const model = goesOn
       ? known.model
       : new LiveModel(
@@ -194,13 +212,15 @@ export class LiveSessions {
           entry.info.vendor,
         );
     model.fold(
-      (goesOn ? fresh : [...events]).map(([seq, { event, run }]) => ({
-        seq,
-        event,
-        ...(run ? { run } : {}),
-      })),
+      (goesOn ? fresh.filter(([, e]) => e.first > since) : [...events]).map(
+        ([seq, { event, run }]) => ({
+          seq,
+          event,
+          ...(run ? { run } : {}),
+        }),
+      ),
     );
-    entry.folded = { model, epoch, rev, size: events.size };
+    entry.folded = { model, epoch, rev };
     return model;
   }
 
@@ -306,7 +326,8 @@ export class LiveSessions {
       entry.follower = undefined;
     } else
       stored?.forEach((event, seq) => {
-        entry.events.set(seq, { rev: ++entry.rev, event });
+        const rev = ++entry.rev;
+        entry.events.set(seq, { rev, first: rev, event });
       });
     const start = [...entry.events.values()].find((e) => e.event.type === "session.start")?.event;
     if (start?.type === "session.start") {
@@ -388,10 +409,13 @@ export class LiveSessions {
       },
     );
     batch.events.forEach(({ seq, text, run }, i) => {
+      const rev = ++entry.rev;
+      const first = entry.events.get(seq)?.first ?? rev;
       // Deleted first: a changed event moves to the end of the map.
       entry.events.delete(seq);
       entry.events.set(seq, {
-        rev: ++entry.rev,
+        rev,
+        first,
         event: events[i] as TraceEvent,
         ...(entry.texts && text ? { text: callText(text, paths) } : {}),
         ...(run ? { run: named(run) } : {}),
