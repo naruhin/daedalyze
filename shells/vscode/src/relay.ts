@@ -33,6 +33,7 @@ export const METHODS = [
   "trends/compare",
   "trace/import",
   "live/list",
+  "live/crews",
   "live/limits",
   "live/events",
   "tests/get",

@@ -20,10 +20,12 @@ import {
   contextParts,
   type Effect,
   type FeedEvent,
+  fullness,
   headroomOf,
   isQuiet,
   LiveModel,
   type LiveNode,
+  lastFailed,
   type NodeKey,
   openCalls,
   runsAround,
@@ -545,6 +547,36 @@ describe("Room before a compaction", () => {
     expect(headroomOf(m, main(m), [])).toBeUndefined();
     m.fold(log([cut(62_000), reply(10_000, 10)], 6));
     expect(headroomOf(m, main(m), past)).toMatchObject({ own: true, limit: 60_000, left: 50_000 });
+  });
+
+  it("is told as a share for the weather: nothing while nobody knows the limit", () => {
+    const m = model();
+    const full = (limits: typeof past) => fullness(m, session(), T0, limits);
+    expect(full(past)).toBe(0);
+    m.fold(log([reply(80_000, 10)]));
+    expect(full([])).toBe(0);
+    expect(full(past)).toBeCloseTo(0.8);
+    m.fold(log([reply(130_000, 10)], 5));
+    expect(full(past)).toBe(1);
+  });
+});
+
+describe("Components whose last call failed", () => {
+  const fail = (id: string, status: string) => ({ ...result(id, "Bash", 10), status });
+
+  it("are those until a later call succeeds", () => {
+    const m = model();
+    m.fold(log([call("a", "Bash"), fail("a", "error"), call("b", "Read"), result("b", "Read", 9)]));
+    const [key] = [...lastFailed(m).keys()];
+    expect([...lastFailed(m).values()]).toEqual(["a"]);
+    expect(m.nodes.get(key as NodeKey)?.label).toBe("Bash");
+    // The next call runs: nobody knows yet.
+    m.fold(log([call("c", "Bash")], 10));
+    expect(lastFailed(m).size).toBe(1);
+    m.fold(log([fail("c", "error")], 20));
+    expect([...lastFailed(m).values()]).toEqual(["c"]);
+    m.fold(log([call("d", "Bash"), result("d", "Bash", 9)], 30));
+    expect(lastFailed(m).size).toBe(0);
   });
 });
 

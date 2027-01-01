@@ -49,8 +49,15 @@ const lookOf = (name: string): Look | undefined =>
     ? new Template()
     : makeLook(LOOKS.find((l) => l.value === name)?.value ?? "classic");
 
+interface Shown {
+  /** How full the context is, 0 to 1, for the weather of a look. */
+  fill: number;
+  /** These tools instead of the kinds. */
+  tools: readonly string[] | undefined;
+}
+
 /** Draws the sheet into `root`, and goes on unless reduced motion is asked for. */
-export function showSheet(root: HTMLElement, name: string, tools?: readonly string[]): void {
+export function showSheet(root: HTMLElement, name: string, shown: Shown): void {
   const look = lookOf(name);
   if (!look) {
     const names = LOOKS.filter((l) => l.value !== "classic").map((l) => l.value);
@@ -62,19 +69,14 @@ export function showSheet(root: HTMLElement, name: string, tools?: readonly stri
   root.replaceChildren(cv);
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const frame = (now: number) => {
-    draw(cv, look, still ? 0 : now, still, tools);
+    draw(cv, look, still ? 0 : now, still, shown);
     if (!still) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 }
 
-function draw(
-  cv: HTMLCanvasElement,
-  look: Look,
-  now: number,
-  still: boolean,
-  tools?: readonly string[],
-): void {
+function draw(cv: HTMLCanvasElement, look: Look, now: number, still: boolean, shown: Shown): void {
+  const { fill, tools } = shown;
   const kinds = tools ?? KINDS;
   const ctx = cv.getContext("2d");
   if (!ctx) return;
@@ -127,7 +129,8 @@ function draw(
       const key = tools ? `t:${name}` : `${name}${at}`;
       if (active) drops.push({ ...p, color, key });
       const alpha = 0.38 + 0.62 * lit;
-      const rest = { uses: lit * 9, spin: active ? now : 0, now, px: 1, tones: colors, sun };
+      const own = { uses: lit * 9, spin: active ? now : 0, failed: false };
+      const rest = { ...own, now, px: 1, tones: colors, sun };
       const ink = look.body({ ctx, p, r, key, kind, main, color, lit, alpha, active, ...rest });
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = alpha;
@@ -139,7 +142,7 @@ function draw(
     const color = colors.kind("agent");
     const ms = look.squeezeMs ?? SQUEEZE_MS;
     const rest = { key: "squeeze", kind: "agent", main: true, uses: 0, color, lit: 1, alpha: 1 };
-    const time = { active: true, spin: now, now, px: 1, tones: colors, sun };
+    const time = { active: true, failed: false, spin: now, now, px: 1, tones: colors, sun };
     ctx.save();
     look.body({ ctx, p, r: 34, ...rest, ...time });
     ctx.restore();
@@ -170,5 +173,5 @@ function draw(
   }
   const lights = ["agent", "mcpServer", "instruction", "skill", "hook"].map(colors.kind);
   const view = { x: 0, y: 0, k: 1 };
-  look.under({ ctx, size, view, tones: colors, lights, drops, main: sun, now, busy: 1 });
+  look.under({ ctx, size, view, tones: colors, lights, drops, main: sun, now, busy: 1, fill });
 }

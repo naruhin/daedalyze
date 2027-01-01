@@ -54,6 +54,7 @@ import {
   isHeld,
   isQuiet,
   type LiveNode,
+  lastFailed,
   type NodeKey,
   openCalls,
   type Run,
@@ -79,6 +80,8 @@ interface Props {
   detail?: Detail;
   alerts?: readonly Alert[];
   works?: readonly Work[];
+  /** How full the context of the main agent is, 0..1. */
+  fill?: number;
   /** A click on a work that opens something. */
   onWork?: (work: Work) => void;
 }
@@ -94,14 +97,14 @@ interface Cover {
 
 type Round = Point & { r: number };
 
-interface LiveColors extends Colors {
+export interface LiveColors extends Colors {
   error: string;
   warn: string;
   ok: string;
   info: string;
   parts: Record<string, string>;
   /** Of a node: that of its kind, or an agent's own once it works. */
-  of: (node: LiveNode) => string;
+  of: (node: Pick<LiveNode, "kind" | "tint">) => string;
   dark: boolean;
 }
 
@@ -214,7 +217,8 @@ function place(n: LiveNode, home: Point): Point {
 }
 
 /** The curve between two nodes, from rim to rim. */
-function curve(from: Round, to: Round): { a: Point; c: Point; b: Point } {
+/** From rim to rim, a little bent. */
+export function curve(from: Round, to: Round): { a: Point; c: Point; b: Point } {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const d = Math.hypot(dx, dy) || 1;
@@ -253,6 +257,8 @@ const NEAR = 1.3;
 const TOLD_MS = 4000;
 /** The scenery of a look starts and stops this softly. */
 const BUSY_MS = 400;
+/** And its weather changes this slowly. */
+const WEATHER_MS = 1600;
 /** Between two rings of runs around an agent, in pixels of the screen. */
 const RING_GAP = 10;
 
@@ -268,6 +274,11 @@ export function LiveCanvas(props: Props) {
     /** Time the session has worked, for the scenery, and how much it works now, 0..1. */
     flow: 0,
     busy: 0,
+    /** How full the context is, as the scenery shows it. */
+    fill: undefined as number | undefined,
+    /** Per component whose last call failed: that call. And those the user has opened. */
+    failed: new Map<NodeKey, string>(),
+    opened: new Set<string>(),
     /** Per node: time it has worked. */
     spin: new Map<string, number>(),
     /** Per link: its last answer, and since when that is seen. */
@@ -337,6 +348,9 @@ export function LiveCanvas(props: Props) {
     const { model } = s.props.feed;
     const nodes = chosen();
     s.nodes = nodes;
+    s.failed = lastFailed(model);
+    const open = s.props.selected && s.failed.get(s.props.selected);
+    if (open) s.opened.add(open);
     const here = new Set(nodes.map((n) => n.key));
     const edges = [...model.edges.values()].filter((e) => here.has(e.from) && here.has(e.to));
     const shape = `${nodes.map((n) => n.key).join("|")}#${edges.length}`;
@@ -420,6 +434,8 @@ export function LiveCanvas(props: Props) {
     s.lit.clear();
     s.told.clear();
     s.recent.clear();
+    s.opened.clear();
+    s.fill = undefined;
     s.shape = "";
     s.placed = false;
     const off = feed.onEffects((effects, jump) => {
@@ -457,7 +473,7 @@ export function LiveCanvas(props: Props) {
   });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: redraw on these
-  useEffect(() => wake(false), [props.selected, props.alerts, props.works]);
+  useEffect(() => wake(false), [props.selected, props.alerts, props.works, props.fill]);
 
   // Another level: everything it leaves is on screen again.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of the level
@@ -1050,6 +1066,7 @@ export function LiveCanvas(props: Props) {
           alpha,
           active,
           spin,
+          failed: s.failed.has(n.key) && !s.opened.has(s.failed.get(n.key) as string),
           now: s.flow,
           px,
           tones: c,
@@ -1342,6 +1359,7 @@ export function LiveCanvas(props: Props) {
           alpha,
           active,
           spin,
+          failed: false,
           now: s.flow,
           px,
           tones: c,
@@ -1527,7 +1545,13 @@ export function LiveCanvas(props: Props) {
       const step = still ? 1 : Math.min(passed / BUSY_MS, 1);
       s.busy = Math.abs(to - s.busy) < 0.01 ? to : s.busy + (to - s.busy) * step;
       if (!still) s.flow += passed * s.busy;
-      if (s.busy > 0) ambient = true;
+      const full = s.props.fill ?? 0;
+      s.fill ??= full;
+      s.fill =
+        still || Math.abs(full - s.fill) < 0.002
+          ? full
+          : s.fill + (full - s.fill) * Math.min(passed / WEATHER_MS, 1);
+      if (s.busy > 0 || s.fill !== full) ambient = true;
       look.under({
         ctx,
         size: s.size,
@@ -1539,6 +1563,7 @@ export function LiveCanvas(props: Props) {
         top: s.top,
         now: s.flow,
         busy: s.busy,
+        fill: s.fill,
       });
     }
     return ambient;

@@ -2,7 +2,9 @@
  * Blocks: a small world of cubes, seen from above at an angle, as in films that show how
  * an engine works. Every kind of component is a machine of its own. A machine pumps and
  * smokes only while it works; cargo rides along a belt only while a call waits for its
- * answer. Without a call the belt is only a path in the grass.
+ * answer. Without a call the belt is only a path in the grass. The smoke of a machine whose
+ * last call failed is red until the user opens it. It gets dark while the context fills up,
+ * and a storm comes before a compaction.
  */
 import type { Point } from "../../graph/draw.ts";
 import { hash01 } from "../../graph/sim.ts";
@@ -23,6 +25,7 @@ import {
   signals,
   type Way,
 } from "./look.ts";
+import { bolt, daylight, flash, rain, weatherOf } from "./weather.ts";
 
 /** Side of the piece of ground that repeats; a block of the ground is 32 by 16. */
 const TILE = 1280;
@@ -340,7 +343,7 @@ export class Blocks implements Look {
   }
 
   body(b: Body): undefined {
-    const { ctx, p, r, key, kind, main, uses, color, lit, alpha, active, spin, px } = b;
+    const { ctx, p, r, key, kind, main, uses, color, lit, alpha, active, spin, px, failed } = b;
     const machine = MACHINES[kind] ?? BUILDINGS[kind] ?? CRATE;
     const frame = active ? Math.floor(spin / FRAME_MS) % FRAMES : -1;
     const wide = r * (main ? 1.75 : 1.9);
@@ -388,7 +391,12 @@ export class Blocks implements Look {
           "#d9a05b",
         );
       }
-    if (active) smoke(ctx, { x: p.x + r * 0.35, y: p.y - r * 0.75 }, hash01(key), spin, seen, px);
+    if (active || failed) {
+      // It rises with the work: after a failed call it hangs there, left of the sign with the count.
+      const top = { x: p.x + r * (failed ? -0.1 : 0.35), y: p.y - r * 0.75 };
+      const smoke = { seed: hash01(key), time: spin, alpha: seen, px };
+      puffs(ctx, top, failed ? { ...smoke, ...FIRE, px: px * 1.5 } : smoke);
+    }
     return undefined;
   }
 
@@ -398,7 +406,7 @@ export class Blocks implements Look {
     return this.pictures.get(name);
   }
 
-  under({ ctx, size, view, drops, now, busy }: Scene): void {
+  under({ ctx, size, view, drops, now, busy, fill }: Scene): void {
     const layer = this.layers.get("scene", size, 2560);
     if (!layer) return;
     const { ctx: s, cv } = layer;
@@ -419,10 +427,16 @@ export class Blocks implements Look {
       s.fillStyle = pattern;
       s.fillRect(0, 0, w, h);
     }
+    const weather = weatherOf(fill);
+    const air = { w, h, scale, view, now, busy };
+    daylight(s, air, weather);
     for (const drop of drops)
       light(s, { x: drop.x * scale, y: drop.y * scale }, 120 * scale, "#fffbe0", 0.55);
-    this.sky(s, scale, { size, view, now });
-    // Evening while nothing runs.
+    this.sky(s, scale, { size, view, now }, weather.storm);
+    rain(s, air, weather.storm);
+    const { which, bright } = flash(air, weather.storm);
+    bolt(s, air, which, bright);
+    // Paler while nothing runs.
     s.globalAlpha = 0.2 * (1 - busy);
     s.fillStyle = "#33507e";
     s.fillRect(0, 0, w, h);
@@ -435,6 +449,7 @@ export class Blocks implements Look {
     s: CanvasRenderingContext2D,
     scale: number,
     { size, view, now }: Pick<Scene, "size" | "view" | "now">,
+    storm: number,
   ): void {
     const k = view.k * scale;
     const [x0, y0] = [(size.w / 2 + view.x) * scale, (size.h / 2 + view.y) * scale];
@@ -453,7 +468,14 @@ export class Blocks implements Look {
         if (dice(seed, 6) > seen) continue;
         const x = (i + 0.7 * dice(seed, 1)) * wide + drift;
         const y = (j + 0.6 * dice(seed, 3)) * high;
-        cloud(s, { x: x * k + x0, y: y * k + y0 }, (11 + dice(seed, 4) * 9) * unit, seed);
+        const [at, size] = [{ x: x * k + x0, y: y * k + y0 }, (11 + dice(seed, 4) * 9) * unit];
+        cloud(s, at, size, seed, { storm, alpha: 1 });
+        // A storm brings a second one for each.
+        if (storm > 0)
+          cloud(s, { x: at.x + wide * k * 0.45, y: at.y + high * k * 0.5 }, size * 1.2, seed + 3, {
+            storm,
+            alpha: storm,
+          });
       }
     }
   }
@@ -463,7 +485,7 @@ export class Blocks implements Look {
 const SKY: Point = { x: 620, y: 330 };
 
 /** A flat square on the ground, seen at the angle of the blocks. */
-function plate(ctx: CanvasRenderingContext2D, p: Point, half: number): void {
+export function plate(ctx: CanvasRenderingContext2D, p: Point, half: number): void {
   ctx.beginPath();
   ctx.moveTo(p.x, p.y - half / 2);
   ctx.lineTo(p.x + half, p.y);
@@ -473,7 +495,7 @@ function plate(ctx: CanvasRenderingContext2D, p: Point, half: number): void {
 }
 
 /** A cube that stands with the middle of its bottom on a place. */
-function cube(
+export function cube(
   ctx: CanvasRenderingContext2D,
   { x, y }: Point,
   half: number,
@@ -508,45 +530,57 @@ function cube(
   ]);
 }
 
+/** The smoke of a machine whose last call failed. */
+const FIRE = { alpha: 1, color: "#ff3b2b", count: 6, fade: 0.45 };
+
+interface Smoke {
+  seed: number;
+  time: number;
+  alpha: number;
+  px: number;
+  color?: string;
+  count?: number;
+  /** Below 1 it stays thick for longer. */
+  fade?: number;
+}
+
 /** Small cubes that rise from a machine and get thinner. */
-function smoke(
+function puffs(
   ctx: CanvasRenderingContext2D,
   p: Point,
-  seed: number,
-  spin: number,
-  alpha: number,
-  px: number,
+  { seed, time, alpha, px, color = "#ffffff", count = 4, fade = 1 }: Smoke,
 ): void {
-  for (let i = 0; i < 4; i++) {
-    const t = (spin / 1500 + i / 4 + seed) % 1;
-    ctx.globalAlpha = alpha * 0.85 * (1 - t) * Math.min(t * 6, 1);
+  for (let i = 0; i < count; i++) {
+    const t = (time / 1500 + i / count + seed) % 1;
+    ctx.globalAlpha = alpha * 0.85 * (1 - t) ** fade * Math.min(t * 6, 1);
     const sway = Math.sin(t * 5 + i * 2) * 4 * px;
-    cube(ctx, { x: p.x + sway, y: p.y - t * 30 * px }, (2.2 + t * 3.6) * px, "#ffffff");
+    cube(ctx, { x: p.x + sway, y: p.y - t * 30 * px }, (2.2 + t * 3.6) * px, color);
   }
   ctx.globalAlpha = alpha;
 }
 
-function cloud(ctx: CanvasRenderingContext2D, p: Point, unit: number, seed: number): void {
+function cloud(
+  ctx: CanvasRenderingContext2D,
+  p: Point,
+  unit: number,
+  seed: number,
+  { storm, alpha }: { storm: number; alpha: number },
+): void {
   const puffs = Array.from({ length: 7 }, (_, i) => ({
     x: Math.round((dice(seed, i, 1) - 0.5) * 7),
     y: Math.round((dice(seed, i, 2) - 0.5) * 3),
     half: 1 + Math.round(dice(seed, i, 3) * 2) / 2,
   })).sort((a, b) => a.y - b.y);
-  ctx.globalAlpha = 0.1;
+  const color = storm > 0 ? mix("#e6eef5", "#46505f", Math.round(storm * 20) / 20) : "#e6eef5";
+  ctx.globalAlpha = 0.1 * alpha;
   ctx.fillStyle = "#17300d";
   for (const c of puffs) {
     plate(ctx, { x: p.x + c.x * unit + unit * 2, y: p.y + (c.y / 2 + 6) * unit }, c.half * unit);
     ctx.fill();
   }
-  ctx.globalAlpha = 0.5;
+  ctx.globalAlpha = (0.5 + 0.25 * storm) * alpha;
   for (const c of puffs)
-    cube(
-      ctx,
-      { x: p.x + c.x * unit, y: p.y + (c.y / 2) * unit },
-      c.half * unit,
-      "#e6eef5",
-      unit * 0.8,
-    );
+    cube(ctx, { x: p.x + c.x * unit, y: p.y + (c.y / 2) * unit }, c.half * unit, color, unit * 0.8);
   ctx.globalAlpha = 1;
 }
 

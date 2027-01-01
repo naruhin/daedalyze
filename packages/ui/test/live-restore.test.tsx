@@ -1,14 +1,16 @@
 // @vitest-environment happy-dom
 /**
- * The browser may take the memory of the graphics card away: another program needs it, or
- * the driver starts anew. All canvases are empty then, also those a look painted only once.
+ * The whole canvas of Live. The browser may take the memory of the graphics card away: another
+ * program needs it, or the driver starts anew. All canvases are empty then, also those a look
+ * painted only once. And what the canvas tells a look about a component that failed.
  */
 import type { StructureResult } from "@daedalyze/server/protocol";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LiveCanvas } from "../src/screens/live/LiveCanvas.tsx";
+import { Blocks } from "../src/screens/live/looks/blocks.ts";
 import { LOOKS } from "../src/screens/live/looks/index.ts";
-import { LiveModel } from "../src/screens/live/model.ts";
+import { type FeedEvent, LiveModel, type NodeKey } from "../src/screens/live/model.ts";
 import { recorded } from "./fake.tsx";
 
 /** Canvases that were made, and how often the one on screen was wiped for a new frame. */
@@ -80,4 +82,52 @@ it.each(LOOKS.map((l) => l.value))("paints everything of %s again after a loss",
   vi.advanceTimersByTime(1000);
   expect(frames).toBeGreaterThan(drawn);
   if (look !== "classic") expect(made).toBeGreaterThan(before);
+});
+
+it("says that a component failed until the user opens it, and again when it fails once more", () => {
+  const model = new LiveModel(recorded<StructureResult>("structure/get"), "claude-code");
+  let seq = 0;
+  const fail = (callId: string) => {
+    const shared = { sessionId: "L1", agentPath: ["main"], vendor: "claude-code", refs: [] };
+    const steps = [{ type: "tool.call" }, { type: "tool.result", status: "error", resultBytes: 9 }];
+    model.fold(
+      steps.map((step) => {
+        const ts = new Date(1000 * ++seq).toISOString();
+        const event = { ...shared, ts, origin: "observed", tool: "Bash", callId, ...step };
+        return { seq, event } as unknown as FeedEvent;
+      }),
+    );
+  };
+  fail("a");
+  const bash = [...model.nodes.values()].find((n) => n.label === "Bash")?.key as NodeKey;
+  const told = vi.spyOn(Blocks.prototype, "body");
+  let news: (effects: unknown[], jump: boolean) => void = () => undefined;
+  const onEffects = (listener: typeof news) => {
+    news = listener;
+    return () => undefined;
+  };
+  const feed = { model, session: undefined, clock: () => 0, onEffects };
+  const canvas = (selected?: NodeKey) => (
+    <LiveCanvas
+      feed={feed as never}
+      selected={selected}
+      look="blocks"
+      onSelect={() => undefined}
+      onOpen={() => undefined}
+    />
+  );
+  /** Whether the last drawing of Bash says so. */
+  const failed = () => {
+    vi.advanceTimersByTime(1000);
+    return told.mock.calls.findLast(([b]) => b.key === bash)?.[0].failed;
+  };
+  const { rerender } = render(canvas());
+  expect(failed()).toBe(true);
+  rerender(canvas(bash));
+  expect(failed()).toBe(false);
+  rerender(canvas());
+  expect(failed()).toBe(false);
+  fail("b");
+  news([], false);
+  expect(failed()).toBe(true);
 });

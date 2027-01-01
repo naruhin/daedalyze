@@ -116,6 +116,7 @@ import {
   type LayoutParams,
   type LayoutSaved,
   type LineUsage,
+  type LiveCrewsResult,
   type LiveEventsParams,
   type LiveEventsResult,
   type LiveLimitsParams,
@@ -1664,6 +1665,11 @@ export class HarnessService {
   /** Sessions of the vendor CLIs running now in the repository; see `LiveListParams.waitMs`. */
   liveList(params?: LiveListParams, signal?: AbortSignal): Promise<LiveListResult> {
     return this.live.list(params, signal);
+  }
+
+  /** What each running session of the repository has called so far. */
+  liveCrews(): Promise<LiveCrewsResult> {
+    return this.live.crews();
   }
 
   /** Where the contexts of a vendor's models were compacted in the imported sessions. */

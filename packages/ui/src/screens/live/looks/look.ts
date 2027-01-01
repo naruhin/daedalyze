@@ -58,6 +58,8 @@ export interface Scene {
   now: number;
   /** 1 while the session works, 0 while it waits; soft in between. */
   busy: number;
+  /** How full the context of the main agent is, 0..1; at 1 it is usually compacted. */
+  fill: number;
 }
 
 export interface Link {
@@ -97,6 +99,8 @@ export interface Body {
   active: boolean;
   /** Milliseconds this node has worked while the canvas was open: stops with the work. */
   spin: number;
+  /** Its last call failed, and the user has not opened it since. */
+  failed: boolean;
   now: number;
   /** One pixel of the screen, in units of the graph. */
   px: number;

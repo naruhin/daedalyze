@@ -2,27 +2,23 @@
  * What the Live screen asks of the model of a session. The model itself is in
  * the server package, where the CLI and the session page get the same one.
  */
-import type { Call, LiveModel, LiveNode, NodeKey, Run } from "@daedalyze/server/live-model";
+import {
+  type Call,
+  isActive,
+  type LiveModel,
+  type LiveNode,
+  type NodeKey,
+  type Run,
+} from "@daedalyze/server/live-model";
 import type { CompactionLimit, LiveSessionInfo } from "@daedalyze/server/protocol";
 
 export * from "@daedalyze/server/live-model";
-
-/** A subagent without a logged end counts as running this long after its last event. */
-const QUIET_MS = 45_000;
 
 /**
  * `thinking`: works on a reply; `calling`: waits for a tool; `asking`: stopped until
  * the user answers; `idle`: waits for the next prompt.
  */
 export type AgentState = "thinking" | "asking" | "calling" | "idle" | "off";
-
-/** Whether a run still goes on. */
-export function isActive(run: Run, session: LiveSessionInfo | undefined, now: number): boolean {
-  if (!session?.running) return false;
-  if (run.parent === undefined) return true;
-  if (run.returned) return false;
-  return run.pending.size > 0 || now - Date.parse(run.lastAt) < QUIET_MS;
-}
 
 /** Runs of one agent that are all shown; of more only those that go on. */
 const RUNS = 40;
@@ -163,6 +159,30 @@ export function headroomOf(
     left,
     ...(run.growth.length >= PACE_AFTER && pace > 0 ? { requests: Math.floor(left / pace) } : {}),
   };
+}
+
+/** A context this full, of the size where it is usually compacted, is close to a compaction. */
+export const CLOSE = 0.9;
+
+/** How full the context of the main agent is, 0..1; 0 also when nobody knows the limit. */
+export function fullness(
+  model: LiveModel,
+  session: LiveSessionInfo | undefined,
+  now: number,
+  limits: readonly CompactionLimit[],
+): number {
+  const room = headroomOf(model, shownRun(model, model.mainKey, session, now), limits);
+  return room ? 1 - room.left / room.limit : 0;
+}
+
+/** The components whose last answered call failed, each with that call. */
+export function lastFailed(model: LiveModel): Map<NodeKey, string> {
+  const failed = new Map<NodeKey, string>();
+  for (const call of model.calls.values()) {
+    if (call.status === "error") failed.set(call.target, call.id);
+    else if (call.status === "ok") failed.delete(call.target);
+  }
+  return failed;
 }
 
 /** What the context of a run is made of. The parts add up to `run.context`. */

@@ -1,8 +1,16 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import {
+  JsonlTail,
   leavesRepo,
   linkTarget,
   listDir,
@@ -20,6 +28,26 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const names = async () => (await listDir(root, "")).map((e) => e.name);
+
+it("reads a large log part by part, and what is added to it later", async () => {
+  const file = join(root, "log.jsonl");
+  const line = (n: number) => `${JSON.stringify({ n, text: "ї".repeat(400_000) })}\n`;
+  writeFileSync(file, [1, 2, 3, 4].map(line).join(""));
+  const tail = new JsonlTail(file);
+  const parts: number[][] = [];
+  for (let more = true; more; ) {
+    const part = await tail.read(1 << 20);
+    expect(part.rewritten).toBe(false);
+    parts.push(part.lines.map((l) => l.entry.n as number));
+    more = part.more;
+  }
+  expect(parts.length).toBeGreaterThan(2);
+  expect(parts.flat()).toEqual([1, 2, 3, 4]);
+  appendFileSync(file, line(5));
+  const { lines, more } = await tail.read();
+  expect(lines.map((l) => [l.no, l.entry.n])).toEqual([[5, 5]]);
+  expect(more).toBe(false);
+});
 
 it("shows one state of the disk within a reading, and the new one in the next", async () => {
   writeFileSync(join(root, "a.md"), "old");

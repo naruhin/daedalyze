@@ -6,6 +6,8 @@ import { encodeProjectDir } from "@daedalyze/adapter-claude-code";
 import { afterAll, describe, expect, it } from "vitest";
 import { ErrorCodes, HarnessService, type LiveEventsResult, serveHttp } from "../src/index.ts";
 import { waitingFirst } from "../src/live.ts";
+import { crewOf } from "../src/live-crew.ts";
+import { type FeedEvent, LiveModel } from "../src/live-model.ts";
 import { compactionLimits, compactionPoints } from "../src/service.ts";
 
 const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
@@ -60,7 +62,13 @@ function setup() {
       }),
     );
   const skill = (name: string) => call("Skill", { skill: name });
-  return { repo, home, log, service, status, prompt, call, skill, end: () => rmSync(entry) };
+  /** Of the last call. */
+  const result = () => {
+    const content = [{ type: "tool_result", tool_use_id: `t${n - 1}`, content: "fine" }];
+    appendFileSync(log, line("user", { message: { content } }));
+  };
+  const end = () => rmSync(entry);
+  return { repo, home, log, service, status, prompt, call, skill, result, end };
 }
 const types = (r: LiveEventsResult) => r.events.map((e) => e.event.type);
 
@@ -238,6 +246,49 @@ describe("live sessions", () => {
     await t.service.close();
   });
 
+  it("tells what each session has called, and what is open now", async () => {
+    const t = setup();
+    expect(await t.service.liveCrews()).toEqual({ crews: [] });
+    t.prompt();
+    t.call("Bash", { command: "echo private" });
+    t.result();
+    t.call("Bash", { command: "ls" });
+    t.result();
+    t.skill("deploy");
+    const crew = async () => (await t.service.liveCrews()).crews;
+    const [first] = await crew();
+    expect(first).toMatchObject({ ...ref, calls: 3, size: 2 });
+    // What is open comes first; the others by their calls.
+    expect(first?.members).toMatchObject([
+      { kind: "skill", label: "deploy", uses: 1, state: "open" },
+      { key: "t:Bash", kind: "tool", label: "Bash", uses: 2 },
+    ]);
+    expect(first?.members[1]).not.toHaveProperty("state");
+    expect(JSON.stringify(first)).not.toContain("private");
+
+    // Goes on from there, and does not count anything twice.
+    t.result();
+    t.call("Read", { file_path: join(t.repo, "x.ts") });
+    await expect.poll(async () => (await crew())[0]?.calls).toBe(4);
+    expect((await crew())[0]?.members.map((m) => [m.label, m.uses, m.state])).toEqual([
+      ["Read", 1, "open"],
+      ["Bash", 2, undefined],
+      ["deploy", 1, undefined],
+    ]);
+    // Stopped until the user answers; then the call got no result and the session went on.
+    t.status("waiting");
+    await expect
+      .poll(async () => (await crew())[0]?.members[0]?.state, { timeout: 5000 })
+      .toBe("held");
+    t.status("idle");
+    await expect
+      .poll(async () => (await crew())[0]?.members[0]?.state, { timeout: 5000 })
+      .toBe(undefined);
+    t.end();
+    expect(await crew()).toEqual([]);
+    await t.service.close();
+  });
+
   it("tells status changes and the end, and refuses sessions that are not running", async () => {
     const t = setup();
     t.prompt();
@@ -286,6 +337,61 @@ describe("live sessions", () => {
     );
     await server.close();
     await t.service.close();
+  });
+});
+
+describe("the crew of a session", () => {
+  const model = new LiveModel({ agents: [], items: [], links: [] }, ref.vendor);
+  let seq = 0;
+  const step = (type: string, fields: object, agentPath = ["main"]) => {
+    const ts = new Date(1_800_000_000_000 + seq * 1000).toISOString();
+    const event = { ts, sessionId: "s1", vendor: ref.vendor, origin: "observed", refs: [] };
+    model.fold([{ seq: seq++, event: { ...event, type, agentPath, ...fields } } as FeedEvent]);
+  };
+  const crew = (status: "busy" | "idle", now = seq) =>
+    crewOf(
+      model,
+      { ...ref, cwd: "/r", running: true, status, via: "registry", started: true },
+      1_800_000_000_000 + now * 1000,
+    );
+
+  it("has what the main agent calls: no hooks, and nothing its subagents call", () => {
+    step("tool.call", { tool: "Bash", callId: "b" });
+    step("hook.fired", { rawEvent: "Stop" });
+    step("tool.call", { tool: "Task", callId: "t" });
+    step("agent.spawned", { agent: "Explore", agentId: "x", callId: "t" });
+    step("tool.call", { tool: "Grep", callId: "g" }, ["main", "Explore#x"]);
+    const { calls, size, members } = crew("busy");
+    expect(calls).toBe(3);
+    expect(size).toBe(2);
+    expect(members.map((m) => [m.kind, m.label, m.state]).sort()).toEqual([
+      ["agent", "Explore", "open"],
+      ["tool", "Bash", "open"],
+    ]);
+  });
+
+  it("shows a subagent at work after the turn of its session, until it has returned", () => {
+    const open = () =>
+      crew("idle")
+        .members.filter((m) => m.state)
+        .map((m) => m.label);
+    expect(open()).toEqual(["Explore"]);
+    step("agent.returned", { agent: "Explore", agentId: "x", callId: "t" });
+    step("tool.result", { tool: "Task", callId: "t", status: "ok" });
+    expect(open()).toEqual([]);
+  });
+
+  it("tells of the 16 called most, and those in use before all others", () => {
+    for (let i = 0; i < 20; i++)
+      for (let n = 0; n <= i; n++) {
+        step("tool.call", { tool: `T${i}`, callId: `${i}/${n}` });
+        step("tool.result", { tool: `T${i}`, callId: `${i}/${n}`, status: "ok" });
+      }
+    step("tool.call", { tool: "T0", callId: "again" });
+    const { size, members } = crew("busy");
+    expect(size).toBe(22);
+    expect(members).toHaveLength(16);
+    expect(members.map((m) => m.label).slice(0, 4)).toEqual(["T0", "Bash", "T19", "T18"]);
   });
 });
 

@@ -5,6 +5,14 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 ## Unreleased
 
+- Live shows the running sessions as a map too, in every look of the graph: arcs run around a session while it works, and a
+  beacon calls when it needs you. Around each one stand the tools, MCP servers, skills and subagents it has called, larger
+  with more calls. In Blocks each session is an island with a mill, a lighthouse and a machine for each of them.
+- Live needs much less memory to open a long session: its log is read in parts.
+- The weather on Live says how full the context is, in the looks Blocks, Isles and Night city: it gets dark while the
+  context fills up, and a storm comes when a compaction is close. In Blocks a machine whose last call failed smokes red
+  until you open it or a later call succeeds.
+- A new look on Live, **Night city**: houses with lit windows, and long trams that ride while a call runs.
 - Live has a look for the holidays, Santa: the main agent is Santa in a wreath, subagents are elves, and every kind of component is a thing of its own, from a
   present to a snow globe. Reindeer pull sleighs along a string of lights while a call runs, it snows while the session works, and at a compaction a blizzard
   takes the pages of the list. It has a sound: a music box over sleigh bells, to which every kind of component adds its own. Click Santa to hear him laugh.

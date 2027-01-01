@@ -11,6 +11,7 @@ import { Lake } from "./lake.ts";
 import type { Look } from "./look.ts";
 import { Metro } from "./metro.ts";
 import { Neon } from "./neon.ts";
+import { NightCity } from "./nightcity.ts";
 import { Oiia } from "./oiia.ts";
 import { Reef } from "./reef.ts";
 import { Santa } from "./santa.ts";
@@ -24,6 +25,8 @@ interface Entry {
   title: string;
   /** What a work with a link is called in this look: under the graph while there is one. */
   door: string;
+  /** It has a sky: what its weather says about the context (weather.ts). */
+  weather?: string;
   make?: () => Look;
 }
 
@@ -69,6 +72,7 @@ const ENTRIES = [
     label: "Blocks",
     title: "Cargo rides along a belt while a call runs; a machine pumps and smokes while it works",
     door: "building",
+    weather: "it gets dark = the context fills up; a storm = a compaction is close",
     make: () => new Blocks(),
   },
   {
@@ -97,6 +101,7 @@ const ENTRIES = [
     label: "Isles",
     title: "Balloons fly over a bridge while a call runs; sails and lamps move while they work",
     door: "island",
+    weather: "it gets dark = the context fills up; a storm = a compaction is close",
     make: () => new Isles(),
   },
   {
@@ -134,6 +139,15 @@ const ENTRIES = [
       "Couriers run through a tunnel while a call runs; raiders steal the context at a compaction",
     door: "room",
     make: () => new Bunker(),
+  },
+  {
+    value: "nightcity",
+    label: "Night city",
+    title:
+      "Long lit trams ride along the rails while a call runs; a house that works switches its windows",
+    door: "house",
+    weather: "rain = the context fills up; lightning = a compaction is close",
+    make: () => new NightCity(),
   },
   {
     value: "santa",

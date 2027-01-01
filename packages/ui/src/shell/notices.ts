@@ -18,7 +18,7 @@ import { shortId } from "../format.ts";
 import { vendorLabel } from "../labels.ts";
 import type { Alert } from "../screens/live/alerts.ts";
 import type { LiveFeed } from "../screens/live/feed.ts";
-import { headroomOf, shownRun } from "../screens/live/model.ts";
+import { CLOSE, fullness } from "../screens/live/model.ts";
 import { type NoticeKind, useUi } from "../store.ts";
 import type { Notice, Transport } from "../transport.ts";
 
@@ -29,8 +29,6 @@ const RETRY_MS = 5000;
 const EMPTY_MS = 1000;
 /** One trouble gives more than one hint: the next notice about it comes no sooner. */
 const STUCK_QUIET_MS = 60_000;
-/** A context this full, of the size where it is usually compacted, is close to a compaction. */
-const CLOSE = 0.9;
 /** Below this it has been emptied: the next time it fills is told again. */
 const EMPTIED = 0.5;
 
@@ -124,10 +122,7 @@ export function watchRoom(
   let quiet: boolean | undefined;
   const check = () => {
     if (feed.phase !== "following" || feed.partial) return;
-    const { model } = feed;
-    const run = shownRun(model, model.mainKey, feed.session, Date.now());
-    const room = headroomOf(model, run, limits);
-    const full = room && run?.context !== undefined ? run.context / room.limit : 0;
+    const full = fullness(feed.model, feed.session, Date.now(), limits);
     const close = full >= CLOSE;
     if (close && quiet === false) tell();
     quiet = close || (quiet === true && full >= EMPTIED);

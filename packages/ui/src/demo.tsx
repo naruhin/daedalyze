@@ -9,7 +9,8 @@
  *   ?route=vendors   ?route=map   ?route=firstrun   ?route=notfound&missing=x
  *   ?route=look&look=frogs   the sheet of a look (demoLook.ts)
  * Live plays a made-up session (demoLive.ts); `?look=frogs` chooses its look,
- * `?level=all|used|often|main` how much of the graph is shown.
+ * `?level=all|used|often|main` how much of the graph is shown, `?view=map` the running
+ * sessions as a map, `?full=0.95` how full the context is, for the weather of a look.
  * (old `?tab=…` links still open). `?theme=ide|light|dark|daedalyze` picks the theme, else
  * the one saved by the switch. `?palette=<text>` opens the command palette
  * with that text (`?palette=1`: empty); `?queue=open` opens the fix queue
@@ -36,6 +37,7 @@ import { useHelp } from "./help.ts";
 import { syncBrowserHistory } from "./history.ts";
 import { formatPlace, parsePlace } from "./location.ts";
 import { LEVELS, storeDetail, storedDetail } from "./screens/live/detail.ts";
+import { storeView } from "./screens/live/isles.ts";
 import { LOOKS, storeLook } from "./screens/live/looks/index.ts";
 import { listPage } from "./screens/sessions/list.ts";
 import { useQueueState } from "./shell/queueState.ts";
@@ -99,7 +101,7 @@ const lookup: Lookup = (method, params) => {
   return hit ? structuredClone(hit.result) : undefined;
 };
 
-const live = demoLive();
+const live = demoLive(Date.now(), Number(query.get("full")) || undefined);
 
 /** The demo is also published on GitHub Pages: say what to do instead. */
 const DEMO_ONLY = "This demo shows sample data. For your own: npx @daedalyze/cli ui";
@@ -126,6 +128,7 @@ const transport: Transport = {
   host: "test",
   async request(method, params, signal) {
     if (method === "live/list") return live.list() as never;
+    if (method === "live/crews") return live.crews() as never;
     if (method === "live/limits") return live.limits() as never;
     if (method === "live/events") return live.events(params as never, signal) as never;
     if (method === "trends/get")
@@ -180,12 +183,17 @@ if (query.get("rail") === "open") useUi.getState().setRailOpen(true);
 
 const look = LOOKS.find((l) => l.value === query.get("look"));
 if (look) storeLook(look.value);
+const view = query.get("view");
+if (view === "map" || view === "list") storeView(view);
 const level = LEVELS.find((l) => l.value === query.get("level"));
 if (level) storeDetail({ ...storedDetail(), level: level.value });
 
 const root = document.getElementById("root");
 if (root && query.get("route") === "look")
-  showSheet(root, query.get("look") ?? "template", query.get("tools")?.split(","));
+  showSheet(root, query.get("look") ?? "template", {
+    fill: Number(query.get("full")),
+    tools: query.get("tools")?.split(","),
+  });
 else if (root) {
   createRoot(root).render(
     <StrictMode>

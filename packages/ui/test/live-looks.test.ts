@@ -5,7 +5,13 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { dressed, sayCalls, sayEnd } from "../src/screens/live/LiveCanvas.tsx";
-import { LOOKS, makeLook, storedLook, storeLook } from "../src/screens/live/looks/index.ts";
+import {
+  LOOKS,
+  type LookName,
+  makeLook,
+  storedLook,
+  storeLook,
+} from "../src/screens/live/looks/index.ts";
 import {
   type Body,
   curveWay,
@@ -16,7 +22,8 @@ import {
   signals,
 } from "../src/screens/live/looks/look.ts";
 import { Template } from "../src/screens/live/looks/template.ts";
-import type { Call, LiveNode } from "../src/screens/live/model.ts";
+import { flash, weatherOf } from "../src/screens/live/looks/weather.ts";
+import { type Call, CLOSE, type LiveNode } from "../src/screens/live/model.ts";
 
 /** Everything a canvas was told, in order. */
 function recorder(): { ctx: CanvasRenderingContext2D; told: string[] } {
@@ -56,7 +63,8 @@ function link(look: Look, change: Partial<Link>): string {
 function body(look: Look, change: Partial<Body>): string {
   const { ctx, told } = recorder();
   const base = { p: { x: 9, y: 9 }, r: 20, key: "k", main: false, uses: 9, color: "#0f0", lit: 1 };
-  const rest = { alpha: 1, active: false, spin: 0, now: 0, px: 1, tones, sun: { x: 0, y: 0 } };
+  const state = { active: false, spin: 0, failed: false };
+  const rest = { ...state, alpha: 1, now: 0, px: 1, tones, sun: { x: 0, y: 0 } };
   look.body({ ...base, ...rest, ctx, kind: "mcpServer", ...change });
   return told.join("\n");
 }
@@ -144,7 +152,7 @@ describe("The ground of Blocks", () => {
     ctx.createPattern = () => null;
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
     const scene = { ctx, size: { w: 1600, h: 900 }, view: { x, y: 0, k: 1 }, tones };
-    const rest = { lights: [], drops: [], main: { x: 0, y: 0 }, busy: 1 };
+    const rest = { lights: [], drops: [], main: { x: 0, y: 0 }, busy: 1, fill: 0 };
     (makeLook("blocks") as Look).under({ ...scene, ...rest, now });
     const from = told.indexOf("fillStyle =(#17300d)");
     return told
@@ -195,6 +203,77 @@ describe("The colours of a look with a ground of its own", () => {
     expect(failure("space", light)).toBeGreaterThan(0xc9 + 0x1a + 150);
     expect(failure("space", dark)).toBe(0xff + 0x69 + 0x61);
     expect(failure("metro", dark)).toBeLessThan(0xff + 0x69 + 0x61);
+  });
+});
+
+describe("The smoke of a machine in Blocks", () => {
+  const blocks = makeLook("blocks") as Look;
+
+  it("is there without a call only when the last one failed, and then it does not move", () => {
+    const [calm, failed] = [body(blocks, {}), body(blocks, { failed: true })];
+    expect(failed.length).toBeGreaterThan(calm.length);
+    expect(failed).toContain("#ff3b2b");
+    expect(body(blocks, { active: true })).not.toContain("#ff3b2b");
+    expect(body(blocks, { failed: true, now: 9000 })).toBe(failed);
+  });
+
+  it("rises again while the machine works, still red until a call succeeds", () => {
+    const at = (spin: number) => body(blocks, { active: true, failed: true, spin });
+    expect(at(300)).toContain("#ff3b2b");
+    expect(at(300)).not.toBe(at(900));
+  });
+});
+
+describe("The weather", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const size = { w: 1200, h: 800 };
+  const air = { ...size, scale: 1, view: { x: 0, y: 0 }, busy: 1, now: 4000 };
+
+  /** The drops of the rain on a look, for how full the context is. */
+  function drops(name: LookName, change: { fill: number; now?: number; busy?: number }): string[] {
+    const { ctx, told } = recorder();
+    ctx.getImageData = () => ({ data: [120, 130, 140, 255] }) as never;
+    ctx.createPattern = () => null;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
+    const scene = { ctx, size, view: { x: 0, y: 0, k: 1 }, tones, lights: [], drops: [] };
+    const look = makeLook(name) as Look;
+    look.under({ ...scene, main: { x: 0, y: 0 }, busy: 1, now: 4000, ...change });
+    const from = told.indexOf("strokeStyle =(#cfe4ff)");
+    return from < 0 ? [] : told.slice(from).filter((line) => line.startsWith("moveTo("));
+  }
+
+  it("is a clear day for long, gets dark, and storms where a compaction is close", () => {
+    expect(weatherOf(0)).toEqual({ dusk: 0, storm: 0 });
+    expect(weatherOf(0.5)).toEqual({ dusk: 0, storm: 0 });
+    const evening = weatherOf(0.75);
+    expect(evening.dusk).toBeGreaterThan(0.3);
+    expect(evening.storm).toBe(0);
+    expect(weatherOf(CLOSE).storm).toBeGreaterThan(0.5);
+    expect(weatherOf(1)).toEqual({ dusk: 1, storm: 1 });
+  });
+
+  const skies = LOOKS.filter((l) => l.weather).map((l) => l.value);
+
+  it("belongs to the looks that have a sky", () => {
+    expect(skies).toEqual(["blocks", "isles", "nightcity"]);
+  });
+
+  it.each(skies)("rains in %s only when the context is full, and only while it works", (name) => {
+    expect(drops(name, { fill: 0.5 })).toEqual([]);
+    const storm = drops(name, { fill: 1 });
+    expect(storm.length).toBeGreaterThan(50);
+    expect(drops(name, { fill: 1, now: 4500 })).not.toEqual(storm);
+    expect(drops(name, { fill: 1, busy: 0 })).toEqual([]);
+  });
+
+  it("has lightning in a storm alone, for a moment", () => {
+    const seen = (storm: number, busy = 1) =>
+      Array.from({ length: 400 }, (_, i) => flash({ ...air, busy, now: i * 100 }, storm).bright);
+    const bright = seen(1).filter((v) => v > 0).length;
+    expect(bright).toBeGreaterThan(3);
+    expect(bright).toBeLessThan(40);
+    expect(seen(0).some((v) => v > 0)).toBe(false);
+    expect(seen(1, 0).some((v) => v > 0)).toBe(false);
   });
 });
 

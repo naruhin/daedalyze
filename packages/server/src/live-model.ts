@@ -13,7 +13,12 @@
  * prompt or a loaded file in between hides it: the estimate stays.
  */
 import { DEFAULT_HINTS, Hints } from "./hints.ts";
-import type { LiveEventsResult, StructureItem, StructureResult } from "./protocol.ts";
+import type {
+  LiveEventsResult,
+  LiveSessionInfo,
+  StructureItem,
+  StructureResult,
+} from "./protocol.ts";
 import { nodeDisplayName } from "./words.ts";
 
 export * from "./hint-text.ts";
@@ -118,6 +123,17 @@ export interface Run {
   /** Its first event. */
   startedAt: string;
   lastAt: string;
+}
+
+/** A subagent without a logged end counts as running this long after its last event. */
+const QUIET_MS = 45_000;
+
+/** Whether a run still goes on. */
+export function isActive(run: Run, session: LiveSessionInfo | undefined, now: number): boolean {
+  if (!session?.running) return false;
+  if (run.parent === undefined) return true;
+  if (run.returned) return false;
+  return run.pending.size > 0 || now - Date.parse(run.lastAt) < QUIET_MS;
 }
 
 export type RowKind =

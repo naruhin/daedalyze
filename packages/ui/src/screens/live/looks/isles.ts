@@ -24,6 +24,7 @@ import {
   TURN,
   type Way,
 } from "./look.ts";
+import { bolt, daylight, flash, rain, weatherOf } from "./weather.ts";
 
 const STONE = "#d9cfc0";
 const ROCK = "#a98f7d";
@@ -579,7 +580,7 @@ export class Isles implements Look {
     return undefined;
   }
 
-  under({ ctx, size, view, drops, now, busy }: Scene): void {
+  under({ ctx, size, view, drops, now, busy, fill }: Scene): void {
     const layer = this.layers.get("scene", size, 1920);
     if (!layer) return;
     const { ctx: s, cv } = layer;
@@ -616,9 +617,16 @@ export class Isles implements Look {
       s.drawImage(this.puff, x - wide, y - wide * 0.25, wide, wide * 0.5);
     }
     s.globalAlpha = 1;
+    // It gets dark while the context fills up, and a storm comes before a compaction.
+    const weather = weatherOf(fill);
+    const air = { w, h, scale, view, now, busy };
+    daylight(s, air, weather);
+    rain(s, air, weather.storm);
+    const { which, bright } = flash(air, weather.storm);
+    bolt(s, air, which, bright);
     for (const drop of drops)
       light(s, { x: drop.x * scale, y: drop.y * scale }, 130 * scale, "#fff6d6", 0.75);
-    // Evening while nothing runs.
+    // Paler while nothing runs.
     if (busy < 1) {
       s.globalAlpha = 0.34 * (1 - busy);
       s.fillStyle = "#4a4d86";

@@ -4,8 +4,10 @@
  * the window right around this one is heard, and the server lets only pages the user named
  * be that window (`--frame-ancestor`). Without a frame nothing of this runs.
  */
+import type { LiveSessionInfo } from "@daedalyze/server/protocol";
 import { useEffect, useSyncExternalStore } from "react";
 import type { Alert } from "../screens/live/alerts.ts";
+import { sessionsOf } from "../screens/live/isles.ts";
 import { groupsOf, SESSION_ID, type WorkGroup } from "../screens/live/works.ts";
 import { useUi } from "../store.ts";
 
@@ -16,11 +18,13 @@ export interface Host {
   /** It can show the terminal of a session. */
   terminal: boolean;
   groups: readonly WorkGroup[];
+  /** Sessions it knows to run on this computer, in any directory. */
+  sessions: readonly LiveSessionInfo[];
   /** A moment to show once its session is here. */
   wanted?: { session: string; at: string | null };
 }
 
-const NOBODY: Host = { terminal: false, groups: [] };
+const NOBODY: Host = { terminal: false, groups: [], sessions: [] };
 let host = NOBODY;
 /** Of the page around this one; known after its first message. */
 let origin: string | undefined;
@@ -37,6 +41,7 @@ export function hear(data: unknown): void {
   const m = data as Record<string, unknown>;
   if (m.type === "live:host") change({ terminal: m.terminal === true });
   else if (m.type === "live:works") change({ groups: groupsOf(m.groups) });
+  else if (m.type === "live:sessions") change({ sessions: sessionsOf(m.sessions, VENDOR) });
   else if (m.type === "live:show") {
     const { session, at } = m;
     if (typeof session !== "string" || !SESSION_ID.test(session)) return;

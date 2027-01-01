@@ -124,6 +124,19 @@ describe("liveSessions", () => {
     expect(await read({ status: "sleeping" })).toEqual(["unknown", undefined]);
   });
 
+  it("tells since when a session has its status", async () => {
+    const t = setup();
+    const at = Date.parse("2026-12-25T10:00:00Z");
+    const read = async (statusUpdatedAt?: unknown) => {
+      t.register(process.pid, { sessionId: "s1", statusUpdatedAt });
+      return (await liveSessions(t.repo))[0]?.since;
+    };
+    expect(await read(at)).toBe("2026-12-25T10:00:00.000Z");
+    expect(await read()).toBeUndefined();
+    expect(await read("yesterday")).toBeUndefined();
+    expect(await read(1e300)).toBeUndefined();
+  });
+
   it("skips entries left over from before the last boot and ids that are not file names", async () => {
     const t = setup();
     t.register(process.pid, { sessionId: "old", startedAt: 1_000_000 });

@@ -74,17 +74,22 @@ export class JsonlTail {
    * `rewritten`: the file got shorter than what was read, so it is another
    * text now; nothing is returned and the caller starts over with a new tail.
    * A file that does not exist (yet) has no lines.
+   * `more`: stopped after `limit` bytes, so that a large file is not held as a whole.
    */
-  async read(): Promise<{ lines: JsonLine[]; rewritten: boolean }> {
+  async read(
+    limit = Number.POSITIVE_INFINITY,
+  ): Promise<{ lines: JsonLine[]; rewritten: boolean; more: boolean }> {
     const lines: JsonLine[] = [];
+    const end = this.offset + limit;
     const handle = await open(this.file, "r").catch((error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return undefined;
       throw error;
     });
-    if (!handle) return { lines, rewritten: this.offset > 0 };
+    if (!handle) return { lines, rewritten: this.offset > 0, more: false };
     try {
-      if ((await handle.stat()).size < this.offset) return { lines, rewritten: true };
+      if ((await handle.stat()).size < this.offset) return { lines, rewritten: true, more: false };
       for (;;) {
+        if (this.offset >= end) return { lines, rewritten: false, more: true };
         const chunk = Buffer.allocUnsafe(TAIL_CHUNK);
         const { bytesRead } = await handle.read(chunk, 0, TAIL_CHUNK, this.offset);
         if (bytesRead === 0) break;
@@ -94,7 +99,7 @@ export class JsonlTail {
     } finally {
       await handle.close();
     }
-    return { lines, rewritten: false };
+    return { lines, rewritten: false, more: false };
   }
 
   private split(chunk: Buffer, out: JsonLine[]): void {

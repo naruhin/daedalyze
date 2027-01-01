@@ -389,6 +389,8 @@ export interface LiveSession {
   status: "busy" | "waiting" | "idle" | "unknown";
   /** With `waiting`: `permission` to do something, an `answer` to a question, `other`. */
   waitingFor?: "permission" | "answer" | "other";
+  /** When it got this status, ISO 8601; absent when the vendor does not say. */
+  since?: string;
   /** Title the vendor shows for it. May quote the prompt: show it, never store it. */
   name?: string;
   /** ISO 8601. */

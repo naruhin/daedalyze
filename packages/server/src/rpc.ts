@@ -241,6 +241,7 @@ const PARAMS: Record<Method, z.ZodType> = {
       waitMs: z.number().int().min(0).max(MAX_WAIT_MS).optional(),
     })
     .optional(),
+  "live/crews": none,
   "live/limits": z.strictObject({ vendor: z.string() }),
   "live/events": z
     .object({
@@ -348,6 +349,7 @@ const HANDLERS: Record<Method, Handler> = {
   "trends/get": (s, p) => s.trends(p),
   "trends/compare": (s, p) => s.trendsCompare(p),
   "live/list": (s, p, c) => s.liveList(p, c.signal),
+  "live/crews": (s) => s.liveCrews(),
   "live/limits": (s, p) => s.liveLimits(p),
   "live/events": (s, p, c) => s.liveEvents(p, c.signal),
   "tests/get": (s, p) => s.tests(p),
