@@ -3,7 +3,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import type { TokenCount } from "@daedalyze/ir";
-import { getEncoding, type Tiktoken } from "js-tiktoken";
+import { Tiktoken } from "js-tiktoken/lite";
+import o200kBase from "js-tiktoken/ranks/o200k_base";
+import { bloodTokens } from "./tokens-blood.ts";
 
 /** Counts tokens of texts. `method` goes into every reported number. */
 export interface TokenCounter {
@@ -15,21 +17,40 @@ export interface TokenCounter {
 
 /** Loading the tables takes most of a second and blocks the process; they never change, so once is enough. */
 let o200k: Tiktoken | undefined;
+let blood: ((text: string) => number) | undefined;
+let bloodFailed = false;
 
 /**
  * Local estimate with the `o200k_base` encoding of js-tiktoken. It is the
  * tokenizer of current OpenAI models, so it is close for Codex; for Claude it
  * undercounts (roughly 15-20% on prose, more on code and non-English text).
  * Reports carry `method: "local"` and must present it as approximate.
+ *
+ * `DAEDALYZE_TOKENS=blood` in the environment counts with the experimental module
+ * in `tokens-blood.ts`. The numbers are the same, so both share an id and a cache.
  */
 export function localCounter(): TokenCounter {
   return {
     method: "local",
     id: "local:o200k_base",
     async count(texts) {
-      o200k ??= getEncoding("o200k_base");
+      if (process.env.DAEDALYZE_TOKENS === "blood" && !bloodFailed) {
+        try {
+          blood ??= bloodTokens();
+          return texts.map(blood);
+        } catch (error) {
+          // A module that failed once is not used again: its memory may be in any state.
+          bloodFailed = true;
+          const reason = error instanceof Error ? error.message : String(error);
+          process.stderr.write(
+            `the experimental token counter failed (${reason}); counting with js-tiktoken\n`,
+          );
+        }
+      }
+      o200k ??= new Tiktoken(o200kBase);
       const enc = o200k;
-      return texts.map((text) => (text === "" ? 0 : enc.encode(text).length));
+      // Nothing allowed, nothing forbidden: `<|endoftext|>` in a file is text like any other.
+      return texts.map((text) => (text === "" ? 0 : enc.encode(text, [], []).length));
     },
   };
 }

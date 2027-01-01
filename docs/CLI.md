@@ -534,6 +534,20 @@ Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.4.0). 3 differences
 | `--home <dir>`   | Another home directory for the user layer; leaves the managed layer out |
 | `--format json`  | Machine-readable output, versioned by `formatVersion`                   |
 
+## Experimental: the token counter in Blood
+
+```sh
+DAEDALYZE_TOKENS=blood dz scan          # PowerShell: $env:DAEDALYZE_TOKENS = "blood"; dz scan
+```
+
+- The local estimate is then counted by a small WebAssembly module written in [Blood](https://github.com/anomalyco/blood). The numbers are the
+  same; it is faster, above all on a file with a very long word, such as a key or an image in base64, where the usual counter takes seconds.
+- It works for every command that counts locally. `--tokens api` is not affected.
+- The module comes compiled, so you need nothing else. It cannot reach files or the network: it only gets the text to count.
+- If it fails, `dz` says so once on stderr and goes on with the usual counter.
+- Blood is an early language that changes a lot, so this may change or go away in any version. Please
+  [tell us](https://github.com/naruhin/daedalyze/issues) when something is wrong with it.
+
 ## Exit codes
 
 | Code | Meaning                                                                       |
