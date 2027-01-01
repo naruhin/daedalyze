@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.2 (2027-01-01)
+
+- **Live** shows the running sessions as a map too: **Map** next to **List**. You see which one works, which one waits for your permission or answer, and which one
+  was left an hour ago. Around each stand the tools, MCP servers, skills and subagents it has called, larger with more calls.
+- The weather on Live says how full the context is, in the looks Blocks, Isles and Night city: it gets dark while the context fills up, and a storm comes when a
+  compaction is close. In Blocks a machine whose last call failed smokes red until you open it or a later call succeeds.
+- Two new looks on Live: **Night city**, where trams ride between lit houses while a call runs, and **Santa** for the holidays, with a sound.
+- Live needs much less memory to open a long session.
+
 ## 0.6.1 (2026-12-29)
 
 - A harness of your own may keep its files under any extension, such as `mcp/servers/*.conf`: `format` in `.daedalyze/config.yaml` says how to read them, and

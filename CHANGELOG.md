@@ -3,7 +3,7 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
-## Unreleased
+## 0.6.2 (2027-01-01)
 
 - Live shows the running sessions as a map too, in every look of the graph: arcs run around a session while it works, and a
   beacon calls when it needs you. Around each one stand the tools, MCP servers, skills and subagents it has called, larger
