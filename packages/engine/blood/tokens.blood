@@ -1,0 +1,159 @@
+/// Byte pair merging with a heap. The host owns all memory; every buffer is a slice it passes in.
+///
+/// `vocab` holds the bytes of all tokens in the order of their rank, `ends[r]` is where token `r`
+/// ends in it, and `table` is an open-addressing hash table of `rank + 1`, 0 for a free slot.
+namespace tokens
+
+pub const NONE: u32 = 4294967295
+
+@overflow(wrap)
+fn hash(d: [u8], a: u64, b: u64) -> u32 {
+    let h: u32 = 2166136261
+    for i in a..b { h = (h ^ d[i].to_u32()) * 16777619 }
+    h ^ (h >> 15)
+}
+
+fn start_of(ends: [u32], r: u64) -> u64 {
+    if r == 0 { 0 } else { ends[r - 1].to_u64() }
+}
+
+/// The rank of `d[a..b]`, or NONE when it is no token.
+fn rank_of(vocab: [u8], ends: [u32], table: [u32], d: [u8], a: u64, b: u64) -> u32 {
+    let mask: u64 = table.len() - 1
+    let slot: u64 = hash(d, a, b).to_u64() & mask
+    while table[slot] != 0 {
+        let r: u64 = table[slot].to_u64() - 1
+        let s: u64 = start_of(ends, r)
+        if ends[r].to_u64() - s == b - a {
+            let i: u64 = 0
+            while a + i < b && vocab[s + i] == d[a + i] { i += 1 }
+            if a + i == b { return r.to_u32() }
+        }
+        slot = (slot + 1) & mask
+    }
+    NONE
+}
+
+fn push(mut heap: [u64], len: u64, x: u64) -> u64 {
+    let i: u64 = len
+    while i > 0 && heap[(i - 1) / 2] > x {
+        heap[i] = heap[(i - 1) / 2]
+        i = (i - 1) / 2
+    }
+    heap[i] = x
+    len + 1
+}
+
+/// Removes the least entry, which the caller has read from `heap[0]`.
+fn pop(mut heap: [u64], len: u64) -> u64 {
+    let n: u64 = len - 1
+    let x: u64 = heap[n]
+    let i: u64 = 0
+    while i * 2 + 1 < n {
+        let c: u64 = i * 2 + 1
+        if c + 1 < n && heap[c + 1] < heap[c] { c += 1 }
+        if heap[c] >= x { break }
+        heap[i] = heap[c]
+        i = c
+    }
+    heap[i] = x
+    n
+}
+
+/// Tokens of one piece. `work` holds three arrays of `m` entries: the start of the next part, the
+/// start of the part before, and the rank of a part joined with the next one.
+fn merge(vocab: [u8], ends: [u32], table: [u32], d: [u8], a: u64, b: u64, mut work: [u32], mut heap: [u64]) -> u64 {
+    let n: u64 = b - a
+    let m: u64 = work.len() / 3
+    let len: u64 = 0
+    for i in 0..n {
+        work[i] = (i + 1).to_u32()
+        work[m + i] = if i == 0 { NONE } else { (i - 1).to_u32() }
+        let r: u32 = if i + 1 < n { rank_of(vocab, ends, table, d, a + i, a + i + 2) } else { NONE }
+        work[2 * m + i] = r
+        if r != NONE { len = push(mut heap, len, (r.to_u64() << 32) | i) }
+    }
+    let parts: u64 = n
+    while len > 0 {
+        let top: u64 = heap[0]
+        len = pop(mut heap, len)
+        let i: u64 = top & 4294967295
+        // An entry of a pair that is gone.
+        if work[2 * m + i].to_u64() != top >> 32 { continue }
+        let gone: u64 = work[i].to_u64()
+        let after: u64 = work[gone].to_u64()
+        work[i] = after.to_u32()
+        work[2 * m + gone] = NONE
+        parts -= 1
+        let r: u32 = NONE
+        if after < n {
+            work[m + after] = i.to_u32()
+            r = rank_of(vocab, ends, table, d, a + i, a + work[after].to_u64())
+        }
+        work[2 * m + i] = r
+        if r != NONE { len = push(mut heap, len, (r.to_u64() << 32) | i) }
+        let p: u32 = work[m + i]
+        if p != NONE {
+            let q: u64 = p.to_u64()
+            let s: u32 = rank_of(vocab, ends, table, d, a + q, a + after)
+            work[2 * m + q] = s
+            if s != NONE { len = push(mut heap, len, (s.to_u64() << 32) | q) }
+        }
+    }
+    parts
+}
+
+/// Fills `table`, which comes zeroed and has a power of two of slots, more than there are tokens.
+@export("dz_index")
+pub fn index(vocab: [u8], ends: [u32], mut table: [u32]) {
+    let mask: u64 = table.len() - 1
+    for r in 0..ends.len() {
+        let slot: u64 = hash(vocab, start_of(ends, r), ends[r].to_u64()).to_u64() & mask
+        while table[slot] != 0 { slot = (slot + 1) & mask }
+        table[slot] = (r + 1).to_u32()
+    }
+}
+
+/// Tokens of `text`, cut into pieces that end at `cuts`. With `n` the length of the longest piece,
+/// `work` has `3 * n` entries and `heap` too.
+@export("dz_count")
+pub fn count(vocab: [u8], ends: [u32], table: [u32], text: [u8], cuts: [u32], mut work: [u32], mut heap: [u64]) -> u32 {
+    let total: u64 = 0
+    let a: u64 = 0
+    for c in 0..cuts.len() {
+        let b: u64 = cuts[c].to_u64()
+        if rank_of(vocab, ends, table, text, a, b) != NONE {
+            total += 1
+        } else {
+            total += merge(vocab, ends, table, text, a, b, mut work, mut heap)
+        }
+        a = b
+    }
+    total.to_u32()
+}
+
+/// The entry of the build: a library keeps only what its entry reaches.
+@export("dz_root")
+pub fn root(keep: u32) -> u32 {
+    if keep != 0 {
+        let table: [u32; 2] = [0, 0]
+        let work: [u32; 3] = [0, 0, 0]
+        let heap: [u64; 3] = [0, 0, 0]
+        index(b"a", [1], mut table)
+        return count(b"a", [1], table, b"a", [1], mut work, mut heap)
+    }
+    0
+}
+
+test "merges the lowest rank first" {
+    // a b c ab bc abc
+    let vocab: [u8] = b"abcabbcabc"
+    let ends: [u32] = [1, 2, 3, 5, 7, 10]
+    let table: Vec<u32> = Vec.filled(16, 0)
+    index(vocab, ends, mut table)
+    let work: Vec<u32> = Vec.filled(30, 0)
+    let heap: Vec<u64> = Vec.filled(30, 0)
+    assert count(vocab, ends, table, b"abcab", [5], mut work, mut heap) == 2
+    assert count(vocab, ends, table, b"bcc", [3], mut work, mut heap) == 2
+    assert count(vocab, ends, table, b"abcc", [3, 4], mut work, mut heap) == 2
+}
