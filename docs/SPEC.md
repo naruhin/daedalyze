@@ -1939,7 +1939,7 @@ The whole product, except the JetBrains shell, is written in TypeScript in one m
 | Store                                     | SQLite behind a thin interface: the Node driver in the npm package, `bun:sqlite` in the binary                                                |
 | Server                                    | JSON-RPC 2.0 over stdio (`vscode-jsonrpc`); Hono for HTTP and WebSocket                                                                       |
 | CLI                                       | commander; text, JSON and SARIF output                                                                                                        |
-| Token counting                            | The provider's count-tokens API; `js-tiktoken` as an approximate local estimate                                                               |
+| Token counting                            | The provider's count-tokens API; `o200k_base` as an approximate local estimate                                                                |
 | Model calls (judge, generation, `--deep`) | By default through the vendor's headless CLI with the user's authorization; optionally directly through the Vercel AI SDK with the user's key |
 | Sandbox                                   | git worktree; Docker or Podman if installed; the vendor's sandbox where there is one                                                          |
 | Trace export                              | OTLP in JSON, written without the OpenTelemetry SDK: that one traces what runs now, with random ids                                           |

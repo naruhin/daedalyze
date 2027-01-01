@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="644" viewBox="0 0 880 644" role="img" aria-label="Counting 214,198 tokens: js-tiktoken 2.2 s, the counter of Daedalyze in TypeScript 65 ms, the same in Blood 43 ms.">
+<style>
+.bg{fill:#ffffff;stroke:#d8d4d3}.fg{fill:#1d1c1f}.dim{fill:#696366}.line{stroke:#e4e0df}.box{fill:#f4f1ef}
+.old{fill:#8c8689}.ts{fill:#257de0}.blood{fill:#d7263d}.ring{stroke:#ffffff}
+.l-old{stroke:#8c8689}.l-ts{stroke:#257de0}.l-blood{stroke:#d7263d}
+@media (prefers-color-scheme:dark){
+.bg{fill:#19181a;stroke:#3d3a40}.fg{fill:#f4f1ef}.dim{fill:#a39c9d}.line{stroke:#343136}.box{fill:#252427}
+.old{fill:#7f797c}.ts{fill:#338ced}.blood{fill:#e5484d}.ring{stroke:#19181a}
+.l-old{stroke:#7f797c}.l-ts{stroke:#338ced}.l-blood{stroke:#e5484d}}
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px}
+.h{font-size:15px;font-weight:700}.s{font-size:12px}.b{font-weight:600}.n{font-size:30px;font-weight:700}
+.l{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+</style>
+<rect x=".5" y=".5" width="879" height="643" rx="10" class="bg"/>
+<text x="28" y="42" class="fg" style="font-size:22px" font-weight="700">The same token counts, in a fraction of the time</text>
+<text x="852" y="42" text-anchor="end" class="dim">Daedalyze</text>
+<rect x="28" y="64" width="264" height="104" rx="8" class="box"/>
+<text x="46" y="104" class="fg n">35×</text>
+<text x="46" y="130" class="fg">faster than js-tiktoken,</text>
+<text x="46" y="149" class="dim">TypeScript on 0.96 MB of Markdown</text>
+<rect x="308" y="64" width="264" height="104" rx="8" class="box"/>
+<text x="326" y="104" class="fg n">2.1 s → 0.84 ms</text>
+<text x="326" y="130" class="fg">for one line of 2,000 “─”</text>
+<text x="326" y="149" class="dim">such as a divider in a file</text>
+<rect x="588" y="64" width="264" height="104" rx="8" class="box"/>
+<text x="606" y="104" class="fg n">2.4×</text>
+<text x="606" y="130" class="fg">faster merging in Blood</text>
+<text x="606" y="149" class="dim">than in TypeScript</text>
+<text x="28" y="206" class="fg h">214,198 tokens in the docs of Daedalyze</text>
+<text x="28" y="225" class="dim s">Time to count them once, in a process that is warm</text>
+<text x="28" y="256" class="fg b">js-tiktoken</text>
+<path d="M128 242h656.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-656.0z" class="old"/>
+<text x="796" y="256" class="fg b">2.2 s</text>
+<text x="28" y="286" class="fg b">TypeScript</text>
+<path d="M128 272h15.1a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-15.1z" class="ts"/>
+<text x="155.05241467317973" y="286" class="fg b">65 ms</text>
+<text x="28" y="316" class="fg b">Blood</text>
+<path d="M128 302h8.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-8.6z" class="blood"/>
+<text x="148.6079663217192" y="316" class="fg b">43 ms</text>
+<text x="28" y="372" class="fg h">The same algorithm in two languages</text>
+<text x="28" y="391" class="dim s">The two short bars from above, on a scale of their own</text>
+<text x="28" y="448" class="fg b">TypeScript</text>
+<rect x="128" y="434" width="90.2" height="18" class="ts" opacity=".4"/>
+<path d="M220.20897598191684 434h119.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-119.8z" class="ts"/>
+<text x="352" y="448" class="fg b">65 ms</text>
+<text x="128" y="468" class="dim s">cutting 28 ms</text>
+<text x="220.20897598191684" y="468" class="dim s">merging 37 ms</text>
+<text x="28" y="510" class="fg b">Blood</text>
+<rect x="128" y="496" width="88.9" height="18" class="blood" opacity=".4"/>
+<path d="M218.9433893606226 496h48.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-48.0z" class="blood"/>
+<text x="278.93835045092715" y="510" class="fg b">43 ms</text>
+<text x="128" y="530" class="dim s">cutting 27 ms</text>
+<text x="218.9433893606226" y="530" class="dim s">merging 16 ms</text>
+<text x="28" y="566" class="dim s">Both cut the text with the regular expression of V8.</text>
+<text x="28" y="583" class="dim s">Only the merging of byte pairs is written in Blood.</text>
+<text x="456" y="372" class="fg h">One long word</text>
+<text x="456" y="391" class="dim s">Time by its number of letters; each line of the grid is 100 times more</text>
+<path d="M500 550.0H756" class="line"/>
+<text x="492" y="554" text-anchor="end" class="dim s">0.01 ms</text>
+<path d="M500 510.6H756" class="line"/>
+<text x="492" y="514.6" text-anchor="end" class="dim s">1 ms</text>
+<path d="M500 471.1H756" class="line"/>
+<text x="492" y="475.1" text-anchor="end" class="dim s">0.1 s</text>
+<path d="M500 431.7H756" class="line"/>
+<text x="492" y="435.7" text-anchor="end" class="dim s">10 s</text>
+<text x="500.0" y="568" text-anchor="middle" class="dim s">200</text>
+<text x="628.0" y="568" text-anchor="middle" class="dim s">2,000</text>
+<text x="756.0" y="568" text-anchor="middle" class="dim s">20,000</text>
+<path d="M500.0 506.5L550.9 490.7L589.5 478.8L628.0 466.8L678.9 451.2L717.5 439.3L756.0 427.4" class="l l-old"/>
+<circle cx="756" cy="427.4" r="5" stroke-width="2" class="old ring"/>
+<text x="768" y="431.4" class="fg s">js-tiktoken <tspan class="b">17 s</tspan></text>
+<path d="M500.0 543.7L550.9 533.2L589.5 526.3L628.0 519.8L678.9 511.6L717.5 505.5L756.0 499.4" class="l l-ts"/>
+<circle cx="756" cy="499.4" r="5" stroke-width="2" class="ts ring"/>
+<text x="768" y="494.4" class="fg s">TS <tspan class="b">3.7 ms</tspan></text>
+<path d="M500.0 550.2L550.9 542.2L589.5 536.2L628.0 529.3L678.9 520.6L717.5 513.9L756.0 507.3" class="l l-blood"/>
+<circle cx="756" cy="507.3" r="5" stroke-width="2" class="blood ring"/>
+<text x="768" y="520.3" class="fg s">Blood <tspan class="b">1.5 ms</tspan></text>
+<path d="M28 604H852" class="line"/>
+<text x="28" y="626" class="dim s">Medians on one desktop computer, Node.js 22.21, encoding o200k_base. Measure it yourself: pnpm bench:tokens</text>
+</svg>

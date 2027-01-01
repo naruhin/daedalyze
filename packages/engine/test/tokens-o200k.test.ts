@@ -7,13 +7,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { localCounter } from "../src/index.ts";
 import { bloodTokens } from "../src/tokens-blood.ts";
 import { SOURCES } from "../src/tokens-blood-wasm.ts";
+import { o200kTokens } from "../src/tokens-o200k.ts";
 
 const engine = join(import.meta.dirname, "..");
 const reference = new Tiktoken(o200kBase);
 const expected = (text: string) => reference.encode(text, [], []).length;
-const count = bloodTokens();
 
-describe("the token counter in Blood", () => {
+describe("the module in Blood", () => {
   it("is compiled from the sources in blood/", () => {
     const hash = createHash("sha256");
     for (const name of ["Dockerfile", "package.blood", "tokens.blood"]) {
@@ -21,7 +21,12 @@ describe("the token counter in Blood", () => {
     }
     expect(SOURCES, "run `pnpm --filter @daedalyze/engine build:blood`").toBe(hash.digest("hex"));
   });
+});
 
+describe.each([
+  ["TypeScript", o200kTokens()],
+  ["Blood", bloodTokens()],
+])("the token counter in %s", (_, count) => {
   it("counts the files of the fixtures like js-tiktoken", () => {
     const fixtures = join(engine, "..", "..", "fixtures");
     const files = readdirSync(fixtures, { recursive: true, encoding: "utf8" })
@@ -55,7 +60,8 @@ describe("the token counter in Blood", () => {
   });
 
   it("does not slow down on one very long word", () => {
-    // js-tiktoken takes many seconds here.
+    // js-tiktoken needs two seconds for the line of 2,000 and many minutes for the letters.
+    expect(count("─".repeat(2000))).toBe(125);
     expect(count("a".repeat(200_000))).toBe(25_000);
   });
 });
@@ -77,7 +83,7 @@ describe("localCounter", () => {
     },
   );
 
-  it("says so and counts with js-tiktoken when the module fails", async () => {
+  it("says so and counts the usual way when the module fails", async () => {
     vi.resetModules();
     vi.doMock("../src/tokens-blood.ts", () => ({
       bloodTokens: () => () => {

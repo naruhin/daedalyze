@@ -1,11 +1,11 @@
-import ranks from "js-tiktoken/ranks/o200k_base";
 import { WASM } from "./tokens-blood-wasm.ts";
+import { cut, SLOTS, vocabulary } from "./tokens-o200k.ts";
 
 /**
- * Experimental: counts like js-tiktoken, with byte pair merging in a WebAssembly
- * module written in Blood (`blood/tokens.blood`). The regular expression of the
- * encoding still cuts the text here, so both agree on what a letter is. The
- * module has no imports: it sees the bytes it is given and nothing else.
+ * Experimental: the merging of `tokens-o200k.ts`, step by step the same, in a
+ * WebAssembly module written in Blood (`blood/tokens.blood`). The text is still
+ * cut in JavaScript. The module has no imports: it sees the bytes it is given
+ * and nothing else.
  */
 
 /** What is used of the global; the types of Node.js have it without its constructors. */
@@ -23,29 +23,6 @@ interface Exports {
   /** Each buffer as a pointer and its number of entries. */
   dz_index(...buffers: number[]): void;
   dz_count(...buffers: number[]): number;
-}
-
-/** Slots of the hash table: a power of two, more than twice the number of tokens. */
-const SLOTS = 2 ** 19;
-
-/** The bytes of all tokens in the order of their rank, and where each one ends. */
-function vocabulary(): { bytes: Uint8Array; ends: Uint32Array } {
-  const tokens: string[] = [];
-  for (const line of ranks.bpe_ranks.split("\n")) {
-    // "! <rank of the first token> <token in base64> <token> ..."
-    const [, first, ...rest] = line.split(" ");
-    for (const [i, token] of rest.entries()) tokens[Number(first) + i] = token;
-  }
-  const bytes = Buffer.alloc(tokens.reduce((sum, token) => sum + token.length, 0));
-  const ends = new Uint32Array(tokens.length);
-  let end = 0;
-  for (let rank = 0; rank < tokens.length; rank++) {
-    const token = tokens[rank];
-    if (token === undefined) throw new Error(`no token has the rank ${rank}`);
-    end += bytes.write(token, end, "base64");
-    ends[rank] = end;
-  }
-  return { bytes: bytes.subarray(0, end), ends };
 }
 
 /** Loads the module; the function it returns gives the number of tokens of a text. */
@@ -71,25 +48,13 @@ export function bloodTokens(): (text: string) => number {
   const table = put(new Uint32Array(SLOTS));
   const tables = [put(bytes), bytes.length, put(ends), ends.length, table, SLOTS];
   wasm.dz_index(...tables);
-  const pattern = new RegExp(ranks.pat_str, "ug");
 
   return (text) => {
     if (text === "") return 0;
-    const data = Buffer.from(text, "utf8");
-    const cuts: number[] = [];
-    let end = 0;
-    let longest = 0;
-    for (const [piece] of text.matchAll(pattern)) {
-      const size = Buffer.byteLength(piece);
-      end += size;
-      longest = Math.max(longest, size);
-      cuts.push(end);
-    }
-    if (end !== data.length) throw new Error("the pieces do not add up to the text");
-
+    const { data, ends: cuts, longest } = cut(text);
     const room = 3 * longest;
     const textAt = put(data);
-    const cutsAt = put(Uint32Array.from(cuts));
+    const cutsAt = put(cuts);
     const workAt = alloc(room * 4);
     const heapAt = alloc(room * 8);
     const count = wasm.dz_count(
