@@ -30,6 +30,7 @@ your machine. Sessions of Cursor are not read.
 - **Live.** A session of Claude Code, Codex, Copilot CLI or OpenCode that runs now, on the graph of its harness: calls, failures and
   denials as they happen, and the tokens each of them added. It only watches. **Notify me** tells when a
   session waits for you, ended, may be stuck or is close to a compaction; you choose which. Past sessions can be replayed on the same graph.
+  **Map** shows all running sessions of the repository at once: who works, and who waits for you.
 - **New component.** **New** at the top creates a skill, an agent, a command, an instruction, a hook or an MCP server for the vendors of the
   repository, and shows the files before anything is written. **Workflow** in
   the same form makes several agents that share a task.

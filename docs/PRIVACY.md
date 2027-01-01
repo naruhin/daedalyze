@@ -29,7 +29,7 @@
 - Trace import keeps sizes, digests, names and paths, never the text of prompts or tool results.
   `~/.claude.json` is read only for MCP server entries, with values redacted.
   OpenCode keeps its sessions in one database together with its tokens: it is opened read-only, and only the tables of the sessions are read.
-- Live (`dz live` and the Live screen) reads the log of a running session and stores nothing. **Show commands**,
+- Live (`dz live` and the Live screen) reads the log of a running session and stores nothing; its map reads those of all running sessions of the repository while it is open. **Show commands**,
   off by default, shows the command, search pattern or URL of each call, with known kinds of secrets and home
   paths cut out.
 - `dz trends` and the Trends screen read the history of your git repository: ids, times, titles and file names of commits that changed the harness.
