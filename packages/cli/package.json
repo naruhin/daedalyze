@@ -43,7 +43,7 @@
     }
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.23.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@daedalyze/adapter-claude-code": "workspace:*",
     "@daedalyze/adapter-codex": "workspace:*",
     "@daedalyze/adapter-copilot-cli": "workspace:*",
