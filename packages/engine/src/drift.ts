@@ -1,7 +1,7 @@
 import { CONFIG_FILE, ConfigError, type DaedalyzeConfig } from "@daedalyze/adapter-kit";
 import type { HarnessIR, IRNode, SourceRef } from "@daedalyze/ir";
 import { z } from "zod";
-import { nodeText, type SourceReader } from "./content.ts";
+import { nodeText, type SourceReader, wordsIn } from "./content.ts";
 import type { LintLevel } from "./lint.ts";
 
 /**
@@ -72,6 +72,11 @@ export interface DriftItem {
   by?: "manual" | "name" | "text" | "similar";
   /** Word overlap of the two texts, 0..1; 1 for equal normalized texts. */
   similarity?: number;
+  /**
+   * The component of the pair that holds only a pointer to the file of the other,
+   * so that the model gets one text in the end. Such a pair is `same`.
+   */
+  stub?: string;
   /** One side for `only` and `no-counterpart`, two for a pair. */
   sides: DriftSide[];
   /** The vendor that lacks the component, for unmatched ones. */
@@ -122,7 +127,13 @@ export function normalizeText(text: string): string {
     .trim();
 }
 
-const words = (text: string) => new Set(text.split(/[^\p{L}\p{N}<>]+/u).filter((w) => w !== ""));
+const words = (text: string) =>
+  new Set(
+    text
+      .split(/[^\p{L}\p{N}<>]+/u)
+      .filter((w) => w !== "")
+      .flatMap(wordsIn),
+  );
 
 /** Dice coefficient of the word sets of two normalized texts. */
 export function similarity(a: string, b: string): number {
@@ -204,6 +215,27 @@ interface Entry {
   node: IRNode;
   key: string | undefined;
   text: string;
+  /** The text below the header, for a component that may be a stub. */
+  body: string | undefined;
+}
+
+/** Words a stub may have besides the path: "Read ... for full instructions, and follow it." */
+const STUB_WORDS = 15;
+
+/**
+ * Whether `a` only sends the model to the file of `b`. What the model chooses by
+ * is the description, so one that differs is a difference all the same.
+ */
+function isStub(a: Entry, b: Entry): boolean {
+  const { body } = a;
+  const file = b.node.source.file;
+  if (!body || a.node.source.file === file || !body.includes(file)) return false;
+  const described = ({ node }: Entry) =>
+    normalizeText(("description" in node && node.description) || "");
+  return (
+    described(a) === described(b) &&
+    body.replaceAll(file, " ").split(/\s+/).filter(Boolean).length <= STUB_WORDS
+  );
 }
 
 const side = (node: IRNode): DriftSide => ({
@@ -270,7 +302,13 @@ export async function drift(
   const entries: Entry[] = [];
   for (const node of ir.nodes) {
     if (!familyOf(node.kind) || replaced.has(node.id)) continue;
-    entries.push({ node, key: keyOf(node), text: await comparedText(node, reader) });
+    const mayBeStub = ["skill", "command", "agent"].includes(node.kind);
+    entries.push({
+      node,
+      key: keyOf(node),
+      text: await comparedText(node, reader),
+      body: mayBeStub ? ((await nodeText(node, "full", reader)) ?? undefined) : undefined,
+    });
   }
   const vendors = [...new Set(entries.map((e) => e.node.vendor))].sort();
   const expresses = (vendor: string, kind: IRNode["kind"]) => {
@@ -310,12 +348,14 @@ export async function drift(
     const pair = (a: Entry, b: Entry, by: NonNullable<DriftItem["by"]>, score?: number) => {
       usedL.add(a);
       usedR.add(b);
-      const s = score ?? similarity(a.text, b.text);
+      const stub = a.text === b.text ? undefined : isStub(a, b) ? a : isStub(b, a) ? b : undefined;
+      const s = stub ? 1 : (score ?? similarity(a.text, b.text));
       out.push({
         family,
-        status: a.text === b.text ? "same" : "diverged",
+        status: a.text === b.text || stub ? "same" : "diverged",
         by,
         similarity: Math.round(s * 100) / 100,
+        ...(stub ? { stub: stub.node.id } : {}),
         sides: [side(a.node), side(b.node)],
       });
     };

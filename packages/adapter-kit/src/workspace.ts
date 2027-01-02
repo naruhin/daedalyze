@@ -31,6 +31,12 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
   ".cursor": ["rules", "skills", "agents", "commands", "hooks.json", "mcp.json"],
 };
 
+/** Names of the files and directories a tool looks for in a directory. */
+export const HARNESS_MARKS: ReadonlySet<string> = new Set([
+  ...ROOT_MARKERS,
+  ...Object.keys(SHARED),
+]);
+
 /**
  * Repo-relative directories that carry harness configuration of any vendor:
  * `.claude/`, `.codex/`, `.agents/`, `.opencode/`, `opencode.json`, `CLAUDE.md`,

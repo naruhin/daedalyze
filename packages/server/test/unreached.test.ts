@@ -118,6 +118,45 @@ describe("a skill in the directories of two tools", () => {
   });
 });
 
+describe("links that were checked out as text files", () => {
+  const code = "sources/links-as-text";
+
+  it("are told once, and their components are left out", async () => {
+    const harness = await load({
+      "AGENTS.md": "- Use tabs.\n",
+      "CLAUDE.md": "AGENTS.md",
+      ".ai/skills/ship/SKILL.md": skill("ship"),
+      ".cursor/skills/ship/SKILL.md": "../../../.ai/skills/ship/SKILL.md",
+      ".claude/skills": "../.ai/skills",
+      ".claude/commands/go.md": "../../node_modules/gone/go.md",
+      "pkg/a/CLAUDE.md": "../../AGENTS.md",
+    });
+    const { findings: all } = await lintHarness(harness);
+    const [found, ...more] = all.filter((f) => f.code === code);
+    expect(more).toEqual([]);
+    expect(found).toMatchObject({ level: "warn", source: { file: ".claude/commands/go.md" } });
+    expect(found?.message).toMatch(/^5 links, such as /);
+    const files = harness.ir.nodes.map((n) => n.source.file);
+    expect(files).toContain("AGENTS.md");
+    expect(files.filter((f) => /CLAUDE|\.cursor|\.claude/.test(f))).toEqual([]);
+    expect(
+      all.filter((f) => f !== found && /CLAUDE|\.cursor|\.claude/.test(f.source.file)),
+    ).toEqual([]);
+  });
+
+  it("are not taken for a short file of somebody's own", async () => {
+    const harness = await load({
+      "AGENTS.md": "- Use tabs.\n",
+      "CLAUDE.md": "@AGENTS.md",
+      ".claude/rules/a.md": "Read AGENTS.md",
+      ".claude/rules/b.md": "AGENTS.md\n",
+      ".claude/skills/ship/SKILL.md": skill("ship"),
+      ".claude/skills/ship/notes.md": "docs/gone.md",
+    });
+    expect(await findings(harness, code)).toEqual([]);
+  });
+});
+
 describe("plugins the repository offers", () => {
   const code = "sources/unread-plugins";
   const market = (...plugins: unknown[]) => JSON.stringify({ name: "m", plugins });

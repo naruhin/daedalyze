@@ -60,7 +60,7 @@ function driftText(report: DriftReport, all: boolean, nodes: Nodes): string {
         for (const x of list) {
           const [a, b] = x.sides;
           if (!a || !b) continue;
-          const how = x.by === "name" ? "" : `, by ${x.by}`;
+          const how = `${x.by === "name" ? "" : `, by ${x.by}`}${x.stub ? ", one only points at the other" : ""}`;
           out.push(
             `  ${pad(x.family, 11)} ${label(a, nodes)}  ↔  ${label(b, nodes)}  ${x.similarity?.toFixed(2)}${how}`,
           );
@@ -113,6 +113,8 @@ export function registerDriftCommand(root: Command, io: IO, onExit: (code: numbe
     .action(async (path: string, options: CommonOptions & { all?: boolean; failOn: string }) => {
       const harness = await loadHarness(harnessOptions(path, options));
       const report = await driftReport(harness);
+      for (const { code, message } of harness.diagnostics)
+        if (code === "links-as-text") io.stderr(`daedalyze: ${message}\n`);
       const nodes = new Map(harness.ir.nodes.map((n) => [n.id, n]));
       const all = options.all === true;
       if (options.format === "json") io.stdout(json(report));

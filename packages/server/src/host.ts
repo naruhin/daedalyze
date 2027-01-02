@@ -18,6 +18,7 @@ import {
   HOME_PREFIX,
   type HomeVariable,
   homePathOf,
+  isOutsideRepo,
   type LayerSet,
   linkReferences,
   type MinedPrompt,
@@ -32,6 +33,8 @@ import {
   type SourceDiagnostic,
   type TraceGaps,
   type TraceSource,
+  textLinkDiagnostics,
+  textLinks,
   toPosix,
   type VendorBuiltins,
 } from "@daedalyze/adapter-kit";
@@ -211,10 +214,22 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
       ...(detection.borrowed ? { borrowed: true } : {}),
     });
   }
+  const roots = await discoverRoots(repo);
+  const links = await textLinks(
+    repo,
+    roots,
+    parts.flatMap(({ ir }) => ir.nodes.map((n) => n.source.file)).filter((f) => !isOutsideRepo(f)),
+  );
+  const paths = new Set(links.map(({ file }) => file));
+  if (paths.size > 0) {
+    // What a tool makes of a path is told once, not about every component.
+    for (const part of [...parts, ...apart]) part.ir = withoutFiles(part.ir, paths);
+    const others = diagnostics.filter((d) => !paths.has(d.source.file));
+    diagnostics.splice(0, diagnostics.length, ...textLinkDiagnostics(links), ...others);
+  }
   const merged = parts.length > 0 ? mergeIR(parts.map((part) => part.ir)) : emptyIR();
   const { ir: once, folded } = foldShared(merged, describedVendors(parts));
   const ir = markLoadedElsewhere(once, config);
-  const roots = await discoverRoots(repo);
   const nested =
     parts.length > 0 ? [] : await nestedHarnesses(repo, roots, knownAdapters(), layers);
   const own = describedVendors(parts);
@@ -241,6 +256,13 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
     diagnostics,
     ir: await linkReferences(ir, repo),
   };
+}
+
+function withoutFiles(ir: HarnessIR, files: ReadonlySet<string>): HarnessIR {
+  const nodes = ir.nodes.filter((n) => !files.has(n.source.file));
+  const ids = new Set(nodes.map((n) => n.id));
+  const gone = new Set(ir.nodes.filter((n) => !ids.has(n.id)).map((n) => n.id));
+  return { ...ir, nodes, edges: ir.edges.filter((e) => !gone.has(e.from) && !gone.has(e.to)) };
 }
 
 /**
