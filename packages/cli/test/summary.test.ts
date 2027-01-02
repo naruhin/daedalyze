@@ -81,6 +81,14 @@ describe("dz without arguments", () => {
     expect(out).toContain("dz budget");
   });
 
+  it("names --user where the repository has no skills of its own", async () => {
+    const bare = await summary(repository("no-skills", { "CLAUDE.md": "# Project\n" }));
+    expect(bare).toContain("dz scan --user");
+    const skill = "---\nname: a\ndescription: Does a thing. Use when asked.\n---\nDo it.\n";
+    const own = repository("own-skill", { ".claude/skills/a/SKILL.md": skill });
+    expect(await summary(own)).not.toContain("--user");
+  });
+
   it("says what it looked for when there is no harness", async () => {
     const out = await summary(repository("empty", {}));
     expect(out).toContain("No harness found here.");

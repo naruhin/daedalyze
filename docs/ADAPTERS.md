@@ -3,6 +3,30 @@
 Which files are read for each vendor, and how to write a new adapter. A layout of your own needs no new
 adapter: see [Custom harness](custom-harness.md).
 
+## Supported agents
+
+|                                            | Claude Code | Codex                              | Copilot CLI                        | Cursor (Grok Build)                 | OpenCode                                   |
+| ------------------------------------------ | ----------- | ---------------------------------- | ---------------------------------- | ----------------------------------- | ------------------------------------------ |
+| Instructions, rules, skills, agents, hooks | ✅          | ✅                                 | ✅                                 | ✅, not compared with a running one | ✅, versions 1 and 2                       |
+| MCP servers and plugins                    | ✅          | ✅                                 | ✅                                 | ✅, not those of a marketplace      | ✅, hooks found in the text of plugins     |
+| Your personal files, with `--user`         | ✅          | ✅                                 | ✅                                 | ✅                                  | ✅                                         |
+| Files an organization sets, with `--user`  | ✅          | ✅                                 | ✅                                 | hooks only                          | ✅                                         |
+| Import of past sessions                    | ✅          | ✅, without hook runs              | ✅                                 | —                                   | ✅, without hook runs                      |
+| Watching a running session                 | ✅          | ✅, without waits and hook runs    | ✅                                 | —                                   | ✅, without permission waits and hook runs |
+| Changing the harness                       | ✅          | ✅                                 | ✅                                 | ✅, not tried with a running one    | ✅, no hooks                               |
+| Scenario runs in Docker                    | ✅          | built, not tried with a real model | built, not tried with a real model | —                                   | version 2, not tried with a real model     |
+
+Copilot CLI, Cursor and OpenCode also read the files of other tools, so each counts as a tool of the repository only when a file is
+written for it, such as `.github/copilot-instructions.md`, `.cursor/rules/style.mdc` or `opencode.json`. Otherwise `dz budget --vendor copilot-cli`,
+`--vendor cursor` or `--vendor opencode` shows what it would load. Rules set in the Cursor app or by a team are not in files, so they are not counted.
+
+OpenCode 1 (`opencode-ai`) and 2 (`@opencode/cli`) load the same files in different ways, and no file says which one you use. Version 2 is taken;
+for version 1 write `versions: { opencode: 1 }` into `.daedalyze/config.yaml`.
+
+A harness in a layout of your own, such as `.ai/` or `~/.ai`, can be described in `.daedalyze/config.yaml`: see
+[Custom harness](custom-harness.md) and the [example configs](custom-harness-examples.md) for nine layouts. In the web UI and the IDEs
+**New** → **Custom harness** writes that entry for you.
+
 ## What the adapters read today
 
 |               | Claude Code                                                                                     | Codex                                                                                                   | Copilot CLI                                                                                                                                                                              | Cursor (Grok Build)                                                                                                                              | OpenCode                                                                                                                                        |

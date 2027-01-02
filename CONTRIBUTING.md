@@ -1,7 +1,7 @@
 # Contributing
 
 Issues and pull requests are welcome. For a larger change (a new vendor adapter, a change of the
-IR or of the adapter contract) open an issue first, so the design can be agreed before the code.
+IR or of the adapter contract) open an issue first, so the design can be agreed before the code. Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 ## Setup
 
@@ -13,7 +13,7 @@ pnpm dz scan fixtures/basic/repo   # the CLI from the TypeScript sources
 pnpm check                         # typecheck, lint and tests
 ```
 
-The packages are listed in the [Development](README.md#development) section of the README. The
+What each package is stands [below](#packages-of-the-monorepo). The
 specification is [`docs/SPEC.md`](docs/SPEC.md), the state of the work
 [`docs/PROGRESS.md`](docs/PROGRESS.md), the implementation log
 [`docs/progress/`](docs/progress/README.md). To add a vendor, read [`docs/ADAPTERS.md`](docs/ADAPTERS.md);
@@ -26,7 +26,8 @@ pnpm test           # tests only
 pnpm test:update    # rewrite golden output after an intended change, then review the diff
 pnpm schema         # regenerate packages/ir/schema/*.json after an IR change
 pnpm format         # Biome formatting and safe fixes
-pnpm build          # web UI, VS Code extension, GitHub Action bundle
+pnpm build          # web UI, VS Code extension, GitHub Action bundle; `pnpm dz ui` needs it once
+pnpm site           # the page of the project with the demo, into .build/site; --serve shows it
 pnpm build:packages # compile the published packages into dist/ (after pnpm build)
 pnpm release:version X.Y.Z   # one version in every package, the IDE shells and the action
 pnpm tsx scripts/scan.ts <repo> [--launch <dir>] [--user]   # debug dump of the merged IR
@@ -37,6 +38,28 @@ pnpm --filter @daedalyze/ui shot context map --size 1280,800   # screenshots of 
 The images in `docs/assets/screens/` are shots of the demo UI, which holds made-up data only. The `cli-*.svg` there are
 drawn from the real output of the commands on a made-up repository: after a change of a terminal screen run
 `pnpm tsx scripts/terminal-shots.ts`. Never use screenshots of a real repository there.
+
+## Packages of the monorepo
+
+| Package                          | What it is                                                                                     |
+| -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `@daedalyze/ir`                  | Zod schemas of the Harness IR and of trace events, exported as JSON Schema                     |
+| `@daedalyze/adapter-kit`         | The `HarnessAdapter` contract, parsing helpers, default context resolution, conformance suites |
+| `@daedalyze/adapter-claude-code` | Config, context, session logs and the headless CLI of Claude Code                              |
+| `@daedalyze/adapter-codex`       | Config, context, rollouts and the headless CLI of Codex                                        |
+| `@daedalyze/adapter-copilot-cli` | Config, context, session logs and the headless CLI of GitHub Copilot CLI                       |
+| `@daedalyze/adapter-cursor`      | Config and context of Cursor (Grok Build)                                                      |
+| `@daedalyze/adapter-opencode`    | Config, context and sessions of OpenCode 1 and 2, and the headless CLI of version 2            |
+| `@daedalyze/adapter-custom`      | IR from a neutral layout (e.g. `.ai/`) described in `.daedalyze/config.yaml`                   |
+| `@daedalyze/engine`              | Token counting, context budget, lint rules, SARIF, graph export, binding of logs to the config |
+| `@daedalyze/store`               | Imported sessions and run results in SQLite (`node:sqlite`)                                    |
+| `@daedalyze/runner`              | Scenario format, datasets, graders, mining, the runner and its Docker sandbox                  |
+| `@daedalyze/server`              | JSON-RPC over stdio, HTTP and WebSocket for the UI and the IDE shells                          |
+| `@daedalyze/cli`                 | The `daedalyze` command                                                                        |
+| `@daedalyze/ui`                  | The web UI: one React bundle for the browser, VS Code and JetBrains IDEs                       |
+| `daedalyze-vscode`               | The VS Code extension (`shells/vscode`)                                                        |
+| `daedalyze-jetbrains`            | The JetBrains plugin (`shells/jetbrains`, Kotlin)                                              |
+| `@daedalyze/action`              | The GitHub Action (`action/`): lint, budget change and drift of a pull request                 |
 
 ## Fixtures
 

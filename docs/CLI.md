@@ -98,6 +98,16 @@ dz report [path] --base main # what a change does to the harness, for a pull req
 dz report [path] --base main --scenarios result.json   # with the scores of `dz run --base main --format json`
 ```
 
+## Where it runs
+
+| Where            | How to get it                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- |
+| Terminal, web UI | `npm install -g @daedalyze/cli`                                                                                |
+| VS Code          | [Daedalyze on the Marketplace](https://marketplace.visualstudio.com/items?itemName=daedalyze.daedalyze-vscode) |
+| Cursor, Windsurf | [Daedalyze on Open VSX](https://open-vsx.org/extension/daedalyze/daedalyze-vscode); the same for VSCodium      |
+| JetBrains IDEs   | [Daedalyze on the JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37673-daedalyze), 2025.3.1+      |
+| Pull requests    | the [GitHub Action](../action/README.md): new findings, budget change and drift in one comment                 |
+
 ## Usage of a team
 
 "Never used" in your own sessions says nothing about your colleagues. To judge by everybody's work:
@@ -168,6 +178,13 @@ is started to try it.
 - `--local` puts a hook of Claude Code into `.claude/settings.local.json`. Its local servers are kept in your home directory: use
   `claude mcp add` for them.
 - `dz edit --patch` with a hook or a server is held to the same rules.
+
+## Drift
+
+`dz drift` compares the harnesses of one repository: what is the same, what has diverged, and what one tool lacks.
+[`dz transfer`](#transferring) carries over what is missing.
+
+<img src="assets/screens/cli-drift.svg" alt="dz drift: seven components are the same in Claude Code and Codex, three have diverged, nine are in one of them only" width="876">
 
 ## Transferring
 
@@ -279,6 +296,14 @@ commands. A rule is created with `"kind": "rule"` and `"in"`, the id of its inst
 has no place for is refused with the reason, and so are components of custom sources, of the user
 layer and of plugins.
 
+## Lint
+
+`dz lint` finds broken references, duplicated rules and [security risks](#security-rules). Every finding says what to do, and
+`dz lint --fix` makes the changes that need no decision. A [policy of your team](#policy-of-a-team) adds which MCP
+servers and permissions are fine.
+
+<img src="assets/screens/cli-lint.svg" alt="dz lint: an error for a hook that runs a downloaded script, warnings for unrestricted shell access and an unpinned MCP server, each with its file and a recommendation" width="876">
+
 ## Security rules
 
 `dz lint` looks for these risks in the harness of the repository, and with `--user` also in your own settings:
@@ -379,11 +404,23 @@ uses the network, CI included. A branch or a tag is refused, since it can change
 Only the sections `policy` and `lint` are taken over. The repository can add to them: a server must be in both lists, and forbidden
 permissions and required components add up. A rule it sets lower is reported.
 
+## Past sessions
+
+`dz trace import` reads the logs of your past sessions, `dz coverage` says which components they used, and [`dz optimize`](#optimize)
+turns that into a plan. The web UI and the IDEs can import new sessions by themselves when they open a repository, if you switch that on.
+
+`dz coverage` calls a component never used from 5 sessions of its vendor on (`--min-sessions`), `dz optimize` proposes to remove it from 20 on.
+Skills, agents and servers of your home directory count with `--user`.
+
+<img src="assets/screens/cli-coverage.svg" alt="dz coverage: sessions, uses and the last use of every component" width="876">
+
 ## Optimize
 
 `dz optimize` proposes what to remove, the largest saving first: skills, agents, commands and MCP servers that no
 imported session used (from 20 sessions of the vendor on), and rules that another file brings into context anyway.
 It needs no model and no network; run `dz trace import` first.
+
+<img src="assets/screens/cli-optimize.svg" alt="dz optimize: three skills and an agent that none of 24 sessions used, and the tokens that removing each of them saves" width="876">
 
 - Each proposal has its saving, what it is based on (`observed` in sessions or `computed` from the files) and its risk.
 - The saving is the difference `dz budget` reports afterwards. The total is counted for all proposals together,
@@ -392,6 +429,7 @@ It needs no model and no network; run `dz trace import` first.
 - **Only if you choose it** lists changes of when the model sees a text: a file of `.claude/rules` loaded only for work
   in the directories its rules name, and a long section without rules moved from an instruction to a new skill.
   `--apply` leaves them out unless `--only` names them. `--describe 6="..."` sets the description of the new skill.
+- With fewer sessions than that it says how many a vendor has, and `dz coverage` shows what those used.
 - `--only` and `--skip` pick proposals by number, name, `kind:name` or id, and can be repeated.
 - `--verify` runs your scenarios as `dz run` does, once with the harness as it is and once with the plan, and compares the
   mean scores. It shows the cost and asks first; `--dry-run` only shows. `--runs`, `--scenario`, `--dataset`,
@@ -435,6 +473,8 @@ vendor on its own. Below are the commits that changed its harness. `--weeks` tak
 ## Budget
 
 `dz budget` lists what each agent has in its context at session start, the largest first: its place, tokens and share.
+
+<img src="assets/screens/cli-budget.svg" alt="dz budget: 774 tokens at session start of the main agent, by component, with the instructions as the largest part" width="876">
 
 - A share is of the tokens your harness puts there, not of the window of the model: the files do not say how large that is. The prompt of the
   tool itself is not counted either.
@@ -534,6 +574,35 @@ Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.4.0). 3 differences
 | `--home <dir>`   | Another home directory for the user layer; leaves the managed layer out |
 | `--format json`  | Machine-readable output, versioned by `formatVersion`                   |
 
+## How fast it counts
+
+Every size that `dz` shows rests on counting tokens, so that has to be quick. Up to 0.6.2 `dz` counted with
+[js-tiktoken](https://github.com/dqbd/tiktoken). Since 0.6.3 it has a counter of its own, in TypeScript: the same numbers, about 35 times sooner. A
+long line of `─`, or Chinese text without punctuation, no longer holds it up for seconds.
+
+<img src="assets/screens/token-bench.svg" alt="Counting 214,198 tokens takes js-tiktoken 2.2 s, the counter in TypeScript 65 ms and the same algorithm in Blood 43 ms. For a word of 20,000 letters it is 17 s, 3.7 ms and 1.5 ms" width="880">
+
+- **Most of the gain is the algorithm.** js-tiktoken looks through all pairs of a word again after each merge; a heap knows the next one.
+- **The same in [Blood](https://github.com/anomalyco/blood)**, a new language, compiled to 10 KB of WebAssembly, merges 2.4 times as fast again. It is an
+  experiment and off by default: [`DAEDALYZE_TOKENS=blood`](#experimental-the-token-counter-in-blood) switches it on.
+- **The numbers are the same.** All three agree on over 500,000 random texts, and the tests compare them on every change.
+
+<details>
+<summary>The numbers as a table, and how they were measured</summary>
+<br>
+
+| Counter               | The docs, 0.96 MB | With loading, once | A line of 2,000 `─` | A word of 20,000 letters |
+| --------------------- | ----------------: | -----------------: | ------------------: | -----------------------: |
+| js-tiktoken 1.0.21    |             2.2 s |              2.6 s |               2.1 s |                     17 s |
+| TypeScript            |             65 ms |             141 ms |             0.84 ms |                   3.7 ms |
+| Blood 0.0.30, in Wasm |             43 ms |             122 ms |             0.33 ms |                   1.5 ms |
+
+One desktop computer with Windows and Node.js 22.21, on 2027-01-02. The text is the Markdown in `docs/` of version 0.6.2. TypeScript and Blood are medians of five processes;
+js-tiktoken ran in one, and the long words only once. A whole command does more than count, so it gains less.
+`pnpm bench:tokens` in this repository measures it on your machine and draws the picture again.
+
+</details>
+
 ## Experimental: the token counter in Blood
 
 ```sh
@@ -541,7 +610,7 @@ DAEDALYZE_TOKENS=blood dz scan          # PowerShell: $env:DAEDALYZE_TOKENS = "b
 ```
 
 - The local estimate is then counted by a small WebAssembly module written in [Blood](https://github.com/anomalyco/blood). The numbers are the
-  same, and it takes about a third less time than the usual counter ([measured](../README.md#how-fast-it-counts)). On a small harness you will not notice.
+  same, and it takes about a third less time than the usual counter ([measured](#how-fast-it-counts)). On a small harness you will not notice.
 - It works for every command that counts locally. `--tokens api` is not affected.
 - The module comes compiled, so you need nothing else. It cannot reach files or the network: it only gets the text to count.
 - If it fails, `dz` says so once on stderr and goes on with the usual counter.
@@ -567,6 +636,8 @@ for a repository every time, so that the browser keeps your settings; if the por
 The screens are in four groups: **Context**, **Structure** (Structure, Usage map, Vendors), **Sessions**
 (Sessions, Live, Trends) and **Tests** (Tests, Rules). `?` opens the help: first steps, a glossary and the keys. Words with a
 dotted underline explain themselves on a click.
+
+<img src="assets/screens/context.png" alt="The Context screen: what matters now, a bar of the items the main agent loads with a skill marked as dead weight, budget limits and the fix queue" width="900">
 
 The address keeps the screen with its filters and view, so a link or a reload brings back what you saw. A click with
 Ctrl or Cmd opens it in a new tab.
@@ -610,3 +681,34 @@ Reload reads the files at any time.
 
 In the browser a click on a file copies its path. To open files instead, choose an editor under
 Settings → Open files in (VS Code, Cursor, Windsurf, Zed, a JetBrains IDE).
+
+### Structure, Usage map, Session and Vendors
+
+<img src="assets/screens/structure.png" alt="The Structure screen: agents, skills, hooks, instructions and MCP servers of Claude Code and Codex as a graph" width="900">
+
+<img src="assets/screens/usage-map.png" alt="The Usage map: wires from agents to components to sessions, coloured from blue to red by tokens" width="900">
+
+<img src="assets/screens/session.png" alt="The page of one session: a summary, key moments and a timeline of the context" width="900">
+
+<img src="assets/screens/vendors.png" alt="The Vendors screen: components of Claude Code and Codex side by side" width="900">
+
+### Watch a session, or replay it
+
+**Live** follows a running session of Claude Code, Codex, Copilot CLI or OpenCode on the graph of its harness: every call,
+failure and denial, and the tokens each one added. Past sessions can be replayed with pause, rewind and speed.
+It only reads the log and stores nothing.
+
+- **Signals**: a session that waits for you, a call that runs far longer than usual, calls that keep failing, a context
+  close to a compaction. **Notify me** tells you while you look elsewhere, with a switch for each event, in the browser, in
+  VS Code and in JetBrains IDEs.
+- **Hints**: files read again, results that fill the context, hooks that block most of their runs. They are on the page
+  of a past session too.
+- **As much as you want to see**: everything, what is in use, what is used a lot, or only the few components that do
+  most of the work.
+- **A map of running sessions**, each with the tools, skills and subagents it has called. You see at a glance who works,
+  who waits for your answer and who was left an hour ago.
+- **17 looks**, and [a way to make your own](LOOKS.md): `/look-create` in a clone of this repository.
+
+<a href="https://naruhin.github.io/daedalyze/demo/?route=live&amp;vendor=claude-code&amp;session=demo"><img src="assets/screens/live.gif" alt="The Live screen: the main agent, its tools, skills and a subagent on a map, next to a feed with the tokens of each call" width="700"></a>
+
+In the terminal: `dz live`. To start a session with it: `dz launch claude-code --live`, see [Launching](#launching).

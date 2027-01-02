@@ -36,6 +36,8 @@ interface Facts {
   init: InitializeResult;
   /** Components of each vendor. */
   components: Map<string, number>;
+  /** Skills in the repository, of all vendors. */
+  skills: number;
   /** The main agent of each vendor. */
   main: Map<string, ContextSummary>;
   statements: Highlight[];
@@ -64,6 +66,7 @@ async function factsOf(options: SummaryOptions): Promise<Facts> {
     return {
       init,
       components,
+      skills: ir.nodes.filter((n) => n.kind === "skill").length,
       main: new Map(contexts.contexts.filter((c) => c.agent === null).map((c) => [c.vendor, c])),
       statements: highlights({
         findings: found.findings,
@@ -113,7 +116,7 @@ function statementLines(page: Page, statements: readonly Highlight[]): void {
 }
 
 export function summaryText(facts: Facts, terminal: Terminal): string {
-  const { init, components, main, statements } = facts;
+  const { init, components, skills, main, statements } = facts;
   const page = new Page(terminal);
   const { paint, width } = page;
   const dz = program();
@@ -160,6 +163,16 @@ export function summaryText(facts: Facts, terminal: Terminal): string {
       vendorBlock(page, names[i] ?? vendor, size, components.get(vendor) ?? 0, main.get(vendor));
     });
     statementLines(page, statements);
+    // Many keep all their skills at home. Whether this one does is not looked up unasked.
+    if (skills === 0) {
+      page.line();
+      page.beside(
+        "",
+        0,
+        `This repository has no skills of its own. Those in your home directory count with --user: ${dz} scan --user`,
+        "dim",
+      );
+    }
     const [command, why] = nextStep(statements);
     const full = `${dz} ${command}`;
     page.line();

@@ -1,11 +1,26 @@
 # Daedalyze CLI
 
-See, measure, lint and test the agent harness of a repository — instructions, rules, skills, agents,
-hooks and MCP servers of Claude Code, Codex, GitHub Copilot CLI, Cursor and OpenCode — and connect it with what
-past sessions actually used. For Cursor only the files are read, not the sessions.
+**Find the skills your coding agent never uses.** See what Claude Code, Codex, Copilot CLI and OpenCode load into every session, what your
+past sessions really used, and what you can remove. Runs on your machine, no account, no telemetry.
+
+You need Node.js 22.15 or later, and a repository with a `CLAUDE.md`, an `AGENTS.md` or skills in it:
 
 ```sh
-npm install -g @daedalyze/cli     # Node 22.15 or later; commands: daedalyze, or dz for short
+npx @daedalyze/cli                 # what your agents load, and what is wrong with it
+npx @daedalyze/cli trace import    # read the logs of your past sessions
+npx @daedalyze/cli coverage        # what they used, and what they never did
+```
+
+Are your skills in your home directory? Use `coverage --user`. None of these calls a model or changes your files.
+[Try the demo in your browser](https://naruhin.github.io/daedalyze/demo/)
+
+## All commands
+
+It reads the harness of a repository: instructions, rules, skills, agents, hooks and MCP servers of Claude Code, Codex, GitHub Copilot CLI,
+Cursor and OpenCode. For Cursor only the files are read, not the sessions.
+
+```sh
+npm install -g @daedalyze/cli     # commands: daedalyze, or dz for short
 
 dz                      # start screen: the harness at a glance, what matters now, the next command
 dz doctor               # is everything ready: Node.js, config, stores, logs, Docker, credentials; what to do if not

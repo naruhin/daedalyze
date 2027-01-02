@@ -1,5 +1,87 @@
 # Testing a harness
 
+## Prove that a component helps
+
+Skills, agents and rules pile up, and nobody dares to delete one. Take it away and see whether the work gets worse:
+
+```sh
+dz prove security-checklist --dry-run    # the tasks, the plan and the cost; runs nothing
+dz prove security-checklist              # six tasks, five times with the skill and five times without it
+```
+
+The tasks are your own scenarios for the skill. If there are too few, a model writes them once you agree. The real vendor
+CLI does each task in a Docker sandbox, on a copy of your repository, and your own tests or a second model grade the result. The answer is
+one of: helps, helps in one case, harms, no difference, not used, not enough data. `--card result.svg` draws it for your
+README, `--format markdown` writes it for a pull request.
+
+What such runs showed for public skills is in [What real runs showed](RESULTS.md).
+
+> [!IMPORTANT]
+> `dz run` and `dz prove` need Docker and call a model with your API key or, for Claude Code, the token of your
+> subscription, so they cost money or use up its limits. They show the plan first and wait for your confirmation. `dz doctor` tells you beforehand what is missing. With a real model they are checked on
+> Claude Code only; for Codex, Copilot CLI and OpenCode they are built, but not tried with one.
+
+### Before you merge a change
+
+`dz prove` asks whether a component is worth keeping. When you have changed one, ask whether the change made the work better or
+worse: the same scenarios run on your version and on the one in `main`.
+
+```sh
+dz run --base main --model claude-sonnet-5-6 --max-cost 5 --dry-run    # the plan and the cost; runs nothing
+dz run --base main --model claude-sonnet-5-6 --max-cost 5
+```
+
+A real run: a pull request made a skill for release notes 89 tokens shorter and lost the rules of the format with it.
+
+| Scenario    | On `main` | With the change |
+| ----------- | --------: | --------------: |
+| First       |      1.00 |            0.25 |
+| Second      |      1.00 |            0.33 |
+| Third       |      0.95 |            0.25 |
+| The control |      1.00 |            1.00 |
+
+40 runs, $0.79, p < 0.001. The files alone said only that the skill is shorter. It is one example, not a benchmark: a test repository, one
+model (`claude-sonnet-5-6`), and we took the rules out on purpose. The [GitHub Action](../action/README.md#scenarios-on-a-label) does the same for a pull
+request with a label.
+
+### With tasks of your own
+
+A scenario is a task and what a good result is:
+
+```yaml
+# .daedalyze/scenarios/slug.yaml
+prompt: Add src/slug.js. It exports slug(title), which turns a title into a part of a URL.
+runs: 5
+max_cost_usd: 1.00
+solution: .daedalyze/solutions/slug # shows that the test can pass; the agent never sees it
+expect:
+  - script: { run: node --test checks/slug.test.js, files: .daedalyze/checks/slug } # a hidden test
+  - judge: The reply says what happens to characters that are not Latin letters. # the opinion of a model
+  - skill_invoked: test-driven-development
+```
+
+```sh
+dz dataset check                                    # tries the commands without an agent; costs nothing
+dz run --dry-run --ablate test-driven-development   # the plan and a cost estimate; runs nothing
+dz run --ablate test-driven-development             # your scenarios with the skill and without it
+dz run --model <old> --model <new>                  # does the harness still work with a new model?
+```
+
+- **Grade the result, not only the call.** Without a skill its call is always missing, so `skill_invoked` alone makes
+  every skill look useful.
+- **Let code decide where it can.** A `script` runs your tests, compiler or linter on the result, in a container without network and keys. A project
+  with dependencies needs [an image of its own](#dependencies) for that.
+- **Few runs are noise.** A small difference after three runs says little; raise `--runs` before you delete something.
+- `dz optimize --verify` does the same for a whole plan of removals.
+
+### Which of your rules hold
+
+`dz rules` gives every rule of your instructions a status over the stored runs: holds, violated, not loaded, or never put
+to the test. `dz rules suggest` has a model propose a check for each rule without one. You can also grade past sessions
+without running anything, and build scenarios from your own prompts: see [Rules, comparisons and coverage](#rules-comparisons-and-coverage).
+
+## Scenario files
+
 Scenarios live in `.daedalyze/scenarios/<dataset>/*.yaml` of the analysed repository. Field and
 grader names follow the native evals of Claude Code plugins, so cases convert both ways; unlike
 those, the whole project harness is under test, not one plugin.

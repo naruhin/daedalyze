@@ -40,6 +40,24 @@ Eight rules that govern all the decisions below.
 
 One TypeScript engine serves the CLI, CI and all the IDE shells; vendor specifics are isolated in the adapters.
 
+In short, from the files and logs to what you see:
+
+```mermaid
+flowchart LR
+  config["Harness files<br/>CLAUDE.md, AGENTS.md,<br/>.claude, .codex, .github, .cursor, .opencode, .mcp.json"] --> adapters
+  logs["Session logs"] --> adapters
+  adapters["Adapters<br/>one per vendor"] --> model["One common model"]
+  model --> engine["Engine<br/>tokens, lint, coverage, drift"]
+  engine --> cli["CLI"]
+  engine --> ui["Web UI and IDEs"]
+  engine --> action["GitHub Action"]
+```
+
+Adapters read files and run nothing. Everything after them is the same for every vendor, so the tools of one repository can
+be compared.
+
+In full:
+
 ```mermaid
 flowchart TD
     VS[VS Code extension] --> UI
