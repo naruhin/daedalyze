@@ -1,13 +1,11 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/daedalyze-dark.svg">
-    <img src="docs/assets/daedalyze-light.svg" alt="" width="72">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-header-dark.svg">
+    <img src="docs/assets/readme-header-light.svg" alt="Daedalyze · Harness DevTools" width="640">
   </picture>
 </p>
 
-<h1 align="center">Daedalyze</h1>
-
-<h3 align="center">Find the skills your coding agent never uses</h3>
+<h1 align="center">Find the skills your coding agent never uses</h1>
 
 <p align="center">
   See what Claude Code, Codex, Copilot CLI and OpenCode load into every session,<br>
