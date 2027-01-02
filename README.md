@@ -265,7 +265,7 @@ start, and once you agree asks the servers and [remembers the answer](docs/CLI.m
 ### How fast it counts
 
 Every number above rests on counting tokens, so that has to be quick. Up to 0.6.2 `dz` counted with
-[js-tiktoken](https://github.com/dqbd/tiktoken). The next release has a counter of its own, in TypeScript: the same numbers, about 35 times sooner. A
+[js-tiktoken](https://github.com/dqbd/tiktoken). Since 0.6.3 it has a counter of its own, in TypeScript: the same numbers, about 35 times sooner. A
 long line of `─`, or Chinese text without punctuation, no longer holds it up for seconds.
 
 <img src="docs/assets/screens/token-bench.svg" alt="Counting 214,198 tokens takes js-tiktoken 2.2 s, the counter in TypeScript 65 ms and the same algorithm in Blood 43 ms. For a word of 20,000 letters it is 17 s, 3.7 ms and 1.5 ms" width="880">

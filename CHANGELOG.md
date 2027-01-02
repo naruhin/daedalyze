@@ -3,8 +3,16 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
-## Unreleased
+## 0.6.3 (2027-01-02)
 
+- A collection of skills or a repository of plugins can be checked with one command, and `dz lint` names it: `dz describe --dir skills`. The entry gets
+  `offered: true`, so that its skills are no longer reported as never pointed at: others install them, and their tool loads them. See
+  [A collection for others](docs/custom-harness.md#a-collection-for-others).
+- On Windows git may write a symlink as a text file with a path in it. `dz lint` now says so once (`sources/links-as-text`), with the remedy, in place of
+  findings about each component, and `dz drift` leaves them out of the comparison.
+- `dz drift` counts a skill, command or agent that only points at the file of its counterpart as the same, unless their descriptions differ.
+- An OpenCode plugin for both versions is no longer reported as written for version 1.
+- Words of descriptions in Chinese, Japanese and Thai are counted, so that they are not taken for one word and too short.
 - A file with `<|endoftext|>` or `<|endofprompt|>` in it no longer ends `dz scan` and other commands that count tokens with an error. It counts as text.
 - Tokens are counted about 35 times as fast, with the same numbers. A file with a long line of `─`, or with Chinese text without punctuation, no longer
   holds up `dz` for seconds. See [the measurements](README.md#how-fast-it-counts).

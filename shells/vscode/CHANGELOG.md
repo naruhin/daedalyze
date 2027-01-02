@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.3 (2027-01-02)
+
+- Tokens are counted about 35 times as fast, with the same numbers. A long line of `─`, or Chinese text without punctuation, no longer holds it up for
+  seconds, and a file with `<|endoftext|>` in it no longer ends in an error.
+- **Configure custom harness** marks a collection of skills or plugins as offered to others (`offered: true`), so that its skills are no longer reported as
+  never pointed at.
+- Symlinks that git wrote as text files, as on Windows, are named once with the remedy, in place of findings about each component.
+- Fewer false findings: an OpenCode plugin for both versions, a description in Chinese or Japanese, and a skill that only points at its copy for another tool.
+
 ## 0.6.2 (2027-01-01)
 
 - **Live** shows the running sessions as a map too: **Map** next to **List**. You see which one works, which one waits for your permission or answer, and which one

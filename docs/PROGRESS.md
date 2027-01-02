@@ -11,7 +11,7 @@ step 7 is done and checked with real calls on Claude Code; steps 8 and 9 are don
 is done. The phase criterion is met on Claude Code (repeatability, cost cap); runs on Codex are
 missing. Of the [backlog](BACKLOG.md), M1 to M8, I1 to I6, I8 to I10, I14 to I19, N1, N4 and N6 are done, and so is Live up to step 4b. Of I12 (Cursor) the files are read and written, neither compared with a running Cursor. Of N5 (OpenCode) the files are read and written and the sessions read, also running ones, all compared with 1.19.6 and 2.6.7, and scenarios run with 2.6.7; no real model was used. I7 waits for real runs on Codex; of I11 (Copilot CLI) the files of a repository, of the user, plugins, policies, past and running sessions are read, and runs and editing work; what is left needs a token. `pnpm check`:
 3239 tests, 100 Biome warnings. The code is in a public GitHub repository, branch `main`; the newest
-release is 0.6.2: npm, the VS Code Marketplace, Open VSX, the JetBrains Marketplace.
+release is 0.6.3: npm, the VS Code Marketplace, Open VSX, the JetBrains Marketplace.
 
 ### Open checks
 
@@ -32,7 +32,7 @@ decision is needed and the work then continues here.
 
 ### Publishing (needs the maintainer's accounts)
 
-0.6.2 goes out from `release.yml` with its tag. It has no new package, so nothing is published by hand.
+0.6.3 goes out from `release.yml` with its tag. It has no new package, so nothing is published by hand.
 
 ### Technical debt (can be done without the maintainer)
 
