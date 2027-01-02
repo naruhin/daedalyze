@@ -1,6 +1,6 @@
 {
   "name": "@daedalyze/adapter-opencode",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Daedalyze adapter for OpenCode",
   "license": "Apache-2.0",
   "repository": {
