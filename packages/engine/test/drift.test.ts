@@ -1,7 +1,8 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HarnessIR } from "@daedalyze/ir";
+import { HarnessIR, type IRNode } from "@daedalyze/ir";
 import { describe, expect, it } from "vitest";
 import {
   DriftConfig,
@@ -155,6 +156,46 @@ describe("drift", () => {
     );
     expect(similarity("a b c d", "a b c e")).toBeCloseTo(0.75);
     expect(similarity("", "a")).toBe(0);
+  });
+
+  it("takes a skill that only points at its copy for the same, unless it is described otherwise", async () => {
+    const root = mkdtempSync(join(tmpdir(), "dz-stub-"));
+    const skill = (vendor: string, dir: string, description: string, body: string): IRNode => {
+      const file = `${dir}/skills/ship/SKILL.md`;
+      const text = `---\nname: ship\ndescription: ${description}\n---\n\n${body}\n`;
+      mkdirSync(join(root, dir, "skills/ship"), { recursive: true });
+      writeFileSync(join(root, file), text);
+      return {
+        id: `${vendor}:skill:project:ship`,
+        kind: "skill",
+        name: "ship",
+        vendor,
+        layer: "project",
+        source: { file, range: [1, text.split("\n").length - 1] },
+        load: "on-invoke",
+        description,
+        raw: {},
+      };
+    };
+    const status = async (about: string, body: string) => {
+      const nodes = [
+        skill("a", ".a", about, body),
+        skill("b", ".b", "Use when you ship", "# Ship\n\nBuild, test, then tag the release."),
+      ];
+      const report = await drift({ ...ir, vendors: ["a", "b"], nodes }, new SourceReader({ root }));
+      return report.items.map((i) => [i.status, i.stub]);
+    };
+    try {
+      const pointer = "Read `.b/skills/ship/SKILL.md` for full instructions.";
+      expect(await status("Use when you ship", pointer)).toEqual([
+        ["same", "a:skill:project:ship"],
+      ]);
+      expect(await status("Ships", pointer)).toEqual([["diverged", undefined]]);
+      const more = `${pointer} ${"Here the build runs twice and nothing is tagged. ".repeat(3)}`;
+      expect(await status("Use when you ship", more)).toEqual([["diverged", undefined]]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("has nothing to compare with one vendor", async () => {

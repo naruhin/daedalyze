@@ -359,6 +359,33 @@ describe("plugins", () => {
     ]);
   });
 
+  it("written for both versions are loaded in both", async () => {
+    const both = [
+      "/** Needs no @opencode-ai/plugin. Was: 'tool.execute.before': f */",
+      "const api = 'https://example.com'; // @opencode/plugin",
+      "const Old = async () => ({ 'chat.message': async () => {} });",
+      "async function setup(ctx) { await ctx.session.hook('prompt', f); }",
+      "export default { id: 'both', server: Old, setup };",
+    ].join("\n");
+    const hooksOf = async (version: 1 | 2, text: string) => {
+      const files = {
+        ".opencode/plugins/a.js": text,
+        ".daedalyze/config.yaml": `versions: { opencode: ${version} }\n`,
+      };
+      const ir = await adapter.parse(repoOf(files));
+      return [nodeOf(ir, "plugin", "a")?.ext?.notLoaded, names(ir, "hook")];
+    };
+    expect(await hooksOf(1, both)).toEqual([undefined, ["a:chat.message"]]);
+    expect(await hooksOf(2, both)).toEqual([undefined, ["a:session.prompt"]]);
+
+    // A `setup` of something else says nothing about the version.
+    const old = "export default { id: 'a', server: async () => { const x = { setup }; } };";
+    expect((await hooksOf(2, old))[0]).toBe("other-version");
+    const recent = "export default Plugin.define({ id: 'a', async setup(ctx) {} })";
+    expect((await hooksOf(1, recent))[0]).toBe("other-version");
+    expect((await hooksOf(2, recent))[0]).toBeUndefined();
+  });
+
   it("are taken out by a minus", async () => {
     const files = {
       "opencode.json": { plugins: ["-guard", { package: "@team/other@2.0.0", options: { a: 1 } }] },

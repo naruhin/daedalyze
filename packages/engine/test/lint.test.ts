@@ -110,6 +110,25 @@ describe("lint rules", () => {
     ]);
   });
 
+  it("counts the words of a description without spaces", () => {
+    const short = (description: string) =>
+      lint(
+        ir([
+          {
+            ...base("v:skill:project:a", "a.md"),
+            kind: "skill",
+            load: "on-invoke",
+            description,
+          },
+        ]),
+      ).map((f) => f.message);
+    expect(short("tinyvue组件库开发规范")).toEqual([]);
+    expect(short("コードをレビューする")).toEqual([]);
+    expect(short("代码")).toEqual(["skill a has a 1-word description"]);
+    expect(short("코드 검토")).toEqual(["skill a has a 2-word description"]);
+    expect(short("Sets up wp-env")).toEqual(["skill a has a 3-word description"]);
+  });
+
   it("does not compare a skill with a copy of it that is not loaded", () => {
     const skill = (dir: string, load: "on-invoke" | "never") => ({
       ...base(`v:skill:project:deploy:${dir}`, `${dir}/skills/deploy/SKILL.md`),

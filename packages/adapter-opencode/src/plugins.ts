@@ -72,9 +72,41 @@ const HOOK_1 = new RegExp(
 const EVENT_1 = /(?:^|[\s,{])(?:async\s+)?(event)\s*(?::\s*(?:async\b|\(|function\b)|\(\s*\{)/g;
 const HOOK_2 = /\b([a-z]+)\.hook\(\s*["'`]([\w.]+)["'`]/g;
 
-const isFor = (text: string): Version | undefined => {
-  const isOld = /@opencode-ai\/plugin/.test(text) || text.search(HOOK_1) >= 0;
-  const isNew = /@opencode\/plugin/.test(text) || text.search(HOOK_2) >= 0;
+/** Strings are matched first, so that `//` in an address starts no comment. */
+const STRING_OR_COMMENT =
+  /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+const blank = (text: string) => text.replace(/[^\n]/g, " ");
+
+/** The text with its comments blanked out; lines and offsets stay. */
+const withoutComments = (text: string): string =>
+  text.replace(STRING_OR_COMMENT, (found) => (found.startsWith("/") ? blank(found) : found));
+
+/** What stands right in the object of the default export, without what is nested in it. */
+function defaultExport(code: string): string {
+  const plain = code.replace(STRING_OR_COMMENT, blank);
+  const start = /\bexport\s+default\s+(?:[\w.]+\(\s*)?\{/.exec(plain);
+  if (!start) return "";
+  let depth = 1;
+  let own = "";
+  for (let i = start.index + start[0].length; i < plain.length && depth > 0; i++) {
+    const char = plain[i] as string;
+    if ("{[(".includes(char)) depth++;
+    if (depth === 1) own += char;
+    if ("}])".includes(char)) depth--;
+  }
+  return own;
+}
+
+/** Version 2 takes a default export with one of these functions, version 1 one with `server`. */
+const SETUP = /(?:^|,)\s*(?:async\s+)?(?:setup|effect)\s*(?:[,:)}]|$)/;
+const SERVER = /(?:^|,)\s*(?:async\s+)?server\s*(?:[,:)}]|$)/;
+
+/** The version a plugin is written for; undefined when it is not clear, and for one that suits both. */
+const isFor = (code: string): Version | undefined => {
+  const exported = defaultExport(code);
+  const isOld =
+    /@opencode-ai\/plugin/.test(code) || code.search(HOOK_1) >= 0 || SERVER.test(exported);
+  const isNew = /@opencode\/plugin/.test(code) || code.search(HOOK_2) >= 0 || SETUP.test(exported);
   return isOld === isNew ? undefined : isOld ? 1 : 2;
 };
 
@@ -163,6 +195,7 @@ export async function pluginsOf(
     seen.add(file);
     const text = await at.place.read(code);
     if (text === null) return;
+    const source = withoutComments(text);
     const node = plugin(
       posix.basename(at.dir).replace(IS_CODE, ""),
       at.place,
@@ -170,14 +203,14 @@ export async function pluginsOf(
       more.raw ?? {},
       more.declaredIn ? { ext: { declaredIn: more.declaredIn } } : {},
     );
-    const [, id] = /\bid\s*:\s*["'`]([^"'`]+)["'`]/.exec(text) ?? [];
+    const [, id] = /\bid\s*:\s*["'`]([^"'`]+)["'`]/.exec(source) ?? [];
     if (id) ids.set(node, id);
-    const written = isFor(text);
+    const written = isFor(source);
     if (written !== undefined && written !== version) {
       markNotLoaded(node, "other-version");
       return;
     }
-    const found = hooksIn(text, version);
+    const found = hooksIn(source, version);
     const events = found.length > 0 ? found : [{ rawEvent: "plugin", line: 1 }];
     for (const { rawEvent, line } of events) {
       const hook: HookNode = {

@@ -10,6 +10,7 @@ import {
 } from "@daedalyze/adapter-kit";
 import type { HarnessIR, IRNode, SourceRef } from "@daedalyze/ir";
 import { z } from "zod";
+import { wordsIn } from "./content.ts";
 import { insecureHost, unpinnedPackages } from "./mcp.ts";
 import {
   accepts,
@@ -123,7 +124,7 @@ function meet(a: IRNode, b: IRNode): boolean {
 const at = (node: IRNode) => ({ source: node.source, nodeId: node.id });
 const listed = (node: IRNode): node is Extract<IRNode, { kind: "skill" | "agent" | "command" }> =>
   node.kind === "skill" || node.kind === "agent" || node.kind === "command";
-const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
+const words = (text: string): number => text.split(/\s+/).filter(Boolean).flatMap(wordsIn).length;
 /** Texts that differ in case and spacing only are the same rule or description. */
 export const normalize = (text: string): string => text.toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -581,6 +582,7 @@ export const LINT_RULES: readonly LintRule[] = [
   sourceRule("nothing-matched", "warn", "The config of a source names files that are not there."),
   sourceRule("invalid-metadata", "warn", "The metadata of a file cannot be parsed."),
   sourceRule("unread-link", "warn", "A link leads outside the repository or to nothing."),
+  sourceRule("links-as-text", "warn", "Links were checked out as text files that hold a path."),
   sourceRule("undeclared-directory", "info", "A directory looks like a harness, but is not read."),
   sourceRule(
     "nested-harness",

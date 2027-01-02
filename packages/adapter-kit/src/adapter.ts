@@ -115,6 +115,7 @@ export interface LoadedItem {
  * - `nothing-matched`: the config names files that are not there;
  * - `invalid-metadata`: a file whose metadata cannot be parsed;
  * - `unread-link`: a link that leads outside the repository or to nothing;
+ * - `links-as-text`: links that git checked out as text files, which hold the path of their target;
  * - `undeclared-directory`: looks like a harness, but no source describes it;
  * - `nested-harness`: nothing is found from the launch directory, but from others below or beside it;
  * - `unread-plugins`: the repository offers plugins, and it does not load them itself;
@@ -129,6 +130,7 @@ export interface SourceDiagnostic {
     | "nothing-matched"
     | "invalid-metadata"
     | "unread-link"
+    | "links-as-text"
     | "undeclared-directory"
     | "nested-harness"
     | "unread-plugins"

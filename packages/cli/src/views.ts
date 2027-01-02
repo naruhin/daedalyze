@@ -318,8 +318,11 @@ export function driftView(
           list.flatMap((x) => {
             const [a, b] = x.sides;
             if (!a || !b) return [];
-            const alike =
-              x.similarity === undefined ? "" : `${Math.round(x.similarity * 100)}% alike`;
+            const alike = x.stub
+              ? "one only points at the other"
+              : x.similarity === undefined
+                ? ""
+                : `${Math.round(x.similarity * 100)}% alike`;
             const how = x.by === "name" || !x.by ? "" : `, by ${x.by}`;
             return [
               [

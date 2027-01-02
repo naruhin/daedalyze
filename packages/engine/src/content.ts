@@ -112,3 +112,14 @@ export function truncateText(text: string, limit: LoadedItem["truncate"]): strin
     .toString("utf8")
     .replace(/\uFFFD$/, "");
 }
+
+/** Scripts that are written without spaces between words. */
+const UNSPACED =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
+
+/** The words in a piece of text without spaces: several in Chinese or Japanese, the piece itself elsewhere. */
+export const wordsIn = (piece: string): string[] =>
+  UNSPACED.test(piece)
+    ? [...segmenter.segment(piece)].filter((s) => s.isWordLike).map((s) => s.segment)
+    : [piece];
