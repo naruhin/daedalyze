@@ -168,7 +168,7 @@ describe("dz doctor: each check", () => {
     const found = of(await checks(), "harness");
     expect(found.map((c) => c.status)).toEqual(["ok", "warning"]);
     expect(found[1]?.text).toContain(".ai/ looks like a harness");
-    expect(found[1]?.advice).toContain("`root: .ai`");
+    expect(found[1]?.advice).toContain("`dz describe --dir .ai`");
   });
 
   it("user files: says where they are read from and why", async () => {

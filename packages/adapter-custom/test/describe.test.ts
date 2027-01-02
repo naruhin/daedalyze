@@ -93,6 +93,30 @@ describe("the description of a directory", () => {
     expect(gaps).toEqual([]);
   });
 
+  it("marks what others install, and not what is the repository's own", async () => {
+    const offered = async (dir: string | string[]) => {
+      rmSync(join(root, ".daedalyze"), { recursive: true, force: true });
+      return (await described(dir)).text.includes("offered: true");
+    };
+    put({
+      "skills/ship/SKILL.md": "Ship.\n",
+      "team/skills/plan/SKILL.md": "Plan.\n",
+      "packs/x/.claude-plugin/plugin.json": "{}",
+      "packs/x/skills/go/SKILL.md": "Go.\n",
+      ...own(),
+    });
+    expect(await offered("skills")).toBe(true);
+    expect(await offered(".")).toBe(true);
+    expect(await offered("packs")).toBe(true);
+    expect(await offered("packs/x/skills")).toBe(true);
+    expect(await offered("team")).toBe(false);
+    expect(await offered(["skills", "team"])).toBe(false);
+    // A repository that is a plugin may have a harness of its own.
+    put({ ".claude-plugin/plugin.json": "{}" });
+    expect(await offered("team")).toBe(true);
+    expect(await offered(".ai")).toBe(false);
+  });
+
   it("does not take the code of an application for a harness", async () => {
     put({ "agents/readme.md": "x", "agents/planner.md": "Notes.\n", "skills/list.md": "x" });
     expect(await adapter.diagnose?.({ root })).toEqual([]);

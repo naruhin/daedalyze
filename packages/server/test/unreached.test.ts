@@ -3,7 +3,15 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { localCounter } from "@daedalyze/engine";
 import { afterEach, describe, expect, it } from "vitest";
-import { budgetReports, lintHarness, loadHarness, noBudgetReason } from "../src/index.ts";
+import {
+  applyEdit,
+  budgetReports,
+  describePlan,
+  lintHarness,
+  loadHarness,
+  noBudgetReason,
+  previewEdit,
+} from "../src/index.ts";
 
 const temps: string[] = [];
 afterEach(() => {
@@ -175,7 +183,33 @@ describe("plugins the repository offers", () => {
     expect(more).toEqual([]);
     expect(found).toMatchObject({ level: "info", source: { file: `${dir}/marketplace.json` } });
     expect(found?.message).toContain("2 plugins of this repository");
-    expect(found?.recommendation).toContain("root: plugins/x");
+    expect(found?.recommendation).toContain("`dz describe --dir plugins`");
+  });
+
+  it("are checked with the command the finding names, without a word on who points at them", async () => {
+    const at = ".claude-plugin/marketplace.json";
+    for (const [dir, source] of [
+      ["skills", "./"],
+      ["plugins/x/skills", "./plugins/x"],
+      ["my packs/x/skills", "./my packs/x"],
+    ] as const) {
+      const path = repository({
+        [`${dir}/ship/SKILL.md`]: skill("ship"),
+        [`${dir}/plan/SKILL.md`]: skill("plan", "Plans"),
+        [at]: market({ name: "x", source }),
+      });
+      const [found] = await findings(await loadHarness({ path }), code);
+      const [, named = ""] = /--dir (?:"([^"]+)"|\S+)`/.exec(found?.recommendation ?? "") ?? [];
+      const asked = named || /--dir (\S+)`/.exec(found?.recommendation ?? "")?.[1] || "";
+      const plan = await describePlan({ path }, [asked]);
+      if ("refused" in plan) throw new Error(JSON.stringify(plan.refused));
+      expect(plan.offered).toBe(true);
+      const result = await previewEdit({ path }, plan.patch, localCounter());
+      if ("refused" in result) throw new Error(JSON.stringify(result.refused));
+      await applyEdit({ path }, plan.patch, result.preview.id);
+      const { findings: all } = await lintHarness(await loadHarness({ path }));
+      expect(all.map((f) => f.code)).toEqual(["triggers/short-description"]);
+    }
   });
 
   it("are counted once when two tools share them, and also without a harness", async () => {
@@ -209,6 +243,6 @@ describe("plugins the repository offers", () => {
       plugins: [null, 1, { source: "q" }],
     });
     const [found] = await findings(await load({ ".claude-plugin/marketplace.json": odd }), code);
-    expect(found?.recommendation).toContain("root: p/q");
+    expect(found?.recommendation).toContain("`dz describe --dir p/q`");
   });
 });

@@ -129,6 +129,26 @@ the context, so it is counted at start.
 nobody opened; without it, all sessions count. `dz lint` reports a name that is unknown or has no files here. A tool
 without an adapter, such as `usedBy: [windsurf]`, may load the files by itself, so they are not called unused.
 
+## A collection for others
+
+```yaml
+- adapter: custom
+  id: skills
+  root: skills
+  offered: true
+  entities:
+    skill: { files: ["**/SKILL.md"] }
+```
+
+Skills that others install, from `skills/` at the root or as a plugin, are not part of the harness of the repository that holds them.
+`dz lint` names the command that describes them, such as `dz describe --dir skills`, and from then on checks them like any component.
+
+`offered: true` says that the tool of those who install them loads them by itself, so nothing in this repository has to point at them.
+`dz describe` writes it for `skills/` at the root and for directories of plugins (with a `.claude-plugin/` or the like in or above them), and says so.
+Take the line out if the repository uses the skills itself: then `dz lint` names those that nothing points at.
+
+Rules of one vendor, such as what `allowed-tools` of a skill permits in Claude Code, are not checked here.
+
 ## A harness in your home directory
 
 ```yaml
