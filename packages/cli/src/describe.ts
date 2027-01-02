@@ -12,7 +12,7 @@ interface DescribeOptions extends CommonOptions {
 
 type Plan = Exclude<Awaited<ReturnType<typeof describePlan>>, { refused: unknown }>;
 
-function planText({ root, groups, leftOut }: Plan): string {
+function planText({ root, offered, groups, leftOut }: Plan): string {
   const at = (file: string) => (root === "." ? file : `${root}/${file}`);
   const how = ({ format, entries }: Plan["groups"][number]) =>
     [
@@ -26,6 +26,13 @@ function planText({ root, groups, leftOut }: Plan): string {
       const more = how(group);
       return `  ${group.kind.padEnd(wide)}  ${String(group.count).padStart(4)}  ${group.files.map(at).join(", ")}${more ? `  (${more})` : ""}`;
     }),
+    ...(offered
+      ? [
+          "",
+          "taken as offered to others, so nothing here has to point at it (`offered: true`);",
+          "take that line out if this repository uses it itself",
+        ]
+      : []),
     ...(leftOut.length > 0
       ? [
           "",
@@ -58,9 +65,11 @@ async function describe(
     onExit(EXIT.config);
     return;
   }
-  const { patch, root, groups, leftOut } = plan;
+  const { patch, root, offered, groups, leftOut } = plan;
   if (options.format !== "json") io.stdout(`${visible(planText(plan))}\n\n`);
-  await previewAndWrite(patch, path, options, io, onExit, { describe: { root, groups, leftOut } });
+  await previewAndWrite(patch, path, options, io, onExit, {
+    describe: { root, ...(offered ? { offered } : {}), groups, leftOut },
+  });
 }
 
 export function registerDescribeCommand(

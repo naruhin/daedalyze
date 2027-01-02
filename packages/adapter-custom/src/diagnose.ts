@@ -80,7 +80,7 @@ export async function diagnose(repo: RepoRef, layers: LayerSet): Promise<SourceD
     found.push({
       code: "undeclared-directory",
       message: `${what} ${root && holds.length > 1 ? "look" : "looks"} like a harness${root ? "" : ` (${holds.join(", ")})`}, but nothing describes it, so it is not analysed`,
-      recommendation: `Add an entry with \`adapter: custom\` and \`root: ${dir}\` to \`sources\` in ${CONFIG_FILE}; Fix in the UI writes it.`,
+      recommendation: `Run \`${describeCommand(dir)}\`: it shows the entry for ${CONFIG_FILE} and writes it once you confirm. Fix in the UI does the same.`,
       source: at1(example),
       directory: dir,
     });
@@ -88,6 +88,10 @@ export async function diagnose(repo: RepoRef, layers: LayerSet): Promise<SourceD
   // Several entries of the config may read one broken file.
   return [...new Map(found.map((d) => [JSON.stringify(d), d])).values()];
 }
+
+/** The command that adds a directory to the config. */
+export const describeCommand = (dir: string): string =>
+  `dz describe --dir ${/\s/.test(dir) ? `"${dir}"` : dir}`;
 
 const at1 = (file: string, line = 1): SourceDiagnostic["source"] => ({ file, range: [line, line] });
 

@@ -4,6 +4,7 @@ import {
   CONFIG_FILE,
   ConfigError,
   leavesRepo,
+  listDir,
   parseConfig,
   parseFrontmatter,
   type RepoRef,
@@ -171,7 +172,7 @@ function rootFor(dir: string): string | Cannot {
 
 /** The text of the entry, and what it says once it is read. */
 interface Entry {
-  data: { adapter: "custom"; id: string; root: string; entities: Entities };
+  data: { adapter: "custom"; id: string; root: string; offered?: true; entities: Entities };
   lines: string[];
 }
 
@@ -195,13 +196,14 @@ function specLines({ files, exclude, format, entries, edges }: Spec): string[] {
   ];
 }
 
-function entryFor(id: string, root: string, entities: Entities): Entry {
+function entryFor(id: string, { root, offered, entities }: Analysis): Entry {
   return {
-    data: { adapter: "custom", id, root, entities },
+    data: { adapter: "custom", id, root, ...(offered ? { offered } : {}), entities },
     lines: [
       "- adapter: custom",
       `  id: ${stringify(id).trimEnd()}`,
       `  root: ${stringify(root, { lineWidth: 0 }).trimEnd()}`,
+      ...(offered ? ["  offered: true # others install it, and their tool loads it"] : []),
       "  entities:",
       ...Object.entries(entities).flatMap(([kind, specs]) => [
         `    ${kind}:`,
@@ -303,6 +305,28 @@ export async function harnessDirectories(repo: RepoRef): Promise<Directories> {
   };
 }
 
+/** `.claude-plugin/` and the like: the directory that holds it is a plugin, or a list of them. */
+const OF_PLUGIN = /^\.[a-z]+-plugin$/;
+
+/**
+ * Whether a directory is one that others install: `skills/` at the root, where
+ * installers of skills look, or a part of a plugin or of a directory of plugins.
+ * One with a dot is the repository's own, whatever it offers besides.
+ */
+async function isOffered(repo: RepoRef, dir: string): Promise<boolean> {
+  const parts = dir === "." ? [] : dir.split("/");
+  if (parts.some((part) => part.startsWith("."))) return false;
+  const entries = (path: string) => listDir(repo.root, path);
+  const isPlugin = async (path: string) =>
+    (await entries(path)).some((e) => e.isDirectory && OF_PLUGIN.test(e.name));
+  if (dir === "." ? (await entries("skills")).length > 0 : parts[0] === "skills") return true;
+  for (let n = 0; n <= parts.length; n++)
+    if (await isPlugin(parts.slice(0, n).join("/"))) return true;
+  for (const { name, isDirectory } of await entries(dir))
+    if (isDirectory && (await isPlugin(posix.join(dir, name)))) return true;
+  return false;
+}
+
 const shown = (dirs: readonly string[]): string => dirs.map((dir) => `${dir}/`).join(", ");
 
 /** What the files of these directories are, as one source would read them. */
@@ -329,7 +353,11 @@ export async function analyseDirectories(
     ...(atRoot ? { only: await rootFiles(repo) } : {}),
     corrections,
   });
-  if ("cannot" in analysis || analysis.groups.length > 0) return analysis;
+  if ("cannot" in analysis) return analysis;
+  if (analysis.groups.length > 0) {
+    const offered = await Promise.all(chosen.map((dir) => isOffered(repo, dir)));
+    return offered.every(Boolean) ? { ...analysis, offered: true } : analysis;
+  }
   if (analysis.rows.length > 0) return { cannot: "nothing is left to describe" };
   return {
     cannot: atRoot
@@ -358,9 +386,8 @@ export async function describeDirectories(
   }
   const analysis = await analyseDirectories(repo, dirs, corrections);
   if ("cannot" in analysis) return analysis;
-  const { root, entities } = analysis;
-  const id = idOf(root, new Set([...taken, ...sources.map((source) => source.id)]));
-  const entry = entryFor(id, root, entities);
+  const id = idOf(analysis.root, new Set([...taken, ...sources.map((source) => source.id)]));
+  const entry = entryFor(id, analysis);
   const own = new Set(
     (await collectFiles(repo, CustomSource.parse(entry.data))).map(({ file }) => file),
   );

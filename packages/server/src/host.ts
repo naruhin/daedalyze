@@ -6,7 +6,7 @@ import { adapter as claudeCode } from "@daedalyze/adapter-claude-code";
 import { adapter as codex } from "@daedalyze/adapter-codex";
 import { adapter as copilotCli } from "@daedalyze/adapter-copilot-cli";
 import { adapter as cursor } from "@daedalyze/adapter-cursor";
-import { adapter as custom, usedByPlaces } from "@daedalyze/adapter-custom";
+import { adapter as custom, customSources, usedByPlaces } from "@daedalyze/adapter-custom";
 import {
   CONFIG_FILE,
   type ContextPoint,
@@ -305,7 +305,7 @@ const knownAdapters = (): HarnessAdapter[] => ADAPTERS.filter((a) => a.id !== cu
 const knownVendors = (): string[] => knownAdapters().map((a) => a.id);
 
 /**
- * Notes in `ext.loadedElsewhere` which tools use a source when none of them has
+ * Notes in `ext.offered` what is meant for others, and in `ext.loadedElsewhere` which tools use a source when none of them has
  * an adapter: such a tool may load the files by itself, and nothing here can tell.
  */
 function markLoadedElsewhere(ir: HarnessIR, config: DaedalyzeConfig): HarnessIR {
@@ -315,14 +315,18 @@ function markLoadedElsewhere(ir: HarnessIR, config: DaedalyzeConfig): HarnessIR 
       ([, usedBy]) => !usedBy.some((vendor) => known.includes(vendor)),
     ),
   );
-  if (elsewhere.size === 0) return ir;
+  const offered = new Set(customSources(config).flatMap((s) => (s.offered ? [s.id] : [])));
+  if (elsewhere.size === 0 && offered.size === 0) return ir;
   return {
     ...ir,
     nodes: ir.nodes.map((node) => {
+      if (node.load !== "instructed") return node;
       const tools = elsewhere.get(node.vendor);
-      return tools && node.load === "instructed"
-        ? { ...node, ext: { ...node.ext, loadedElsewhere: [...tools] } }
-        : node;
+      const ext = {
+        ...(tools ? { loadedElsewhere: [...tools] } : {}),
+        ...(offered.has(node.vendor) ? { offered: true } : {}),
+      };
+      return Object.keys(ext).length > 0 ? { ...node, ext: { ...node.ext, ...ext } } : node;
     }),
   };
 }

@@ -118,6 +118,12 @@ export const CustomSource = z
       .default("."),
     /** Adapters whose agents work with these files, e.g. `claude-code`. Default: not known. */
     usedBy: z.array(z.string().min(1)).min(1).optional(),
+    /**
+     * Offered to others, as a collection of skills or a plugin is: the tool of
+     * those who install it loads the files by itself, so nothing here has to
+     * point at them.
+     */
+    offered: z.boolean().optional(),
     entities: z.strictObject({
       agent: OneOrMany.optional(),
       skill: OneOrMany.optional(),

@@ -496,6 +496,7 @@ export const LINT_RULES: readonly LintRule[] = [
           referenced.has(node.id) ||
           // A tool that is not read here may load it by itself.
           node.ext?.loadedElsewhere !== undefined ||
+          node.ext?.offered === true ||
           carried(node)
         )
           return [];

@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import { describeCommand } from "@daedalyze/adapter-custom";
 import {
   CONFIG_FILE,
   type HarnessAdapter,
@@ -112,6 +113,18 @@ function offeredIn(text: string): Offered[] | null {
   });
 }
 
+/** The one directory that holds all of these, or else the first. */
+function commonDir(dirs: readonly string[]): string {
+  const [first = "", ...others] = dirs;
+  const parts = first.split("/");
+  while (parts.length > 0) {
+    const dir = parts.join("/");
+    if (others.every((other) => other === dir || other.startsWith(`${dir}/`))) return dir;
+    parts.pop();
+  }
+  return first;
+}
+
 /**
  * Plugins the repository offers to others. It does not load them itself, so
  * they are in no budget and no finding. `described` are the components of the
@@ -146,13 +159,15 @@ export async function unreadPlugins(
     for (const plugin of unread) plugins.set(plugin.name, plugin);
   }
   const [file] = files;
-  const [first] = [...plugins.values()];
-  if (file && first) {
+  if (file && plugins.size > 0) {
+    const dirs = [...plugins.values()].map(({ dir }) => dir);
+    // One at the root holds the others.
+    const dir = dirs.includes("") ? "." : commonDir(dirs);
     const one = plugins.size === 1;
     found.push({
       code: "unread-plugins",
       message: `${one ? "1 plugin" : `${plugins.size} plugins`} of this repository (${files.join(", ")}) ${one ? "is" : "are"} not analysed: the repository offers ${one ? "it" : "them"} to others and does not load ${one ? "it" : "them"} itself`,
-      recommendation: `To check one, describe its directory in \`sources\` of ${CONFIG_FILE}, with \`adapter: custom\` and \`root: ${first.dir || "."}\`.`,
+      recommendation: `To check ${one ? "it" : "them"}, run \`${describeCommand(dir)}\`: it shows the entry for ${CONFIG_FILE} and writes it once you confirm.`,
       source: { file, range: [1, 1] },
     });
   }

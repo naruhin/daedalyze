@@ -75,6 +75,8 @@ export interface LeftOut {
 export interface Analysis {
   /** Patterns are relative to it. */
   root: string;
+  /** See `CustomSource.offered`. */
+  offered?: true;
   entities: Entities;
   groups: Group[];
   /** What was found, before any correction. */
