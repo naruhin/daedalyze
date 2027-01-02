@@ -84,6 +84,9 @@ After a change of the workflow, release an `X.Y.Z-rc.N` first: it goes through e
    the `.vsix` and the plugin's `.zip` attached. A version with a suffix (`0.2.0-rc.1`) goes to the npm
    tag `next` and does not move the major tag.
 
+The notes of a GitHub release are made from the titles of pull requests. Put two or three lines above them that say what a user gets, with
+`gh release edit vX.Y.Z --notes-file`.
+
 A failed release can be run again with **Re-run failed jobs**: versions already in the registry are
 skipped. Only `jetbrains-marketplace` fails on a version it already has.
 

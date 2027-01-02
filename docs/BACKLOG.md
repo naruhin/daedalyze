@@ -254,7 +254,7 @@ same. Prompt text is not stored on purpose, so it cannot be the title.
 **State.** Step 1 is done: generated cases have a criterion for the result, and the comparison leaves out whether the
 component was used. Step 2 is done: the verdict ([SPEC](SPEC.md#verdict)), shown by `dz run --ablate`, `dz optimize --verify` and the
 Tests screen. Step 3 is done: the command ([SPEC](SPEC.md#dz-prove)). Real runs on six public skills are done too
-([README](../README.md#what-real-runs-showed)).
+([results](RESULTS.md)).
 
 **Problem.** To learn whether a skill helps, the user has to write or generate cases, accept them and run
 `dz run --ablate`. The answer is weak even then (checked in the code on 2026-12-25):

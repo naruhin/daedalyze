@@ -1,6 +1,6 @@
 # Daedalyze
 
-Monorepo of an open-source tool that analyses agentic harnesses. Read `README.md` for the layout
+Monorepo of an open-source tool that analyses agentic harnesses. Read `CONTRIBUTING.md` for the layout
 and `docs/` for the specification before changing the IR or the adapter contract.
 
 ## Working rules

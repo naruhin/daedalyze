@@ -1,5 +1,5 @@
 /**
- * Pictures of the CLI for the README:
+ * Pictures of the CLI for the README and the docs:
  *   pnpm tsx scripts/terminal-shots.ts [name ...]
  *
  * Runs the real commands on the made-up repository of `terminal-demo.ts` and
@@ -7,14 +7,11 @@
  * piece of text has its width set, so columns stay in line in any font. Nothing
  * outside a temporary directory is read; run it again after a change of a screen.
  */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { run } from "../packages/cli/src/index.ts";
-import { writeDemo } from "./terminal-demo.ts";
+import { CELL, COLUMNS, DIM, drawLine, esc, FG, inDemo, PAD } from "./terminal-draw.ts";
 
-const COLUMNS = 100;
 const SHOTS: Record<string, { argv: string[]; exit?: number; lines?: number }> = {
   start: { argv: [] },
   budget: { argv: ["budget"], lines: 14 },
@@ -23,72 +20,6 @@ const SHOTS: Record<string, { argv: string[]; exit?: number; lines?: number }> =
   coverage: { argv: ["coverage"], lines: 16 },
   drift: { argv: ["drift"] },
 };
-
-// ---------- ANSI to SVG ----------
-
-const CELL = { w: 8.4, h: 19 };
-const PAD = { x: 18, top: 46, bottom: 14 };
-const FG = "#d7dae0";
-const DIM = "#8b919d";
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const fix = (n: number) => String(Math.round(n * 100) / 100);
-
-/** A colour of the 256-colour cube; the CLI uses no others. */
-function colour(n: number): string {
-  if (n >= 232) return `#${(8 + (n - 232) * 10).toString(16).padStart(2, "0").repeat(3)}`;
-  const level = (v: number) => (v === 0 ? 0 : 55 + v * 40);
-  const c = n - 16;
-  return `#${[Math.floor(c / 36), Math.floor(c / 6) % 6, c % 6]
-    .map((v) => level(v).toString(16).padStart(2, "0"))
-    .join("")}`;
-}
-
-interface Run {
-  text: string;
-  fill: string;
-  bold: boolean;
-}
-
-function runsOf(line: string): Run[] {
-  const runs: Run[] = [];
-  let fill = FG;
-  let bold = false;
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: the escapes are what it splits at
-  for (const part of line.split(/(\u001b\[[\d;]*m)/)) {
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: the same
-    const sgr = /^\u001b\[([\d;]*)m$/.exec(part)?.[1];
-    if (sgr === undefined) {
-      if (part) runs.push({ text: part, fill, bold });
-    } else if (sgr === "0") {
-      fill = FG;
-      bold = false;
-    } else if (sgr === "1") bold = true;
-    else if (sgr === "2") fill = DIM;
-    else fill = colour(Number(sgr.split(";")[2]));
-  }
-  return runs;
-}
-
-function drawLine(line: string, row: number): string {
-  const y = PAD.top + row * CELL.h;
-  let col = 0;
-  let out = "";
-  for (const { text, fill, bold } of runsOf(line)) {
-    // Runs of blocks and rules are shapes: glyphs would leave gaps between cells and lines.
-    for (const piece of text.match(/█+|─+| {2,}|(?:(?! {2})[^█─])+/g) ?? []) {
-      const x = PAD.x + col * CELL.w;
-      const width = piece.length * CELL.w;
-      col += piece.length;
-      if (piece.startsWith("█"))
-        out += `<rect x="${fix(x)}" y="${y + 3}" width="${fix(width)}" height="13" fill="${fill}"/>`;
-      else if (piece.startsWith("─"))
-        out += `<rect x="${fix(x)}" y="${y + 9}" width="${fix(width)}" height="1" fill="#454b57"/>`;
-      else if (piece.trim())
-        out += `<text x="${fix(x)}" y="${y + 14}" fill="${fill}"${bold ? ' font-weight="700"' : ""} textLength="${fix(width)}" lengthAdjust="spacingAndGlyphs" xml:space="preserve">${esc(piece)}</text>`;
-    }
-  }
-  return out;
-}
 
 function svg(command: string, output: string): string {
   const lines = output.replace(/^\n+|\s+$/g, "").split("\n");
@@ -111,35 +42,15 @@ ${lines
 // ---------- the commands ----------
 
 const out = join(fileURLToPath(new URL(".", import.meta.url)), "../docs/assets/screens");
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), "dz-shots-")));
 const names = process.argv.slice(2).length > 0 ? process.argv.slice(2) : Object.keys(SHOTS);
-const previous = process.cwd();
-try {
-  const root = join(tmp, "shop");
-  const home = join(tmp, "home");
-  mkdirSync(root);
-  writeDemo(root, home);
-  process.env.XDG_CACHE_HOME = join(tmp, "cache");
-  process.env.XDG_DATA_HOME = join(tmp, "data");
-  delete process.env.npm_command;
-  process.chdir(root);
-
-  const dz = async (argv: string[], styled: boolean) => {
-    let stdout = "";
-    let stderr = "";
-    const code = await run(argv, {
-      stdout: (t) => (stdout += t),
-      stderr: (t) => (stderr += t),
-      ...(styled ? { terminal: { columns: COLUMNS, color: true } } : {}),
-    });
-    return { code, stdout, stderr };
-  };
+delete process.env.npm_command;
+await inDemo(async (dz, { tmp, home }) => {
   const imported = await dz(["trace", "import", ".", "--home", home], false);
   if (imported.code !== 0) throw new Error(`trace import: ${imported.stderr}`);
   for (const name of names) {
     const shot = SHOTS[name];
     if (!shot) throw new Error(`no picture ${name}; there are ${Object.keys(SHOTS).join(", ")}`);
-    const { code, stdout, stderr } = await dz(shot.argv, true);
+    const { code, stdout, stderr } = await dz(shot.argv);
     if (code !== (shot.exit ?? 0)) throw new Error(`${name}: exit ${code}\n${stdout}${stderr}`);
     const text = shot.lines
       ? `${stdout.replace(/^\n+/, "").split("\n").slice(0, shot.lines).join("\n").trimEnd()}\n\n  \u001b[2m… more below\u001b[0m`
@@ -148,7 +59,4 @@ try {
     writeFileSync(join(out, `cli-${name}.svg`), svg(["dz", ...shot.argv].join(" "), text));
     console.log(`docs/assets/screens/cli-${name}.svg`);
   }
-} finally {
-  process.chdir(previous);
-  rmSync(tmp, { recursive: true, force: true });
-}
+});

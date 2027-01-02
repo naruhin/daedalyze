@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { localCounter } from "@daedalyze/engine";
+import { localCounter, REMOVAL_SESSIONS } from "@daedalyze/engine";
 import type { IRNode } from "@daedalyze/ir";
 import { type ArmVerdict, compareArms } from "@daedalyze/runner";
 import {
@@ -98,6 +98,24 @@ const nameOf = (u: Undecided, nodes: Nodes): string =>
 const contextName = (c: { vendor: string; agent: string | null }) =>
   `${c.vendor}, ${c.agent === null ? "main agent" : `agent ${c.agent}`}`;
 
+/**
+ * With too few sessions nothing is proposed for removal, which must not read as "all is used".
+ * Says how many are missing for each vendor that has some, and where the use can be seen.
+ */
+function tooFewText(plan: OptimizePlan, name: (vendor: string) => string): string | undefined {
+  if (plan.usage) return undefined;
+  const waiting = new Set(
+    plan.undecided.flatMap((u) => (u.reason === "few-sessions" ? [u.component.vendor] : [])),
+  );
+  const has = Object.entries(plan.sessions).flatMap(([vendor, n]) =>
+    waiting.has(vendor) && n > 0 && n < REMOVAL_SESSIONS
+      ? [`${name(vendor)} has ${n} of the ${REMOVAL_SESSIONS} sessions it takes`]
+      : [],
+  );
+  if (has.length === 0) return undefined;
+  return `${has.join(", ")} to propose what to remove. ${program()} coverage shows what those used`;
+}
+
 function planText(plan: OptimizePlan, nodes: Nodes): string {
   const out: string[] = [];
   const n = plan.proposals.filter((p) => !p.optional).length;
@@ -106,6 +124,8 @@ function planText(plan: OptimizePlan, nodes: Nodes): string {
     out.push(`judged by ${basisText(plan.usage)}`, ...(few ? [few] : []));
   }
   out.push(n === 0 ? "nothing to propose" : `${plural(n, "proposal")}: ${savingText(plan.total)}`);
+  const tooFew = tooFewText(plan, (vendor) => vendor);
+  if (tooFew) out.push(tooFew);
   for (const c of plan.total.contexts)
     out.push(`  ${contextName(c)}: ${c.base} -> ${c.head} tokens (${c.delta})`);
   plan.proposals.forEach((p, i) => {
@@ -152,8 +172,11 @@ export function planView(
   );
   const few = usage && fewText(usage);
   if (few) page.level("warn", few);
-  if (proposals.length === 0) page.level("ok", "Nothing to propose.");
-  else {
+  const tooFew = tooFewText(plan, vendorName);
+  if (tooFew) page.level("info", `${tooFew}.`);
+  if (proposals.length === 0) {
+    if (!tooFew) page.level("ok", "Nothing to propose.");
+  } else {
     page.beside("", 0, `${plural(proposals.length, "proposal")}: ${savingText(total)}`, "bold");
     page.line();
     // The agents share most of what goes; their lines would only repeat the main one.

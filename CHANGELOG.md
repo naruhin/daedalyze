@@ -3,6 +3,13 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
+## 0.6.4 (unreleased)
+
+- `dz optimize` says how many sessions are still missing before it can propose a removal, in place of "Nothing to propose".
+- `dz` alone says that skills in your home directory count with `--user` when the repository has none of its own.
+- The README is a short page for a first visit. What it held besides is in [`docs/`](docs/README.md), the results of real runs in
+  [`docs/RESULTS.md`](docs/RESULTS.md).
+
 ## 0.6.3 (2027-01-02)
 
 - A collection of skills or a repository of plugins can be checked with one command, and `dz lint` names it: `dz describe --dir skills`. The entry gets
@@ -15,7 +22,7 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - Words of descriptions in Chinese, Japanese and Thai are counted, so that they are not taken for one word and too short.
 - A file with `<|endoftext|>` or `<|endofprompt|>` in it no longer ends `dz scan` and other commands that count tokens with an error. It counts as text.
 - Tokens are counted about 35 times as fast, with the same numbers. A file with a long line of `─`, or with Chinese text without punctuation, no longer
-  holds up `dz` for seconds. See [the measurements](README.md#how-fast-it-counts).
+  holds up `dz` for seconds. See [the measurements](docs/CLI.md#how-fast-it-counts).
 - Experimental: `DAEDALYZE_TOKENS=blood` counts them with a module written in the language Blood, which is a little faster still. Off unless you set it. See
   [the details](docs/CLI.md#experimental-the-token-counter-in-blood).
 - The GitHub Action is a smaller download: 4.9 MB in place of 8.2 MB.

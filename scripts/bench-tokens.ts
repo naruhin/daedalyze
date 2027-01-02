@@ -1,5 +1,5 @@
 /**
- * Measures the local token counters and draws the picture in the README:
+ * Measures the local token counters and draws the picture in docs/CLI.md:
  *
  *   pnpm bench:tokens            (about a minute; `--no-picture` only prints)
  *

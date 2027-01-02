@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { EXIT } from "../src/index.ts";
@@ -97,6 +97,27 @@ describe("daedalyze optimize", () => {
       expect(Math.max(...stdout.split("\n").map((l) => l.length))).toBeLessThanOrEqual(columns);
     }
   }, 40_000);
+
+  it("says how many sessions are missing before it can propose a removal", async () => {
+    const few = join(tmp, "few.sqlite");
+    const logs = join(tmp, "few-home/.claude/projects");
+    const from = join(tmp, "home/.claude/projects");
+    const [dir = ""] = readdirSync(from);
+    mkdirSync(join(logs, dir), { recursive: true });
+    for (let i = 0; i < 7; i++)
+      cpSync(join(from, dir, `T${i}.jsonl`), join(logs, dir, `T${i}.jsonl`));
+    const home = join(tmp, "few-home");
+    await dz(["trace", "import", repo, "--home", home, "--store", few]);
+    const text = (await dz(["optimize", repo, "--store", few])).stdout;
+    expect(text).toContain(
+      "claude-code has 7 of the 20 sessions it takes to propose what to remove. ",
+    );
+    const view = await dz(["optimize", repo, "--store", few], { columns: 120, color: false });
+    expect(view.stdout).toContain("Claude Code has 7 of the 20 sessions it takes");
+    expect(view.stdout).not.toContain("Nothing to propose");
+    // With enough of them there is nothing to say.
+    expect((await optimize()).stdout).not.toContain("sessions it takes");
+  }, 30_000);
 
   it("is laid out in a terminal, within its width", async () => {
     for (const columns of [120, 80, 50]) {

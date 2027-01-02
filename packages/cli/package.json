@@ -1,7 +1,7 @@
 {
   "name": "@daedalyze/cli",
   "version": "0.6.3",
-  "description": "Daedalyze command line: daedalyze, alias dz",
+  "description": "Find the skills your coding agent never uses. Local DevTools for Claude Code, Codex, Copilot CLI and OpenCode.",
   "keywords": [
     "claude-code",
     "codex",
